@@ -57,7 +57,29 @@ struct Shot {
     QString title, sub;             // « Capture enregistrée », « sur la console »
 };
 
+// Le micro par-dessus le jeu : l'île (Micro B, alertes Micro E) et ses témoins (Micro F).
+struct MicIsland {
+    enum Icon { Mic, MicMuted, Headset, MicFailed };
+    Icon icon = Mic;
+    bool accent = false;    // rond orange
+    bool bars = false;      // à droite, le vrai niveau
+    bool wide = false;      // Micro B : 400 de large ; sinon ajustée à son contenu
+    QString title, sub;
+    QString chip;           // à droite, le bouton du micro : « Activer »
+};
+
 struct Overlay {
+    MicIsland micIsland;
+    qreal islandOpen = 0;           // linéaire : 0 fermée, 1 ouverte
+    qreal islandContent = 0;        // son contenu
+    qreal islandSlash = 0;          // barre oblique, déjà courbée
+    qreal islandPop = 0;            // rebond de l'icône, de 0 à 1 et retour
+    qreal micBadge = 0;             // pastille : 0 absente, 1 posée, linéaire à l'entrée
+    qreal micBadgeOut = 0;          // 0 → 1 : elle s'efface
+    qreal micReminder = 0;          // « Micro toujours coupé »
+    double levelDb = -90;
+    qreal barsPhase = 0;            // ms
+    QString reminderText;
     Stats stats;
     qreal statsOpacity = 0;
     Banner banner;
