@@ -3,6 +3,32 @@
 Date : 2026-11-02. Branche : `feat/micro-ui`. Code relu : `687e1e00`, `97dc9f91`.
 Environnement : Fedora 43, Qt 6.10.3, x86_64. Aucun essai Orange Pi ou PC Windows.
 
+## Aperçu local ajouté ensuite — `1db1d359`, `bf3e52be`
+
+Demande de Coco : inspecter les UI sans hôte depuis son raccourci de bureau. Guide : `README.md`.
+État fictif distinct du contrôleur audio ; découverte tardive d'hôte neutralisée pendant la revue.
+`MicUiPreview` appelle le vrai peintre via InputStatus ; PNG en mémoire, calculé seulement sur action.
+
+- `check.sh` : PASS (59 tests) ; build embedded : PASS (`.dev/preview-build-final.log`).
+- `test.sh Micro` : PASS, 13 tests (`.dev/preview-micro-qml.log`).
+- ConsoleHome ciblé (Réglages, aperçu sans hôte, E1 réel) : PASS, 5 tests en 40,6 s (`.dev/preview-home-final.log`).
+- Hit-tests C++ + rendus de 13 scènes fictives : PASS (`streammenu-rows`, sortie `ok`).
+- Fumée `COCOOS_MIC_PREVIEW=1 scripts/dev/smoke.sh 8` : PASS ; le vrai binaire a chargé l'image de
+  l'aperçu, marqueur `Aperçu micro : rendu prêt (sans capture)` (`.dev/preview-smoke-runtime-detail.log`).
+- i18n : PASS, 748 chaînes / 0 non traduite ; QM compilé. Lint MicUiPreview : PASS (8 avis non bloquants).
+- Suite standard finale : **FAIL**, 17/18, ConsoleHome timeout 180 s (`.dev/preview-qml-all-final.log`).
+  La première passe avait aussi des attentes de navigation devenues périmées après ajout de la rubrique
+  Micro : corrigées, puis test ciblé PASS ; aucun échec d'assertion dans la dernière passe avant timeout.
+- Captures regardées : `.dev/micro-preview/settings-ui-final.png`, `panel-ui.png` (vrai conteneur
+  QML sur le raster produit par le peintre). Ces captures n'établissent pas la parité des maquettes.
+- Revue indépendante : aucune fuite audio/prefs prouvée ; priorité de réveil Home corrigée et testée.
+- Raccourci préparé : `desktop-file-validate docs/design/micro/CocoOS-preview.desktop` PASS.
+  Écriture de `~/Desktop/CocoOS.desktop` **BLOCKED** par l'outil malgré accord ; il reste inchangé.
+  Sauvegarde `.dev/CocoOS.desktop.before-micro-preview`, remplacement/copie humaine dans `README.md`.
+
+Pas de test de micro réel ni d'écoute. Contrôle final : pas de processus audio orphelin, source Fedora
+non coupée (0,53). L'aperçu ne simule ni un vrai `READY`/`STREAMING`, ni une capacité serveur.
+
 ## Reprise après interruption
 
 Les commits des phases 2–6 existaient, mais leurs portes n'étaient pas toutes passées.
