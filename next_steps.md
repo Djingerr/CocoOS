@@ -43,6 +43,9 @@ smoke 8 s de l'aperçu réel (image PNG chargée), 748 chaînes traduites, lint 
 Suite standard FAIL : 17/18, ConsoleHome dépasse encore 180 s ; pas de timeout augmenté.
 Captures Réglages et panneau regardées. Pas de nouvelle porte de parité/matériel déclarée passée.
 
+Porte 2 partielle : G1–G7 de 3,04 à 3,99 et grille D 3,46–3,48 (seuil 4) ; en-tête D, H et lignes
+de temps ouverts. Preuves : `docs/design/micro/VALIDATION.md`. Portes 3/5 inchangées.
+
 Prochaine action utilisateur : fermer l'ancienne instance, relancer le raccourci puis ouvrir
 **Réglages → Micro → Aperçu de l'interface micro**. Détails : `docs/design/micro/README.md`.
 
