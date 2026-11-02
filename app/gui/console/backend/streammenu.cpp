@@ -286,6 +286,7 @@ Anim s_micRowFocus[StreamPainter::MicRows], s_micSwitchMain, s_micSwitchListen, 
 int s_micRow = StreamPainter::MicRowVolume;
 bool s_micBehindWanted = false;         // le prochain tour dessine le fond flouté du panneau
 QImage s_micBehindImage;
+quint64 s_micPanelGeneration = 0;       // invalide un fond calculé pendant une fermeture/réouverture
 bool s_micSeenMuted = false;            // dernier état affiché : une touche du système le change aussi
 bool s_micStoppedListening = false;     // « Activé · retour arrêté », jusqu'au prochain changement
 Uint32 s_micToastAt = 0;                // la pilule « M'écouter s'est arrêté » paraît à cet instant
@@ -756,6 +757,8 @@ Uint32 tick(Uint32, void*)
     StreamPainter::Frame view;
     StreamPainter::Overlay overlay;
     bool wantBehind = false;
+    quint64 panelGeneration = 0;
+    Session* renderedSession = nullptr;
     {
         QMutexLocker locker(&s_lock);
         if (Session::get() == nullptr || Session::get() != s_session) {
@@ -783,6 +786,8 @@ Uint32 tick(Uint32, void*)
             return 0;
         }
         wantBehind = s_micBehindWanted;
+        panelGeneration = s_micPanelGeneration;
+        renderedSession = s_session;
         s_micBehindWanted = false;
         s_wasAnimating = moving;   // une dernière image aux valeurs finales
         s_dirty = false;
@@ -843,21 +848,22 @@ Uint32 tick(Uint32, void*)
     }
 
     // Le menu (ouvert ou en train de se fermer), sinon ce qui est par-dessus le jeu, sinon rien.
-    if (wantBehind) {
-        // Une seule fois, hors du verrou : le panneau se redessine ensuite sur cette image.
-        s_micBehindImage = StreamPainter::paintMicBehind(view, screen);
-        view.mic.behindImage = s_micBehindImage;
-    }
+    // Une seule fois, hors du verrou. Ne jamais réaffecter l'instance partagée hors du verrou.
+    const QImage behind = wantBehind ? StreamPainter::paintMicBehind(view, screen) : QImage();
+    if (wantBehind) view.mic.behindImage = behind;
     SDL_Surface* surface = menuShown ? menuSurface(view, screen)
                                      : toSurface(StreamPainter::paintOverlay(overlay, screen));
 
     QMutexLocker locker(&s_lock);
     Session* session = Session::get();
-    if (session == nullptr || session != s_session) {
+    if (session == nullptr || session != s_session || session != renderedSession) {
         micLeave();
         SDL_FreeSurface(surface);
         s_timer = 0;
         return 0;
+    }
+    if (wantBehind && s_micPanel && panelGeneration == s_micPanelGeneration) {
+        s_micBehindImage = behind;
     }
     session->getOverlayManager().setOverlaySurface(Overlay::OverlayDebug, surface);
 
@@ -912,6 +918,7 @@ void micShowMuted(bool muted, Uint32 now)
 
 void micOpen()
 {
+    ++s_micPanelGeneration;
     MicController* mic = MicController::instance();
     const bool muted = mic->muted();
     s_micSeenMuted = muted;
@@ -944,6 +951,7 @@ void micOpen()
 // Quitter le menu, le flux ou la console : plus de panneau, plus de capture pour le niveau.
 void micLeave()
 {
+    ++s_micPanelGeneration;
     MicController* mic = MicController::instance();
     mic->setMonitorContext(MicController::NoContext);
     mic->setObserved(false);
@@ -969,6 +977,7 @@ void micToggle(Uint32 now)
 
 void micPanelOpen(Uint32 now)
 {
+    ++s_micPanelGeneration;
     MicController* mic = MicController::instance();
     s_micHolding = false;
     s_micPanel = true;
@@ -995,6 +1004,7 @@ void micPanelOpen(Uint32 now)
 
 void micPanelClose(Uint32 now)
 {
+    ++s_micPanelGeneration;
     MicController* mic = MicController::instance();
     const bool wasListening = mic->monitoring();
     mic->setMonitorContext(MicController::NoContext);

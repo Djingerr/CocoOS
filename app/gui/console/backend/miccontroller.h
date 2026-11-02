@@ -7,6 +7,7 @@
 // notifications vers QML, elles, partent toujours du fil principal et attendent le retour à l'accueil.
 
 #include <QObject>
+#include <QMutex>
 #include <QVector>
 
 #include <atomic>
@@ -124,6 +125,7 @@ public:
     int levelState() const { return m_levelState; }
 
     bool monitoring() const { return m_monitoring; }
+    bool monitoringAllowed() const;
     // Refusé hors du panneau et des Réglages, ou micro coupé. Renvoie l'état obtenu.
     Q_INVOKABLE bool setMonitoring(bool on);
     // Quitter le contexte arrête M'écouter : fermeture du panneau, sortie de la page, reprise du
@@ -158,6 +160,11 @@ public:
     void setHostReceiving(HostReceiving receiving);
     void publishLevel(double levelDb, double peakDb, MicLevel::State state);
     void syncSystemMute(bool systemMuted);  // le bouton du système : PipeWire fait foi
+    // Un relevé antérieur à une commande locale ne doit jamais annuler cette commande.
+    quint64 muteRevision() const { return m_muteRevision; }
+    bool systemMutePending() const { return m_systemMutePending; }
+    void syncSystemMute(bool systemMuted, quint64 revision);
+    void systemMuteApplied(quint64 revision);
     void syncHeadset(bool headset);
     void raiseVoiceWhileMuted();
 
@@ -178,8 +185,13 @@ signals:
 private:
     MicController();
     void notifyChanged();
-    void applyMuted(bool muted);
+    void notifyMonitoringChanged(bool on);
 
+    mutable QMutex m_controlLock;  // coupure, contexte et écoute : une seule transition à la fois
+    std::atomic<quint64> m_muteRevision { 0 };
+    std::atomic<bool> m_systemMutePending { false };
+    std::atomic<bool> m_changedPending { false };
+    std::atomic<bool> m_levelPending { false };
     std::atomic<bool> m_sending { true };
     std::atomic<bool> m_muted { false };
     std::atomic<double> m_gain { 0.7 };
