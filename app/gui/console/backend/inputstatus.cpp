@@ -38,7 +38,7 @@ QString InputStatus::renderMicPreview(const QVariantMap& state) const
     QByteArray png;
     QBuffer buffer(&png);
     buffer.open(QIODevice::WriteOnly);
-    if (!StreamPainter::paintMicPreview(state).save(&buffer, "PNG")) return QString();
+    if (!StreamPainter::paintMicPreview(state).save(&buffer, "PNG", 80)) return QString();
     return QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.toBase64());
 }
 

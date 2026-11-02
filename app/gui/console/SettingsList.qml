@@ -777,6 +777,21 @@ FocusScope {
                     opacity: line.lit ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Theme.listFocusFade } }
                 }
+                // Anneau de focus (`focusRing` des métriques), en plus ou à la place du fond.
+                Rectangle {
+                    anchors.fill: parent
+                    visible: line.m.focusRing !== undefined
+                    color: "transparent"
+                    border.width: Theme.listFocusRingWidth
+                    border.color: line.m.focusRing || "transparent"
+                    topLeftRadius: line.place.first ? line.m.radius : 0
+                    topRightRadius: line.place.first ? line.m.radius : 0
+                    bottomLeftRadius: line.place.last ? line.m.radius : 0
+                    bottomRightRadius: line.place.last ? line.m.radius : 0
+                    opacity: line.lit ? 1 : 0
+                    z: 2
+                    Behavior on opacity { NumberAnimation { duration: Theme.listFocusFade } }
+                }
                 // Séparateur, au-dessus de toute ligne qui n'ouvre pas sa carte.
                 Rectangle {
                     visible: !line.place.first

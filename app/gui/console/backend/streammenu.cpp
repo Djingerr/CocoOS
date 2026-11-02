@@ -130,6 +130,7 @@ const int MIC_ISLAND_CONTENT = 240;
 const int MIC_ISLAND_SLASH_DELAY = 260;
 const int MIC_ISLAND_SLASH = 300;
 const int MIC_ISLAND_POP = 140;
+const int MIC_ISLAND_BOUNCE = 360;      // Theme.islandBounceDuration
 const int MIC_BADGE_IN = 420;
 const int MIC_BADGE_OUT = 240;
 const int MIC_BADGE_DELAY = 150;
@@ -292,7 +293,7 @@ bool s_micStoppedListening = false;     // « Activé · retour arrêté », jus
 Uint32 s_micToastAt = 0;                // la pilule « M'écouter s'est arrêté » paraît à cet instant
 SDL_TimerID s_micWatch = 0;             // surveille le micro pendant le jeu
 StreamPainter::MicIsland s_micIsland;   // l'île en cours ; une seule à la fois, la plus récente
-Anim s_islandOpen, s_islandContent, s_islandSlash, s_islandPop, s_micBadge, s_micBadgeOut;
+Anim s_islandOpen, s_islandContent, s_islandSlash, s_islandPop, s_islandBounce, s_micBadge, s_micBadgeOut;
 Uint32 s_islandCloseAt = 0;             // elle se referme à cet instant ; 0 : déjà en train
 Uint32 s_micReminderAt = 0;             // « Micro toujours coupé » paraît à cet instant
 bool s_micReminderDue = false;          // une reprise du jeu n'a pas encore eu son rappel
@@ -551,7 +552,7 @@ bool animating(Uint32 now)
                               &s_micHold, &s_micPress, &s_micSlash, &s_micRound, &s_micChip, &s_micMorph, &s_micFill,
                               &s_micContent, &s_micRise, &s_micBehind, &s_micGain, &s_micSwitchMain, &s_micSwitchListen,
                               &s_micSwitchBadge, &s_micRowFocus[0], &s_micRowFocus[1], &s_micRowFocus[2], &s_micRowFocus[3],
-                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_micBadge, &s_micBadgeOut }) {
+                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_islandBounce, &s_micBadge, &s_micBadgeOut }) {
         if (anim->running(now)) {
             return true;
         }
@@ -583,7 +584,7 @@ void freeze(Uint32 now)
                               &s_micHold, &s_micPress, &s_micSlash, &s_micRound, &s_micChip, &s_micMorph, &s_micFill,
                               &s_micContent, &s_micRise, &s_micBehind, &s_micGain, &s_micSwitchMain, &s_micSwitchListen,
                               &s_micSwitchBadge, &s_micRowFocus[0], &s_micRowFocus[1], &s_micRowFocus[2], &s_micRowFocus[3],
-                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_micBadge, &s_micBadgeOut }) {
+                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_islandBounce, &s_micBadge, &s_micBadgeOut }) {
         anim->set(anim->at(now));
     }
     for (QVector<Anim>* list : { &s_highlight, &s_powerHighlight }) {
@@ -835,6 +836,7 @@ Uint32 tick(Uint32, void*)
         overlay.islandContent = s_islandContent.at(now);
         overlay.islandSlash = s_islandSlash.at(now);
         overlay.islandPop = s_islandPop.at(now);
+        overlay.islandBounce = s_islandBounce.at(now);
         overlay.micBadge = s_micBadge.at(now);
         overlay.micBadgeOut = s_micBadgeOut.at(now);
         overlay.levelDb = MicController::instance()->levelDb();
@@ -1167,6 +1169,10 @@ void micShowIsland(const StreamPainter::MicIsland& island, Uint32 hold, Uint32 n
     s_micIsland = island;
     if (!opened) {
         s_islandOpen.go(1, MIC_ISLAND_MOVE, now);
+    }
+    else {
+        s_islandBounce.set(0);
+        s_islandBounce.go(1, MIC_ISLAND_BOUNCE, now, QEasingCurve::SineCurve);
     }
     s_islandContent.set(0);
     s_islandContent.go(1, MIC_ISLAND_CONTENT, now, QEasingCurve::Linear, opened ? 0 : MIC_ISLAND_CONTENT_DELAY);

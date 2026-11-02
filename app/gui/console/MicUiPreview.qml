@@ -19,13 +19,15 @@ FocusScope {
     readonly property var scenes: [qsTr("Centre de contrôle"), qsTr("Panneau du micro"), qsTr("Micro coupé"),
         qsTr("Micro activé"), qsTr("Voix détectée"), qsTr("Casque branché"), qsTr("PC indisponible"),
         qsTr("Micro rétabli"), qsTr("Pastille en jeu"), qsTr("Rappel au retour"),
-        qsTr("Panneau sans casque"), qsTr("Casque débranché"), qsTr("Premier usage")]
+        qsTr("Panneau sans casque"), qsTr("Casque débranché"), qsTr("Premier usage"),
+        qsTr("Appui maintenu"), qsTr("M'écouter s'est arrêté")]
     signal closed()
 
     visible: opened
     function refresh() {
         if (opened && renderer) picture = renderer({ scene: scene, muted: muted, gain: gain, level: level,
-            row: row, listening: listening, badge: badge, headset: headset, layout: layout })
+            row: row, listening: listening, badge: badge, headset: headset, layout: layout,
+            width: Math.round(view.width * Screen.devicePixelRatio), height: Math.round(view.height * Screen.devicePixelRatio) })
     }
     function open() { scene = 0; listening = false; opened = true; forceActiveFocus(); refresh() }
     function close() { hold.stop(); aHeld = false; listening = false; opened = false; intro.close(); picture = ""; closed() }
@@ -34,6 +36,8 @@ FocusScope {
         scene = (scene + direction + scenes.length) % scenes.length
         listening = scene === 10
         refresh()
+        var cue = { 2: "mic_off", 3: "mic_on", 4: "notification" }[scene]
+        Sounds.play(cue || "move")
         if (scene === 12) intro.open()
         else { intro.close(); forceActiveFocus() }
     }
@@ -43,12 +47,16 @@ FocusScope {
         else close()
     }
     function activate() {
+        var wasMuted = muted
         if (scene === 12) { intro.activate(); return }
         if ([2, 4, 8, 9].indexOf(scene) >= 0) { muted = false; scene = 3 }
         else if (scene === 3 || scene === 7) { muted = true; scene = 2 }
         else if (scene === 5 || scene === 11) scene = scene === 5 ? 11 : 5
         else if (scene === 6) scene = 7 // rétablissement simulé, aucune requête vers le PC
         else if ((scene !== 1 && scene !== 10) || row === 0) { muted = !muted; if (muted) listening = false }
+        else if (row === 2) Sounds.play(muted || listening ? "toggle_off" : "toggle_on")
+        else if (row === 3) Sounds.play(badge ? "toggle_off" : "toggle_on")
+        if (muted !== wasMuted) Sounds.play(muted ? "mic_off" : "mic_on")
         else if (row === 2) listening = !muted && !listening
         else if (row === 3) badge = !badge
         refresh()
@@ -68,9 +76,10 @@ FocusScope {
         case Qt.Key_Escape: back(); break
         case Qt.Key_PageUp: moveScene(-1); break
         case Qt.Key_PageDown: moveScene(1); break
-        case Qt.Key_Backspace: panel(); break
-        case Qt.Key_Hangup:
-        case Qt.Key_Menu: level = (level + 1) % 5; refresh(); break
+        // (la manette : X → Key_Menu, Y et Start → Key_Hangup)
+        case Qt.Key_Backspace:
+        case Qt.Key_Menu: panel(); break
+        case Qt.Key_Hangup: level = (level + 1) % 5; Sounds.play("tick"); refresh(); break
         case Qt.Key_Return:
         case Qt.Key_Enter: aHeld = true; if (scene === 0) hold.start(); break
         case Qt.Key_Up: case Qt.Key_Down: case Qt.Key_Left: case Qt.Key_Right: direction(event.key); break
@@ -84,7 +93,10 @@ FocusScope {
     }
     onActiveFocusChanged: if (!activeFocus) { hold.stop(); aHeld = false; listening = false }
     Rectangle { anchors.fill: parent; color: Theme.background }
+    onWidthChanged: refresh()
+    onHeightChanged: refresh()
     Image {
+        id: view
         anchors { top: parent.top; left: parent.left; right: parent.right; bottom: bar.top }
         source: root.picture
         fillMode: Image.PreserveAspectFit

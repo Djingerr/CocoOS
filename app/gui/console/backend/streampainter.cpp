@@ -176,6 +176,7 @@ const int MIC_SHADOW_BLUR_DIVISOR = 64;  // « box-shadow: 0 40px 100px rgba(0,0
 const qreal MIC_SHADOW_OFFSET = 40;
 const qreal MIC_SHADOW_OPACITY = 0.55;
 const qreal MIC_ISLAND_HEIGHT = 66;      // 64 et le filet de chaque côté
+const qreal MIC_ISLAND_BOUNCE = 0.025;   // Theme.islandBounce - 1
 const qreal MIC_ISLAND_SHADOW_DY = 14;   // « 0 14px 36px rgba(0,0,0,0.4) »
 const qreal MIC_ISLAND_SHADOW_BLUR = 36;
 const qreal MIC_ISLAND_SHADOW_ALPHA = 0.4;
@@ -187,6 +188,7 @@ const qreal MIC_BADGE_SHADOW_BLUR = 18;
 const qreal MIC_BADGE_SHADOW_ALPHA = 0.25;
 // Aperçu uniquement, copies des jetons Theme.micPreview*.
 const qreal MIC_PREVIEW_WIDTH = 1280; // Theme.canvasWidth
+const qreal MIC_PREVIEW_HOLD = 0.6;   // l'appui maintenu, figé en cours
 const QColor MIC_PREVIEW_SKY_TOP("#7FB6DE");
 const QColor MIC_PREVIEW_SKY_MIDDLE("#BFDDF0");
 const QColor MIC_PREVIEW_GROUND("#6E9F55");
@@ -1560,11 +1562,10 @@ QImage StreamPainter::paintMicBehind(const Frame& frame, QSize screen)
         drawControl(p, view, width, 1, 0);
     }
     // Réduite puis agrandie, lissée : un flou d'une dizaine de pixels, sans coût ensuite.
-    const QImage soft = image.scaled(screen / MIC_BEHIND_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                             .scaled(screen, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    // (tout reste en petit : agrandir une seule fois, en dessinant, évite un à-coup à l'ouverture)
+    const QImage soft = image.scaled(screen / MIC_BEHIND_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     const QImage glass = soft.scaled(screen / MIC_GLASS_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                             .scaled(screen / MIC_BEHIND_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                             .scaled(screen, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                             .scaled(screen / MIC_BEHIND_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 
     const MicLayout l = micLayout(canvasWidth(screen), frame.mic.footer);
     QImage shadow(screen / MIC_SHADOW_RASTER_DIVISOR, QImage::Format_ARGB32_Premultiplied);
@@ -1577,8 +1578,7 @@ QImage StreamPainter::paintMicBehind(const Frame& frame, QSize screen)
         p.drawRoundedRect(l.panel.translated(0, MIC_SHADOW_OFFSET), MIC_PANEL_RADIUS, MIC_PANEL_RADIUS);
     }
     shadow = shadow.scaled(screen / MIC_SHADOW_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                   .scaled(screen / MIC_SHADOW_RASTER_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                   .scaled(screen, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                   .scaled(screen / MIC_SHADOW_RASTER_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 
     // Tout est cuit en une image : le redessin à 30 Hz du panneau n'a plus aucun flou à calculer.
     QImage baked(screen, QImage::Format_ARGB32_Premultiplied);
@@ -1586,7 +1586,7 @@ QImage StreamPainter::paintMicBehind(const Frame& frame, QSize screen)
     baked.setDotsPerMeterY(2835);
     baked.fill(Qt::transparent);
     QPainter p(&baked);
-    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
     const qreal scale = screen.height() / CANVAS_HEIGHT;
     QPainterPath panel;
     panel.addRoundedRect(QRectF(l.panel.topLeft() * scale, l.panel.size() * scale),
@@ -1594,11 +1594,12 @@ QImage StreamPainter::paintMicBehind(const Frame& frame, QSize screen)
     QPainterPath outside;
     outside.addRect(baked.rect());
     p.setClipPath(outside.subtracted(panel));
-    p.drawImage(0, 0, shadow);
+    p.drawImage(baked.rect(), shadow);
     p.setOpacity(MIC_BEHIND_OPACITY);
-    p.drawImage(0, 0, soft);
+    p.drawImage(baked.rect(), soft);
     p.setClipPath(panel);
-    p.drawImage(0, 0, glass);
+    p.drawImage(baked.rect(), glass);
+    p.end();
     return baked;
 }
 
@@ -2083,7 +2084,8 @@ void drawMicIsland(QPainter& p, const StreamPainter::Overlay& o, qreal width)
     const qreal w = 120 + (fullWidth - 120) * curve(t, QPointF(0.3, 1.2), QPointF(0.4, 1));
     const qreal h = 36 + (MIC_ISLAND_HEIGHT - 36) * curve(qMin<qreal>(1, t * 560 / 460), QPointF(0.3, 1.2), QPointF(0.4, 1));
     const qreal opacity = qMin<qreal>(1, t * 560 / 220);
-    const qreal scale = 0.8 + 0.2 * curve(qMin<qreal>(1, t * 560 / 460), QPointF(0.3, 1.3), QPointF(0.4, 1));
+    const qreal scale = (0.8 + 0.2 * curve(qMin<qreal>(1, t * 560 / 460), QPointF(0.3, 1.3), QPointF(0.4, 1)))
+                        * (1 + MIC_ISLAND_BOUNCE * o.islandBounce);
     const QRectF box((width - w) / 2, BANNER_TOP, w, h);
     const QRectF outer((width - fullWidth) / 2, BANNER_TOP, fullWidth, MIC_ISLAND_HEIGHT);
     const QRectF full = outer.adjusted(1, 1, -1, -1);
@@ -2195,8 +2197,9 @@ QImage StreamPainter::paintOverlay(const Overlay& o, QSize screen)
         QSizeF size = stats ? statsSize(o.stats, &image) : QSizeF(0, 0);
         qreal right = stats ? STATS_MARGIN + size.width() : 0, bottom = stats ? STATS_MARGIN + size.height() : 0;
         if (micBadgeShown(o)) {
-            right = qMax(right, (stats ? STATS_MARGIN : 20) + 34.0);
-            bottom += stats ? 12 + 34 : 18 + 34;
+            // (avec son ombre : recadrée trop court, elle s'arrêterait net)
+            right = qMax(right, (stats ? STATS_MARGIN : 20) + 34.0 + MIC_BADGE_SHADOW_BLUR);
+            bottom += (stats ? 12 + 34 : 18 + 34) + MIC_BADGE_SHADOW_DY + MIC_BADGE_SHADOW_BLUR;
         }
         image = canvasImage(QSize(qCeil((right + 2) * scale), qCeil((bottom + 2) * scale)));
     }
@@ -2226,7 +2229,11 @@ QImage StreamPainter::paintOverlay(const Overlay& o, QSize screen)
 
 QImage StreamPainter::paintMicPreview(const QVariantMap& state)
 {
-    const QSize screen(qRound(MIC_PREVIEW_WIDTH), qRound(CANVAS_HEIGHT));
+    // À la définition de l'écran qui l'affiche : mis à l'échelle, le rendu jugé serait flou.
+    QSize screen(state.value(QStringLiteral("width")).toInt(), state.value(QStringLiteral("height")).toInt());
+    if (screen.width() < MIC_PREVIEW_WIDTH / 4 || screen.height() < CANVAS_HEIGHT / 4) {
+        screen = QSize(qRound(MIC_PREVIEW_WIDTH), qRound(CANVAS_HEIGHT));
+    }
     QImage background = canvasImage(screen);
     {
         QPainter p(&background);
@@ -2237,13 +2244,13 @@ QImage StreamPainter::paintMicPreview(const QVariantMap& state)
         sky.setColorAt(1, MIC_PREVIEW_GROUND_BOTTOM);
         p.fillRect(background.rect(), sky); // fond fictif, pas une image capturée du PC
     }
-    const int scene = qBound(0, state.value(QStringLiteral("scene")).toInt(), 12);
+    const int scene = qBound(0, state.value(QStringLiteral("scene")).toInt(), 14);
     const bool muted = state.value(QStringLiteral("muted")).toBool();
     const int level = qBound(0, state.value(QStringLiteral("level"), 2).toInt(), 4);
     const double levels[] = { -90, -34, -14, -6, -1.5 };
     const double db = levels[level];
     const auto text = [](const char* value) { return QCoreApplication::translate("StreamMenu", value); };
-    if (scene < 2 || scene == 10 || scene == 12) {
+    if (scene < 2 || scene >= 12 || scene == 10) {
         Frame frame;
         frame.backdrop = blurred(background.scaled(screen / 8), screen);
         frame.layout = state.value(QStringLiteral("layout")).toString();
@@ -2264,6 +2271,11 @@ QImage StreamPainter::paintMicPreview(const QVariantMap& state)
             { "sleep", text("Veille"), {} }, { "power", text("Alimentation"), text("Redémarrer · Éteindre") }
         };
         Mic& mic = frame.mic;
+        mic.hold = scene == 13 ? MIC_PREVIEW_HOLD : 0;
+        mic.toast = scene == 14 ? 1 : 0;
+        if (scene == 14) {
+            frame.control.tiles[3].sub = text("Activé · retour arrêté");
+        }
         mic.muted = muted;
         mic.host = frame.control.host;
         mic.action = muted ? text("Activer le micro") : text("Couper le micro");

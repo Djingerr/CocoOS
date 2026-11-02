@@ -5,12 +5,12 @@ Moonlight Snap ne sont pas mis à jour automatiquement.
 
 1. Ouvrir **Réglages → Micro** (rubrique visible même sans HostCompanion compatible).
 2. En mode **Aperçu**, choisir la première ligne : **Aperçu de l'interface micro**.
-3. Parcourir les 13 vues avec **LB/RB**, Page précédente/suivante au clavier, ou les boutons à l'écran.
+3. Parcourir les 15 vues avec **LB/RB**, Page précédente/suivante au clavier, ou les boutons à l'écran.
 
 - **A / Entrée** : basculer l'état simulé ; dans le Centre de contrôle, maintenir A ouvre le panneau.
-- **X / Retour arrière** : ouvrir directement le panneau.
+- **X / Retour arrière / touche Menu** : ouvrir directement le panneau.
 - **↑ ↓** : ligne du panneau ; **← →** : gain, par pas de 5 %.
-- **Y / touche Menu** : changer le niveau simulé (silence, faible, bon, fort, trop fort).
+- **Y / Start** : changer le niveau simulé (silence, faible, bon, fort, trop fort).
 - **B / Échap** : revenir au Centre de contrôle, puis aux Réglages.
 
 Vues : Centre de contrôle, panneau, coupure/réactivation, voix détectée, casque branché/débranché,

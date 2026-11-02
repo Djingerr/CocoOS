@@ -31,8 +31,8 @@ Item {
             { key: "mic", label: "Micro", value: "Activé", tile: { color: Theme.setTileMic, icon: "mic" }, group: "device", metrics: Theme.listMicro, rows: [
                 { key: "mic:send", label: "Envoyer le micro au PC", height: Theme.micRowTwoLine, toggle: true, options: onOff, index: 1, group: "a",
                   section: "Micro de la console", sub: "PC-Salon · micro virtuel prêt" },
-                { key: "mic:source", label: "Source", height: Theme.micRowSource, group: "a", index: 0,
-                  options: ["Automatique · casque si branché", "Micro de la console", "Micro du casque"] },
+                { key: "mic:source", label: "Source", height: Theme.micRowSource, group: "a", action: true,
+                  value: "Automatique · casque si branché" },
                 { key: "mic:level", label: "Niveau d'entrée", meter: mic, height: Theme.micRowHeight, group: "b", section: "Niveau" },
                 { key: "mic:gain", label: "Volume du micro", slider: true, inline: true, height: Theme.micRowTwoLine, value: 72, min: 0, max: 100, step: 5, stops: [25, 50, 75], format: "%1 %", group: "b" },
                 { key: "mic:listen", label: "M'écouter", height: Theme.micRowListen, toggle: true, options: onOff, index: 1, group: "b",

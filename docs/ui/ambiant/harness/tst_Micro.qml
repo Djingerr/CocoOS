@@ -136,6 +136,17 @@ Item {
             compare(chosen.signalArguments[before][0], "settings")
             verify(!intro.opened)
         }
+        // Manette : X (Key_Menu) ouvre le panneau, Y (Key_Hangup) change le niveau.
+        function test_previewGamepadButtons() {
+            preview.open()
+            var level = preview.level
+            keyClick(Qt.Key_Hangup)
+            compare(preview.level, (level + 1) % 5)
+            compare(preview.scene, 0)
+            keyClick(Qt.Key_Menu)
+            compare(preview.scene, 1)
+            preview.close()
+        }
         function test_previewTapHoldAndExit() {
             preview.muted = false
             preview.open()
