@@ -19,6 +19,8 @@ FocusScope {
 
     // Menu : [{ label, key }] à la place d'Annuler / Confirmer.
     property var actions: []
+    // Y : un raccourci vers l'action de cette clé.
+    property string yKey: ""
 
     signal confirmed()
     signal chosen(string key)
@@ -109,6 +111,12 @@ FocusScope {
             break
         case Qt.Key_Escape:
             if (!event.isAutoRepeat) close()
+            break
+        case Qt.Key_Menu:
+            if (!event.isAutoRepeat && yKey !== "") {
+                chosen(yKey)
+                close()
+            }
             break
         }
     }

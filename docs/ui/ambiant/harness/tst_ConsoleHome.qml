@@ -1144,6 +1144,38 @@ Item {
         }
 
         // « Ajouter un PC » (ChoixPC) : le choix du PC de la configuration ; B y referme.
+        // Micro (docs/design/micro) : E1 avant le premier flux, une fois ; l'icône et l'île de l'accueil.
+        function test_9lz_micAtHome() {
+            var mic = CompanionClient.mic
+            mic.supported = true
+            mic.introShown = false
+            mic.muted = false
+            home.micSeenMuted = false
+            var launches = home.launchIndex
+            home.launchApp(0)
+            compare(home.micIntroIndex, 0)
+            compare(home.launchIndex, launches)     // le jeu attend la réponse
+            keyClick(Qt.Key_Escape)
+            verify(!mic.introShown)
+            home.micIntroIndex = -1
+
+            var bar = find(home, "micMuted")
+            verify(!bar.micMuted)
+            mic.toggleMuted()
+            verify(bar.micMuted)
+            var status = find(home, "islandContentShown")
+            status.notificationsAllowed = true
+            mic.toggleMuted(); mic.toggleMuted()
+            compare(status.notification.title, "Micro coupé")
+            mic.toggleMuted()
+            verify(!bar.micMuted)
+            compare(home.settingsPages.filter(function(p) { return p.key === "mic" }).length, 0)
+            home.refreshSettings()
+            compare(home.settingsPages.filter(function(p) { return p.key === "mic" }).length, 1)
+            mic.supported = false
+            home.refreshSettings()
+        }
+
         function test_9la_addAPcFromThePicker() {
             home.openHostPicker()
             var picker = find(home.Window.window.contentItem, "hosts")

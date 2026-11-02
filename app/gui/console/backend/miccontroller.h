@@ -72,6 +72,7 @@ class MicController : public QObject
     Q_OBJECT
 
     Q_PROPERTY(bool available READ available NOTIFY changed)
+    Q_PROPERTY(bool supported READ supported NOTIFY changed)
     Q_PROPERTY(bool sending READ sending WRITE setSending NOTIFY changed)
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY changed)
     Q_PROPERTY(double gain READ gain WRITE setGain NOTIFY changed)

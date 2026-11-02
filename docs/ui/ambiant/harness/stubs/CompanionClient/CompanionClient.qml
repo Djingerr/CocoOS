@@ -14,6 +14,29 @@ QtObject {
     property string hostName: "Djinger"
     property string hostAddress: ""
     property var demo: Harness.DemoGames {}
+    // MicController : absent des tests sauf s'ils l'allument (supported).
+    property QtObject mic: QtObject {
+        property bool supported: false
+        property bool available: supported
+        property bool sending: true
+        property bool muted: false
+        property real gain: 0.7
+        property real levelDb: -14
+        property real peakDb: -11
+        property int levelState: 2
+        property bool monitoring: false
+        property bool headset: false
+        property int source: 0
+        property int hostReceiving: 1
+        property bool badge: true
+        property bool voiceAlert: true
+        property bool introShown: false
+        signal changed()
+        function setMonitoring(on) { monitoring = on; return on }
+        function setMonitorContext(context) { if (context === 0) monitoring = false }
+        function setObserved(observed) {}
+        function toggleMuted() { muted = !muted; changed() }
+    }
     // Trace des appels, pour les tests
     property string launched: ""
     property int cancels: 0

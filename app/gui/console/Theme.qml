@@ -1044,6 +1044,36 @@ QtObject {
     readonly property color setTileWifi: "#2F7CF6"
     readonly property color setTilePads: "#5E5CE6"
     readonly property color setTileScreen: "#0A84FF"
+    readonly property color setTileMic: "#FF9F0A"
+    // Micro (docs/design/micro/tokens.json) : vu-mètre des Réglages.
+    readonly property int micScaleDb: 60
+    readonly property int micFloorDb: -90
+    readonly property int micSegments: 48
+    readonly property real micSegmentWidth: 11.8
+    readonly property int micSegmentGap: 3
+    readonly property int micSegmentHeight: 24
+    readonly property int micSegmentRadius: 3
+    readonly property color micSegmentOff: Qt.rgba(1, 1, 1, 0.1)
+    readonly property color micSilent: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)
+    readonly property color micFocusRing: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.5)
+    readonly property real micMutedOpacity: 0.45
+    readonly property int micPeakWidth: 2
+    readonly property int micPeakOverhang: 3
+    readonly property int micIconSize: 16
+    readonly property int micRowHeight: 104
+    readonly property int setMicPadH: 18
+    readonly property int setMicLabelTop: 16
+    readonly property int setMicLabelSize: 16
+    readonly property int setMicValueSize: 15
+    readonly property int setMicStateSize: 13
+    readonly property int setMicValueGap: 10
+    readonly property int setMicMeterTop: 46
+    readonly property int setMicZoneGap: 8
+    readonly property int setMicZoneHeight: 26
+    readonly property int setMicZoneHook: 6
+    readonly property int setMicZoneLabelGap: 3
+    readonly property int setMicZoneSize: 11
+    readonly property color setMicRowFill: "#151516"
     readonly property color setTileBattery: "#30D158"
     readonly property color setTileSleep: "#5856D6"
     readonly property color setTileGeneral: "#8E8E93"
