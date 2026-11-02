@@ -135,5 +135,20 @@ Item {
             keyClick(Qt.Key_Escape)
             verify(!preview.opened)
         }
+        function test_previewAlertActionsAreSimulated() {
+            preview.open()
+            preview.moveScene(4) // voix détectée, A active fictivement
+            keyClick(Qt.Key_Return)
+            compare(preview.scene, 3)
+            verify(!preview.muted)
+            keyClick(Qt.Key_Return)
+            compare(preview.scene, 2)
+            verify(preview.muted)
+            preview.moveScene(4) // PC indisponible, A rétablit fictivement
+            compare(preview.scene, 6)
+            keyClick(Qt.Key_Return)
+            compare(preview.scene, 7)
+            preview.close()
+        }
     }
 }
