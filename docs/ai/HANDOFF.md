@@ -60,8 +60,8 @@ Captures panneau et Réglages regardées ; pas une nouvelle validation de parit�
 
 Le format de passation a été corrigé après un premier contrôle mémoire en échec.
 La suite QML standard dépasse sa limite ; ne pas assimiler la commande dédiée plus longue à son succès.
-Raccourci bureau : modification autorisée mais outil refusé, aucun contournement. Original inchangé,
-sauvegardé dans `.dev/CocoOS.desktop.before-micro-preview`. Le remplacement préparé est validé.
+Raccourci bureau : édition refusée par l'outil, puis copie shell autorisée par Coco ; il vise ce worktree.
+Original dans `.dev/CocoOS.desktop.before-micro-preview`. Double-clic NON EXÉCUTÉ, ancienne instance ouverte.
 
 ## Non resolu
 
@@ -75,7 +75,7 @@ Réception locale WSS ≠ micro reçu par Windows ou le jeu. Aucun travail HostC
 
 Reprendre la porte 2, pas créer de nouveaux écrans : rendre références et harnais comparables,
 corriger la géométrie/contenu/flou du panneau. Ne pas déclarer les phases 2–6 terminées.
-Pour voir l'UI maintenant : copie humaine du raccourci (commande dans README), puis
+Pour voir l'UI maintenant : fermer l'ancienne instance, relancer le raccourci du bureau, puis
 Réglages → Micro → Aperçu de l'interface micro. LB/RB : vues ; A : action/appui long ; Y : niveau.
 Faire écouter les sons, puis organiser l'E2E après confirmation du bon worktree HostCompanion.
 Roadmap `next_steps.md` ; brief et contrat visuel `docs/design/micro/`.
