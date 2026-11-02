@@ -9,6 +9,7 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Chantier | Statut | Preuve / prochaine porte |
 |---|---|---|
 | Interface du micro (`feat/micro-ui`) | En cours : code des phases 1–6 présent, portes visuelles ouvertes | Reprise `687e1e00`, `97dc9f91` : concurrence/coupure/M'écouter, E1, gain, capture de niveau. Backend 43 PASS + 1 live SKIP ; QML Micro 11 PASS ; suite standard FAIL (17/18 : ConsoleHome dépasse 180 s), ConsoleHome seul 63/63 PASS en 236 s. Détails et limites : `docs/design/micro/VALIDATION.md`. Prochaine porte : parité du Centre de contrôle, pas validation réelle |
+| Aperçu Micro sans hôte | Code et binaire prêts ; raccourci bureau BLOCKED | `1db1d359`, `bf3e52be` : rubrique toujours visible, 13 vues interactives sans audio, vrais dessins QPainter. 13 tests Micro + 5 tests ConsoleHome ciblés PASS ; smoke du vrai aperçu PASS. Écriture Desktop refusée malgré accord : remplacement prêt, copie humaine dans `docs/design/micro/README.md` |
 | Industrialisation OpenCode | Terminée localement | `230e5aa5`, preuves `docs/ai/TOOLING-REPORT.md` ; CI non exécutée |
 | Mémoire universelle | Terminée localement | 22 tests mémoire PASS ; `docs/ai/MEMORY-REPORT.md` ; autres CLI/fournisseurs non éprouvés |
 | Cockpit console-diy | Terminée, mise en service | 13 tests + --verify/réouvertures PASS ; --check signale SDK/plugin BLOCKED ; `docs/ai/ENVIRONMENT-AUDIT.md` |
@@ -24,6 +25,26 @@ Prochaine action produit locale : finir la parité des maquettes Micro, puis l'�
 Décisions : `docs/ai/decisions/README.md`. Dernière passation : `docs/ai/HANDOFF.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
+
+## Aperçu UI demandé par Coco — 2026-11-02
+
+Coco lance l'application depuis `~/Desktop/CocoOS.desktop` et souhaite revoir les UI, même
+sans fonctions matérielles/PC. Ce raccourci vise l'ancien clone (binaire du 30 octobre).
+Accord humain pour le faire pointer vers `coco-micro-ui`, mais refus d'écriture de l'outil :
+aucun contournement par le shell. Original sauvegardé en `.dev/CocoOS.desktop.before-micro-preview`.
+
+Code `1db1d359`, `bf3e52be` : Réglages › Micro visible sans capacité `mic`, état de présentation
+séparé du vrai contrôleur ; accès immédiat à l'aperçu en première ligne. Menu, panneau, alertes,
+témoins et E1 sont consultables sans partie ni capture. Les champs fictifs et le bouton Aperçu
+ne déclenchent aucune commande audio ; le mode est conservé si un hôte apparaît entre-temps.
+
+PASS : check 59, QML Micro 13, ConsoleHome ciblé 5, 13 rendus et hit-tests C++, build embedded,
+smoke 8 s de l'aperçu réel (image PNG chargée), 748 chaînes traduites, lint du composant.
+Suite standard FAIL : 17/18, ConsoleHome dépasse encore 180 s ; pas de timeout augmenté.
+Captures Réglages et panneau regardées. Pas de nouvelle porte de parité/matériel déclarée passée.
+
+Prochaine action utilisateur : copier le raccourci préparé, fermer l'ancienne instance puis ouvrir
+**Réglages → Micro → Aperçu de l'interface micro**. Commande : `docs/design/micro/README.md`.
 
 ## Interface Micro — reprise du 2026-11-02
 

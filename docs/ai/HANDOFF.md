@@ -1,13 +1,14 @@
-# Passation — interface Micro, reprise et stabilisation
+# Passation — UI Micro et aperçu sans hôte
 
 Updated: 2026-11-02
 Project: CocoOS
 Branch: feat/micro-ui
-Base: 97dc9f914762cdace7af6d7171c96ebe39bdccde
+Base: bf3e52be7f18838285d7fee0cfb5aa0fda43a694
 
 ## Objectif
 
 Interface Micro : passthrough existant, coupure Fedora synchronisée, panneau, témoins et Réglages.
+Dernière demande : voir les modifications depuis le raccourci du bureau, même sans PC fonctionnel.
 Plan validé par Coco. Base `feat/cocoos-ui` + fusion autorisée de `ai/coco-opencode`.
 Un seul écrivain dans `coco-micro-ui` ; pas de push ni intégration dans une autre branche.
 
@@ -19,12 +20,17 @@ Reprise `687e1e00` : transitions M'écouter/coupure sérialisées, notifications
 snapshots pactl versionnés, fond du panneau protégé, watchdog réarmé, file Qt du retour bornée à 100 ms de PCM (hors buffers système).
 Reprise `97dc9f91` : vrais pas de gain 5 %, Y/E1 modal, veille/lancement retirent le contexte Micro,
 chargement paresseux du vu-mètre, nouveaux tests Micro et mise à jour TS/QM.
+`1db1d359`, `bf3e52be` : Micro visible sans hôte en simulation isolée ; 13 vues interactives du
+vrai peintre (menu, panneau, alertes, témoins, E1) sans capture ni commande au contrôleur audio.
+Découverte tardive d'hôte neutralisée pendant cette ouverture. Guide `docs/design/micro/README.md`.
 
 ## Fichiers
 
 `app/gui/console/backend/{miccontroller,micstreamer,micsystem,streammenu}.*`, tests micstreamer ;
 `ConsoleHome.qml`, `ConsoleDialog.qml`, `SettingsList.qml`, TS/QM ; harnais Micro/ConsoleHome et
 `streammenu-rows.cpp`. Aucune nouvelle couture upstream dans cette reprise.
+Dernier ajout : `MicUiPreview.qml`, InputStatus.renderMicPreview, StreamPainter.paintMicPreview,
+ressources/Theme, harnais, TS/QM et raccourci préparé `docs/design/micro/CocoOS-preview.desktop`.
 
 ## Decisions
 
@@ -37,7 +43,7 @@ Un mute système produit du PCM nul : E2 ne détecte pas la voix dans ce cas, li
 
 Cette reprise : Fedora 43 / Qt 6.10.3.
 
-PASS : check (59), backend micro (43, 1 live SKIP), QML Micro (11), Settings (5),
+Stabilisation précédente PASS : check (59), backend micro (43, 1 live SKIP), QML Micro (11), Settings (5),
 hit-tests C++ sur 3 formats, build embedded, smoke 8 s, i18n (719 traduites), lint VuMeter.
 `scripts/dev/test.sh` FAIL : 17/18 suites, ConsoleHome dépasse 180 s (code 124).
 ConsoleHome complet en commande dédiée PASS 63/63 en 236 s ; timeout du script non modifié.
@@ -45,11 +51,17 @@ Lint global incomplet/BLOCKED (imports C++ runtime absents, diagnostics existant
 Captures menu/panneau/Réglages regardées ; parité non acquise. Dessin panneau 2560×1600 :
 13,02 ms/image sur Fedora, pas une mesure du flux ni de l'Orange Pi.
 Commandes, logs, premier crash d'une nouvelle fixture puis correction : `docs/design/micro/VALIDATION.md`.
+Aperçu : check 59, Micro 13, ConsoleHome ciblé 5, 13 rendus C++, build embedded et smoke 8 s PASS.
+Le vrai binaire a chargé le PNG (`Aperçu micro : rendu prêt (sans capture)`). i18n 748 et lint PASS.
+Suite globale finale toujours FAIL 17/18 : timeout ConsoleHome 180 s ; attentes de navigation corrigées.
+Captures panneau et Réglages regardées ; pas une nouvelle validation de parité ou de matériel.
 
 ## Problemes
 
 Le format de passation a été corrigé après un premier contrôle mémoire en échec.
 La suite QML standard dépasse sa limite ; ne pas assimiler la commande dédiée plus longue à son succès.
+Raccourci bureau : modification autorisée mais outil refusé, aucun contournement. Original inchangé,
+sauvegardé dans `.dev/CocoOS.desktop.before-micro-preview`. Le remplacement préparé est validé.
 
 ## Non resolu
 
@@ -63,12 +75,15 @@ Réception locale WSS ≠ micro reçu par Windows ou le jeu. Aucun travail HostC
 
 Reprendre la porte 2, pas créer de nouveaux écrans : rendre références et harnais comparables,
 corriger la géométrie/contenu/flou du panneau. Ne pas déclarer les phases 2–6 terminées.
+Pour voir l'UI maintenant : copie humaine du raccourci (commande dans README), puis
+Réglages → Micro → Aperçu de l'interface micro. LB/RB : vues ; A : action/appui long ; Y : niveau.
 Faire écouter les sons, puis organiser l'E2E après confirmation du bon worktree HostCompanion.
 Roadmap `next_steps.md` ; brief et contrat visuel `docs/design/micro/`.
 
 ## Commits
 
 `687e1e00` : sécurité backend ; `97dc9f91` : UI/tests ; `f926039e` : suivi et validation.
+`1db1d359`, `bf3e52be` : aperçu local demandé par Coco. Aucun push ni intégration automatique.
 
 ## Dependances croisees
 
