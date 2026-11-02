@@ -111,6 +111,8 @@ FocusScope {
     }
 
     Component.onCompleted: {
+        micSeenMuted = !!mic && mic.muted
+        micSeenHeadset = !!mic && mic.headset
         useIdleMock()
         hideUpstreamChrome()
         Sounds.enabled = consoleConfig.sounds
@@ -881,7 +883,7 @@ FocusScope {
             sleepScreen.wake()
             return
         }
-        if (!onTop || launchScreen.active || updateDialog.opened) return
+        if (!onTop || launchScreen.active || updateDialog.opened || micIntro.opened) return
         if (homeMenu.opened) {
             homeMenu.close()
             return
@@ -1192,9 +1194,9 @@ FocusScope {
     // --- Micro (docs/design/micro/SPEC.md) : à l'accueil, l'île et la barre d'état ---
     readonly property var mic: CompanionClient.mic
     readonly property bool micReady: !!mic && mic.supported && mic.sending
-    // (la valeur de départ ; le suivi les remplace ensuite)
-    property bool micSeenMuted: !!mic && mic.muted
-    property bool micSeenHeadset: !!mic && mic.headset
+    // Copie du dernier état annoncé, pas une liaison vers la valeur courante.
+    property bool micSeenMuted: false
+    property bool micSeenHeadset: false
     Connections {
         target: home.mic
         function onChanged() {
@@ -1215,7 +1217,10 @@ FocusScope {
         }
     }
     // M'écouter et le niveau : seulement sur la page Micro des Réglages (SPEC §6.4).
-    readonly property bool micPageShown: settingsScreen.opened && Qt.application.state === Qt.ApplicationActive
+    readonly property bool micPageShown: settingsScreen.opened && onTop && visible
+                                         && !sleepScreen.asleep && !sleeping && !homeScreen.napping
+                                         && !launchScreen.active && !streamCurtain.covering && !shutdownScreen.active
+                                         && Qt.application.state === Qt.ApplicationActive
                                          && !!settingsPages[settingsScreen.page] && settingsPages[settingsScreen.page].key === "mic"
     onMicPageShownChanged: {
         if (!mic) return
@@ -2023,7 +2028,7 @@ FocusScope {
         detailOpen: gamePage.shown
         panelOpen: confirmDialog.opened || homeMenu.opened || settingsScreen.opened || findScreen.opened
                    || hostPicker.opened || powerMenu.opened
-                   || downloadMenu.opened
+                   || downloadMenu.opened || micIntro.opened
 
         onLaunchRequested: function(index) {
             if (home.hostOffline) return home.wakeFromOffline()
@@ -2386,7 +2391,7 @@ FocusScope {
                                  { key: "mic:level", label: qsTr("Niveau d'entrée"), meter: mic, height: Theme.micRowHeight,
                                    group: "micLevel", section: qsTr("Niveau") },
                                  { key: "mic:gain", label: qsTr("Volume du micro"), slider: true, value: Math.round(mic.gain * 100),
-                                   min: 0, max: 100, stops: percentStops, format: qsTr("%1 %"), group: "micLevel" },
+                                   min: 0, max: 100, step: 5, stops: percentStops, format: qsTr("%1 %"), group: "micLevel" },
                                  { key: "mic:listen", label: qsTr("M'écouter"), toggle: true, options: onOff, index: mic.monitoring ? 1 : 0,
                                    group: "micLevel", sub: qsTr("Disponible ici et dans le panneau du micro. Jamais en jeu : s'arrête dès que vous quittez cette page.") },
                                  { key: "mic:badge", label: qsTr("Pastille en jeu"), toggle: true, options: onOff, index: mic.badge ? 1 : 0,
@@ -2803,7 +2808,10 @@ FocusScope {
         title: qsTr("Votre micro est partagé")
         yKey: "settings"
         onChosen: function(key) { home.micIntroChosen(key) }
-        onClosed: if (!settingsScreen.opened && !launchScreen.active) homeScreen.forceActiveFocus()
+        onClosed: {
+            home.micIntroIndex = -1
+            if (!settingsScreen.opened && !launchScreen.active) homeScreen.forceActiveFocus()
+        }
     }
 
     // --- Téléchargement d'un jeu pas encore installé : pause / reprise, annulation ---

@@ -112,6 +112,7 @@ FocusScope {
         case Qt.Key_Escape:
             if (!event.isAutoRepeat) close()
             break
+        case Qt.Key_Hangup:
         case Qt.Key_Menu:
             if (!event.isAutoRepeat && yKey !== "") {
                 chosen(yKey)
@@ -173,7 +174,6 @@ FocusScope {
                 x: Theme.sheetPadSide
                 y: title.y + title.height + Theme.dialogMessageTop
                 width: title.width
-                height: text !== "" ? implicitHeight : 0
                 text: root.message
                 color: Theme.ink2
                 wrapMode: Text.WordWrap

@@ -1143,7 +1143,6 @@ Item {
             home.applySetupPref("uninstalled", 1)
         }
 
-        // « Ajouter un PC » (ChoixPC) : le choix du PC de la configuration ; B y referme.
         // Micro (docs/design/micro) : E1 avant le premier flux, une fois ; l'icône et l'île de l'accueil.
         function test_9lz_micAtHome() {
             var mic = CompanionClient.mic
@@ -1157,25 +1156,44 @@ Item {
             compare(home.launchIndex, launches)     // le jeu attend la réponse
             keyClick(Qt.Key_Escape)
             verify(!mic.introShown)
-            home.micIntroIndex = -1
+            compare(home.micIntroIndex, -1)
+
+            // Y acquitte E1, mais ouvre les Réglages au lieu de lancer un flux.
+            home.launchApp(0)
+            keyClick(Qt.Key_Hangup)
+            verify(mic.introShown)
+            var settings = find(home, "contentFocused")
+            verify(settings.opened)
+            compare(settings.pages[settings.page].key, "mic")
+            tryVerify(function() { return home.micPageShown })
+            verify(mic.observed)
+            compare(mic.monitorContext, 2)
+            verify(mic.setMonitoring(true))
+            home.sleeping = true
+            verify(!mic.monitoring && !mic.observed)
+            compare(mic.monitorContext, 0)
+            home.sleeping = false
+            tryVerify(function() { return home.micPageShown })
+            verify(!mic.monitoring) // une réouverture ne relance jamais M'écouter
+            settings.close()
+            verify(!mic.observed)
 
             var bar = find(home, "micMuted")
+            var status = find(home, "islandContentShown")
+            status.notificationsAllowed = true
             verify(!bar.micMuted)
             mic.toggleMuted()
             verify(bar.micMuted)
-            var status = find(home, "islandContentShown")
-            status.notificationsAllowed = true
-            mic.toggleMuted(); mic.toggleMuted()
             compare(status.notification.title, "Micro coupé")
             mic.toggleMuted()
             verify(!bar.micMuted)
-            compare(home.settingsPages.filter(function(p) { return p.key === "mic" }).length, 0)
             home.refreshSettings()
             compare(home.settingsPages.filter(function(p) { return p.key === "mic" }).length, 1)
             mic.supported = false
             home.refreshSettings()
         }
 
+        // « Ajouter un PC » (ChoixPC) : le choix du PC de la configuration ; B y referme.
         function test_9la_addAPcFromThePicker() {
             home.openHostPicker()
             var picker = find(home.Window.window.contentItem, "hosts")

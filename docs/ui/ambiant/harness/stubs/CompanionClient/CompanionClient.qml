@@ -31,10 +31,20 @@ QtObject {
         property bool badge: true
         property bool voiceAlert: true
         property bool introShown: false
+        property int monitorContext: 0
+        property bool observed: false
         signal changed()
-        function setMonitoring(on) { monitoring = on; return on }
-        function setMonitorContext(context) { if (context === 0) monitoring = false }
-        function setObserved(observed) {}
+        function setMonitoring(on) {
+            if (on && (monitorContext === 0 || muted)) return false
+            monitoring = on
+            changed()
+            return on
+        }
+        function setMonitorContext(context) {
+            monitorContext = context
+            if (context === 0) monitoring = false
+        }
+        function setObserved(on) { observed = on }
         function toggleMuted() { muted = !muted; changed() }
     }
     // Trace des appels, pour les tests
