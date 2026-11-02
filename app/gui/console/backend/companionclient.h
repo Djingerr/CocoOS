@@ -44,12 +44,15 @@ class QNetworkRequest;
 class QNetworkReply;
 class QWebSocket;
 class QTimer;
+class QThread;
+class MicStreamer;
 
 class CompanionClient : public QObject
 {
     Q_OBJECT
 
     Q_PROPERTY(State state READ state NOTIFY stateChanged)
+    Q_PROPERTY(QObject* mic READ mic CONSTANT)
     Q_PROPERTY(QString hostName READ hostName NOTIFY stateChanged)
     Q_PROPERTY(QString hostAddress READ hostAddress NOTIFY stateChanged)
     Q_PROPERTY(QString certFingerprint READ certFingerprint NOTIFY stateChanged)
@@ -176,6 +179,8 @@ private slots:
     void onWsDisconnected();
     void onWsTextMessage(const QString& message);
 
+    QObject* mic() const;   // MicController : le même, à l'accueil et dans le menu en jeu
+
 private:
     void setState(State s);
     void fetchInfo();                         // GET /v1/info
@@ -196,6 +201,12 @@ private:
     QSharedPointer<QMdnsEngine::Server> m_mdnsServer;
     QMdnsEngine::Browser* m_browser = nullptr;
     QMdnsEngine::Resolver* m_resolver = nullptr;
+
+    // Micro vers le host, le temps d'une session (READY, puis STREAMING)
+    void updateMic();
+    QThread* m_micThread = nullptr;
+    MicStreamer* m_mic = nullptr;
+    bool m_micSession = false;  // READY ou STREAMING
 
     // WebSocket /v1/events + reconnexion à backoff (1s → 2s → 5s, plafond 5s)
     QWebSocket* m_ws = nullptr;

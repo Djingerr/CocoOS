@@ -8,7 +8,7 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 
 | Chantier | Statut | Preuve / prochaine porte |
 |---|---|---|
-| Interface du micro (`feat/micro-ui`) | En cours : phase 1 | Plan validé par Coco ; `docs/design/micro/`. Base `feat/cocoos-ui` + outillage |
+| Interface du micro (`feat/micro-ui`) | En cours : phase 1 terminée, phase 2 à faire | Base `feat/cocoos-ui` + outillage ; `docs/design/micro/`. Porte 1 PASS sur Fedora : `test-mic.sh` 39 tests, 40 avec `MIC_LIVE=1` (synchro réelle avec PipeWire). NON EXÉCUTÉ : touche physique, flux réel, Orange Pi, serveur `/v1/mic` côté PC introuvable. Micro coupé par le système = capture à zéro : E2 muette dans ce cas |
 | Industrialisation OpenCode | Terminée localement | `230e5aa5`, preuves `docs/ai/TOOLING-REPORT.md` ; CI non exécutée |
 | Mémoire universelle | Terminée localement | 22 tests mémoire PASS ; `docs/ai/MEMORY-REPORT.md` ; autres CLI/fournisseurs non éprouvés |
 | Cockpit console-diy | Terminée, mise en service | 13 tests + --verify/réouvertures PASS ; --check signale SDK/plugin BLOCKED ; `docs/ai/ENVIRONMENT-AUDIT.md` |

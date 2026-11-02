@@ -442,6 +442,8 @@ embedded {
     HEADERS += gui/console/backend/wifisetup.h
     SOURCES += gui/console/backend/ambientcolor.cpp
     HEADERS += gui/console/backend/ambientcolor.h
+    SOURCES += gui/console/backend/micstreamer.cpp gui/console/backend/miccontroller.cpp gui/console/backend/micsystem.cpp
+    HEADERS += gui/console/backend/micstreamer.h gui/console/backend/miccontroller.h gui/console/backend/micsystem.h
     # Menu en jeu (bouton Home), dessine sur l'overlay de Moonlight.
     SOURCES += gui/console/backend/streammenu.cpp gui/console/backend/streampainter.cpp
     HEADERS += gui/console/backend/streammenu.h gui/console/backend/streampainter.h
