@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Micro — Alertes</title>
+<style>
+@font-face{font-family:'Sora';font-weight:400;font-display:block;src:url(../../../../../app/gui/console/fonts/Sora-Regular.ttf) format('truetype');}
+@font-face{font-family:'Sora';font-weight:500;font-display:block;src:url(../../../../../app/gui/console/fonts/Sora-Medium.ttf) format('truetype');}
+@font-face{font-family:'Sora';font-weight:600;font-display:block;src:url(../../../../../app/gui/console/fonts/Sora-SemiBold.ttf) format('truetype');}
+@font-face{font-family:'Sora';font-weight:700;font-display:block;src:url(../../../../../app/gui/console/fonts/Sora-Bold.ttf) format('truetype');}
+</style>
+
+
+<style>
+body{margin:0;background:#000}
+a{color:#F5F5F7;text-decoration:none}a:hover{color:#FFFFFF}
+button{cursor:default}
+</style>
+
+<style>*{transition:none!important}</style>
+</head>
+<body>
+<template id="tpl"><div style="--accent: {{accent}}; width: 1280px; height: 800px; background: #000; position: relative; overflow: hidden; font-family: 'Sora', sans-serif; color: #F5F5F7">
+<div aria-hidden="true" style="position: absolute; inset: -60px; filter: blur(28px) brightness(0.5)">
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, #7FB6DE 0%, #BFDDF0 46%, #6E9F55 47%, #4C7A39 70%, #3A2B1D 100%)"></div>
+<div style="position: absolute; left: 0; bottom: 0; width: 1600px; height: 60%">
+<div style="position: absolute; inset: 0; background: #3F6B2F; clip-path: polygon(0 40%, 12% 30%, 24% 42%, 38% 22%, 52% 38%, 66% 26%, 80% 40%, 100% 30%, 100% 100%, 0 100%)"></div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 56%; background: #5A4128; clip-path: polygon(0 30%, 20% 24%, 40% 34%, 60% 20%, 80% 32%, 100% 22%, 100% 100%, 0 100%)"></div>
+</div>
+</div>
+
+<div style="position: absolute; left: 96px; top: 144px; width: 460px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: rgba(245,245,247,0.6)">Premier stream avec le micro</span>
+<div role="alertdialog" aria-label="Votre micro est partagé" style="box-sizing: border-box; padding: 32px 28px 24px; border-radius: 32px; background: rgba(44,44,46,0.84); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 30px 80px rgba(0,0,0,0.5); backdrop-filter: blur(40px) saturate(1.6); -webkit-backdrop-filter: blur(40px) saturate(1.6); display: flex; flex-direction: column; align-items: center; text-align: center">
+<span style="width: 72px; height: 72px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center"><svg width="34" height="34" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#FFFFFF"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#FFFFFF" stroke-width="1.6" fill="none" stroke-linecap="round"></path></svg></span>
+<h2 style="margin: 20px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em">Votre micro est partagé</h2>
+<p style="margin: 8px 0 0; font-size: 14px; font-weight: 500; line-height: 1.55; color: rgba(245,245,247,0.68)">PC-Salon entend le micro de la console : chat vocal, jeux, appels. Coupez-le à tout moment avec le bouton micro.</p>
+<div style="margin-top: 24px; width: 100%; display: flex; flex-direction: column; gap: 10px">
+<button style="height: 52px; border: none; border-radius: 26px; background: #F5F5F7; color: #000; font-family: inherit; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 0 0 4px rgba(245,245,247,0.25)"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700">A</span>Compris</button>
+<button style="height: 52px; border: 1px solid rgba(255,255,255,0.1); border-radius: 26px; background: rgba(255,255,255,0.1); color: #F5F5F7; font-family: inherit; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(245,245,247,0.45); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700">Y</span>Réglages du micro</button>
+</div>
+</div>
+</div>
+
+<div style="position: absolute; left: 640px; top: 144px; width: 560px; display: flex; flex-direction: column; gap: 34px">
+
+<div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: rgba(245,245,247,0.6)">Voix détectée alors que le micro est coupé</span>
+<div role="alert" style="display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 12px 0 10px; border-radius: 32px; background: rgba(28,28,30,0.8); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 14px 36px rgba(0,0,0,0.4); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6); white-space: nowrap">
+<span style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#F5F5F7"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#F5F5F7" stroke-width="1.7" fill="none" stroke-linecap="round"></path><path d="M3.5 3l13 14" stroke="#F5F5F7" stroke-width="1.8" stroke-linecap="round"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Vous parlez ? Votre micro est coupé.</span><span style="font-size: 12px; font-weight: 500; color: rgba(245,245,247,0.62)">PC-Salon ne vous entend pas.</span></span>
+<span style="margin-left: 8px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 7px; border-radius: 20px; background: rgba(255,255,255,0.1); font-size: 13px; font-weight: 600"><span style="width: 26px; height: 26px; border-radius: 13px; background: #F5F5F7; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#000"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#000" stroke-width="2" fill="none" stroke-linecap="round"></path></svg></span>Activer</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: rgba(245,245,247,0.6)">Changement de micro</span>
+<div role="status" style="display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 22px 0 10px; border-radius: 32px; background: rgba(28,28,30,0.8); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 14px 36px rgba(0,0,0,0.4); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6); white-space: nowrap">
+<span style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 12V10a6.5 6.5 0 0 1 13 0v2" fill="none" stroke="#F5F5F7" stroke-width="1.6" stroke-linecap="round"></path><rect x="2.5" y="11" width="3.5" height="5.5" rx="1.5" fill="#F5F5F7"></rect><rect x="14" y="11" width="3.5" height="5.5" rx="1.5" fill="#F5F5F7"></rect><path d="M6 16.5c0 1.2 1.6 1.8 3.5 1.8" fill="none" stroke="#F5F5F7" stroke-width="1.4" stroke-linecap="round"></path><circle cx="10.2" cy="18.3" r="1.1" fill="#F5F5F7"></circle></svg></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Micro du casque</span><span style="font-size: 12px; font-weight: 500; color: rgba(245,245,247,0.62)">Casque branché · le son et le micro passent par le casque</span></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: rgba(245,245,247,0.6)">Le PC ne reçoit pas le micro</span>
+<div role="alert" style="display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 22px 0 10px; border-radius: 32px; background: rgba(28,28,30,0.8); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 14px 36px rgba(0,0,0,0.4); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6); white-space: nowrap">
+<span style="position: relative; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#F5F5F7" fill-opacity="0.45"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#F5F5F7" stroke-opacity="0.45" stroke-width="1.7" fill="none" stroke-linecap="round"></path></svg><span style="position: absolute; right: -2px; bottom: -2px; width: 18px; height: 18px; border-radius: 50%; background: #F5F5F7; color: #000; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px rgba(28,28,30,1)">!</span></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">PC-Salon ne reçoit pas le micro</span><span style="font-size: 12px; font-weight: 500; color: rgba(245,245,247,0.62)">Le jeu continue sans micro. Réessayez depuis le menu en jeu.</span></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: rgba(245,245,247,0.6)">Micro rétabli après une coupure réseau</span>
+<div role="status" style="display: flex; align-items: center; gap: 14px; height: 64px; padding: 0 22px 0 10px; border-radius: 32px; background: rgba(28,28,30,0.8); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 14px 36px rgba(0,0,0,0.4); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6); white-space: nowrap">
+<span style="width: 44px; height: 44px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#FFFFFF"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#FFFFFF" stroke-width="1.7" fill="none" stroke-linecap="round"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Micro rétabli</span><span style="font-size: 12px; font-weight: 500; color: rgba(245,245,247,0.62)">PC-Salon vous entend à nouveau</span></span>
+<span style="margin-left: 10px; display: flex; align-items: center; gap: 3px; height: 22px">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="5">
+<span style="width: 3px; height: {{b.h}}px; border-radius: 2px; background: var(--accent)"></span>
+</sc-for>
+</span>
+</div>
+</div>
+
+</div>
+</div></template>
+<div id="root"></div>
+<script>
+(function(){
+  const P = new URLSearchParams(location.search);
+  if (P.get('now')) { const fixed = Date.parse(P.get('now')); Date.now = () => fixed; }
+  window.DCLogic = class { constructor(props){ this.props = props; this.state = null; }
+    setState(s){ this.state = Object.assign({}, this.state, s); } forceUpdate(){} };
+})();
+</script>
+<script>const PROPS = {"accent": {"editor": "color", "default": "#F2802A", "options": ["#F2802A", "#F5F5F7", "#6E9BFF"]}, "$preview": {"width": 1280, "height": 800}};
+
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      accent: this.props.accent ?? '#F2802A',
+      bars: [{ h: 8 }, { h: 16 }, { h: 11 }, { h: 18 }, { h: 7 }]
+    };
+  }
+}
+
+
+(function(){
+  const P = new URLSearchParams(location.search);
+  const props = {};
+  for (const [k, spec] of Object.entries(PROPS)) {
+    if (k.startsWith('$')) continue;
+    props[k] = P.has(k) ? P.get(k) : spec.default;
+  }
+  const comp = new Component(props);
+  comp.state = { t: Number(P.get('t') || 0) };
+  const vals = comp.renderVals();
+  const get = (scope, path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), scope);
+  const fill = (text, scope) => text.replace(/\{\{\s*([\w.$]+)\s*\}\}/g, (m, p) => {
+    const v = get(scope, p); return v == null ? '' : String(v); });
+  let tpl = document.getElementById('tpl').innerHTML;
+  tpl = tpl.replace(/<sc-for\s+list="\{\{\s*([\w.$]+)\s*\}\}"\s+as="(\w+)"[^>]*>([\s\S]*?)<\/sc-for>/g,
+    (m, list, as, inner) => (get(vals, list) || []).map(item => {
+      const scope = Object.assign({}, vals); scope[as] = item; return fill(inner, scope); }).join(''));
+  document.getElementById('root').innerHTML = fill(tpl, vals);
+  document.fonts.ready.then(() => { window.__ready = true; });
+})();
+</script>
+</body>
+</html>
