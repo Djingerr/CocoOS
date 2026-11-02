@@ -13,6 +13,7 @@
 #include <QSize>
 #include <QStringList>
 #include <QVector>
+#include <QVariantMap>
 
 namespace StreamPainter {
 
@@ -202,6 +203,8 @@ struct Frame {
 // mémoire d'une surface SDL). Renvoie vrai si l'image est entièrement opaque : elle
 // n'a alors pas besoin d'être « dé-prémultipliée ».
 bool paintFrame(const Frame& frame, QImage& image);
+// Aperçu interactif à l'accueil : états fictifs, même peintre que le jeu, aucune session/audio.
+QImage paintMicPreview(const QVariantMap& state);
 
 // La tuile de `control` sous `pos` (en pixels de l'écran) ; -1 hors des tuiles.
 int tileAt(const Control& control, QSize screen, QPointF pos);

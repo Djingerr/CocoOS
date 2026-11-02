@@ -5,6 +5,7 @@
 #include <QFontMetricsF>
 #include <QHash>
 #include <QImageReader>
+#include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
 #include <QTextLayout>
@@ -169,6 +170,12 @@ const qreal MIC_BEHIND_OPACITY = 0.35;
 const qreal MIC_CHIP_SLIDE = 12;
 const qreal MIC_RISE = 12;
 const int MIC_BEHIND_BLUR_DIVISOR = 8;
+// Aperçu uniquement, copies des jetons Theme.micPreview*.
+const qreal MIC_PREVIEW_WIDTH = 1280; // Theme.canvasWidth
+const QColor MIC_PREVIEW_SKY_TOP("#7FB6DE");
+const QColor MIC_PREVIEW_SKY_MIDDLE("#BFDDF0");
+const QColor MIC_PREVIEW_GROUND("#6E9F55");
+const QColor MIC_PREVIEW_GROUND_BOTTOM("#3A2B1D");
 
 // Les tailles sont en points sur une image à 72 ppp (1 point = 1 pixel) : QFont
 // n'accepte que des tailles de pixel entières, le canevas a des demi-pixels.
@@ -2102,4 +2109,89 @@ QImage StreamPainter::paintOverlay(const Overlay& o, QSize screen)
     drawMicIsland(p, o, width);
     drawMicPill(p, o.micReminder, width, o.reminderText, false);
     return image;
+}
+
+QImage StreamPainter::paintMicPreview(const QVariantMap& state)
+{
+    const QSize screen(qRound(MIC_PREVIEW_WIDTH), qRound(CANVAS_HEIGHT));
+    QImage background = canvasImage(screen);
+    {
+        QPainter p(&background);
+        QLinearGradient sky(0, 0, 0, screen.height());
+        sky.setColorAt(0, MIC_PREVIEW_SKY_TOP);
+        sky.setColorAt(0.46, MIC_PREVIEW_SKY_MIDDLE);
+        sky.setColorAt(0.47, MIC_PREVIEW_GROUND);
+        sky.setColorAt(1, MIC_PREVIEW_GROUND_BOTTOM);
+        p.fillRect(background.rect(), sky); // fond fictif, pas une image capturée du PC
+    }
+    const int scene = qBound(0, state.value(QStringLiteral("scene")).toInt(), 12);
+    const bool muted = state.value(QStringLiteral("muted")).toBool();
+    const int level = qBound(0, state.value(QStringLiteral("level"), 2).toInt(), 4);
+    const double levels[] = { -90, -34, -14, -6, -1.5 };
+    const double db = levels[level];
+    const auto text = [](const char* value) { return QCoreApplication::translate("StreamMenu", value); };
+    if (scene < 2 || scene == 10 || scene == 12) {
+        Frame frame;
+        frame.backdrop = blurred(background.scaled(screen / 8), screen);
+        frame.layout = state.value(QStringLiteral("layout")).toString();
+        frame.control.game = QStringLiteral("Minecraft");
+        frame.control.status = text("En pause");
+        frame.control.host = QStringLiteral("PC-Salon");
+        frame.control.time = QStringLiteral("21:42");
+        frame.control.battery = 82;
+        frame.control.focus = 3;
+        frame.control.tiles = {
+            { "resume", text("Reprendre"), text("Retour au jeu") },
+            { "brightness", text("Luminosité"), QStringLiteral("100 %"), 1 },
+            { "volume", text("Volume"), QStringLiteral("30 %"), 0.3 },
+            { "mic", text("Micro"), muted ? text("Coupé") : text("Activé · %1").arg(frame.control.host) },
+            { "shot", text("Capture"), text("Sur la console") },
+            { "stats", text("Statistiques"), text("Masquées") },
+            { "home", text("Accueil"), {} }, { "quit", text("Quitter le jeu"), {} },
+            { "sleep", text("Veille"), {} }, { "power", text("Alimentation"), text("Redémarrer · Éteindre") }
+        };
+        Mic& mic = frame.mic;
+        mic.muted = muted;
+        mic.host = frame.control.host;
+        mic.action = muted ? text("Activer le micro") : text("Couper le micro");
+        mic.slash = mic.mutedMix = mic.chip = muted ? 1 : 0;
+        mic.levelDb = muted ? -90 : db;
+        mic.peakDb = db + 3.2;
+        mic.levelState = level;
+        mic.barsPhase = 700;
+        if (scene == 1 || scene == 10) {
+            mic.morph = mic.fill = mic.content = mic.rise = mic.behind = 1;
+            mic.gain = qBound(0.0, state.value(QStringLiteral("gain"), 0.7).toDouble(), 1.0);
+            mic.row = qBound(0, state.value(QStringLiteral("row"), 1).toInt(), int(MicRows) - 1);
+            mic.rowFocus = QVector<qreal>(MicRows, 0);
+            mic.rowFocus[mic.row] = 1;
+            mic.switchMain = muted ? 0 : 1;
+            mic.listening = !muted && state.value(QStringLiteral("listening")).toBool();
+            mic.switchListen = mic.listening ? 1 : 0;
+            mic.switchBadge = state.value(QStringLiteral("badge"), true).toBool() ? 1 : 0;
+            mic.headset = scene != 10 && state.value(QStringLiteral("headset"), true).toBool();
+            mic.behindImage = paintMicBehind(frame, screen);
+        }
+        QImage image = canvasImage(screen);
+        paintFrame(frame, image);
+        return image;
+    }
+    Overlay o;
+    o.levelDb = db;
+    o.barsPhase = 700;
+    o.islandOpen = o.islandContent = o.islandSlash = 1;
+    switch (scene) {
+    case 2: o.micIsland = { MicIsland::MicMuted, false, false, true, text("Micro coupé"), text("%1 ne vous entend plus").arg("PC-Salon"), {} }; break;
+    case 3: o.micIsland = { MicIsland::Mic, true, true, true, text("Micro activé"), text("%1 vous entend").arg("PC-Salon"), {} }; break;
+    case 4: o.micIsland = { MicIsland::MicMuted, false, false, false, text("Vous parlez ? Votre micro est coupé."), text("%1 ne vous entend pas.").arg("PC-Salon"), text("Activer") }; break;
+    case 5: o.micIsland = { MicIsland::Headset, false, false, false, text("Micro du casque"), text("Casque branché · le son et le micro passent par le casque"), {} }; break;
+    case 6: o.micIsland = { MicIsland::MicFailed, false, false, false, text("%1 ne reçoit pas le micro").arg("PC-Salon"), text("Le jeu continue sans micro. Réessayez depuis le menu en jeu."), {} }; break;
+    case 7: o.micIsland = { MicIsland::Mic, true, true, false, text("Micro rétabli"), text("%1 vous entend à nouveau").arg("PC-Salon"), {} }; break;
+    case 8: o.islandOpen = 0; o.micBadge = 1; break;
+    case 9: o.islandOpen = 0; o.micReminder = 1; o.reminderText = text("Micro toujours coupé"); break;
+    case 11: o.micIsland = { MicIsland::Headset, false, false, false, text("Micro de la console"), text("Casque débranché · le micro intégré reprend"), {} }; break;
+    }
+    QPainter p(&background);
+    p.drawImage(0, 0, paintOverlay(o, screen));
+    return background;
 }

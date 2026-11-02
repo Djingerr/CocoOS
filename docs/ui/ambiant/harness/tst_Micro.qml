@@ -34,6 +34,7 @@ Item {
     }
     SignalSpy { id: chosen; target: intro; signalName: "chosen" }
     SignalSpy { id: closes; target: intro; signalName: "closed" }
+    MicUiPreview { id: preview; anchors.fill: parent; renderer: function(state) { return "" } }
 
     TestCase {
         name: "Micro"
@@ -46,6 +47,7 @@ Item {
             mic.peakDb = -11
             mic.levelState = 2
             intro.close()
+            preview.close()
             chosen.clear()
             closes.clear()
         }
@@ -109,6 +111,29 @@ Item {
             keyClick(Qt.Key_Escape)
             compare(chosen.count, 1)  // B n'acquitte pas le premier usage.
             verify(!intro.opened)
+        }
+        function test_previewTapHoldAndExit() {
+            preview.muted = false
+            preview.open()
+            keyClick(Qt.Key_Return)
+            verify(preview.muted)
+            compare(preview.scene, 0)
+            keyPress(Qt.Key_Return)
+            tryCompare(preview, "scene", 1, Theme.micPreviewHold + 500)
+            keyRelease(Qt.Key_Return)
+            verify(preview.muted) // le relâché après appui long ne bascule pas
+            keyClick(Qt.Key_Up) // en-tête
+            keyClick(Qt.Key_Return)
+            verify(!preview.muted)
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Down) // M'écouter (simulé)
+            keyClick(Qt.Key_Return)
+            verify(preview.listening)
+            keyClick(Qt.Key_Escape)
+            verify(!preview.listening)
+            compare(preview.scene, 0)
+            keyClick(Qt.Key_Escape)
+            verify(!preview.opened)
         }
     }
 }

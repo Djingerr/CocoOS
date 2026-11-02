@@ -52,6 +52,7 @@ public:
                                        const QString& buttonLayout, QObject* system = nullptr,
                                        const QVariantMap& info = QVariantMap());
     Q_INVOKABLE QString takeStreamExit();
+    Q_INVOKABLE QString renderMicPreview(const QVariantMap& state) const;
     // Un son de l'interface vient d'être joué (Sounds.played) : la manette vibre selon son
     // motif (StreamMenu::rumble), à l'intensité `level` (0 : coupées, 0,6 : légères, 1 : fortes).
     Q_INVOKABLE void feedback(const QString& sound, double level);

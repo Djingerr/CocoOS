@@ -55,6 +55,16 @@ int main(int argc, char* argv[])
     auto number = [&](const char* key, qreal fallback) {
         return opt.contains(QLatin1String(key)) ? opt.value(QLatin1String(key)).toDouble() : fallback;
     };
+    // Le rendu exact servi à MicUiPreview dans l'application, sans le backend audio.
+    if (page == QLatin1String("mic-preview")) {
+        const QVariantMap state {
+            { "scene", int(number("scene", 0)) }, { "muted", number("muted", 0) != 0 },
+            { "gain", number("gain", 70) / 100 }, { "level", int(number("level", 2)) },
+            { "row", int(number("row", 1)) }, { "listening", number("listen", 0) != 0 },
+            { "badge", number("badge", 1) != 0 }, { "headset", number("casque", 1) != 0 }
+        };
+        return StreamPainter::paintMicPreview(state).save(args[1]) ? 0 : 1;
+    }
 
     StreamPainter::Frame frame;
     frame.layout = opt.value(QStringLiteral("layout"), QStringLiteral("xbox"));

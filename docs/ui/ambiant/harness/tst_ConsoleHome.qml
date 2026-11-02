@@ -674,7 +674,7 @@ Item {
             verify(settings.opened && !screen.options.opened)
             verify(screen.panelOpen)
             compare(settings.pages.map(function(p) { return p.key }),
-                    ["wifi", "pads", "pc", "screen", "battery", "sleep", "general", "accessibility"])
+                    ["wifi", "pads", "pc", "screen", "mic", "battery", "sleep", "general", "accessibility"])
             compare(settings.pages[settings.page].label, "Wi-Fi")
             compare(settings.rows[0].label, "Maison")       // le réseau connecté, en carte
             verify(settings.rows[0].info)
@@ -688,7 +688,7 @@ Item {
             compare(settings.rows[1].options[settings.rows[1].index], "Off")
             keyClick(Qt.Key_Escape)                         // B : au menu
             verify(!settings.contentFocused && settings.opened)
-            for (i = 0; i < 4; i++) keyClick(Qt.Key_Down)   // Mise en veille
+            for (i = 0; i < 5; i++) keyClick(Qt.Key_Down)   // Mise en veille, après Micro
             compare(settings.pages[settings.page].key, "sleep")
             keyClick(Qt.Key_PageDown)                       // RB : dans la page
             keyClick(Qt.Key_Right)                          // 5 → 10 min
@@ -1141,6 +1141,54 @@ Item {
             keyClick(Qt.Key_Right)                          // la manette est revenue à l'accueil
             compare(screen.currentIndex, 1)
             home.applySetupPref("uninstalled", 1)
+        }
+
+        function test_9ly_micPreviewWithoutHost() {
+            var mic = CompanionClient.mic
+            mic.supported = false
+            var realGain = mic.gain, realSending = mic.sending
+            var realSource = mic.source, realObserved = mic.observed
+            home.openSettings("mic")
+            var settings = find(home, "contentFocused")
+            compare(settings.pages[settings.page].key, "mic")
+            compare(settings.pages[settings.page].value, "Aperçu")
+            compare(settings.rows[0].key, "mic:preview")
+            verify(home.settingsMic !== mic)
+            home.applySetting("mic:gain", 85)
+            home.applySetting("mic:source", 2)
+            home.applySetting("mic:listen", 1)
+            compare(mic.gain, realGain)
+            compare(mic.source, realSource)
+            compare(mic.sending, realSending)
+            compare(mic.observed, realObserved)
+            verify(!mic.monitoring)
+            mic.supported = true // découverte tardive : l'aperçu reste fictif pendant cette ouverture
+            verify(home.micSimulation)
+            verify(!home.micPageShown)
+            home.settingAction("mic:preview")
+            var preview = find(home, "scenes")
+            verify(preview.opened && preview.activeFocus)
+            compare(InputStatus.previewState.scene, 0)
+            InputStatus.bumperPressed(1)
+            compare(InputStatus.previewState.scene, 1)
+            keyClick(Qt.Key_Right)
+            compare(preview.gain, 0.75)
+            compare(mic.gain, realGain)
+            var sleeper = find(home.Window.window.contentItem, "asleep")
+            home.focusBeforeSleep = preview // comme le minuteur réel d'inactivité
+            sleeper.sleep()
+            verify(sleeper.asleep)
+            home.homeButton()
+            verify(!sleeper.asleep) // Home réveille avant de fermer l'aperçu
+            tryVerify(function() { return preview.activeFocus && !sleeper.visible }, 3000)
+            keyClick(Qt.Key_Escape) // panneau → centre
+            compare(preview.scene, 0)
+            keyClick(Qt.Key_Escape) // puis retour aux Réglages
+            verify(!preview.opened && settings.activeFocus)
+            settings.close()
+            verify(!home.settingsMic.monitoring)
+            compare(mic.observed, realObserved)
+            mic.supported = false
         }
 
         // Micro (docs/design/micro) : E1 avant le premier flux, une fois ; l'icône et l'île de l'accueil.
