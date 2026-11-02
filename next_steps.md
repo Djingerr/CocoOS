@@ -3,12 +3,12 @@
 <!-- memory:current:start -->
 ## État courant — 2026-11-02
 
-Portée : `tooling/environment-finalisation`, déployée par fast-forwards autorisés dans les branches ai/* ; clone principal inchangé.
+Portée locale : `feat/micro-ui`, depuis `feat/cocoos-ui` avec l'outillage `ai/coco-opencode` (base et fusion autorisées par Coco). Les états de l'outillage ci-dessous restent le contexte historique de leur branche ; aucun déploiement de Micro dans les autres worktrees.
 Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À vérifier.
 
 | Chantier | Statut | Preuve / prochaine porte |
 |---|---|---|
-| Interface du micro (`feat/micro-ui`) | En cours : phase 1 terminée, phase 2 à faire | Base `feat/cocoos-ui` + outillage ; `docs/design/micro/`. Porte 1 PASS sur Fedora : `test-mic.sh` 39 tests, 40 avec `MIC_LIVE=1` (synchro réelle avec PipeWire). NON EXÉCUTÉ : touche physique, flux réel, Orange Pi, serveur `/v1/mic` côté PC introuvable. Micro coupé par le système = capture à zéro : E2 muette dans ce cas. `test.sh` : `tst_ConsoleHome` dépasse sa limite de 180 s (62/62 PASS en 257 s hors limite), 16 autres suites PASS |
+| Interface du micro (`feat/micro-ui`) | En cours : code des phases 1–6 présent, portes visuelles ouvertes | Reprise `687e1e00`, `97dc9f91` : concurrence/coupure/M'écouter, E1, gain, capture de niveau. Backend 43 PASS + 1 live SKIP ; QML Micro 11 PASS ; suite standard FAIL (17/18 : ConsoleHome dépasse 180 s), ConsoleHome seul 63/63 PASS en 236 s. Détails et limites : `docs/design/micro/VALIDATION.md`. Prochaine porte : parité du Centre de contrôle, pas validation réelle |
 | Industrialisation OpenCode | Terminée localement | `230e5aa5`, preuves `docs/ai/TOOLING-REPORT.md` ; CI non exécutée |
 | Mémoire universelle | Terminée localement | 22 tests mémoire PASS ; `docs/ai/MEMORY-REPORT.md` ; autres CLI/fournisseurs non éprouvés |
 | Cockpit console-diy | Terminée, mise en service | 13 tests + --verify/réouvertures PASS ; --check signale SDK/plugin BLOCKED ; `docs/ai/ENVIRONMENT-AUDIT.md` |
@@ -20,10 +20,36 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Optimisation du flux | À vérifier | Phases/gates dans `docs/stream/STREAM-OPTIMISATION.md` ; audit d'abord |
 
 Prochaine action environnement : décider SDK Windows/plugin compatible et activer SSH/Tailscale uniquement après accord ; guide COCKPIT.md.
-Prochaine action produit : organiser la validation croisée à deux appareils, sans refaire l'UI.
+Prochaine action produit locale : finir la parité des maquettes Micro, puis l'écoute humaine des sons et l'E2E à deux appareils. Ne pas confondre code présent et porte passée.
 Décisions : `docs/ai/decisions/README.md`. Dernière passation : `docs/ai/HANDOFF.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
+
+## Interface Micro — reprise du 2026-11-02
+
+Brief : `docs/design/micro/CLAUDE_BRIEF.md`, spec et tokens du même dossier. Base effective
+`feat/cocoos-ui` (grille et Réglages déjà présents), autorisée à la place de `console-ui`.
+Outillage fusionné par accord ; aucun autre worktree modifié par cette reprise.
+
+| Phase | État de porte | Preuve / reste à faire |
+|---|---|---|
+| 0 — audit et plan | Validée par Coco | Base, fusion, persistance, E1 avant premier flux et pied masqué en jeu acceptés. Synchronisation avec la touche Fedora ; sortie audio par défaut, haut-parleurs en l'absence de périphérique |
+| 1 — backend | Tests Linux PASS, réel non validé | Reprise : 43 tests PASS, 1 SKIP (`MIC_LIVE` non activé). Mutex des transitions, relevés système versionnés, retour borné, watchdog. La première passe avec le nouveau test de file a crashé dans le test (pointeur de processus périmé), corrigé avec QPointer et fixture plus longue ; log conservé |
+| 2 — Centre de contrôle | À corriger : parité non acquise | Code `0767c9f9`, sécurité `687e1e00`. Hit-tests des 10 tuiles et du panneau PASS sur 3 formats. Captures regardées ; écarts de contenu/géométrie/flou par rapport à H/G ; seuil ≤4/255 non démontré |
+| 3 — en jeu | Code présent, porte NON EXÉCUTÉE | `15a438b8` : île, alertes, pastille, rappel. Ligne de temps et comparaisons B/E/F à établir ; aucun vrai flux dans cette reprise |
+| 4 — accueil | Validation fonctionnelle partielle | Test Micro de ConsoleHome PASS ; Y ouvre les Réglages, B n'acquitte pas E1, veille coupe M'écouter. ConsoleHome complet PASS hors limite, mais suite standard FAIL à 180 s. E1 n'a pas encore la parité graphique complète |
+| 5 — Réglages | À corriger : parité R non acquise | Vu-mètre chargé seulement sur sa ligne ; gain à pas de 5 %, fermeture/veille contrôlées. Rendu regardé : curseur/disposition encore différents de R1–R3 |
+| 6 — sons | En attente humaine | `mic_on` / `mic_off` générés, chargés, traduits. Coco ne les a pas encore validés à l'écoute |
+| 7 — réel | NON EXÉCUTÉ | Touche physique sous capture plein écran, casque jack/USB/BT, retour audible, PC, manette et Orange Pi |
+
+Limite conservée : le mute système Fedora rend le PCM nul ; l'alerte E2 ne peut donc pas
+détecter une voix dans ce cas. Aucun démutage caché ni seconde capture pour contourner cela.
+Réception PC : l'état local du socket ne prouve pas que Windows ou le jeu reçoivent le son.
+Confirmer le bon worktree HostCompanion avant toute intervention croisée.
+
+Validation et commandes : `docs/design/micro/VALIDATION.md`. Passation de cette branche :
+`docs/ai/HANDOFF.md`. Historique de la phase 1 : `13f249a5`, `a57cf8d4` ; les anciens résultats
+`MIC_LIVE=1` ne remplacent pas une nouvelle validation physique.
 
 Historique de la refonte CocoOS (phases 0 à 9) : `docs/ai/next-steps-refonte.md`.
 

@@ -1,0 +1,63 @@
+# Micro — état des validations
+
+Date : 2026-11-02. Branche : `feat/micro-ui`. Code relu : `687e1e00`, `97dc9f91`.
+Environnement : Fedora 43, Qt 6.10.3, x86_64. Aucun essai Orange Pi ou PC Windows.
+
+## Reprise après interruption
+
+Les commits des phases 2–6 existaient, mais leurs portes n'étaient pas toutes passées.
+Cette reprise sécurise le code et ajoute des preuves ; elle ne clôt pas le chantier visuel.
+
+- Transitions coupure/contexte/écoute sous mutex ; les notifications relisent l'état actuel.
+- Révision et commande en attente empêchent un relevé pactl ancien de rouvrir le micro.
+- Fond du panneau calculé en local, publié sous verrou si la génération est toujours actuelle.
+- File Qt du retour local bornée à 9 600 octets, bloc ajouté compris ; les trames récentes priment. Les buffers du processus/PipeWire et la latence audible restent à mesurer.
+- Watchdog réarmé à chaque bloc PCM ; une capture bloquée ne reste plus annoncée active.
+- Publications du niveau limitées et notifications QML coalescées pendant le flux.
+- Gain à vrais crans de 5 %, Y compatible avec la navigation manette, E1 modal.
+- Veille/lancement/masquage des Réglages retirent le contexte de M'écouter ; pas de relance automatique.
+- VuMeter chargé uniquement pour sa ligne, pas 48 segments invisibles sur toutes les lignes.
+
+## Commandes exécutées dans cette reprise
+
+| Commande | Verdict et portée | Log local |
+|---|---|---|
+| `scripts/dev/check.sh` | PASS, code 0, 59 tests d'outillage | `.dev/resume-check-final.log` |
+| `scripts/dev/test-mic.sh` | PASS, code 0, 43 tests, 1 live SKIP ; TLS/capture/lecteur factices | `.dev/test-mic.log` |
+| `scripts/dev/test.sh Micro` | PASS, code 0, 11 tests | `.dev/tests/tst_Micro.log` |
+| `scripts/dev/test.sh` | **FAIL**, code 1 : 17/18 suites, ConsoleHome code 124 à 180 s | `.dev/resume-qml-all.log` |
+| `qmltestrunner-qt6 -import stubs -input tst_ConsoleHome.qml` avec timeout 600 s, config vierge | PASS, code 0 : 63 tests en 236 s. Ne rend pas le script standard PASS | `.dev/resume-home-full.log` |
+| `qmltestrunner-qt6 -import ../../ambiant/harness/stubs -input tst_Settings.qml` depuis le harnais CocoOS | PASS, code 0, 5 tests | `.dev/resume-settings.log` |
+| Harnais C++ `streammenu-rows.cpp` (Qt6Gui) | PASS, code 0 : 10 tuiles, curseurs, alimentation, panneau Micro sur 1280×720, 1920×1080, 1280×800 | sortie `ok` |
+| `scripts/dev/build.sh embedded` | PASS, code 0 | `.dev/resume-build-embedded.log` |
+| `scripts/dev/smoke.sh 8` (garde externe de 20 s, kill après 5 s supplémentaires) | PASS, code 0, réseau isolé/config vierge | `.dev/resume-smoke.log` |
+| `scripts/dev/i18n.sh --check` + `lrelease-qt6 …/qml_en.ts` | PASS, code 0 : 719 chaînes, 0 non traduite ; QM actualisé | `.dev/resume-i18n.log`, `.dev/resume-lrelease.log` |
+| `scripts/dev/check.sh --qml` sur les 4 fichiers concernés | Résultat brut FAIL/code 1, analyse **BLOCKED/incomplète** : imports C++ runtime absents et diagnostics de typage du composant existant ; pas un PASS | `.dev/resume-qmllint.log` |
+| `scripts/dev/check.sh --qml app/gui/console/VuMeter.qml` | PASS, code 0, 2 avis non bloquants | `.dev/resume-vumeter-lint.log` |
+| `git diff --check` | PASS | sortie vide |
+
+Vanilla : non relancé dans cette reprise (aucune couture changée ici ; build historique PASS
+dans la session précédente). Pas de test live de coupure cette fois : le micro du poste est
+resté non coupé (`wpctl get-volume`, 0,53) ; aucun processus micro/test orphelin en fin de contrôle.
+
+La nouvelle fixture de backpressure a d'abord crashé dans son assertion, qui gardait un pointeur
+vers un QProcess détruit par le watchdog. Corrigée (QPointer, bloc PCM plus long), puis suite 43 PASS.
+Premier log : `.dev/resume-mic-first-crash.log`. Les tests monitor émettent encore des avertissements
+QProcess sur stderr ; aucun arrêt audible ni comportement réel de pw-cat n'est prouvé.
+
+## UI et performance : pas encore PASS
+
+Captures **regardées** : `.dev/micro-resume/settings.png`, `menu.png`, `panel.png`.
+Les fonds du vrai jeu ne sont pas ceux des maquettes ; ces captures ne constituent pas une mesure
+de parité. Les écarts H/G (contenu, hauteur, flou) et R (curseur/disposition) restent à corriger.
+Les mesures de la session précédente dépassaient le seuil du brief : ne pas marquer les phases
+2/3/5 terminées. Prochaine action : références homogènes puis comparaisons reproductibles aux temps identiques.
+
+`streammenu-shot`, panneau, 2560×1600, 60 redessins sur Fedora : **13,02 ms/image**
+(`.dev/micro-resume/painter-bench.log`). Cela exclut décodage/composition et ne prouve ni 60 i/s
+ni la fluidité de l'Orange Pi. La cible de la spec reste à mesurer sur la carte.
+
+Revue indépendante en lecture seule : les P1 identifiés ont été corrigés ; elle n'a pas exécuté
+de tests. La course réelle entre SDL et PipeWire et l'arrêt audible doivent encore être éprouvés.
+Écoute de `mic_on`/`mic_off`, manette, touche physique en plein écran et E2/E3/E4/E5 réels : NON EXÉCUTÉ.
+Avant tout E2E, demander le chemin du bon worktree HostCompanion ; aucun code de ce dépôt frère changé.
