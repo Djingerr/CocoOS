@@ -43,7 +43,12 @@ FocusScope {
         else close()
     }
     function activate() {
-        if ((scene !== 1 && scene !== 10) || row === 0) { muted = !muted; if (muted) listening = false }
+        if (scene === 12) { intro.activate(); return }
+        if ([2, 4, 8, 9].indexOf(scene) >= 0) { muted = false; scene = 3 }
+        else if (scene === 3 || scene === 7) { muted = true; scene = 2 }
+        else if (scene === 5 || scene === 11) scene = scene === 5 ? 11 : 5
+        else if (scene === 6) scene = 7 // rétablissement simulé, aucune requête vers le PC
+        else if ((scene !== 1 && scene !== 10) || row === 0) { muted = !muted; if (muted) listening = false }
         else if (row === 2) listening = !muted && !listening
         else if (row === 3) badge = !badge
         refresh()
