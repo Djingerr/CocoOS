@@ -779,8 +779,9 @@ QtObject {
         row: 52, slider: 76, iconSlider: 56, twoLine: 64, info: 80, padH: 19, radius: 20,
         fill: glassGroup, stroke: Qt.rgba(1, 1, 1, 0.06), label: 16, value: 14,
         valueInk: ink2, sepInset: 19, sep: hairline,
-        focusFill: focusRow, focusWeight: Font.DemiBold, valueFocusInk: false,
+        focusFill: "transparent", focusRing: micFocusRing, focusWeight: Font.Medium, valueFocusInk: false,
         sectionInset: 18, cardGap: 26, tile: 30, tileRadius: 8, gap: 12, rowShift: 1 })
+    readonly property int listFocusRingWidth: 3
     // Carte centrée de ConsoleDialog (E1).
     readonly property int dialogCardWidth: 460
     readonly property int dialogCardRadius: 32

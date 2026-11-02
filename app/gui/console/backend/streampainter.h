@@ -75,6 +75,7 @@ struct Overlay {
     qreal islandContent = 0;        // son contenu
     qreal islandSlash = 0;          // barre oblique, déjà courbée
     qreal islandPop = 0;            // rebond de l'icône, de 0 à 1 et retour
+    qreal islandBounce = 0;         // rebond de l'île dont le contenu est remplacé, idem
     qreal micBadge = 0;             // pastille : 0 absente, 1 posée, linéaire à l'entrée
     qreal micBadgeOut = 0;          // 0 → 1 : elle s'efface
     qreal micReminder = 0;          // « Micro toujours coupé »

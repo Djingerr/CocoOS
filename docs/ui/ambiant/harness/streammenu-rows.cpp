@@ -137,7 +137,7 @@ int main(int argc, char* argv[])
         failures += check(screen);
     }
     QImage previous;
-    for (int scene = 0; scene < 13; scene++) {
+    for (int scene = 0; scene < 15; scene++) {
         const QImage image = StreamPainter::paintMicPreview({ { "scene", scene } });
         if (image.size() != QSize(1280, 800) || image == previous) {
             std::printf("Aperçu Micro : rendu absent ou identique pour la vue %d\n", scene);

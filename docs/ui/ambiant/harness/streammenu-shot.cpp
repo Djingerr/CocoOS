@@ -171,7 +171,12 @@ int main(int argc, char* argv[])
         frame.backdrop = raw.scaled(screen).convertToFormat(QImage::Format_ARGB32_Premultiplied);
     }
     if (mic.behind >= 1) {
+        QElapsedTimer behindTimer;
+        behindTimer.start();
         frame.mic.behindImage = StreamPainter::paintMicBehind(frame, screen);
+        if (opt.contains(QStringLiteral("bench"))) {
+            fprintf(stderr, "%dx%d : %.1f ms pour le fond du panneau\n", screen.width(), screen.height(), double(behindTimer.nsecsElapsed()) / 1e6);
+        }
     }
     QImage image(screen, QImage::Format_ARGB32_Premultiplied);
     if (page == QLatin1String("stats") || page == QLatin1String("overlay")) {

@@ -1162,6 +1162,13 @@ Item {
             compare(mic.sending, realSending)
             compare(mic.observed, realObserved)
             verify(!mic.monitoring)
+            // Source : un choix (SPEC §8), sur l'état simulé.
+            home.settingAction("mic:source")
+            keyClick(Qt.Key_Up)
+            keyClick(Qt.Key_Return)
+            compare(home.settingsMic.source, 1)
+            compare(mic.source, realSource)
+            verify(settings.activeFocus)
             mic.supported = true // découverte tardive : l'aperçu reste fictif pendant cette ouverture
             verify(home.micSimulation)
             verify(!home.micPageShown)
@@ -1235,6 +1242,13 @@ Item {
             compare(status.notification.title, "Micro coupé")
             mic.toggleMuted()
             verify(!bar.micMuted)
+            // E4 puis E5, par l'île de l'accueil.
+            mic.hostReceiving = 2
+            mic.changed()
+            verify(status.notification.title.indexOf("ne reçoit pas le micro") > 0)
+            mic.hostReceiving = 1
+            mic.changed()
+            compare(status.notification.title, "Micro rétabli")
             home.refreshSettings()
             compare(home.settingsPages.filter(function(p) { return p.key === "mic" }).length, 1)
             mic.supported = false

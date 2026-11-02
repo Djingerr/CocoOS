@@ -57,6 +57,21 @@ PASS : check, build embedded, smoke aperçu, hit-tests C++, i18n, **suite QML 18
 **NON EXÉCUTÉ :** build vanilla (aucune couture touchée ; il écraserait `app/moonlight` du raccourci), lignes de
 temps image par image (seuls les instants figés B/H), parité de H03–H09, écoute, manette, flux réel, Orange Pi.
 
+## Audit contre SPEC et brief — 2026-11-02
+
+Priorité du brief : §0 > captures PNG > dc-source > reste de la SPEC. L'écart assumé de l'anneau, plus haut,
+contredisait cette règle : corrigé. Corrections : X de la manette (Key_Menu) ouvre le panneau de l'aperçu,
+Y le niveau ; anneau de focus et légende de R ; ombre de la pastille coupée par le recadrage ; rebond de l'île
+remplacée ; Source en vrai choix ; E4/E5 à l'accueil ; aperçu net à la définition de l'écran, sonore, 15 vues.
+Mesures : R zone 4,16 / 4,12 / 3,95 ; G 3,06–4,00. Fond du panneau 2560×1600 : 38,8 ms (62,7 avant),
+5,50 ms/image ensuite, sur Fedora. PASS : check, build embedded, QML 18/18, test-mic 43 + 1 SKIP, hit-tests,
+smoke de l'aperçu réel sur les vues 0, 1, 12, 13, 14 (aucune erreur QML) ; E1 chargée dans le vrai binaire.
+**Revue indépendante NON EXÉCUTÉE :** sous-agent en échec (limite d'usage).
+**Manques non résolus :** aucun code ne lit de bouton micro : hors KDE, donc sur la console, seule la tuile
+coupe le micro (bouton à désigner) ; « Sur le PC » (SPEC, captures) contre « Sur la console » (code : la capture
+y est enregistrée) ; aperçu figé, sans animations ; icône de la barre et île de l'accueil absentes de l'aperçu ;
+serveur `/v1/mic` non trouvé côté HostCompanion.
+
 Pas de test de micro réel ni d'écoute. Contrôle final : pas de processus audio orphelin, source Fedora
 non coupée (0,53). L'aperçu ne simule ni un vrai `READY`/`STREAMING`, ni une capacité serveur.
 

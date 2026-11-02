@@ -74,7 +74,7 @@ Réception locale WSS ≠ micro reçu par Windows ou le jeu. Aucun travail HostC
 ## Prochaine action
 
 UI mesurée (`tools/measure_*`, VALIDATION) : G, grille D, B, R hors focus ≤ 4 ; E1 centrée ; suite QML 18/18.
-Écarts listés dans VALIDATION. Reste humain : écoute, manette, flux réel, Orange Pi, serveur /v1/mic.
+Écarts dans VALIDATION. Manque : bouton micro à désigner (rien hors KDE). Reste : écoute, manette, flux, Orange Pi, /v1/mic.
 Pour voir l'UI maintenant : fermer l'ancienne instance, relancer le raccourci du bureau, puis
 Réglages → Micro → Aperçu de l'interface micro. LB/RB : vues ; A : action/appui long ; Y : niveau.
 Faire écouter les sons, puis organiser l'E2E après confirmation du bon worktree HostCompanion.
