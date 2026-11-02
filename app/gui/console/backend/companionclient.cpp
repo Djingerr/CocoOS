@@ -1,4 +1,5 @@
 #include "companionclient.h"
+#include "micstreamer.h"
 
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
@@ -14,6 +15,7 @@
 #include <QSettings>
 #include <QUrl>
 #include <QUrlQuery>
+#include <QThread>
 #include <QTimer>
 #include <QWebSocket>
 #include <QDir>
@@ -52,11 +54,23 @@ CompanionClient::CompanionClient(QObject* parent)
         }
     });
 
+    // Micro : réseau et capture sur leur propre fil.
+    m_micThread = new QThread(this);
+    m_mic = new MicStreamer;
+    m_mic->moveToThread(m_micThread);
+    connect(m_micThread, &QThread::finished, m_mic, &QObject::deleteLater);
+    connect(MicController::instance(), &MicController::sendWantedChanged, this, &CompanionClient::updateMic);
+    m_micThread->start();
+    QMetaObject::invokeMethod(m_mic, "startSystem", Qt::QueuedConnection);
+
     loadPersisted();
 }
 
 CompanionClient::~CompanionClient()
 {
+    QMetaObject::invokeMethod(m_mic, "stop", Qt::BlockingQueuedConnection);
+    m_micThread->quit();
+    m_micThread->wait();
     delete m_browser;
     delete m_resolver;
     // m_mdnsServer (QSharedPointer) et m_nam (enfant QObject) se libèrent seuls.
@@ -202,6 +216,8 @@ void CompanionClient::fetchInfo()
         }
         const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
         m_hostName = obj.value(QStringLiteral("hostName")).toString(m_hostName);
+        MicController::instance()->setSupported(
+            obj.value(QStringLiteral("capabilities")).toArray().contains(QStringLiteral("mic")));
         const QString jsonFp = obj.value(QStringLiteral("certFingerprint")).toString();
         if (!jsonFp.isEmpty() && !m_certFingerprint.isEmpty()
                 && jsonFp.compare(m_certFingerprint, Qt::CaseInsensitive) != 0) {
@@ -296,9 +312,32 @@ void CompanionClient::confirmPairing(const QString& code)
     });
 }
 
+QObject* CompanionClient::mic() const
+{
+    return MicController::instance();
+}
+
+void CompanionClient::updateMic()
+{
+    MicController* control = MicController::instance();
+    if (m_micSession && control->sending() && control->supported() && paired()) {
+        QMetaObject::invokeMethod(m_mic, "start", Qt::QueuedConnection,
+                                  Q_ARG(QString, m_hostAddress.toString()),
+                                  Q_ARG(quint16, m_port),
+                                  Q_ARG(QString, m_token),
+                                  Q_ARG(QString, m_pinnedFingerprint));
+    }
+    else {
+        QMetaObject::invokeMethod(m_mic, "stop", Qt::QueuedConnection);
+    }
+}
+
 void CompanionClient::forgetHost()
 {
     disconnectEvents();
+    m_micSession = false;
+    MicController::instance()->setSupported(false);
+    updateMic();
     m_token.clear();
     m_pinnedFingerprint.clear();
     m_pairingId.clear();
@@ -563,6 +602,10 @@ void CompanionClient::onWsConnected()
 
 void CompanionClient::onWsDisconnected()
 {
+    // Une session finie pendant la coupure ne serait jamais signalée : le snapshot de la
+    // reconnexion redira son état si elle dure toujours.
+    m_micSession = false;
+    updateMic();
     const bool was = m_eventsConnected;
     m_eventsConnected = false;
     if (was) {
@@ -585,6 +628,9 @@ void CompanionClient::onWsTextMessage(const QString& message)
         if (st == QLatin1String("IDLE") || st == QLatin1String("ABORTED")) {
             m_launchSessionId.clear(); // session terminée côté host
         }
+        // Dès READY : pendant le flux, ce fil ne verra plus passer STREAMING (Session::exec).
+        m_micSession = st == QLatin1String("READY") || st == QLatin1String("STREAMING");
+        updateMic();
     } else if (type == QLatin1String("UPDATE_REQUIRED")) {
         emit updateRequired(p.value("sessionId").toString(),
                             p.value("gameId").toString(),
@@ -595,6 +641,8 @@ void CompanionClient::onWsTextMessage(const QString& message)
                             p.value("bytesDone").toDouble(),
                             p.value("bytesTotal").toDouble());
     } else if (type == QLatin1String("READY")) {
+        m_micSession = true;
+        updateMic();
         emit launchReady(p.value("sessionId").toString(),
                          p.value("apolloAppId").toString());
     } else if (type == QLatin1String("LAUNCH_ERROR")) {
