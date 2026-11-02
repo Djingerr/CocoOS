@@ -24,6 +24,7 @@ import QtQuick
 // - appui maintenu { hold: true, doneLabel } : A maintenu jusqu'au bout, puis holdCompleted.
 // - information { info: true, sub, stats: [{ label, value }] } : grande tuile, titre,
 //   sous-titre et chiffres à droite (réseau connecté).
+// - niveau { meter: MicController, height } : le vu-mètre du micro (VuMeter), sans valeur.
 // Ornements : `tile: { color, icon }` (tuile de couleur, icône blanche), `sub` (sous-titre :
 // ligne à deux étages), `lock` (cadenas), `bars` (0 à 4 : signal d'un réseau), `badge`
 // (pastille rouge), `valueAccent` (valeur en orange), `battery` (0 à 100, après la valeur),
@@ -724,7 +725,7 @@ FocusScope {
                 readonly property var parts: numeric ? root.numberParts(valueLabel) : null
                 readonly property int digits: !numeric ? 1 : row.slider ? String(row.max).length
                     : Math.max.apply(null, row.options.map(function(o) { return String(root.numberParts(o).n).length }))
-                readonly property bool plain: !row.segments && !row.info && !(row.slider && row.icons)
+                readonly property bool plain: !row.segments && !row.info && !(row.slider && row.icons) && !row.meter
                 readonly property bool live: ready && root.live && !root.settling
                 property bool ready: false
                 Component.onCompleted: ready = true
@@ -779,6 +780,13 @@ FocusScope {
                     x: line.m.sepInset
                     width: parent.width - x; height: 1
                     color: line.m.sep
+                }
+
+                VuMeter {
+                    anchors.fill: parent
+                    visible: line.row.meter !== undefined
+                    mic: line.row.meter !== undefined ? line.row.meter : null
+                    label: line.row.label
                 }
 
                 // --- À gauche : tuile, libellé, sous-titre ---

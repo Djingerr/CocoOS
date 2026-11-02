@@ -91,6 +91,7 @@ FocusScope {
     property alias jitterMs: status.jitterMs
     property alias signalStrength: status.signalStrength
     property alias batteryPercent: status.batteryPercent
+    property alias micMuted: status.micMuted
     property alias charging: status.charging
     property alias controllerBattery: status.controllerBattery
     property alias controllerCount: status.controllerCount

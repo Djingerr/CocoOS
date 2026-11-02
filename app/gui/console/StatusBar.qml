@@ -22,6 +22,7 @@ Item {
     // Qualité du réseau vers le PC : la couleur du point d'état une fois connecté.
     readonly property string quality: Format.networkQuality(latencyMs, jitterMs)
     property int signalStrength: -1      // 0 à 4
+    property bool micMuted: false        // le micro de la console est coupé : une icône à gauche
     property int batteryPercent: -1      // 0 à 100
     property bool charging: false        // éclair à côté de la batterie
     property int controllerBattery: -1   // manette sans fil : 0 (vide) à 3 (pleine)
@@ -127,7 +128,7 @@ Item {
     // Ouvre l'île (ou remplace la notification affichée, sans refermer).
     function notify(n) {
         if (!notificationsAllowed) return
-        Sounds.play("notify")
+        Sounds.play(n.sound || "notify")
         holdTimer.restart()
         if (islandOpen && islandContentShown) {
             islandContentShown = false
@@ -791,6 +792,15 @@ Item {
                                                    : Theme.islandIconFill
                     }
                     PadShape { anchors.centerIn: parent; visible: islandBody.n.icon === "pad"; ink: islandBody.tone }
+                    Image {
+                        anchors.centerIn: parent
+                        readonly property bool micIcon: ["mic", "mic-off", "headset"].indexOf(islandBody.n.icon) >= 0
+                        visible: micIcon
+                        source: micIcon ? "icons/" + islandBody.n.icon + ".svg" : ""
+                        sourceSize: Qt.size(Theme.islandHostDot * 4 * Theme.scale, Theme.islandHostDot * 4 * Theme.scale)
+                        width: Theme.islandIconSize / 2; height: width
+                        smooth: true
+                    }
                     BatteryShape {
                         anchors.centerIn: parent
                         visible: islandBody.n.icon === "battery"
@@ -874,6 +884,18 @@ Item {
             opacity: root.systemShown ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.sheetDimFade } }
 
+            Image {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: opacity > 0
+                source: "icons/mic-off.svg"
+                sourceSize: Qt.size(Theme.micIconSize * Theme.scale * 2, Theme.micIconSize * Theme.scale * 2)
+                width: visible ? Theme.micIconSize : 0; height: Theme.micIconSize
+                smooth: true
+                opacity: root.micMuted ? 1 : 0
+                scale: root.micMuted ? 1 : Theme.islandContentScale
+                Behavior on opacity { NumberAnimation { duration: Theme.islandFade } }
+                Behavior on scale { NumberAnimation { duration: Theme.islandFade } }
+            }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.timeText
