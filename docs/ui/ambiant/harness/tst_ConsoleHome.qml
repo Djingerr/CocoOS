@@ -1245,10 +1245,10 @@ Item {
             // E4 puis E5, par l'île de l'accueil.
             mic.hostReceiving = 2
             mic.changed()
-            verify(status.notification.title.indexOf("ne reçoit pas le micro") > 0)
+            tryVerify(function() { return status.notification.title.indexOf("ne reçoit pas le micro") > 0 }, 2000)
             mic.hostReceiving = 1
             mic.changed()
-            compare(status.notification.title, "Micro rétabli")
+            tryVerify(function() { return status.notification.title === "Micro rétabli" }, 2000) // l'île change de contenu
             home.refreshSettings()
             compare(home.settingsPages.filter(function(p) { return p.key === "mic" }).length, 1)
             mic.supported = false
