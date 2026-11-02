@@ -375,9 +375,10 @@ void MicStreamer::setCaptureTarget(const QString& target)
     }
 }
 
-void MicStreamer::updateMonitor(bool on)
+void MicStreamer::updateMonitor(bool)
 {
-    if (!on) {
+    // Un booléen émis depuis un autre fil peut être périmé : seule la permission actuelle compte.
+    if (!MicController::instance()->monitoringAllowed()) {
         stopMonitor();
         return;
     }
@@ -385,7 +386,14 @@ void MicStreamer::updateMonitor(bool on)
         return;
     }
     m_monitor = new QProcess(this);
+    m_monitor->setObjectName(QStringLiteral("microMonitor"));
     m_monitor->setProcessChannelMode(QProcess::ForwardedErrorChannel);
+    connect(m_monitor, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
+        MicController::instance()->setMonitoring(false);
+    });
+    connect(m_monitor, &QProcess::finished, this, [this] {
+        MicController::instance()->setMonitoring(false);
+    });
     m_monitor->start(m_monitorProgram, m_monitorArguments, QIODevice::WriteOnly);
 }
 
@@ -396,6 +404,7 @@ void MicStreamer::stopMonitor()
     }
     QProcess* monitor = m_monitor;
     m_monitor = nullptr;
+    monitor->disconnect(this);
     monitor->closeWriteChannel();
     monitor->kill();
     monitor->waitForFinished(500);
@@ -406,6 +415,8 @@ void MicStreamer::publish(const QVector<MicFrameBuilder::Level>& levels)
 {
     MicController* controller = MicController::instance();
     const qint64 now = m_clock.elapsed();
+    MicLevel::State state = MicLevel::Silence;
+    const bool observed = controller->observed() || controller->monitorContext() != MicController::NoContext;
     for (const MicFrameBuilder::Level& level : levels) {
         if (m_wanted && controller->muted() && controller->voiceAlert()) {
             if (m_voice.feed(level.rawRmsDb, now)) {
@@ -415,11 +426,14 @@ void MicStreamer::publish(const QVector<MicFrameBuilder::Level>& levels)
         else {
             m_voice.reset();
         }
-        if (controller->observed() || controller->monitorContext() != MicController::NoContext) {
+        if (observed) {
             m_ballistics.feed(level.peakDb, now);
-            controller->publishLevel(m_ballistics.levelDb(), m_ballistics.peakDb(),
-                                     m_levelState.update(m_ballistics.levelDb(), now));
+            state = m_levelState.update(m_ballistics.levelDb(), now);
         }
+    }
+    if (observed && !levels.isEmpty() && now >= m_nextLevelAt) {
+        m_nextLevelAt = now + 34;  // au plus 30 publications/s, même si le tube livre plusieurs trames
+        controller->publishLevel(m_ballistics.levelDb(), m_ballistics.peakDb(), state);
     }
 }
 
@@ -470,10 +484,8 @@ void MicStreamer::sendCaptured()
     if (pcm.isEmpty()) {
         return;
     }
-    if (!m_captured) {
-        m_captured = true;
-        m_silenceTimer->stop();
-    }
+    m_captured = true;
+    m_silenceTimer->start();  // surveiller aussi une capture bloquée après son premier bloc
     MicController* controller = MicController::instance();
     if (m_socketUp && controller->status() != MicController::Active) {
         controller->setStatus(MicController::Active);
@@ -489,8 +501,12 @@ void MicStreamer::sendCaptured()
     const QVector<QByteArray> frames = m_builder.push(pcm, options, &levels,
                                                       m_monitor != nullptr ? &processed : nullptr);
     publish(levels);
-    if (m_monitor != nullptr && !options.muted && m_monitor->bytesToWrite() <= MAX_MONITOR_QUEUED_BYTES) {
-        m_monitor->write(processed);
+    if (m_monitor != nullptr && controller->monitoringAllowed()) {
+        // Le tube de capture peut livrer un gros bloc après un relevé pactl : ne garder que les
+        // trames les plus récentes qui tiennent dans la limite, file existante comprise.
+        const qint64 room = qMax<qint64>(0, MAX_MONITOR_QUEUED_BYTES - m_monitor->bytesToWrite());
+        const qint64 bytes = qMin<qint64>(processed.size(), room / PCM_FRAME_BYTES * PCM_FRAME_BYTES);
+        if (bytes > 0) m_monitor->write(processed.right(bytes));
     }
     if (m_socket == nullptr) {
         return;
@@ -511,7 +527,10 @@ void MicStreamer::failCapture()
     m_retryTimer->stop();
     stopCapture();
     closeSocket();
+    MicController::instance()->setMonitoring(false);
+    MicController::instance()->publishLevel(MicLevel::FLOOR_DB, MicLevel::FLOOR_DB, MicLevel::Silence);
     MicController::instance()->setStatus(MicController::NoDevice);
+    MicController::instance()->setHostReceiving(MicController::ReceivingFailed);
 }
 
 void MicStreamer::closeSocket()

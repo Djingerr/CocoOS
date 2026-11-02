@@ -44,7 +44,7 @@ signals:
 
 private:
     void refresh();
-    void applySnapshot(const MicSnapshot& snapshot);
+    void applySnapshot(const MicSnapshot& snapshot, quint64 revision);
     void applyMute(bool muted);
     QString chosenSource(const MicSnapshot& snapshot) const;
     QByteArray runPactl(const QStringList& arguments);

@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QSignalSpy>
@@ -85,6 +86,8 @@ private slots:
 
     void init()
     {
+        MicController* mic = MicController::instance();
+        mic->systemMuteApplied(mic->muteRevision()); // aucun système réel dans les tests ordinaires
         m_server.reset(new QWebSocketServer(QStringLiteral("test"), QWebSocketServer::SecureMode));
         QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
         ssl.setLocalCertificate(m_certificate);
@@ -116,8 +119,13 @@ private slots:
 
     void cleanup()
     {
+        MicController* mic = MicController::instance();
+        mic->setMonitorContext(MicController::NoContext);
+        mic->setObserved(false);
         m_streamer.reset();
         m_server.reset();
+        mic->setMuted(false);
+        mic->systemMuteApplied(mic->muteRevision());
     }
 
     void builder_enTeteEtOpusDecodable()
@@ -473,6 +481,7 @@ private slots:
         mic->setMuted(false);
         QVERIFY(!mic->monitoring());
 
+        mic->systemMuteApplied(mic->muteRevision());
         QVERIFY(mic->setMonitoring(true));
         mic->syncSystemMute(true);              // la touche du système aussi
         QVERIFY(!mic->monitoring());
@@ -501,6 +510,67 @@ private slots:
         QVERIFY(wanted.takeFirst().at(0).toBool());
         mic->setMuted(false);
         QVERIFY(!wanted.takeFirst().at(0).toBool());
+    }
+
+    void coupure_relevePerimeNeRouvrePasLeMicro()
+    {
+        MicController* mic = MicController::instance();
+        const quint64 before = mic->muteRevision();
+        mic->setMuted(true);
+        const quint64 command = mic->muteRevision();
+        mic->syncSystemMute(false, before); // relevé commencé avant la demande SDL
+        QVERIFY(mic->muted());
+        mic->syncSystemMute(false, command); // même après la demande, tant que pactl n'a pas fini
+        QVERIFY(mic->muted());
+        mic->systemMuteApplied(before);
+        QVERIFY(mic->systemMutePending());
+        mic->systemMuteApplied(command);
+        QVERIFY(!mic->systemMutePending());
+        mic->syncSystemMute(false, before); // acquittement reçu : l'ancien relevé reste périmé
+        QVERIFY(mic->muted());
+        mic->syncSystemMute(false, command); // nouvelle action système : elle fait foi
+        QVERIFY(!mic->muted());
+    }
+
+    void ecoute_notificationRetardeeNeRelancePasLeRetour()
+    {
+        MicController* mic = MicController::instance();
+        mic->setMonitorContext(MicController::PanelContext);
+        // Reproduit une notification « true » émise par SDL avant la fermeture, mais livrée après.
+        QMetaObject::invokeMethod(mic, [mic] { emit mic->monitoringChanged(true); }, Qt::QueuedConnection);
+        mic->setMonitorContext(MicController::NoContext);
+        QCoreApplication::sendPostedEvents();
+        QVERIFY(!mic->monitoringAllowed());
+        QVERIFY(m_streamer->findChild<QProcess*>(QStringLiteral("microMonitor")) == nullptr);
+        mic->setMonitorContext(-1);
+        QVERIFY(!mic->setMonitoring(true));
+    }
+
+    void ecoute_fileBorneeMemeAvecUnGrosBlocPcm()
+    {
+        // Le faux lecteur ne consomme rien : la file est observable sans périphérique audio.
+        m_streamer->setMonitorCommand(QStringLiteral("/bin/sh"),
+                                      { QStringLiteral("-c"), QStringLiteral("exec sleep 30") });
+        m_streamer->setCaptureCommand(QStringLiteral("/bin/sh"),
+                                      { QStringLiteral("-c"), QStringLiteral("head -c 960000 /dev/zero; exec sleep 30") });
+        MicController* mic = MicController::instance();
+        mic->setMonitorContext(MicController::PanelContext);
+        QVERIFY(mic->setMonitoring(true));
+        QPointer<QProcess> monitor = m_streamer->findChild<QProcess*>(QStringLiteral("microMonitor"));
+        QVERIFY(monitor != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(monitor && monitor->bytesToWrite() > 0, 1500);
+        QVERIFY(monitor->bytesToWrite() <= 9600); // 100 ms de PCM 48 kHz mono s16, file incluse
+        mic->setMonitorContext(MicController::NoContext);
+    }
+
+    void streamer_captureBloqueeApresDemarrage_RetireEtatActif()
+    {
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression("capture impossible"));
+        startStreamer(); // PCM factice puis processus vivant sans nouveaux octets
+        QTRY_VERIFY_WITH_TIMEOUT(!m_frames.isEmpty(), 3000);
+        QCOMPARE(MicController::instance()->status(), MicController::Active);
+        QTRY_COMPARE_WITH_TIMEOUT(MicController::instance()->status(), MicController::NoDevice, 4000);
+        QCOMPARE(MicController::instance()->hostReceiving(), int(MicController::ReceivingFailed));
     }
 
     void systeme_lectureDePactl()

@@ -148,6 +148,10 @@ QString MicSystem::chosenSource(const MicSnapshot& snapshot) const
 
 void MicSystem::refresh()
 {
+    MicController* controller = MicController::instance();
+    // Une commande locale attend éventuellement derrière ce relevé : l'appliquer avant de lire.
+    if (controller->systemMutePending()) applyMute(controller->muted());
+    const quint64 revision = controller->muteRevision();
     const QStringList json { QStringLiteral("--format=json") };
     const QByteArray info = runPactl(json + QStringList { QStringLiteral("info") });
     if (info.isEmpty()) {
@@ -155,10 +159,10 @@ void MicSystem::refresh()
     }
     applySnapshot(MicSnapshot::parse(info,
                                      runPactl(json + QStringList { QStringLiteral("list"), QStringLiteral("sinks") }),
-                                     runPactl(json + QStringList { QStringLiteral("list"), QStringLiteral("sources") })));
+                                     runPactl(json + QStringList { QStringLiteral("list"), QStringLiteral("sources") })), revision);
 }
 
-void MicSystem::applySnapshot(const MicSnapshot& snapshot)
+void MicSystem::applySnapshot(const MicSnapshot& snapshot, quint64 revision)
 {
     if (!snapshot.valid) {
         return;
@@ -177,7 +181,7 @@ void MicSystem::applySnapshot(const MicSnapshot& snapshot)
         applyMute(true);
     }
     else {
-        controller->syncSystemMute(muted);
+        controller->syncSystemMute(muted, revision);
     }
 
     const QString target = controller->source() == MicController::Auto ? QString() : source;
@@ -187,8 +191,20 @@ void MicSystem::applySnapshot(const MicSnapshot& snapshot)
     }
 }
 
-void MicSystem::applyMute(bool muted)
+void MicSystem::applyMute(bool)
 {
+    MicController* controller = MicController::instance();
+    const quint64 revision = controller->muteRevision();
+    const bool muted = controller->muted();  // ne pas exécuter une ancienne notification arrivée en retard
     const QString source = m_appliedSource.isEmpty() ? QStringLiteral("@DEFAULT_SOURCE@") : m_appliedSource;
-    runPactl({ QStringLiteral("set-source-mute"), source, muted ? QStringLiteral("1") : QStringLiteral("0") });
+    QProcess process;
+    process.start(m_program, { QStringLiteral("set-source-mute"), source, muted ? QStringLiteral("1") : QStringLiteral("0") });
+    if (process.waitForFinished(PACTL_TIMEOUT_MS) && process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0) {
+        controller->systemMuteApplied(revision);
+    }
+    else {
+        process.kill();
+        process.waitForFinished(PACTL_TIMEOUT_MS);
+        // Échec fermé : la coupure interne reste prioritaire jusqu'à l'application système réussie.
+    }
 }

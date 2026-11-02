@@ -134,7 +134,13 @@ MicController::MicController()
 void MicController::notifyChanged()
 {
     // N'importe quel fil : QML ne doit l'apprendre que sur le sien.
-    QMetaObject::invokeMethod(this, [this] { emit changed(); }, Qt::QueuedConnection);
+    // Pendant le flux, ce fil est suspendu : ne pas accumuler des notifications par image.
+    if (!m_changedPending.exchange(true)) {
+        QMetaObject::invokeMethod(this, [this] {
+            m_changedPending = false;
+            emit changed();
+        }, Qt::QueuedConnection);
+    }
 }
 
 void MicController::setSending(bool sending)
@@ -147,35 +153,59 @@ void MicController::setSending(bool sending)
     notifyChanged();
 }
 
-void MicController::applyMuted(bool muted)
-{
-    m_muted = muted;
-    QSettings().setValue(MUTED_SETTING, muted);
-    if (muted) {
-        setMonitoring(false);
-    }
-    notifyChanged();
-}
-
 void MicController::setMuted(bool muted)
 {
-    if (m_muted == muted) {
-        return;
+    bool stopped;
+    {
+        QMutexLocker locker(&m_controlLock);
+        if (m_muted == muted) {
+            return;
+        }
+        m_muted = muted;
+        ++m_muteRevision;
+        m_systemMutePending = true;
+        stopped = muted && m_monitoring.exchange(false);
+        QSettings().setValue(MUTED_SETTING, muted);
     }
-    applyMuted(muted);
+    if (stopped) notifyMonitoringChanged(false);
+    notifyChanged();
     emit systemMuteWanted(muted);
 }
 
 void MicController::syncSystemMute(bool systemMuted)
 {
+    syncSystemMute(systemMuted, muteRevision());
+}
+
+void MicController::syncSystemMute(bool systemMuted, quint64 revision)
+{
+    QMutexLocker locker(&m_controlLock);
+    if (revision != m_muteRevision || m_systemMutePending) {
+        return;
+    }
     // Premier relevé : un micro coupé avant de quitter le reste, même si le système l'a rouvert.
     if (!m_systemSeen.exchange(true) && m_muted && !systemMuted) {
+        ++m_muteRevision;
+        m_systemMutePending = true;
+        locker.unlock();
         emit systemMuteWanted(true);
         return;
     }
-    if (m_muted != systemMuted) {
-        applyMuted(systemMuted);
+    if (m_muted == systemMuted) {
+        return;
     }
+    m_muted = systemMuted;
+    const bool stopped = systemMuted && m_monitoring.exchange(false);
+    QSettings().setValue(MUTED_SETTING, systemMuted);
+    locker.unlock();
+    if (stopped) notifyMonitoringChanged(false);
+    notifyChanged();
+}
+
+void MicController::systemMuteApplied(quint64 revision)
+{
+    QMutexLocker locker(&m_controlLock);
+    if (revision == m_muteRevision) m_systemMutePending = false;
 }
 
 void MicController::setGain(double gain)
@@ -190,23 +220,37 @@ void MicController::setGain(double gain)
 
 bool MicController::setMonitoring(bool on)
 {
+    QMutexLocker locker(&m_controlLock);
     if (on && (m_context == NoContext || m_muted)) {
         return false;
     }
-    if (m_monitoring.exchange(on) != on) {
-        emit monitoringChanged(on);
-        emit captureNeedChanged();
-        notifyChanged();
-    }
+    const bool changed = m_monitoring.exchange(on) != on;
+    locker.unlock();
+    if (changed) notifyMonitoringChanged(on);
     return on;
+}
+
+bool MicController::monitoringAllowed() const
+{
+    QMutexLocker locker(&m_controlLock);
+    return m_monitoring && !m_muted && m_context != NoContext;
+}
+
+void MicController::notifyMonitoringChanged(bool on)
+{
+    emit monitoringChanged(on);  // les récepteurs relisent l'état courant, pas cette ancienne valeur
+    emit captureNeedChanged();
+    notifyChanged();
 }
 
 void MicController::setMonitorContext(int context)
 {
-    m_context = context;
-    if (context == NoContext) {
-        setMonitoring(false);
-    }
+    const int valid = context == PanelContext || context == SettingsContext ? context : NoContext;
+    QMutexLocker locker(&m_controlLock);
+    const bool stopped = (valid == NoContext || m_context != valid) && m_monitoring.exchange(false);
+    m_context = valid;
+    locker.unlock();
+    if (stopped) notifyMonitoringChanged(false);
 }
 
 void MicController::setObserved(bool observed)
@@ -278,7 +322,12 @@ void MicController::publishLevel(double levelDb, double peakDb, MicLevel::State 
     m_levelDb = levelDb;
     m_peakDb = peakDb;
     m_levelState = state;
-    QMetaObject::invokeMethod(this, [this] { emit levelChanged(); }, Qt::QueuedConnection);
+    if (!m_levelPending.exchange(true)) {
+        QMetaObject::invokeMethod(this, [this] {
+            m_levelPending = false;
+            emit levelChanged();
+        }, Qt::QueuedConnection);
+    }
 }
 
 void MicController::syncHeadset(bool headset)

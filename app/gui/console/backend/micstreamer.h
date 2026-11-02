@@ -121,6 +121,7 @@ private:
     MicLevelState m_levelState;
     MicVoiceDetector m_voice;
     QElapsedTimer m_clock;
+    qint64 m_nextLevelAt = 0;
     QVector<int> m_retryDelays;
     int m_retryIndex = 0;
     int m_refusals = 0;
