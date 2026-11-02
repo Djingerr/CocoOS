@@ -327,7 +327,7 @@ FocusScope {
             return
         }
         var after = Theme.sliderStepAfter, steps = Theme.sliderSteps
-        var step = sliderRepeats < after[0] ? steps[0] : sliderRepeats < after[1] ? steps[1] : steps[2]
+        var step = row.step || (sliderRepeats < after[0] ? steps[0] : sliderRepeats < after[1] ? steps[1] : steps[2])
         var next = Math.min(row.max, Math.max(row.min, row.value + dir * step))
         var crossed = false
         var stops = row.stops || []
@@ -359,7 +359,8 @@ FocusScope {
         var stops = row.stops || []
         for (var i = 0; i < stops.length; i++)
             if (Math.abs(value - stops[i]) < Theme.sliderSnap) value = stops[i]
-        value = Math.round(value)
+        value = row.step ? row.min + Math.round((value - row.min) / row.step) * row.step : Math.round(value)
+        value = Math.min(row.max, Math.max(row.min, value))
         if (value === row.value) return
         for (i = 0; i < stops.length; i++) {
             var stop = stops[i]
@@ -782,11 +783,15 @@ FocusScope {
                     color: line.m.sep
                 }
 
-                VuMeter {
+                Loader {
                     anchors.fill: parent
-                    visible: line.row.meter !== undefined
-                    mic: line.row.meter !== undefined ? line.row.meter : null
-                    label: line.row.label
+                    active: line.row.meter !== undefined
+                    sourceComponent: Component {
+                        VuMeter {
+                            mic: line.row.meter
+                            label: line.row.label
+                        }
+                    }
                 }
 
                 // --- À gauche : tuile, libellé, sous-titre ---

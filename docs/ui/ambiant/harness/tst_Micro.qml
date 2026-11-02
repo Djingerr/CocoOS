@@ -1,0 +1,114 @@
+import QtQuick
+import QtTest
+import "../../../../app/gui/console"
+
+// Contrôles Micro sans périphérique, sans capture et sans réseau.
+Item {
+    width: 1280; height: 800
+
+    QtObject {
+        id: mic
+        property bool muted: false
+        property real levelDb: -14
+        property real peakDb: -11
+        property int levelState: 2
+    }
+    VuMeter { id: meter; width: 748; height: Theme.micRowHeight; mic: mic }
+    SettingsList {
+        id: list
+        width: 748; height: 300
+        rows: [{ key: "gain", label: "Volume du micro", slider: true, value: 70,
+                 min: 0, max: 100, step: 5, stops: [], format: "%1 %", group: "mic" }]
+        onChanged: function(key, value) {
+            var row = Object.assign({}, rows[0])
+            row.value = value
+            rows = [row]
+        }
+    }
+    ConsoleDialog {
+        id: intro
+        anchors.fill: parent
+        title: "Votre micro est partagé"
+        yKey: "settings"
+        actions: [{ key: "ok", label: "Compris" }, { key: "settings", label: "Réglages du micro" }]
+    }
+    SignalSpy { id: chosen; target: intro; signalName: "chosen" }
+    SignalSpy { id: closes; target: intro; signalName: "closed" }
+
+    TestCase {
+        name: "Micro"
+        when: windowShown
+
+        function init() {
+            Sounds.enabled = false
+            mic.muted = false
+            mic.levelDb = -14
+            mic.peakDb = -11
+            mic.levelState = 2
+            intro.close()
+            chosen.clear()
+            closes.clear()
+        }
+
+        function test_levelStates_data() {
+            return [
+                { tag: "silence", state: 0, db: -90, label: "Silence", value: "—" },
+                { tag: "low", state: 1, db: -34, label: "Trop faible", value: "−34 dB" },
+                { tag: "good", state: 2, db: -14, label: "Bon niveau", value: "−14 dB" },
+                { tag: "loud", state: 3, db: -6, label: "Fort", value: "−6 dB" },
+                { tag: "clipping", state: 4, db: -1.5, label: "Trop fort · baissez le volume", value: "−1 dB" }
+            ]
+        }
+        function test_levelStates(data) {
+            mic.levelState = data.state
+            mic.levelDb = data.db
+            compare(meter.stateLabel, data.label)
+            compare(meter.dbLabel, data.value)
+            mic.muted = true
+            compare(meter.stateLabel, "Micro coupé")
+            compare(meter.dbLabel, "—")
+            compare(meter.lit, 0)
+        }
+
+        function test_gainFivePercentStepsAndBounds() {
+            list.forceActiveFocus()
+            list.reset()
+            list.rows = [Object.assign({}, list.rows[0], {value: 70})]
+            keyClick(Qt.Key_Right)
+            compare(list.rows[0].value, 75)
+            keyClick(Qt.Key_Left)
+            compare(list.rows[0].value, 70)
+            for (var i = 0; i < 21; i++) keyClick(Qt.Key_Right)
+            compare(list.rows[0].value, 100)
+            for (i = 0; i < 21; i++) keyClick(Qt.Key_Left)
+            compare(list.rows[0].value, 0)
+            // Souris : le même pas que la manette, jamais de compensation à l'appelant.
+            list.dragTo(list.rows[0], 72, 100)
+            compare(list.rows[0].value, 70)
+            list.dragEnd()
+        }
+
+        function test_introY_data() {
+            return [{tag: "gamepad", key: Qt.Key_Hangup}, {tag: "menu", key: Qt.Key_Menu}]
+        }
+        function test_introY(data) {
+            intro.open()
+            verify(intro.activeFocus)
+            keyClick(data.key)
+            compare(chosen.count, 1)
+            compare(chosen.signalArguments[0][0], "settings")
+            compare(closes.count, 1)
+            verify(!intro.opened)
+        }
+        function test_introAAndB() {
+            intro.open()
+            keyClick(Qt.Key_Return)
+            compare(chosen.count, 1)
+            compare(chosen.signalArguments[0][0], "ok")
+            intro.open()
+            keyClick(Qt.Key_Escape)
+            compare(chosen.count, 1)  // B n'acquitte pas le premier usage.
+            verify(!intro.opened)
+        }
+    }
+}

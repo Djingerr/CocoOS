@@ -33,7 +33,7 @@ Item {
                 { key: "mic:source", label: "Source", group: "a", index: 0,
                   options: ["Automatique · casque si branché", "Micro de la console", "Micro du casque"] },
                 { key: "mic:level", label: "Niveau d'entrée", meter: mic, height: Theme.micRowHeight, group: "b", section: "Niveau" },
-                { key: "mic:gain", label: "Volume du micro", slider: true, value: 72, min: 0, max: 100, stops: [25, 50, 75], format: "%1 %", group: "b" },
+                { key: "mic:gain", label: "Volume du micro", slider: true, value: 70, min: 0, max: 100, step: 5, stops: [25, 50, 75], format: "%1 %", group: "b" },
                 { key: "mic:listen", label: "M'écouter", toggle: true, options: onOff, index: 1, group: "b",
                   sub: "Disponible ici et dans le panneau du micro. Jamais en jeu : s'arrête dès que vous quittez cette page." },
                 { key: "mic:badge", label: "Pastille en jeu", toggle: true, options: onOff, index: 1, group: "c",
