@@ -1147,13 +1147,13 @@ void drawMicPanel(QPainter& p, const StreamPainter::Mic& mic, const QRectF& tile
     p.restore();
 }
 
-// « M'écouter s'est arrêté » : une pilule de 40 centrée en haut, qui descend en grandissant.
-void drawMicToast(QPainter& p, qreal shown, qreal width)
+// « M'écouter s'est arrêté », « Micro toujours coupé » : une pilule de 40 centrée en haut, qui
+// descend en grandissant.
+void drawMicPill(QPainter& p, qreal shown, qreal width, const QString& text, bool headset)
 {
     if (shown <= 0) {
         return;
     }
-    const QString text = QCoreApplication::translate("StreamMenu", "M'écouter s'est arrêté");
     const QFont font = sora(13, QFont::DemiBold);
     const qreal w = 8 + 28 + 10 + textWidth(p, text, font) + 18;
     const QRectF box((width - w) / 2, BANNER_TOP, w, 40);
@@ -1170,7 +1170,12 @@ void drawMicToast(QPainter& p, qreal shown, qreal width)
     p.setBrush(BANNER_DISC);
     const QPointF disc(box.x() + 8 + 14, box.center().y());
     p.drawEllipse(disc, 14, 14);
-    drawHeadset(p, disc, 15, INK);
+    if (headset) {
+        drawHeadset(p, disc, 15, INK);
+    }
+    else {
+        drawMic(p, disc, 15, INK, 1);
+    }
     drawText(p, QRectF(box.x() + 8 + 28 + 10, box.y(), w, box.height()), Qt::AlignLeft | Qt::AlignVCenter, text, font, INK);
     p.restore();
 }
@@ -1623,7 +1628,7 @@ bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
                    width, MIC_LEGEND_TOP, frame.layout);
         p.setOpacity(1);
     }
-    drawMicToast(p, mic.toast, width);
+    drawMicPill(p, mic.toast, width, QCoreApplication::translate("StreamMenu", "M'écouter s'est arrêté"), true);
 
     // --- Menu d'alimentation ---
     drawPower(p, frame, width);
@@ -1918,12 +1923,141 @@ void drawVolumeHud(QPainter& p, const StreamPainter::Overlay& o, qreal width)
 
 }
 
+namespace {
+bool micBadgeShown(const StreamPainter::Overlay& o);
+}
+
 bool StreamPainter::overlayShown(const Overlay& o)
 {
     return o.hudShow > 0 || (o.stats.mode != Stats::Hidden && o.stats.total >= 0 && o.statsOpacity > 0)
         || (!o.banner.title.isEmpty() && o.bannerIn > 0 && o.bannerOut < 1)
         || o.pauseShow > 0 || o.backdropShow > 0 || o.flash > 0
-        || (!o.shot.image.isNull() && o.shotOut < 1) || o.shotLabel > 0;
+        || (!o.shot.image.isNull() && o.shotOut < 1) || o.shotLabel > 0
+        || o.islandOpen > 0 || o.micReminder > 0 || micBadgeShown(o);
+}
+
+namespace {
+
+// Largeur de l'île une fois ouverte.
+qreal islandWidth(QPainter& p, const StreamPainter::MicIsland& island)
+{
+    if (island.wide) {
+        return 400;
+    }
+    qreal content = qMax(textWidth(p, island.title, sora(15, QFont::DemiBold)), textWidth(p, island.sub, sora(12, QFont::Medium)));
+    if (island.bars) {
+        content += 22 + 5 * 3 + 4 * 3;
+    }
+    if (!island.chip.isEmpty()) {
+        content += 22 + 104 - 22 + 10;
+    }
+    return 10 + 44 + 14 + content + 22;
+}
+
+void drawMicIsland(QPainter& p, const StreamPainter::Overlay& o, qreal width)
+{
+    const StreamPainter::MicIsland& island = o.micIsland;
+    if (o.islandOpen <= 0 || island.title.isEmpty()) {
+        return;
+    }
+    const qreal fullWidth = islandWidth(p, island);
+    const qreal t = o.islandOpen;
+    // Mêmes durées qu'à la maquette : largeur 560, hauteur 460, opacité 220, échelle 460 (ms).
+    const qreal w = 120 + (fullWidth - 120) * curve(t, QPointF(0.3, 1.2), QPointF(0.4, 1));
+    const qreal h = 36 + (64 - 36) * curve(qMin<qreal>(1, t * 560 / 460), QPointF(0.3, 1.2), QPointF(0.4, 1));
+    const qreal opacity = qMin<qreal>(1, t * 560 / 220);
+    const qreal scale = 0.8 + 0.2 * curve(qMin<qreal>(1, t * 560 / 460), QPointF(0.3, 1.3), QPointF(0.4, 1));
+    const QRectF box((width - w) / 2, BANNER_TOP, w, h);
+    const QRectF full((width - fullWidth) / 2, BANNER_TOP, fullWidth, 64);
+
+    p.save();
+    p.setOpacity(opacity);
+    p.translate(box.center());
+    p.scale(scale, scale);
+    p.translate(-box.center());
+    QPainterPath shape;
+    shape.addRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), qMin<qreal>(32, h / 2), qMin<qreal>(32, h / 2));
+    p.setPen(QPen(QColor(255, 255, 255, qRound(0.12 * 255)), 1));
+    p.setBrush(BANNER_FILL);
+    p.drawPath(shape);
+    p.setClipPath(shape);
+
+    p.setOpacity(opacity * o.islandContent);
+    const QPointF c(full.x() + 10 + 22, full.center().y());
+    p.setPen(Qt::NoPen);
+    p.setBrush(island.accent ? ACCENT : BANNER_DISC);
+    p.drawEllipse(c, 22, 22);
+    const qreal icon = 22 * (1 + 0.18 * o.islandPop);
+    if (island.icon == StreamPainter::MicIsland::Headset) {
+        drawHeadset(p, c, icon, INK);
+    }
+    else if (island.icon == StreamPainter::MicIsland::MicFailed) {
+        const qreal base = p.opacity();
+        p.setOpacity(base * 0.45);
+        drawMic(p, c, icon, INK);
+        p.setOpacity(base);
+        const QPointF badge = c + QPointF(15, 15);
+        p.setPen(Qt::NoPen);
+        p.setBrush(Qt::white);
+        p.drawEllipse(badge, 9, 9);
+        drawText(p, QRectF(badge.x() - 9, badge.y() - 9, 18, 18), Qt::AlignCenter, QStringLiteral("!"), sora(12, QFont::Bold), Qt::black);
+    }
+    else {
+        drawMic(p, c, icon, INK, island.icon == StreamPainter::MicIsland::MicMuted ? o.islandSlash : 0);
+    }
+    const qreal textX = full.x() + 10 + 44 + 14;
+    drawText(p, QRectF(textX, full.y() + 13, full.width(), 20), Qt::AlignLeft | Qt::AlignVCenter, island.title, sora(15, QFont::DemiBold), INK);
+    drawText(p, QRectF(textX, full.y() + 34, full.width(), 16), Qt::AlignLeft | Qt::AlignVCenter, island.sub, sora(12, QFont::Medium), INK2);
+    if (island.bars) {
+        StreamPainter::Mic mic;
+        mic.levelDb = o.levelDb;
+        mic.barsPhase = o.barsPhase;
+        drawLevelBars(p, QPointF(full.right() - 22, full.center().y() - 11), 5, 22, mic);
+    }
+    if (!island.chip.isEmpty()) {
+        const qreal w = 8 + 26 + 8 + textWidth(p, island.chip, sora(13, QFont::DemiBold)) + 14;
+        const QRectF chip(full.right() - 12 - w, full.center().y() - 20, w, 40);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 255, 255, qRound(0.12 * 255)));
+        p.drawRoundedRect(chip, 20, 20);
+        p.setBrush(INK);
+        const QPointF round(chip.x() + 8 + 13, chip.center().y());
+        p.drawEllipse(round, 13, 13);
+        drawMic(p, round, 14, Qt::black);
+        drawText(p, QRectF(chip.x() + 8 + 26 + 8, chip.y(), w, chip.height()), Qt::AlignLeft | Qt::AlignVCenter, island.chip, sora(13, QFont::DemiBold), INK);
+    }
+    p.restore();
+}
+
+// La pastille du micro coupé : en haut à gauche, sous les statistiques si elles sont là.
+void drawMicBadge(QPainter& p, const StreamPainter::Overlay& o)
+{
+    if (o.micBadge <= 0 || o.micBadgeOut >= 1) {
+        return;
+    }
+    const bool stats = o.stats.mode != StreamPainter::Stats::Hidden && o.stats.total >= 0 && o.statsOpacity > 0;
+    const qreal x = stats ? STATS_MARGIN : 20;
+    const qreal y = stats ? STATS_MARGIN + statsSize(o.stats, p.device()).height() + 12 : 18;
+    const QPointF c(x + 17, y + 17);
+    const qreal scale = 0.5 + 0.5 * curve(o.micBadge, QPointF(0.3, 1.3), QPointF(0.4, 1));
+    p.save();
+    p.setOpacity(qMin<qreal>(1, o.micBadge * 420 / 240) * (1 - o.micBadgeOut));
+    p.translate(c);
+    p.scale(scale, scale);
+    p.translate(-c);
+    p.setPen(QPen(QColor(255, 255, 255, qRound(0.12 * 255)), 1));
+    p.setBrush(QColor(40, 40, 42, qRound(0.62 * 255)));
+    p.drawEllipse(c, 16.5, 16.5);
+    drawMic(p, c, 17, Qt::white, 1, QColor("#2A2A2C"));
+    p.restore();
+}
+
+// La pastille et son image réduite : combien d'espace elle demande depuis le coin.
+bool micBadgeShown(const StreamPainter::Overlay& o)
+{
+    return o.micBadge > 0 && o.micBadgeOut < 1;
+}
+
 }
 
 QImage StreamPainter::paintOverlay(const Overlay& o, QSize screen)
@@ -1933,11 +2067,18 @@ QImage StreamPainter::paintOverlay(const Overlay& o, QSize screen)
     }
     const qreal scale = screen.height() / CANVAS_HEIGHT;
     const bool statsOnly = o.hudShow <= 0 && !(o.bannerIn > 0 && o.bannerOut < 1) && o.pauseShow <= 0 && o.backdropShow <= 0
-                        && o.flash <= 0 && (o.shot.image.isNull() || o.shotOut >= 1) && o.shotLabel <= 0;
+                        && o.flash <= 0 && (o.shot.image.isNull() || o.shotOut >= 1) && o.shotLabel <= 0
+                        && o.islandOpen <= 0 && o.micReminder <= 0;
     QImage image = canvasImage(QSize(1, 1));
-    if (statsOnly) {   // juste le coin des statistiques
-        const QSizeF size = statsSize(o.stats, &image);
-        image = canvasImage(QSize(qCeil((STATS_MARGIN + size.width() + 1) * scale), qCeil((STATS_MARGIN + size.height() + 1) * scale)));
+    if (statsOnly) {   // juste le coin des statistiques et de la pastille
+        const bool stats = o.stats.mode != Stats::Hidden && o.stats.total >= 0 && o.statsOpacity > 0;
+        QSizeF size = stats ? statsSize(o.stats, &image) : QSizeF(0, 0);
+        qreal right = stats ? STATS_MARGIN + size.width() : 0, bottom = stats ? STATS_MARGIN + size.height() : 0;
+        if (micBadgeShown(o)) {
+            right = qMax(right, (stats ? STATS_MARGIN : 20) + 34.0);
+            bottom += stats ? 12 + 34 : 18 + 34;
+        }
+        image = canvasImage(QSize(qCeil((right + 2) * scale), qCeil((bottom + 2) * scale)));
     }
     else {
         image = canvasImage(screen);
@@ -1955,7 +2096,10 @@ QImage StreamPainter::paintOverlay(const Overlay& o, QSize screen)
     drawStats(p, o.stats, o.statsOpacity * (1 - o.pauseShow));
     drawShot(p, o, width);
     drawPause(p, o, width);
+    drawMicBadge(p, o);
     drawBanner(p, o, width);
     drawVolumeHud(p, o, width);
+    drawMicIsland(p, o, width);
+    drawMicPill(p, o.micReminder, width, o.reminderText, false);
     return image;
 }

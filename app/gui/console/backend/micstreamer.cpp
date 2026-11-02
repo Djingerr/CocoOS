@@ -162,6 +162,7 @@ MicStreamer::MicStreamer(QObject* parent)
     // Le menu en jeu écrit depuis le fil principal : la commande nous arrive sur le nôtre.
     connect(MicController::instance(), &MicController::captureNeedChanged, this, &MicStreamer::updateCapture);
     connect(MicController::instance(), &MicController::monitoringChanged, this, &MicStreamer::updateMonitor);
+    connect(MicController::instance(), &MicController::retryWanted, this, &MicStreamer::retry);
 
     m_retryTimer->setSingleShot(true);
     connect(m_retryTimer, &QTimer::timeout, this, &MicStreamer::connectToHost);

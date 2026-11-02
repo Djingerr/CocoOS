@@ -17,6 +17,8 @@
 // sort, « Détaillées » entre), hold= et holdDone= (focus=7 : l'appui maintenu sur Quitter).
 // Micro (docs/design/micro) : muted=1, db=, peak=, micSub=, micHold=, micPress= ; panel=1 (le
 // panneau, morph=, row=0..3, gain=, listen=1, badge=0, casque=0, footer=1) ; toast=1.
+// page=overlay : island=off|on|voice|casque|sanscasque|failed|back (islandOpen=, islandContent=,
+// slash=) ; micBadge=1 ; reminder=1.
 
 #include "streampainter.h"
 
@@ -24,6 +26,7 @@
 #include <QElapsedTimer>
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QHash>
 #include <QPainter>
 
 #include <cstdio>
@@ -213,6 +216,28 @@ int main(int argc, char* argv[])
             overlay.hudBump = number("hudBump", 1);
             overlay.hudPosition = int(number("position", 0));
         }
+        const QString island = opt.value(QStringLiteral("island"));
+        if (!island.isEmpty()) {
+            using I = StreamPainter::MicIsland;
+            const QHash<QString, I> islands = {
+                { "off", { I::MicMuted, false, false, true, "Micro coupé", "PC-Salon ne vous entend plus", {} } },
+                { "on", { I::Mic, true, true, true, "Micro activé", "PC-Salon vous entend", {} } },
+                { "voice", { I::MicMuted, false, false, false, "Vous parlez ? Votre micro est coupé.", "PC-Salon ne vous entend pas.", "Activer" } },
+                { "casque", { I::Headset, false, false, false, "Micro du casque", "Casque branché · le son et le micro passent par le casque", {} } },
+                { "sanscasque", { I::Headset, false, false, false, "Micro de la console", "Casque débranché · le micro intégré reprend", {} } },
+                { "failed", { I::MicFailed, false, false, false, "PC-Salon ne reçoit pas le micro", "Le jeu continue sans micro. Réessayez depuis le menu en jeu.", {} } },
+                { "back", { I::Mic, true, true, false, "Micro rétabli", "PC-Salon vous entend à nouveau", {} } },
+            };
+            overlay.micIsland = islands.value(island);
+            overlay.islandOpen = number("islandOpen", 1);
+            overlay.islandContent = number("islandContent", 1);
+            overlay.islandSlash = number("slash", 1);
+            overlay.levelDb = number("db", -14);
+            overlay.barsPhase = number("phase", 700);
+        }
+        overlay.micBadge = number("micBadge", 0);
+        overlay.micReminder = number("reminder", 0);
+        overlay.reminderText = QStringLiteral("Micro toujours coupé");
         const QImage layer = StreamPainter::paintOverlay(overlay, screen);
         // Posé sur l'image du jeu (game=…), comme Moonlight le compose.
         image = still.isNull() ? QImage(screen, QImage::Format_ARGB32_Premultiplied)

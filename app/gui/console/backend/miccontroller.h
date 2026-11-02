@@ -113,6 +113,7 @@ public:
     bool muted() const { return m_muted; }
     void setMuted(bool muted);
     Q_INVOKABLE void toggleMuted() { setMuted(!muted()); }
+    Q_INVOKABLE void retry() { emit retryWanted(); }
 
     double gain() const { return m_gain; }
     void setGain(double gain);      // par pas de 0,05
@@ -170,6 +171,7 @@ signals:
     void monitoringChanged(bool on);
     void sourceChanged();
     void systemMuteWanted(bool muted);
+    void retryWanted();                 // « Réessayez depuis le menu en jeu »
     void voiceWhileMuted();
 
 private:
