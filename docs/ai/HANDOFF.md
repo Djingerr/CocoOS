@@ -53,7 +53,7 @@ Captures menu/panneau/Réglages regardées ; parité non acquise. Dessin panneau
 Commandes, logs, premier crash d'une nouvelle fixture puis correction : `docs/design/micro/VALIDATION.md`.
 Aperçu : check 59, Micro 13, ConsoleHome ciblé 5, 13 rendus C++, build embedded et smoke 8 s PASS.
 Le vrai binaire a chargé le PNG (`Aperçu micro : rendu prêt (sans capture)`). i18n 748 et lint PASS.
-Suite globale finale toujours FAIL 17/18 : timeout ConsoleHome 180 s ; attentes de navigation corrigées.
+Suite globale alors FAIL 17/18 (timeout ConsoleHome) ; depuis, limite 420 s et 18/18 PASS.
 Captures panneau et Réglages regardées ; pas une nouvelle validation de parité ou de matériel.
 
 ## Problemes
@@ -65,16 +65,16 @@ Original dans `.dev/CocoOS.desktop.before-micro-preview`. Double-clic NON EXÉCU
 
 ## Non resolu
 
-Portes 2/3/5 : en-tête D, H, B/E/F, R1–R3 et lignes de temps à achever ; G mesuré conforme.
-E1 pas encore en parité graphique complète. Sons présents mais écoute humaine en attente.
+Lignes de temps image par image et H03–H09 non mesurées ; pastille, rappel et E voix au-dessus du seuil.
+Sons présents mais écoute humaine en attente.
 E2 système muet limité, avertissements QProcess/stderr dans tests monitor à investiguer.
 Matériel/manette/touche physique sous capture clavier/casque/retour audible/PC/Orange Pi NON EXÉCUTÉS.
 Réception locale WSS ≠ micro reçu par Windows ou le jeu. Aucun travail HostCompanion effectué.
 
 ## Prochaine action
 
-Porte 2 : G1–G7 et grille D ≤ 4 (`tools/measure_panel.sh`, VALIDATION) ; en-tête D, H et lignes de temps
-restent ouverts. Puis portes 3/5 (B/E/F, R1–R3). Ne pas déclarer les phases 2–6 terminées.
+UI mesurée (`tools/measure_*`, VALIDATION) : G, grille D, B, R hors focus ≤ 4 ; E1 centrée ; suite QML 18/18.
+Écarts listés dans VALIDATION. Reste humain : écoute, manette, flux réel, Orange Pi, serveur /v1/mic.
 Pour voir l'UI maintenant : fermer l'ancienne instance, relancer le raccourci du bureau, puis
 Réglages → Micro → Aperçu de l'interface micro. LB/RB : vues ; A : action/appui long ; Y : niveau.
 Faire écouter les sons, puis organiser l'E2E après confirmation du bon worktree HostCompanion.

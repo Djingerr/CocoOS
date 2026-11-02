@@ -2410,24 +2410,24 @@ FocusScope {
         if (settingsMic) {
             var m = settingsMic
             var onOff = [qsTr("Désactivé"), qsTr("Activé")]
-            pages.push({ key: "mic", label: qsTr("Micro"), tile: { color: Theme.setTileMic, icon: "mic" }, group: "device",
+            pages.push({ key: "mic", label: qsTr("Micro"), tile: { color: Theme.setTileMic, icon: "mic" }, group: "device", metrics: Theme.listMicro,
                          value: micSimulation ? qsTr("Aperçu") : !m.sending ? qsTr("Désactivé") : m.muted ? qsTr("Coupé") : qsTr("Activé"),
-                         rows: [ { key: "mic:send", label: qsTr("Envoyer le micro au PC"), toggle: true, options: onOff,
+                         rows: [ { key: "mic:send", label: qsTr("Envoyer le micro au PC"), height: Theme.micRowTwoLine, toggle: true, options: onOff,
                                    index: m.sending ? 1 : 0, group: "micSend", section: qsTr("Micro de la console"),
                                    sub: micSimulation ? qsTr("Aperçu uniquement — aucun son envoyé")
                                         : m.hostReceiving === 2 ? qsTr("%1 ne reçoit pas le micro").arg(activeHostName)
                                                                 : qsTr("%1 · micro virtuel prêt").arg(activeHostName) },
-                                 { key: "mic:source", label: qsTr("Source"), group: "micSend", index: m.source,
+                                 { key: "mic:source", label: qsTr("Source"), height: Theme.micRowSource, group: "micSend", index: m.source,
                                    options: [qsTr("Automatique · casque si branché"), qsTr("Micro de la console"), qsTr("Micro du casque")] },
                                  { key: "mic:level", label: micSimulation ? qsTr("Niveau d'entrée (simulé)") : qsTr("Niveau d'entrée"), meter: m, height: Theme.micRowHeight,
                                    group: "micLevel", section: qsTr("Niveau") },
-                                 { key: "mic:gain", label: qsTr("Volume du micro"), slider: true, value: Math.round(m.gain * 100),
+                                 { key: "mic:gain", label: qsTr("Volume du micro"), slider: true, inline: true, height: Theme.micRowTwoLine, value: Math.round(m.gain * 100),
                                    min: 0, max: 100, step: 5, stops: percentStops, format: qsTr("%1 %"), group: "micLevel" },
-                                 { key: "mic:listen", label: qsTr("M'écouter"), toggle: true, options: onOff, index: m.monitoring ? 1 : 0,
+                                 { key: "mic:listen", label: qsTr("M'écouter"), height: Theme.micRowListen, toggle: true, options: onOff, index: m.monitoring ? 1 : 0,
                                    group: "micLevel", sub: qsTr("Disponible ici et dans le panneau du micro. Jamais en jeu : s'arrête dès que vous quittez cette page.") },
-                                 { key: "mic:badge", label: qsTr("Pastille en jeu"), toggle: true, options: onOff, index: m.badge ? 1 : 0,
+                                 { key: "mic:badge", label: qsTr("Pastille en jeu"), height: Theme.micRowTwoLine, toggle: true, options: onOff, index: m.badge ? 1 : 0,
                                    group: "micAlerts", section: qsTr("Témoins et alertes"), sub: qsTr("Dans le coin de l'écran quand le micro est coupé") },
-                                 { key: "mic:voice", label: qsTr("Prévenir si je parle micro coupé"), toggle: true, options: onOff,
+                                 { key: "mic:voice", label: qsTr("Prévenir si je parle micro coupé"), height: Theme.micRowTwoLine, toggle: true, options: onOff,
                                    index: m.voiceAlert ? 1 : 0, group: "micAlerts", sub: qsTr("« Vous parlez ? Votre micro est coupé. »") },
                                  { key: "mic:preview", label: qsTr("Aperçu de l'interface micro"), action: true,
                                    group: "micPreview", sub: qsTr("Panneau, coupure, témoins et alertes — sans lancer de jeu") } ] })
@@ -2852,6 +2852,7 @@ FocusScope {
     ConsoleDialog {
         id: micIntro
         anchors.fill: parent
+        centered: true
         title: qsTr("Votre micro est partagé")
         yKey: "settings"
         onChosen: function(key) { home.micIntroChosen(key) }

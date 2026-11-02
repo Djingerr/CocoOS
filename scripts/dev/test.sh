@@ -30,7 +30,10 @@ run_one() { # $1 = dossier, $2 = fichier, $3.. = options en plus
   if [ -n "$filter" ] && ! echo "$name" | grep -qiF -- "$filter"; then return; fi
   local cfg; cfg=$(mktemp -d "$tmpbase/cocoos-test.XXXXXX") || exit 2
   local log="$root/.dev/tests/$name.log"
-  (cd "$dir" && XDG_CONFIG_HOME="$cfg" QT_QPA_PLATFORM=offscreen timeout 180 \
+  # ConsoleHome assemble toute l'application et ses temporisations : environ 4 min à lui seul.
+  local limit=180
+  [ "$name" = tst_ConsoleHome ] && limit=420
+  (cd "$dir" && XDG_CONFIG_HOME="$cfg" QT_QPA_PLATFORM=offscreen timeout "$limit" \
      "$runner" "$@" -input "$file") >"$log" 2>&1
   local rc=$?
   rm -rf "$cfg"

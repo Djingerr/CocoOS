@@ -774,6 +774,43 @@ QtObject {
         valueInk: ink2, sepInset: 18, sep: hairline,
         focusFill: focusRow, focusWeight: Font.DemiBold, valueFocusInk: false,
         sectionInset: 18, cardGap: 22, tile: 30, tileRadius: 8, gap: 12 })
+    // Réglages › Micro (captures R) : le filet des cartes compte dans leurs marges.
+    readonly property var listMicro: ({
+        row: 52, slider: 76, iconSlider: 56, twoLine: 64, info: 80, padH: 19, radius: 20,
+        fill: glassGroup, stroke: Qt.rgba(1, 1, 1, 0.06), label: 16, value: 14,
+        valueInk: ink2, sepInset: 19, sep: hairline,
+        focusFill: focusRow, focusWeight: Font.DemiBold, valueFocusInk: false,
+        sectionInset: 18, cardGap: 26, tile: 30, tileRadius: 8, gap: 12, rowShift: 1 })
+    // Carte centrée de ConsoleDialog (E1).
+    readonly property int dialogCardWidth: 460
+    readonly property int dialogCardRadius: 32
+    readonly property color dialogCardFill: Qt.rgba(44 / 255, 44 / 255, 46 / 255, 0.84)
+    readonly property color dialogCardEdge: Qt.rgba(1, 1, 1, 0.1)
+    readonly property real dialogCardScale: 0.96
+    readonly property int dialogCardPadTop: 32
+    readonly property int dialogCardPadSide: 28
+    readonly property int dialogCardPadBottom: 24
+    readonly property int dialogCardDisc: 72
+    readonly property int dialogCardIcon: 34
+    readonly property int dialogCardTitleTop: 20
+    readonly property int dialogCardTitleSize: 20
+    readonly property real dialogCardTitleSpacing: -0.4
+    readonly property int dialogCardMessageTop: 8
+    readonly property int dialogCardMessageSize: 14
+    readonly property real dialogCardMessageLine: 21.7
+    readonly property color dialogCardMessageInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.68)
+    readonly property int dialogCardChoicesTop: 24
+    readonly property int dialogCardChoiceGap: 10
+    readonly property int dialogCardChoice: 52
+    readonly property int dialogCardChoiceSize: 15
+    readonly property color dialogCardChoiceFill: Qt.rgba(1, 1, 1, 0.1)
+    readonly property int dialogCardRing: 4
+    readonly property color dialogCardRingFill: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.25)
+    readonly property int dialogCardGlyph: 22
+    readonly property int dialogCardGlyphFont: 11
+    readonly property int dialogCardGlyphGap: 10
+    readonly property color dialogCardGlyphOnLight: Qt.rgba(0, 0, 0, 0.4)
+    readonly property color dialogCardGlyphOnGlass: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)
     readonly property var listMenu: ({
         row: 44, slider: 76, iconSlider: 56, twoLine: 64, info: 80, padH: 14, radius: 16,
         fill: Qt.rgba(1, 1, 1, 0.06), stroke: "transparent", label: 15, value: 13,
@@ -797,6 +834,9 @@ QtObject {
     readonly property color listSubInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.55)
     readonly property size listValueBox: Qt.size(240, 20)
     readonly property int listSliderLabelTop: 14     // curseur à libellé : libellé et valeur en haut
+    readonly property int listInlineLabel: 168       // curseur en ligne (`inline`) : libellé · piste · valeur
+    readonly property int listInlineGap: 14
+    readonly property int listInlineValue: 44
     readonly property int listIconSlot: 20           // curseur à icônes : la place de chaque icône
     readonly property int listSpinner: 13            // roue d'une recherche, à côté d'un intitulé
     readonly property real listSpinnerStroke: 1.8
@@ -1070,14 +1110,17 @@ QtObject {
     readonly property color micPreviewSkyMiddle: "#BFDDF0"
     readonly property color micPreviewGround: "#6E9F55"
     readonly property color micPreviewGroundBottom: "#3A2B1D"
-    readonly property int micRowHeight: 104
-    readonly property int setMicPadH: 18
-    readonly property int setMicLabelTop: 16
+    readonly property int micRowHeight: 112
+    readonly property int micRowTwoLine: 65          // deux étages, et le filet de la ligne suivante
+    readonly property int micRowSource: 54
+    readonly property int micRowListen: 70
+    readonly property int setMicPadH: 19
+    readonly property int setMicLabelTop: 17
     readonly property int setMicLabelSize: 16
     readonly property int setMicValueSize: 15
     readonly property int setMicStateSize: 13
     readonly property int setMicValueGap: 10
-    readonly property int setMicMeterTop: 46
+    readonly property int setMicMeterTop: 48
     readonly property int setMicZoneGap: 8
     readonly property int setMicZoneHeight: 26
     readonly property int setMicZoneHook: 6

@@ -175,6 +175,16 @@ const int MIC_SHADOW_RASTER_DIVISOR = 16;
 const int MIC_SHADOW_BLUR_DIVISOR = 64;  // « box-shadow: 0 40px 100px rgba(0,0,0,0.55) »
 const qreal MIC_SHADOW_OFFSET = 40;
 const qreal MIC_SHADOW_OPACITY = 0.55;
+const qreal MIC_ISLAND_HEIGHT = 66;      // 64 et le filet de chaque côté
+const qreal MIC_ISLAND_SHADOW_DY = 14;   // « 0 14px 36px rgba(0,0,0,0.4) »
+const qreal MIC_ISLAND_SHADOW_BLUR = 36;
+const qreal MIC_ISLAND_SHADOW_ALPHA = 0.4;
+const qreal MIC_PILL_SHADOW_DY = 10;     // « 0 10px 28px rgba(0,0,0,0.35) »
+const qreal MIC_PILL_SHADOW_BLUR = 28;
+const qreal MIC_PILL_SHADOW_ALPHA = 0.35;
+const qreal MIC_BADGE_SHADOW_DY = 6;     // « 0 6px 18px rgba(0,0,0,0.25) »
+const qreal MIC_BADGE_SHADOW_BLUR = 18;
+const qreal MIC_BADGE_SHADOW_ALPHA = 0.25;
 // Aperçu uniquement, copies des jetons Theme.micPreview*.
 const qreal MIC_PREVIEW_WIDTH = 1280; // Theme.canvasWidth
 const QColor MIC_PREVIEW_SKY_TOP("#7FB6DE");
@@ -701,7 +711,8 @@ void drawMic(QPainter& p, QPointF center, qreal size, const QColor& color, qreal
 }
 
 // Le casque de la maquette.
-void drawHeadset(QPainter& p, QPointF center, qreal size, const QColor& color)
+// `boom` : avec la perche du micro, pour les alertes qui parlent du micro du casque.
+void drawHeadset(QPainter& p, QPointF center, qreal size, const QColor& color, bool boom = false)
 {
     p.save();
     p.translate(center);
@@ -719,6 +730,15 @@ void drawHeadset(QPainter& p, QPointF center, qreal size, const QColor& color)
     p.setBrush(color);
     p.drawRoundedRect(QRectF(2.5, 11, 3.5, 5.5), 1.5, 1.5);
     p.drawRoundedRect(QRectF(14, 11, 3.5, 5.5), 1.5, 1.5);
+    if (boom) {
+        p.drawEllipse(QPointF(10.2, 18.3), 1.1, 1.1);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(color, 1.4, Qt::SolidLine, Qt::RoundCap));
+        QPainterPath arm;
+        arm.moveTo(6, 16.5);
+        arm.cubicTo(6, 17.7, 7.6, 18.3, 9.5, 18.3);
+        p.drawPath(arm);
+    }
     p.restore();
 }
 
@@ -1166,6 +1186,43 @@ void drawMicPanel(QPainter& p, const StreamPainter::Mic& mic, const QRectF& tile
     p.restore();
 }
 
+// « box-shadow: 0 <dy>px <blur>px rgba(0,0,0,<alpha>) » : floutée en petit, jamais sous le verre.
+void drawBoxShadow(QPainter& p, const QRectF& box, qreal radius, qreal dy, qreal blur, qreal alpha)
+{
+    const QRectF cast = box.translated(0, dy);
+    const QRectF area = cast.adjusted(-blur, -blur, blur, blur);
+    const qreal cell = blur / 5;
+    QImage shadow(qCeil(area.width() / cell), qCeil(area.height() / cell), QImage::Format_ARGB32_Premultiplied);
+    shadow.fill(Qt::black);
+    {
+        QPainter q(&shadow);
+        q.setRenderHint(QPainter::Antialiasing);
+        q.scale(1 / cell, 1 / cell);
+        q.translate(-area.topLeft());
+        q.setPen(Qt::NoPen);
+        q.setBrush(Qt::white);
+        q.drawRoundedRect(cast, radius, radius);
+    }
+    for (int pass = 0; pass < 3; pass++) {
+        boxBlur(shadow, 2);
+    }
+    for (int y = 0; y < shadow.height(); y++) {
+        QRgb* line = reinterpret_cast<QRgb*>(shadow.scanLine(y));
+        for (int x = 0; x < shadow.width(); x++) {
+            line[x] = qRgba(0, 0, 0, qRound(qRed(line[x]) * alpha));
+        }
+    }
+    QPainterPath outside;
+    outside.addRect(area);
+    QPainterPath shape;
+    shape.addRoundedRect(box, radius, radius);
+    p.save();
+    p.setClipPath(outside.subtracted(shape), Qt::IntersectClip);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    p.drawImage(area, shadow);
+    p.restore();
+}
+
 // « M'écouter s'est arrêté », « Micro toujours coupé » : une pilule de 40 centrée en haut, qui
 // descend en grandissant.
 void drawMicPill(QPainter& p, qreal shown, qreal width, const QString& text, bool headset)
@@ -1174,20 +1231,21 @@ void drawMicPill(QPainter& p, qreal shown, qreal width, const QString& text, boo
         return;
     }
     const QFont font = sora(13, QFont::DemiBold);
-    const qreal w = 8 + 28 + 10 + textWidth(p, text, font) + 18;
-    const QRectF box((width - w) / 2, BANNER_TOP, w, 40);
+    const qreal w = 2 * qCeil((8 + 28 + 10 + textWidth(p, text, font) + 18) / 2) + 2;   // avec le filet
+    const QRectF box((width - w) / 2, BANNER_TOP, w, 42);
     p.save();
     p.setOpacity(p.opacity() * qMin<qreal>(1, shown * 2));
     p.translate(box.center() + QPointF(0, -16 * (1 - shown)));
     const qreal scale = 0.9 + 0.1 * shown;
     p.scale(scale, scale);
     p.translate(-box.center());
+    drawBoxShadow(p, box, 20, MIC_PILL_SHADOW_DY, MIC_PILL_SHADOW_BLUR, MIC_PILL_SHADOW_ALPHA);
     p.setPen(QPen(QColor(255, 255, 255, qRound(0.12 * 255)), 1));
     p.setBrush(BANNER_FILL);
-    p.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 20, 20);
+    p.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 20.5, 20.5);
     p.setPen(Qt::NoPen);
     p.setBrush(BANNER_DISC);
-    const QPointF disc(box.x() + 8 + 14, box.center().y());
+    const QPointF disc(box.x() + 1 + 8 + 14, box.center().y());
     p.drawEllipse(disc, 14, 14);
     if (headset) {
         drawHeadset(p, disc, 15, INK);
@@ -1195,7 +1253,7 @@ void drawMicPill(QPainter& p, qreal shown, qreal width, const QString& text, boo
     else {
         drawMic(p, disc, 15, INK, 1);
     }
-    drawText(p, QRectF(box.x() + 8 + 28 + 10, box.y(), w, box.height()), Qt::AlignLeft | Qt::AlignVCenter, text, font, INK);
+    drawText(p, QRectF(box.x() + 1 + 8 + 28 + 10, box.y(), w, box.height()), Qt::AlignLeft | Qt::AlignVCenter, text, font, INK);
     p.restore();
 }
 
@@ -2018,23 +2076,26 @@ void drawMicIsland(QPainter& p, const StreamPainter::Overlay& o, qreal width)
     if (o.islandOpen <= 0 || island.title.isEmpty()) {
         return;
     }
-    const qreal fullWidth = islandWidth(p, island);
+    // Le filet de chaque côté ; largeur paire : le texte centré tombe sur un pixel entier.
+    const qreal fullWidth = 2 * qCeil(islandWidth(p, island) / 2) + 2;
     const qreal t = o.islandOpen;
     // Mêmes durées qu'à la maquette : largeur 560, hauteur 460, opacité 220, échelle 460 (ms).
     const qreal w = 120 + (fullWidth - 120) * curve(t, QPointF(0.3, 1.2), QPointF(0.4, 1));
-    const qreal h = 36 + (64 - 36) * curve(qMin<qreal>(1, t * 560 / 460), QPointF(0.3, 1.2), QPointF(0.4, 1));
+    const qreal h = 36 + (MIC_ISLAND_HEIGHT - 36) * curve(qMin<qreal>(1, t * 560 / 460), QPointF(0.3, 1.2), QPointF(0.4, 1));
     const qreal opacity = qMin<qreal>(1, t * 560 / 220);
     const qreal scale = 0.8 + 0.2 * curve(qMin<qreal>(1, t * 560 / 460), QPointF(0.3, 1.3), QPointF(0.4, 1));
     const QRectF box((width - w) / 2, BANNER_TOP, w, h);
-    const QRectF full((width - fullWidth) / 2, BANNER_TOP, fullWidth, 64);
+    const QRectF outer((width - fullWidth) / 2, BANNER_TOP, fullWidth, MIC_ISLAND_HEIGHT);
+    const QRectF full = outer.adjusted(1, 1, -1, -1);
 
     p.save();
     p.setOpacity(opacity);
     p.translate(box.center());
     p.scale(scale, scale);
     p.translate(-box.center());
+    drawBoxShadow(p, box, qMin<qreal>(33, h / 2), MIC_ISLAND_SHADOW_DY, MIC_ISLAND_SHADOW_BLUR, MIC_ISLAND_SHADOW_ALPHA);
     QPainterPath shape;
-    shape.addRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), qMin<qreal>(32, h / 2), qMin<qreal>(32, h / 2));
+    shape.addRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), qMin<qreal>(32.5, h / 2), qMin<qreal>(32.5, h / 2));
     p.setPen(QPen(QColor(255, 255, 255, qRound(0.12 * 255)), 1));
     p.setBrush(BANNER_FILL);
     p.drawPath(shape);
@@ -2047,7 +2108,7 @@ void drawMicIsland(QPainter& p, const StreamPainter::Overlay& o, qreal width)
     p.drawEllipse(c, 22, 22);
     const qreal icon = 22 * (1 + 0.18 * o.islandPop);
     if (island.icon == StreamPainter::MicIsland::Headset) {
-        drawHeadset(p, c, icon, INK);
+        drawHeadset(p, c, icon, INK, true);
     }
     else if (island.icon == StreamPainter::MicIsland::MicFailed) {
         const qreal base = p.opacity();
@@ -2064,8 +2125,8 @@ void drawMicIsland(QPainter& p, const StreamPainter::Overlay& o, qreal width)
         drawMic(p, c, icon, INK, island.icon == StreamPainter::MicIsland::MicMuted ? o.islandSlash : 0);
     }
     const qreal textX = full.x() + 10 + 44 + 14;
-    drawText(p, QRectF(textX, full.y() + 13, full.width(), 20), Qt::AlignLeft | Qt::AlignVCenter, island.title, sora(15, QFont::DemiBold), INK);
-    drawText(p, QRectF(textX, full.y() + 34, full.width(), 16), Qt::AlignLeft | Qt::AlignVCenter, island.sub, sora(12, QFont::Medium), INK2);
+    drawText(p, QRectF(textX, full.y() + 14, full.width(), 20), Qt::AlignLeft | Qt::AlignVCenter, island.title, sora(15, QFont::DemiBold), INK);
+    drawText(p, QRectF(textX, full.y() + 35, full.width(), 16), Qt::AlignLeft | Qt::AlignVCenter, island.sub, sora(12, QFont::Medium), INK2);
     if (island.bars) {
         StreamPainter::Mic mic;
         mic.levelDb = o.levelDb;
@@ -2074,7 +2135,7 @@ void drawMicIsland(QPainter& p, const StreamPainter::Overlay& o, qreal width)
     }
     if (!island.chip.isEmpty()) {
         const qreal w = 8 + 26 + 8 + textWidth(p, island.chip, sora(13, QFont::DemiBold)) + 14;
-        const QRectF chip(full.right() - 12 - w, full.center().y() - 20, w, 40);
+        const QRectF chip(full.right() - 11 - w, full.center().y() - 20, w, 40);
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(255, 255, 255, qRound(0.12 * 255)));
         p.drawRoundedRect(chip, 20, 20);
@@ -2103,6 +2164,7 @@ void drawMicBadge(QPainter& p, const StreamPainter::Overlay& o)
     p.translate(c);
     p.scale(scale, scale);
     p.translate(-c);
+    drawBoxShadow(p, QRectF(c.x() - 17, c.y() - 17, 34, 34), 17, MIC_BADGE_SHADOW_DY, MIC_BADGE_SHADOW_BLUR, MIC_BADGE_SHADOW_ALPHA);
     p.setPen(QPen(QColor(255, 255, 255, qRound(0.12 * 255)), 1));
     p.setBrush(QColor(40, 40, 42, qRound(0.62 * 255)));
     p.drawEllipse(c, 16.5, 16.5);

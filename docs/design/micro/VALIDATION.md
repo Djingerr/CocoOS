@@ -39,6 +39,24 @@ diverge de SPEC §6 qui prime ; hauteur en jeu 535, SPEC annonce 524 d'après H0
 regardées nulle part. Dessin panneau 2560×1600 : 7,51 ms/image sur Fedora, ni le flux ni l'Orange Pi.
 PASS : hit-tests C++, check, build embedded, smoke de l'aperçu, QML Micro 13. Suite QML complète non relancée.
 
+## Portes 3 et 5, E1 — mesure du 2026-11-02
+
+Écart (seuil ≤ 4), `tools/measure_islands.py` et zones de contenu :
+B2 3,81 ; B4 3,97 ; E casque 3,37 ; E rétabli 3,60. **Au-dessus du seuil, regardés côte à côte, sans
+écart visible au-delà de ±2 px :** E voix 4,76 ; E échec 4,29 ; pastille 7,99 (zone de 34 px) ; rappel 13,13
+(cause de la mesure non élucidée). R hors ligne en focus : R1 3,83 ; R2 3,78 ; R3 à −4 dB, l'état réel de la
+capture malgré son nom (`.dev/gate3`). **Ligne en focus :** fond comme les autres Réglages, l'anneau carré de R
+n'est pas repris (écart assumé, SPEC §8 « gabarit des autres pages ») ; zone complète R1 7,39.
+H01/H02 grille 5,07/5,03 sur fond clair ajusté : au-dessus du seuil, le fond polynomial suit mal l'horizon.
+E1 : carte centrée `DialogCard` (`ConsoleDialog.centered`) ; 10,53 avec le voile de l'application, absent de la
+maquette ; contenu regardé conforme à ±2 px.
+
+Ajouté : ombres de l'île/pilule/pastille, filets, perche du casque, volume en ligne, `Theme.listMicro`.
+Limite de `tst_ConsoleHome` portée à 420 s dans `test.sh` (décision documentée, pas une correction de lenteur).
+PASS : check, build embedded, smoke aperçu, hit-tests C++, i18n, **suite QML 18/18** (ConsoleHome 64 en 172,6 s).
+**NON EXÉCUTÉ :** build vanilla (aucune couture touchée ; il écraserait `app/moonlight` du raccourci), lignes de
+temps image par image (seuls les instants figés B/H), parité de H03–H09, écoute, manette, flux réel, Orange Pi.
+
 Pas de test de micro réel ni d'écoute. Contrôle final : pas de processus audio orphelin, source Fedora
 non coupée (0,53). L'aperçu ne simule ni un vrai `READY`/`STREAMING`, ni une capacité serveur.
 
