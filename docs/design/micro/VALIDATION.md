@@ -43,8 +43,8 @@ PASS : hit-tests C++, check, build embedded, smoke de l'aperçu, QML Micro 13. S
 
 Écart (seuil ≤ 4), `tools/measure_islands.py` et zones de contenu :
 B2 3,81 ; B4 3,97 ; E casque 3,37 ; E rétabli 3,60. **Au-dessus du seuil, regardés côte à côte, sans
-écart visible au-delà de ±2 px :** E voix 4,76 ; E échec 4,29 ; pastille 7,99 (zone de 34 px) ; rappel 13,13
-(cause de la mesure non élucidée). R hors ligne en focus : R1 3,83 ; R2 3,78 ; R3 à −4 dB, l'état réel de la
+écart visible au-delà de ±2 px :** E voix 4,48 ; E échec 4,29 ; pastille 7,99 (zone de 34 px) ; rappel 13,13
+(cause de la mesure non élucidée). R hors ligne en focus : R1 3,83 ; R2 3,78 ; R3 3,58 à −4 dB, l'état réel de la
 capture malgré son nom (`.dev/gate3`). **Ligne en focus :** fond comme les autres Réglages, l'anneau carré de R
 n'est pas repris (écart assumé, SPEC §8 « gabarit des autres pages ») ; zone complète R1 7,39.
 H01/H02 grille 5,07/5,03 sur fond clair ajusté : au-dessus du seuil, le fond polynomial suit mal l'horizon.
