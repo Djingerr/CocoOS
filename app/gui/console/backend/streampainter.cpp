@@ -144,7 +144,7 @@ const QColor HUD_FILL(40, 40, 42, qRound(0.62 * 255));
 const qreal MIC_PANEL_WIDTH = 560;
 const qreal MIC_PANEL_TOP = 128;
 const qreal MIC_PANEL_TOP_FOOTER = 56;
-const qreal MIC_PANEL_HEIGHT = 534;      // les captures G, pied ôté ; 600 avec le pied
+const qreal MIC_PANEL_HEIGHT = 535;      // les captures G, pied ôté ; 601 avec le pied
 const qreal MIC_PANEL_FOOTER = 66;       // pied de 44 et son écart de 22
 const qreal MIC_PANEL_RADIUS = 36;
 const qreal MIC_PANEL_PAD = 29;          // marge de 28 et filet de 1
@@ -170,6 +170,11 @@ const qreal MIC_BEHIND_OPACITY = 0.35;
 const qreal MIC_CHIP_SLIDE = 12;
 const qreal MIC_RISE = 12;
 const int MIC_BEHIND_BLUR_DIVISOR = 8;
+const int MIC_GLASS_BLUR_DIVISOR = 32;   // sous le verre : « backdrop-filter: blur(40px) »
+const int MIC_SHADOW_RASTER_DIVISOR = 16;
+const int MIC_SHADOW_BLUR_DIVISOR = 64;  // « box-shadow: 0 40px 100px rgba(0,0,0,0.55) »
+const qreal MIC_SHADOW_OFFSET = 40;
+const qreal MIC_SHADOW_OPACITY = 0.55;
 // Aperçu uniquement, copies des jetons Theme.micPreview*.
 const qreal MIC_PREVIEW_WIDTH = 1280; // Theme.canvasWidth
 const QColor MIC_PREVIEW_SKY_TOP("#7FB6DE");
@@ -875,9 +880,9 @@ void drawMicTile(QPainter& p, const StreamPainter::Tile& tile, const QRectF& box
         drawLevelBars(p, QPointF(box.right() - pad, box.y() + pad + 6), 4, 22, mic);
         p.setOpacity(base);
     }
-    drawText(p, QRectF(box.x() + pad, box.bottom() - pad - 18 - 2 - 20, box.width() - 2 * pad, 20),
+    drawText(p, QRectF(box.x() + pad, box.bottom() - pad - 18 - 2 - 20 + 2, box.width() - 2 * pad, 20),
              Qt::AlignLeft | Qt::AlignVCenter, tile.label, sora(15, QFont::DemiBold), mix(INK, Qt::black, focus));
-    drawText(p, QRectF(box.x() + pad, box.bottom() - pad - 18, box.width() - 2 * pad + 8, 18),
+    drawText(p, QRectF(box.x() + pad, box.bottom() - pad - 18 + 1, box.width() - 2 * pad + 8, 18),
              Qt::AlignLeft | Qt::AlignVCenter, tile.sub, sora(13, QFont::Medium), mix(SUB_INK, MIC_TILE_SUB_ON_LIGHT, focus));
     if (mic.hold > 0) {
         // L'appui maintenu : un voile balaie la tuile de gauche à droite.
@@ -906,8 +911,8 @@ MicLayout micLayout(qreal width, bool footer)
     l.meter = QRectF(x, top + 132, MIC_METER_SCALE - 2, MIC_METER_HEIGHT);
     l.volume = QRectF(x, top + 251, MIC_INNER, 56);
     l.rail = QRectF(x + 46, l.volume.center().y() - 3, MIC_INNER - 46 - 52, 6);
-    l.group = QRectF(x, top + 330, MIC_INNER, 175);
-    l.listen = QRectF(x, l.group.y(), MIC_INNER, 106);
+    l.group = QRectF(x, top + 329, MIC_INNER, 177);
+    l.listen = QRectF(x, l.group.y(), MIC_INNER, 107);
     l.badge = QRectF(x, l.listen.bottom(), MIC_INNER, l.group.bottom() - l.listen.bottom());
     l.footer = QRectF(x, l.group.bottom() + 22, MIC_INNER, 44);
     return l;
@@ -965,7 +970,10 @@ void drawMicMeter(QPainter& p, const QRectF& meter, const StreamPainter::Mic& mi
     drawText(p, QRectF(meter.x(), rowTop, 300, 19), Qt::AlignLeft | Qt::AlignVCenter,
              QCoreApplication::translate("StreamMenu", "NIVEAU D'ENTRÉE"), sora(13, QFont::DemiBold, 0.52), MIC_SECTION);
     const QFont stateFont = sora(13, QFont::DemiBold);
-    const QFont valueFont = sora(15, QFont::DemiBold);
+    QFont valueFont = sora(15, QFont::DemiBold);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+    valueFont.setFeature(QFont::Tag("tnum"), 1);   // chiffres tabulaires : la valeur ne tremble pas
+#endif
     const qreal stateWidth = textWidth(p, label, stateFont);
     drawText(p, QRectF(meter.right() - stateWidth - 1, rowTop, stateWidth + 2, 19), Qt::AlignRight | Qt::AlignVCenter, label, stateFont, color);
     drawText(p, QRectF(meter.right() - stateWidth - 10 - 120, rowTop, 120, 19), Qt::AlignRight | Qt::AlignVCenter, micDb(mic), valueFont, color);
@@ -1022,22 +1030,22 @@ void drawMicRow(QPainter& p, const QRectF& row, const QString& title, const QStr
 {
     const qreal textX = row.x() + 18 + 22 + 15;
     if (headset) {
-        drawHeadset(p, QPointF(row.x() + 18 + 11, row.y() + 41), 22, INK);
+        drawHeadset(p, QPointF(row.x() + 1 + 18 + 11, row.y() + 42), 22, INK);
     }
     else {
         // L'écran de la maquette : un cadre, une pastille dans le coin.
         p.setBrush(Qt::NoBrush);
         p.setPen(QPen(INK, 1.65));
-        const QPointF c(row.x() + 18 + 11, row.center().y());
+        const QPointF c(row.x() + 1 + 18 + 11, row.center().y());
         p.drawRoundedRect(QRectF(c.x() - 9.35, c.y() - 7.15, 18.7, 14.3), 3.3, 3.3);
         p.setPen(Qt::NoPen);
         p.setBrush(INK);
         p.drawEllipse(QPointF(c.x() - 4.95, c.y() - 2.75), 2.2, 2.2);
     }
-    const qreal titleY = headset ? row.y() + 12 : row.y() + 121 - 106;
+    const qreal titleY = headset ? row.y() + 14 : row.y() + 121 - 106;
     drawText(p, QRectF(textX, titleY, 340, 20), Qt::AlignLeft | Qt::AlignVCenter, title, sora(16, QFont::Medium), INK);
     drawWrapped(p, QRectF(textX, titleY + 24, 367, 36), sub, sora(12, QFont::Medium), MIC_SUB, 17.4);
-    drawSwitch(p, QRectF(row.right() - 18 - 51, row.y() + (headset ? 26 : 19), 51, 31), on);
+    drawSwitch(p, QRectF(row.right() - 1 - 18 - 51, row.y() + (headset ? 27 : 19), 51, 31), on);
     if (focus > 0) {
         QColor color = MIC_FOCUS_RING;
         color.setAlphaF(color.alphaF() * focus);
@@ -1098,8 +1106,12 @@ void drawMicPanel(QPainter& p, const StreamPainter::Mic& mic, const QRectF& tile
     p.setBrush(Qt::NoBrush);
     p.setPen(QPen(INK, 1.5, Qt::SolidLine, Qt::RoundCap));
     const QPointF wave(l.volume.right() - 18 - 20, l.volume.center().y() - 10);
-    p.drawArc(QRectF(wave.x() + 1.5 - 3, wave.y() + 6.5, 6, 6.5), 150 * 16, 60 * 16);
-    p.drawArc(QRectF(wave.x() + 18.5 - 3, wave.y() + 6.5, 6, 6.5), -30 * 16, 60 * 16);
+    QPainterPath waves;     // « M1.5 7a8 8 0 0 0 0 5 M18.5 7a8 8 0 0 1 0 5 »
+    waves.moveTo(wave + QPointF(1.5, 7));
+    waves.quadTo(wave + QPointF(0.7, 9.5), wave + QPointF(1.5, 12));
+    waves.moveTo(wave + QPointF(18.5, 7));
+    waves.quadTo(wave + QPointF(19.3, 9.5), wave + QPointF(18.5, 12));
+    p.drawPath(waves);
     p.setPen(Qt::NoPen);
     p.setBrush(QColor(255, 255, 255, qRound(0.14 * 255)));
     p.drawRoundedRect(l.rail, 3, 3);
@@ -1490,8 +1502,46 @@ QImage StreamPainter::paintMicBehind(const Frame& frame, QSize screen)
         drawControl(p, view, width, 1, 0);
     }
     // Réduite puis agrandie, lissée : un flou d'une dizaine de pixels, sans coût ensuite.
-    return image.scaled(screen / MIC_BEHIND_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                .scaled(screen, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const QImage soft = image.scaled(screen / MIC_BEHIND_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                             .scaled(screen, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const QImage glass = soft.scaled(screen / MIC_GLASS_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                             .scaled(screen / MIC_BEHIND_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                             .scaled(screen, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+
+    const MicLayout l = micLayout(canvasWidth(screen), frame.mic.footer);
+    QImage shadow(screen / MIC_SHADOW_RASTER_DIVISOR, QImage::Format_ARGB32_Premultiplied);
+    shadow.fill(Qt::transparent);
+    {
+        QPainter p(&shadow);
+        beginCanvas(p, shadow.size());
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, qRound(MIC_SHADOW_OPACITY * 255)));
+        p.drawRoundedRect(l.panel.translated(0, MIC_SHADOW_OFFSET), MIC_PANEL_RADIUS, MIC_PANEL_RADIUS);
+    }
+    shadow = shadow.scaled(screen / MIC_SHADOW_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                   .scaled(screen / MIC_SHADOW_RASTER_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                   .scaled(screen, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+
+    // Tout est cuit en une image : le redessin à 30 Hz du panneau n'a plus aucun flou à calculer.
+    QImage baked(screen, QImage::Format_ARGB32_Premultiplied);
+    baked.setDotsPerMeterX(2835);
+    baked.setDotsPerMeterY(2835);
+    baked.fill(Qt::transparent);
+    QPainter p(&baked);
+    p.setRenderHint(QPainter::Antialiasing);
+    const qreal scale = screen.height() / CANVAS_HEIGHT;
+    QPainterPath panel;
+    panel.addRoundedRect(QRectF(l.panel.topLeft() * scale, l.panel.size() * scale),
+                         MIC_PANEL_RADIUS * scale, MIC_PANEL_RADIUS * scale);
+    QPainterPath outside;
+    outside.addRect(baked.rect());
+    p.setClipPath(outside.subtracted(panel));
+    p.drawImage(0, 0, shadow);
+    p.setOpacity(MIC_BEHIND_OPACITY);
+    p.drawImage(0, 0, soft);
+    p.setClipPath(panel);
+    p.drawImage(0, 0, glass);
+    return baked;
 }
 
 int StreamPainter::tileAt(const Control& control, QSize screen, QPointF pos)
@@ -1589,22 +1639,23 @@ bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
     const StreamPainter::Mic& mic = frame.mic;
     const qreal baseOpacity = p.opacity();
     const qreal behind = mic.behind;
-    if (behind < 1 || mic.behindImage.isNull()) {
-        // Le centre de contrôle, net ; il recule derrière le panneau.
+    const bool baked = !mic.behindImage.isNull();
+    if (behind < 1 || !baked) {
+        // Le centre de contrôle, net ; il recule derrière le panneau et cède la place au rendu cuit.
         p.save();
         const QPointF center(width / 2, CANVAS_HEIGHT / 2);
         const qreal scale = 1 - (1 - MIC_BEHIND_SCALE) * behind;
         p.translate(center);
         p.scale(scale, scale);
         p.translate(-center);
-        p.setOpacity(baseOpacity * (1 - (1 - MIC_BEHIND_OPACITY) * behind));
+        p.setOpacity(baseOpacity * (1 - (1 - MIC_BEHIND_OPACITY) * behind) * (baked ? 1 - behind : 1));
         drawControl(p, frame, width, headerOpacity, headerShift);
         p.restore();
     }
-    else {
+    if (baked && behind > 0) {
         p.save();
         p.resetTransform();
-        p.setOpacity(MIC_BEHIND_OPACITY);
+        p.setOpacity(baseOpacity * behind);
         p.drawImage(image.rect(), mic.behindImage);
         p.restore();
     }

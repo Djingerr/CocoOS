@@ -65,7 +65,7 @@ Original dans `.dev/CocoOS.desktop.before-micro-preview`. Double-clic NON EXÉCU
 
 ## Non resolu
 
-Portes 2/3/5 : alignement aux références D/G/H, B/E/F, R1–R3 et lignes de temps à achever.
+Portes 2/3/5 : en-tête D, H, B/E/F, R1–R3 et lignes de temps à achever ; G mesuré conforme.
 E1 pas encore en parité graphique complète. Sons présents mais écoute humaine en attente.
 E2 système muet limité, avertissements QProcess/stderr dans tests monitor à investiguer.
 Matériel/manette/touche physique sous capture clavier/casque/retour audible/PC/Orange Pi NON EXÉCUTÉS.
@@ -73,8 +73,8 @@ Réception locale WSS ≠ micro reçu par Windows ou le jeu. Aucun travail HostC
 
 ## Prochaine action
 
-Reprendre la porte 2, pas créer de nouveaux écrans : rendre références et harnais comparables,
-corriger la géométrie/contenu/flou du panneau. Ne pas déclarer les phases 2–6 terminées.
+Porte 2 : G1–G7 et grille D ≤ 4 (`tools/measure_panel.sh`, VALIDATION) ; en-tête D, H et lignes de temps
+restent ouverts. Puis portes 3/5 (B/E/F, R1–R3). Ne pas déclarer les phases 2–6 terminées.
 Pour voir l'UI maintenant : fermer l'ancienne instance, relancer le raccourci du bureau, puis
 Réglages → Micro → Aperçu de l'interface micro. LB/RB : vues ; A : action/appui long ; Y : niveau.
 Faire écouter les sons, puis organiser l'E2E après confirmation du bon worktree HostCompanion.

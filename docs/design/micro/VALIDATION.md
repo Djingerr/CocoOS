@@ -27,6 +27,18 @@ Demande de Coco : inspecter les UI sans hôte depuis son raccourci de bureau. Gu
   conforme au modèle, mode 755, `desktop-file-validate` PASS, cible exécutable. Double-clic **NON EXÉCUTÉ** :
   l'ancienne instance (pid 744724) tournait encore. Sauvegarde `.dev/CocoOS.desktop.before-micro-preview`.
 
+## Porte 2, panneau et Centre de contrôle — mesure du 2026-11-02
+
+`tools/measure_panel.sh` (zone du panneau, fond ajusté, seuil ≤ 4) : G1 3,69 ; G2 3,83 ; G3 3,75 ;
+G4 3,99 ; G5 3,90 ; G6 3,04 ; G7 3,60. Grille D (260,150,760,470, heure 21:47) : D1 3,48 ; D2 3,46.
+Corrigé : verre flouté et ombre cuits une fois dans `paintMicBehind`, fondu net → cuit, géométrie du
+groupe, chiffres tabulaires, ondes, texte de tuile. Le vert reste `Theme.ok` (SPEC) et non le #30D158 de la maquette.
+
+**Non couvert :** en-tête de D (fixture sans jaquette) ; H04–H08 non mesurés, leur contenu simplifié
+diverge de SPEC §6 qui prime ; hauteur en jeu 535, SPEC annonce 524 d'après H04 ; lignes de temps
+regardées nulle part. Dessin panneau 2560×1600 : 7,51 ms/image sur Fedora, ni le flux ni l'Orange Pi.
+PASS : hit-tests C++, check, build embedded, smoke de l'aperçu, QML Micro 13. Suite QML complète non relancée.
+
 Pas de test de micro réel ni d'écoute. Contrôle final : pas de processus audio orphelin, source Fedora
 non coupée (0,53). L'aperçu ne simule ni un vrai `READY`/`STREAMING`, ni une capacité serveur.
 
