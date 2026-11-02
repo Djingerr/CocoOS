@@ -95,6 +95,7 @@ FocusScope {
     ConsoleDialog {
         id: intro
         anchors.fill: parent
+        centered: true
         title: qsTr("Votre micro est partagé")
         message: qsTr("%1 entend le micro de la console : chat vocal, jeux, appels. Coupez-le à tout moment avec le bouton micro.").arg("PC-Salon")
         yKey: "settings"

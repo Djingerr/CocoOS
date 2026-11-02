@@ -25,6 +25,7 @@ import QtQuick
 // - information { info: true, sub, stats: [{ label, value }] } : grande tuile, titre,
 //   sous-titre et chiffres à droite (réseau connecté).
 // - niveau { meter: MicController, height } : le vu-mètre du micro (VuMeter), sans valeur.
+// - `inline` (curseur) : libellé, piste épaisse et valeur sur une ligne.
 // Ornements : `tile: { color, icon }` (tuile de couleur, icône blanche), `sub` (sous-titre :
 // ligne à deux étages), `lock` (cadenas), `bars` (0 à 4 : signal d'un réseau), `badge`
 // (pastille rouge), `valueAccent` (valeur en orange), `battery` (0 à 100, après la valeur),
@@ -713,6 +714,7 @@ FocusScope {
                 readonly property var m: root.metrics
                 readonly property color ink: Theme.ink
                 readonly property color valueInk: row.auto === true ? Theme.ink3
+                    : row.inline === true ? Theme.ink
                     : row.valueAccent === true ? Theme.accent
                     : lit && m.valueFocusInk ? Theme.ink : m.valueInk
                 readonly property int valueWeight: lit && m.valueFocusInk ? m.focusWeight : Font.Medium
@@ -815,7 +817,7 @@ FocusScope {
                     id: labels
                     visible: line.plain || line.row.info === true
                     x: tile.visible ? tile.x + tile.width + (tile.big ? 16 : line.m.gap) : line.m.padH
-                    y: line.row.slider ? Theme.listSliderLabelTop : (parent.height - height) / 2
+                    y: line.row.slider && !line.row.inline ? Theme.listSliderLabelTop : (parent.height - height) / 2 + (line.m.rowShift || 0)
                     width: parent.width - x - line.m.padH - right.width - line.m.gap
                     spacing: line.row.info ? 4 : Theme.listSubGap
                     Text {
@@ -844,8 +846,8 @@ FocusScope {
                     visible: line.plain || line.row.info === true
                     anchors.right: parent.right
                     anchors.rightMargin: line.m.padH
-                    y: line.row.slider ? Theme.listSliderLabelTop + (Theme.listValueBox.height - height) / 2 - 2
-                       : (parent.height - height) / 2
+                    y: line.row.slider && !line.row.inline ? Theme.listSliderLabelTop + (Theme.listValueBox.height - height) / 2 - 2
+                       : (parent.height - height) / 2 + (line.m.rowShift || 0)
                     spacing: line.row.info ? Theme.infoStatsGap : Theme.listChevronGap
                     transform: Translate {
                         x: line.focused && !line.row.slider ? root.rubberX : 0
@@ -1035,13 +1037,18 @@ FocusScope {
                 Item {
                     id: slider
                     readonly property bool iconic: line.row.icons !== undefined
+                    readonly property bool inlined: line.row.inline === true    // libellé · piste · valeur, sur une ligne
+                    readonly property bool bold: iconic || inlined              // piste épaisse et blanche
                     readonly property real at: line.row.slider
                         ? (line.row.value - line.row.min) / (line.row.max - line.row.min) * width : 0
                     readonly property real rubber: line.focused ? root.rubberX : 0
                     visible: line.row.slider === true
-                    x: iconic ? line.m.padH + Theme.listIconSlot + Theme.listIconSliderGap : line.m.padH
-                    y: iconic ? parent.height / 2 : Theme.listSliderLabelTop + Theme.listValueBox.height + Theme.listTrackTop
-                    width: parent.width - 2 * line.m.padH - (iconic ? 2 * (Theme.listIconSlot + Theme.listIconSliderGap) : 0)
+                    x: inlined ? line.m.padH + Theme.listInlineLabel + Theme.listInlineGap
+                       : iconic ? line.m.padH + Theme.listIconSlot + Theme.listIconSliderGap : line.m.padH
+                    y: bold ? parent.height / 2 : Theme.listSliderLabelTop + Theme.listValueBox.height + Theme.listTrackTop
+                    width: parent.width - 2 * line.m.padH
+                           - (inlined ? Theme.listInlineLabel + 2 * Theme.listInlineGap + Theme.listInlineValue
+                              : iconic ? 2 * (Theme.listIconSlot + Theme.listIconSliderGap) : 0)
                     z: 1
 
                     Icon {
@@ -1082,15 +1089,15 @@ FocusScope {
                     }
                     Rectangle {
                         y: -height / 2
-                        width: parent.width; height: slider.iconic ? Theme.listIconTrack : Theme.listTrack
+                        width: parent.width; height: slider.bold ? Theme.listIconTrack : Theme.listTrack
                         radius: height / 2
                         color: Theme.listRail
                     }
                     Rectangle {
                         y: -height / 2
-                        width: Math.max(0, slider.at + slider.rubber); height: slider.iconic ? Theme.listIconTrack : Theme.listTrack
+                        width: Math.max(0, slider.at + slider.rubber); height: slider.bold ? Theme.listIconTrack : Theme.listTrack
                         radius: height / 2
-                        color: line.row.auto === true ? Theme.ink3 : slider.iconic ? Theme.ink : Theme.accent
+                        color: line.row.auto === true ? Theme.ink3 : slider.bold ? Theme.ink : Theme.accent
                         Behavior on width {
                             enabled: line.live && !root.dragging
                             NumberAnimation {
@@ -1100,7 +1107,7 @@ FocusScope {
                         }
                     }
                     Rectangle {
-                        readonly property real size: slider.iconic ? Theme.listIconKnob : Theme.listKnob
+                        readonly property real size: slider.bold ? Theme.listIconKnob : Theme.listKnob
                         x: slider.at + slider.rubber - width / 2
                         y: -height / 2
                         width: size; height: size

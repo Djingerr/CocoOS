@@ -232,7 +232,7 @@ FocusScope {
             y: Theme.setContentTop
             width: parent.width; height: Theme.setContentHeight
             rows: root.rows
-            metrics: Theme.listSettings
+            metrics: root.pages[root.page] && root.pages[root.page].metrics || Theme.listSettings
             highlighted: root.contentFocused
             live: root.opened
             focus: root.contentFocused

@@ -28,6 +28,7 @@ Item {
     ConsoleDialog {
         id: intro
         anchors.fill: parent
+        centered: true
         title: "Votre micro est partagé"
         yKey: "settings"
         actions: [{ key: "ok", label: "Compris" }, { key: "settings", label: "Réglages du micro" }]
@@ -38,6 +39,15 @@ Item {
 
     TestCase {
         name: "Micro"
+        function find(item, property) {
+            for (var i = 0; i < item.children.length; i++) {
+                var child = item.children[i]
+                if (child[property] !== undefined) return child
+                var found = find(child, property)
+                if (found) return found
+            }
+            return null
+        }
         when: windowShown
 
         function init() {
@@ -110,6 +120,20 @@ Item {
             intro.open()
             keyClick(Qt.Key_Escape)
             compare(chosen.count, 1)  // B n'acquitte pas le premier usage.
+            verify(!intro.opened)
+        }
+        // E1 est une carte centrée : le panneau latéral reste caché, Y mène aux Réglages.
+        function test_introCentredCard() {
+            intro.open()
+            var card = find(intro, "dialog")
+            verify(card)
+            compare(card.width, Theme.dialogCardWidth)
+            tryCompare(card, "opacity", 1, 2000)
+            compare(card.x + card.width / 2, intro.width / Theme.scale / 2)
+            var before = chosen.count
+            keyClick(Qt.Key_Hangup)
+            compare(chosen.count, before + 1)
+            compare(chosen.signalArguments[before][0], "settings")
             verify(!intro.opened)
         }
         function test_previewTapHoldAndExit() {
