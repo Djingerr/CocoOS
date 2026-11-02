@@ -117,8 +117,39 @@ struct Power {
     QString note;           // « Le stream en cours sera fermé proprement avant l'arrêt. »
 };
 
+// Le micro dans le centre de contrôle (Micro D, H) et son panneau (Micro G).
+struct Mic {
+    bool muted = false;
+    QString host;           // « PC-Salon »
+    QString sub;            // sous la tuile
+    QString action;         // légende de A sur la tuile (« Couper le micro »)
+    qreal slash = 0;        // barre oblique tracée, de 0 à 1
+    qreal mutedMix = 0;     // le rond : 0 accent, 1 coupé
+    qreal press = 0;        // tuile écrasée
+    qreal hold = 0;         // appui maintenu : voile et anneau, linéaires
+    qreal chip = 0;         // puce « Micro coupé » de l'en-tête
+    qreal barsPhase = 0;    // ms : les barres ondulent au rythme de la voix
+    double levelDb = -90;
+    double peakDb = -90;
+    int levelState = 0;     // MicLevel::State
+    // Le panneau. morph : linéaire, la tuile devient panneau ; fill : du blanc au verre ;
+    // content, rise : son contenu ; behind : le centre de contrôle recule.
+    qreal morph = 0, fill = 0, content = 0, rise = 0, behind = 0;
+    QImage behindImage;     // le centre de contrôle flouté (paintMicBehind)
+    double gain = 0.7;
+    int row = 1;            // MicRow
+    QVector<qreal> rowFocus;
+    qreal switchMain = 1, switchListen = 0, switchBadge = 1;
+    bool headset = false;
+    bool listening = false;
+    bool footer = false;    // à l'accueil seulement : « Tous les réglages du micro »
+    qreal toast = 0;        // pilule « M'écouter s'est arrêté », 0 absente, 1 posée
+};
+enum MicRow { MicRowHeader, MicRowVolume, MicRowListen, MicRowBadge, MicRows };
+
 // Une image du menu, animations comprises (de 0 à 1 sauf mention).
 struct Frame {
+    Mic mic;
     Control control;
     QVector<qreal> tileFocus;       // par tuile : anneau, échelle, contour (vide : control.focus)
     qreal openMs = 1e9;             // depuis l'ouverture : en-tête et tuiles entrent en cascade
@@ -156,6 +187,13 @@ int tileAt(const Control& control, QSize screen, QPointF pos);
 qreal sliderAt(int tile, QSize screen, QPointF pos);
 // Le choix de la carte d'alimentation sous `pos` : -1 dans la carte, -2 hors de la carte.
 int powerAt(const Power& power, QSize screen, QPointF pos);
+
+// Le panneau du micro : la ligne sous `pos`, -1 dans le panneau, -2 à côté ; sur le curseur, la
+// valeur visée (0 à 1) dans `gain`.
+int micRowAt(QSize screen, QPointF pos, bool footer, qreal* gain = nullptr);
+// Le centre de contrôle sans la tuile du micro, flouté une fois pour toutes : il passe derrière
+// le panneau, qu'on redessine à 30 Hz.
+QImage paintMicBehind(const Frame& frame, QSize screen);
 
 // Les icônes (SVG, icons/) : dans les ressources de l'application ; le harnais les prend
 // dans le dépôt.
