@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Micro — Île</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@100..700&display=swap">
+<style>
+body{margin:0;background:#000}
+a{color:#F5F5F7;text-decoration:none}a:hover{color:#FFFFFF}
+@keyframes cocoCloud{0%{transform:translateX(0)}100%{transform:translateX(-300px)}}
+@keyframes cocoWalk{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes cocoPan{0%{transform:translateX(0)}100%{transform:translateX(-120px)}}
+</style>
+</helmet>
+<div style="--accent: {{accent}}; width: 1280px; height: 800px; background: #000; position: relative; overflow: hidden; font-family: 'Sora', sans-serif; color: #F5F5F7">
+<div aria-hidden="true" style="position: absolute; inset: -60px">
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, #7FB6DE 0%, #BFDDF0 46%, #6E9F55 47%, #4C7A39 70%, #3A2B1D 100%)"></div>
+<div style="position: absolute; left: 1040px; top: 120px; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle, #FFF6D6 0%, rgba(255,246,214,0) 70%)"></div>
+<div style="position: absolute; left: 0; top: 140px; width: 1800px; height: 120px; animation: cocoCloud 16s linear infinite alternate">
+<div style="position: absolute; left: 240px; top: 10px; width: 180px; height: 40px; background: rgba(255,255,255,0.85)"></div>
+<div style="position: absolute; left: 700px; top: 50px; width: 240px; height: 44px; background: rgba(255,255,255,0.8)"></div>
+<div style="position: absolute; left: 1180px; top: 0; width: 160px; height: 36px; background: rgba(255,255,255,0.85)"></div>
+</div>
+<div style="position: absolute; left: 0; bottom: 0; width: 1600px; height: 60%; animation: cocoPan 12s ease-in-out infinite alternate">
+<div style="position: absolute; inset: 0; background: #3F6B2F; clip-path: polygon(0 40%, 12% 30%, 24% 42%, 38% 22%, 52% 38%, 66% 26%, 80% 40%, 100% 30%, 100% 100%, 0 100%)"></div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 56%; background: #5A4128; clip-path: polygon(0 30%, 20% 24%, 40% 34%, 60% 20%, 80% 32%, 100% 22%, 100% 100%, 0 100%)"></div>
+</div>
+<div style="position: absolute; left: 650px; top: 470px; width: 36px; height: 72px; background: #2E4E7A; animation: cocoWalk .6s ease-in-out infinite"><div style="position: absolute; left: 4px; top: -28px; width: 28px; height: 28px; background: #C9A27A"></div></div>
+<span style="position: absolute; left: 0; right: 0; top: 420px; text-align: center; font-size: 12px; font-weight: 500; color: rgba(255,255,255,0.7)">[Flux vidéo du jeu]</span>
+</div>
+
+<div aria-hidden="true" style="position: absolute; left: 1252px; top: 16px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); opacity: {{liveDotOp}}; transition: opacity 300ms ease"></div>
+
+<div style="position: absolute; left: 0; right: 0; top: 22px; display: flex; justify-content: center; pointer-events: none">
+<div role="status" aria-label="{{title}}" style="position: relative; width: {{isl.w}}px; height: {{isl.h}}px; border-radius: 32px; overflow: hidden; background: rgba(28,28,30,0.8); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 14px 36px rgba(0,0,0,0.4); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6); opacity: {{isl.op}}; transform: scale({{isl.sc}}); transition: width 560ms cubic-bezier(.3,1.2,.4,1), height 460ms cubic-bezier(.3,1.2,.4,1), opacity 220ms ease, transform 460ms cubic-bezier(.3,1.3,.4,1)">
+
+<div style="position: absolute; left: 0; top: 0; width: 400px; height: 64px; box-sizing: border-box; padding: 0 22px 0 10px; display: flex; align-items: center; gap: 14px; white-space: nowrap; opacity: {{fullOp}}; filter: blur({{fullBlur}}px); transition: opacity 240ms ease, filter 240ms ease">
+<span style="width: 44px; height: 44px; flex: none; border-radius: 50%; background: {{circleBg}}; display: flex; align-items: center; justify-content: center; transform: scale({{iconPop}}); transition: background 260ms ease, transform 420ms cubic-bezier(.3,1.6,.4,1)">
+<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#F5F5F7"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#F5F5F7" stroke-width="1.7" fill="none" stroke-linecap="round"></path><path d="M3.5 3l13 14" pathLength="1" stroke-dasharray="1" stroke-width="1.8" stroke-linecap="round" fill="none" style="stroke: #F5F5F7; stroke-dashoffset: {{slashOff}}; transition: stroke-dashoffset 300ms cubic-bezier(.32,.72,0,1)"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">{{title}}</span><span style="font-size: 12px; font-weight: 500; color: rgba(245,245,247,0.62)">{{sub}}</span></span>
+<span style="display: flex; align-items: center; gap: 3px; height: 22px; opacity: {{barsOp}}; transition: opacity 220ms ease">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="5">
+<span style="width: 3px; height: {{b.h}}px; border-radius: 2px; background: var(--accent)"></span>
+</sc-for>
+</span>
+</div>
+
+<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: {{compactOp}}; transition: opacity 200ms ease">
+<svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#F5F5F7"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#F5F5F7" stroke-width="1.8" fill="none" stroke-linecap="round"></path><path d="M3.5 3l13 14" stroke="#F5F5F7" stroke-width="2" stroke-linecap="round"></path></svg>
+</div>
+</div>
+</div>
+
+<div style="position: absolute; z-index: 45; right: 32px; bottom: 32px; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px 0 8px; border-radius: 20px; background: rgba(30,30,32,0.6); border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); font-size: 13px; font-weight: 600; opacity: {{keyOp}}; transform: translateY({{keyTy}}px); transition: opacity 200ms ease, transform 300ms cubic-bezier(.32,.72,0,1)">
+<span style="width: 26px; height: 26px; border-radius: 13px; background: #F5F5F7; display: flex; align-items: center; justify-content: center; transform: scale({{keySc}}); transition: transform 110ms ease"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#000"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#000" stroke-width="2" fill="none" stroke-linecap="round"></path></svg></span>Bouton micro
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#F2802A","options":["#F2802A","#F5F5F7","#6E9BFF"]},"temoinCompact":{"editor":"enum","default":"pilule","options":["pilule","aucun"]},"pointOrange":{"editor":"enum","default":"oui","options":["oui","non"]},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    this._start = Date.now();
+    this._tick = setInterval(() => this.setState({ t: (Date.now() - this._start) % 8800 }), 30);
+  }
+  componentWillUnmount() {
+    clearInterval(this._tick);
+  }
+  renderVals() {
+    const t = (this.state && this.state.t) || 0;
+    const P1 = 900, P2 = 5200;
+    const muted = t >= P1 && t < P2;
+    const compactOn = (this.props.temoinCompact ?? 'pilule') === 'pilule';
+    const full1 = t >= P1 && t < 3000;
+    const compact = t >= 3000 && t < P2;
+    const full2 = t >= P2 && t < 7400;
+    let isl;
+    if (full1 || full2) isl = { w: 400, h: 64, op: 1, sc: 1 };
+    else if (compact && compactOn) isl = { w: 64, h: 32, op: 1, sc: 1 };
+    else isl = { w: 120, h: 36, op: 0, sc: 0.8 };
+    const fullVisible = (t >= P1 + 160 && t < 2900) || (t >= P2 + 160 && t < 7300);
+    const talking = !muted && t >= P2 + 400 && t < 7200;
+    const env = talking ? (0.55 + 0.45 * Math.abs(Math.sin(t / 420))) : 0;
+    const bars = [0, 1, 2, 3, 4].map((i) => ({ h: Math.round(4 + 15 * env * Math.abs(Math.sin(t / 95 + i * 1.7))) }));
+    const liveDot = (this.props.pointOrange ?? 'oui') === 'oui' && !muted && !full2;
+    const keyA = t >= P1 - 120 && t < P1 + 1500;
+    const keyB = t >= P2 - 120 && t < P2 + 1500;
+    const press = (t >= P1 && t < P1 + 120) || (t >= P2 && t < P2 + 120);
+    return {
+      accent: this.props.accent ?? '#F2802A',
+      isl: isl,
+      fullOp: fullVisible ? 1 : 0,
+      fullBlur: fullVisible ? 0 : 6,
+      compactOp: compact && compactOn && t >= 3220 ? 1 : 0,
+      title: muted ? 'Micro coupé' : 'Micro activé',
+      sub: muted ? 'PC-Salon ne vous entend plus' : 'PC-Salon vous entend',
+      circleBg: muted ? 'rgba(255,255,255,0.1)' : 'var(--accent)',
+      slashOff: (t >= P1 + 260 && t < P2) ? 0 : 1,
+      iconPop: (t >= P2 + 160 && t < P2 + 300) ? 1.18 : 1,
+      barsOp: full2 && fullVisible ? 1 : 0,
+      bars: bars,
+      liveDotOp: liveDot ? 1 : 0,
+      keyOp: keyA || keyB ? 1 : 0,
+      keyTy: keyA || keyB ? 0 : 8,
+      keySc: press ? 0.86 : 1
+    };
+  }
+}
+</script>
+</body>
+</html>

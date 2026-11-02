@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Micro — Témoin coupé</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@100..700&display=swap">
+<style>
+body{margin:0;background:#000}
+a{color:#F5F5F7;text-decoration:none}a:hover{color:#FFFFFF}
+</style>
+</helmet>
+<div style="--accent: {{accent}}; width: 1280px; height: 800px; background: #0B0B0C; position: relative; overflow: hidden; font-family: 'Sora', sans-serif; color: #F5F5F7">
+
+<span style="position: absolute; left: 64px; top: 62px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: rgba(245,245,247,0.6)">En jeu — pastille dans le coin (taille réelle)</span>
+<div style="position: absolute; left: 64px; top: 88px; width: 560px; height: 320px; border-radius: 20px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08)">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, #7FB6DE 0%, #BFDDF0 60%, #6E9F55 61%, #4C7A39 100%)"></div>
+<div aria-hidden="true" style="position: absolute; left: 180px; top: 80px; width: 180px; height: 40px; background: rgba(255,255,255,0.85)"></div>
+<div aria-hidden="true" style="position: absolute; left: 0; bottom: 0; width: 100%; height: 40%; background: #3F6B2F; clip-path: polygon(0 40%, 20% 20%, 40% 44%, 60% 18%, 80% 36%, 100% 22%, 100% 100%, 0 100%)"></div>
+<div aria-label="Micro coupé" style="position: absolute; left: 20px; top: 18px; width: 34px; height: 34px; border-radius: 50%; background: rgba(40,40,42,0.62); box-shadow: 0 6px 18px rgba(0,0,0,0.25), inset 0 0 0 1px rgba(255,255,255,0.12); backdrop-filter: blur(30px) saturate(1.8); -webkit-backdrop-filter: blur(30px) saturate(1.8); display: flex; align-items: center; justify-content: center">
+<svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" style="fill: {{muteInk}}"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke-width="1.7" fill="none" stroke-linecap="round" style="stroke: {{muteInk}}"></path><path d="M3.5 3l13 14" stroke="#2A2A2C" stroke-width="4" stroke-linecap="round"></path><path d="M3.5 3l13 14" stroke-width="1.8" stroke-linecap="round" style="stroke: {{muteInk}}"></path></svg>
+</div>
+</div>
+
+<span style="position: absolute; left: 656px; top: 62px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: rgba(245,245,247,0.6)">Accueil — icône dans la barre d'état</span>
+<div style="position: absolute; left: 656px; top: 88px; width: 560px; height: 320px; border-radius: 20px; overflow: hidden; background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08)">
+<div aria-hidden="true" style="position: absolute; inset: -40px; filter: blur(40px) brightness(0.6); background: radial-gradient(circle at 30% 70%, #5E8F4E 0%, transparent 45%), radial-gradient(circle at 80% 60%, #7FA6C8 0%, transparent 40%), #120F0C"></div>
+<div aria-hidden="true" style="position: absolute; left: 196px; top: 120px; width: 150px; height: 214px; border-radius: 14px; background: radial-gradient(circle at 30% 25%, #5E8F4E 0%, transparent 45%), radial-gradient(circle at 70% 78%, #6B4A2F 0%, transparent 50%), linear-gradient(160deg, #1E2A1C 0%, #14110D 100%); box-shadow: 0 0 0 1px rgba(255,255,255,0.14), 0 20px 50px rgba(0,0,0,0.5)"></div>
+<div aria-hidden="true" style="position: absolute; left: 30px; top: 150px; width: 120px; height: 170px; border-radius: 12px; background: #2A2D3A; opacity: 0.6; transform: perspective(600px) rotateY(32deg)"></div>
+<div aria-hidden="true" style="position: absolute; left: 392px; top: 150px; width: 120px; height: 170px; border-radius: 12px; background: #3A2A24; opacity: 0.6; transform: perspective(600px) rotateY(-32deg)"></div>
+<div style="position: absolute; right: 28px; top: 26px; display: flex; align-items: center; gap: 16px; font-size: 13px; font-weight: 600">
+<svg width="16" height="16" viewBox="0 0 20 20" role="img" aria-label="Micro coupé"><rect x="7" y="2" width="6" height="10.5" rx="3" style="fill: {{muteInk}}"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke-width="1.8" fill="none" stroke-linecap="round" style="stroke: {{muteInk}}"></path><path d="M3.5 3l13 14" stroke="#000" stroke-width="4.2" stroke-linecap="round"></path><path d="M3.5 3l13 14" stroke-width="2" stroke-linecap="round" style="stroke: {{muteInk}}"></path></svg>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #F5F5F7"></span>PC-Salon</span>
+<span style="font-size: 15px; font-variant-numeric: tabular-nums">21:47</span>
+<span style="display: flex; align-items: center; gap: 6px">82 %<svg width="25" height="12" viewBox="0 0 27 13" aria-hidden="true"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="#F5F5F7" stroke-opacity="0.45"></rect><rect x="2" y="2" width="16.4" height="9" rx="2" fill="#F5F5F7"></rect><rect x="24.8" y="4.5" width="1.6" height="4" rx="0.8" fill="#F5F5F7" fill-opacity="0.45"></rect></svg></span>
+</div>
+</div>
+
+<span style="position: absolute; left: 64px; top: 434px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: rgba(245,245,247,0.6)">Retour au jeu (après la veille ou le menu) — rappel</span>
+<div style="position: absolute; left: 64px; top: 460px; width: 560px; height: 300px; border-radius: 20px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08)">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, #7FB6DE 0%, #BFDDF0 55%, #6E9F55 56%, #4C7A39 100%)"></div>
+<div aria-hidden="true" style="position: absolute; left: 0; bottom: 0; width: 100%; height: 42%; background: #3F6B2F; clip-path: polygon(0 30%, 18% 18%, 36% 40%, 58% 14%, 78% 34%, 100% 20%, 100% 100%, 0 100%)"></div>
+<div style="position: absolute; left: 0; right: 0; top: 22px; display: flex; justify-content: center">
+<div role="status" style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 18px 0 8px; border-radius: 20px; background: rgba(28,28,30,0.8); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 10px 28px rgba(0,0,0,0.35); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6); font-size: 13px; font-weight: 600; white-space: nowrap">
+<span style="width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" style="fill: {{muteInk}}"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke-width="1.8" fill="none" stroke-linecap="round" style="stroke: {{muteInk}}"></path><path d="M3.5 3l13 14" stroke-width="2" stroke-linecap="round" style="stroke: {{muteInk}}"></path></svg></span>
+Micro toujours coupé
+</div>
+</div>
+</div>
+
+<span style="position: absolute; left: 656px; top: 434px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: rgba(245,245,247,0.6)">Console — LED du bouton micro (sur le dessus)</span>
+<div style="position: absolute; left: 656px; top: 460px; width: 560px; height: 300px; border-radius: 20px; overflow: hidden; background: #141416; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08)">
+<div aria-hidden="true" style="position: absolute; left: 40px; right: 40px; top: 150px; height: 220px; border-radius: 56px 56px 0 0; background: linear-gradient(180deg, #2C2C2F 0%, #1E1E21 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.12)"></div>
+<div aria-hidden="true" style="position: absolute; left: 92px; top: 141px; width: 64px; height: 10px; border-radius: 5px 5px 0 0; background: #3A3A3E"></div>
+<div aria-hidden="true" style="position: absolute; left: 164px; top: 141px; width: 64px; height: 10px; border-radius: 5px 5px 0 0; background: #3A3A3E"></div>
+<div aria-hidden="true" style="position: absolute; left: 354px; top: 141px; width: 44px; height: 10px; border-radius: 5px 5px 0 0; background: #3A3A3E"></div>
+<div aria-hidden="true" style="position: absolute; left: 413px; top: 160px; width: 8px; height: 8px; border-radius: 50%; background: {{muteInk}}; box-shadow: 0 0 10px {{muteInk}}, 0 0 22px {{muteGlow}}"></div>
+<span style="position: absolute; left: 92px; top: 110px; width: 136px; text-align: center; font-size: 12px; font-weight: 500; color: rgba(245,245,247,0.55)">Volume − / +</span>
+<span style="position: absolute; left: 330px; top: 110px; width: 110px; text-align: center; font-size: 12px; font-weight: 500; color: rgba(245,245,247,0.55)">Micro · LED</span>
+<span style="position: absolute; left: 0; right: 0; top: 214px; text-align: center; font-size: 13px; font-weight: 600; color: rgba(245,245,247,0.8)">LED allumée = micro coupé · éteinte = micro ouvert</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#F2802A","options":["#F2802A","#F5F5F7","#6E9BFF"]},"codeCouleur":{"editor":"enum","default":"orange = micro ouvert","options":["orange = micro ouvert","orange = micro coupé"]},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#F2802A';
+    const ps = (this.props.codeCouleur ?? 'orange = micro ouvert') === 'orange = micro coupé';
+    return {
+      accent: accent,
+      muteInk: ps ? accent : '#F5F5F7',
+      muteGlow: ps ? accent : 'rgba(245,245,247,0.4)'
+    };
+  }
+}
+</script>
+</body>
+</html>
