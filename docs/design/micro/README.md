@@ -30,13 +30,13 @@ toujours isolé du backend audio. Les vrais réglages reprennent leur rôle hors
 
 ## Raccourci du bureau de Marco
 
-Le fichier du bureau pointe encore vers l'ancien clone. Le changement a été autorisé, mais
-l'outil a refusé son écriture : **le raccourci n'a pas été modifié**.
-`CocoOS-preview.desktop` est prêt et validé (`desktop-file-validate`), spécifique aux chemins
-de ce poste. Pour l'installer soi-même, puis fermer l'ancien CocoOS et relancer le raccourci :
+`~/Desktop/CocoOS.desktop` lance ce worktree depuis le 2026-11-02 : copie de
+`CocoOS-preview.desktop` (spécifique aux chemins de ce poste), autorisée par Coco et validée par
+`desktop-file-validate`. Une instance déjà ouverte reste l'ancien binaire : la fermer avant de relancer.
+Pour revenir à l'ancien clone :
 
 ```bash
-cp "/home/marco/Documents/Projets/CONSOLE DIY-worktrees/coco-micro-ui/docs/design/micro/CocoOS-preview.desktop" "$HOME/Desktop/CocoOS.desktop"
+cp -p "/home/marco/Documents/Projets/CONSOLE DIY-worktrees/coco-micro-ui/.dev/CocoOS.desktop.before-micro-preview" "$HOME/Desktop/CocoOS.desktop"
 ```
 
 Sauvegarde de l'ancien raccourci : `.dev/CocoOS.desktop.before-micro-preview` dans ce worktree.

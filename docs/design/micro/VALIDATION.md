@@ -23,8 +23,9 @@ Demande de Coco : inspecter les UI sans hôte depuis son raccourci de bureau. Gu
   QML sur le raster produit par le peintre). Ces captures n'établissent pas la parité des maquettes.
 - Revue indépendante : aucune fuite audio/prefs prouvée ; priorité de réveil Home corrigée et testée.
 - Raccourci préparé : `desktop-file-validate docs/design/micro/CocoOS-preview.desktop` PASS.
-  Écriture de `~/Desktop/CocoOS.desktop` **BLOCKED** par l'outil malgré accord ; il reste inchangé.
-  Sauvegarde `.dev/CocoOS.desktop.before-micro-preview`, remplacement/copie humaine dans `README.md`.
+  Édition de `~/Desktop/CocoOS.desktop` refusée par l'outil, puis copie shell autorisée par Coco : fichier
+  conforme au modèle, mode 755, `desktop-file-validate` PASS, cible exécutable. Double-clic **NON EXÉCUTÉ** :
+  l'ancienne instance (pid 744724) tournait encore. Sauvegarde `.dev/CocoOS.desktop.before-micro-preview`.
 
 Pas de test de micro réel ni d'écoute. Contrôle final : pas de processus audio orphelin, source Fedora
 non coupée (0,53). L'aperçu ne simule ni un vrai `READY`/`STREAMING`, ni une capacité serveur.
