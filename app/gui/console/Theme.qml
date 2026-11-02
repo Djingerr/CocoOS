@@ -1060,6 +1060,16 @@ QtObject {
     readonly property int micPeakWidth: 2
     readonly property int micPeakOverhang: 3
     readonly property int micIconSize: 16
+    readonly property int micPreviewBarHeight: 88
+    readonly property int micPreviewMargin: 16
+    readonly property int micPreviewGap: 8
+    readonly property int micPreviewLabelSize: 12
+    readonly property int micPreviewButtonHeight: 36
+    readonly property int micPreviewHold: 500
+    readonly property color micPreviewSkyTop: "#7FB6DE"
+    readonly property color micPreviewSkyMiddle: "#BFDDF0"
+    readonly property color micPreviewGround: "#6E9F55"
+    readonly property color micPreviewGroundBottom: "#3A2B1D"
     readonly property int micRowHeight: 104
     readonly property int setMicPadH: 18
     readonly property int setMicLabelTop: 16

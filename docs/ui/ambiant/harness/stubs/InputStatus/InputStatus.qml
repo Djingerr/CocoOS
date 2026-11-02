@@ -12,6 +12,8 @@ QtObject {
     property var controllers: []         // [{ name, family, battery }]
     property string streamExit: ""
     property var streamMenu: null
+    property var previewState: null
+    function renderMicPreview(state) { previewState = state; return "" }
 
     signal activity()
     signal homePressed()

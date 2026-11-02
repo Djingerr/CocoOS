@@ -77,6 +77,7 @@
         <file>icons/mic-off.svg</file>
         <file>icons/headset.svg</file>
         <file>VuMeter.qml</file>
+        <file>MicUiPreview.qml</file>
         <file>sounds/tv_connected.wav</file>
         <file>sounds/tv_disconnected.wav</file>
         <file>sounds/update_installed.wav</file>

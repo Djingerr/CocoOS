@@ -3,6 +3,8 @@
 #include <QKeyEvent>
 #include <QWindow>
 #include "streammenu.h"
+#include "streampainter.h"
+#include <QBuffer>
 
 #include "SDL_compat.h"
 
@@ -28,6 +30,16 @@ void InputStatus::prepareStreamMenu(const QString& game, const QStringList& powe
 QString InputStatus::takeStreamExit()
 {
     return StreamMenu::takeExit();
+}
+
+QString InputStatus::renderMicPreview(const QVariantMap& state) const
+{
+    // Image en mémoire, recalculée seulement sur action : pas de fichier temporaire, pas d'audio.
+    QByteArray png;
+    QBuffer buffer(&png);
+    buffer.open(QIODevice::WriteOnly);
+    if (!StreamPainter::paintMicPreview(state).save(&buffer, "PNG")) return QString();
+    return QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.toBase64());
 }
 
 void InputStatus::feedback(const QString& sound, double level)

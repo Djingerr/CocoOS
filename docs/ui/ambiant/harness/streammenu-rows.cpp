@@ -136,6 +136,15 @@ int main(int argc, char* argv[])
     for (QSize screen : { QSize(1280, 720), QSize(1920, 1080), QSize(1280, 800) }) {
         failures += check(screen);
     }
+    QImage previous;
+    for (int scene = 0; scene < 13; scene++) {
+        const QImage image = StreamPainter::paintMicPreview({ { "scene", scene } });
+        if (image.size() != QSize(1280, 800) || image == previous) {
+            std::printf("Aperçu Micro : rendu absent ou identique pour la vue %d\n", scene);
+            failures++;
+        }
+        previous = image;
+    }
     std::printf(failures ? "%d écart(s)\n" : "ok\n", failures);
     return failures ? 1 : 0;
 }
