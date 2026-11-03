@@ -72,6 +72,14 @@ coupe le micro (bouton à désigner) ; « Sur le PC » (SPEC, captures) contre �
 y est enregistrée) ; aperçu figé, sans animations ; icône de la barre et île de l'accueil absentes de l'aperçu ;
 serveur `/v1/mic` non trouvé côté HostCompanion.
 
+## Touche micro du clavier sans animation — 2026-11-03
+
+Signalé par Coco. Cause : à l'accueil, l'île et l'icône de la barre exigeaient `micReady` (PC compatible et
+envoi actif) ; sans HostCompanion, le mute PipeWire de la touche KDE changeait `muted` sans rien montrer.
+Correction : île et icône suivent toujours `muted` ; le sous-titre ne nomme le PC que s'il reçoit le micro.
+En jeu, le chemin `StreamMenu` n'avait pas cette condition. PASS : test ConsoleHome dédié, QML 18/18
+(ConsoleHome 311 s, sous la limite de 420 s), build, smoke. Touche réelle dans le vrai binaire : NON EXÉCUTÉ.
+
 Pas de test de micro réel ni d'écoute. Contrôle final : pas de processus audio orphelin, source Fedora
 non coupée (0,53). L'aperçu ne simule ni un vrai `READY`/`STREAMING`, ni une capacité serveur.
 
