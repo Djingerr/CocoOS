@@ -108,6 +108,7 @@ Item {
             var screen = demo.find(home, "ready")
             if (action === "right") screen.currentIndex++
             else if (action === "micro-preview") home.settingAction("mic:preview")
+            else if (action === "mute") CompanionClient.mic.toggleMuted()
             else if (action === "left") screen.currentIndex--
             else if (action === "pin") home.toggleFavorite()
             else if (action === "home") InputStatus.homePressed()
