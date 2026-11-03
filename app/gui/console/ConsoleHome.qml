@@ -1229,11 +1229,14 @@ FocusScope {
     Connections {
         target: home.mic
         function onChanged() {
-            if (home.micReady && home.mic.muted !== home.micSeenMuted) {
+            // La touche micro du système (KDE, PipeWire) coupe le micro même sans PC qui le reçoit :
+            // l'île le montre toujours ; elle ne nomme le PC que s'il reçoit vraiment le micro.
+            if (home.mic.muted !== home.micSeenMuted) {
                 var host = home.activeHostName
+                var heard = home.micReady && host !== ""
                 homeScreen.notify(home.mic.muted
-                    ? { icon: "mic-off", sound: "mic_off", title: qsTr("Micro coupé"), text: qsTr("%1 ne vous entend plus").arg(host) }
-                    : { icon: "mic", sound: "mic_on", accent: true, title: qsTr("Micro activé"), text: qsTr("%1 vous entend").arg(host) })
+                    ? { icon: "mic-off", sound: "mic_off", title: qsTr("Micro coupé"), text: heard ? qsTr("%1 ne vous entend plus").arg(host) : "" }
+                    : { icon: "mic", sound: "mic_on", accent: true, title: qsTr("Micro activé"), text: heard ? qsTr("%1 vous entend").arg(host) : "" })
             }
             if (home.micReady && home.mic.headset !== home.micSeenHeadset) {
                 homeScreen.notify(home.mic.headset
@@ -2041,7 +2044,7 @@ FocusScope {
         jitterMs: connected ? SystemStatus.jitterMs : -1
         signalStrength: SystemStatus.signalStrength
         batteryPercent: SystemStatus.batteryPercent
-        micMuted: home.micReady && home.mic.muted
+        micMuted: !!home.mic && home.mic.muted
         charging: SystemStatus.charging
         batteryDetails: SystemStatus.batteryDetails
         wifi: SystemStatus.wifi

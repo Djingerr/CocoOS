@@ -1253,6 +1253,13 @@ Item {
             compare(home.settingsPages.filter(function(p) { return p.key === "mic" }).length, 1)
             mic.supported = false
             home.refreshSettings()
+            // Sans PC qui reçoit le micro, la touche micro du système s'anime quand même, sans nommer de PC.
+            mic.toggleMuted()
+            verify(bar.micMuted)
+            tryVerify(function() { return status.notification.title === "Micro coupé" && !status.notification.text }, 2000)
+            mic.toggleMuted()
+            verify(!bar.micMuted)
+            tryVerify(function() { return status.notification.title === "Micro activé" && !status.notification.text }, 2000)
         }
 
         // « Ajouter un PC » (ChoixPC) : le choix du PC de la configuration ; B y referme.
