@@ -1232,6 +1232,7 @@ FocusScope {
             // La touche micro du système (KDE, PipeWire) coupe le micro même sans PC qui le reçoit :
             // l'île le montre toujours ; elle ne nomme le PC que s'il reçoit vraiment le micro.
             if (home.mic.muted !== home.micSeenMuted) {
+                console.info("[console-ui] Micro " + (home.mic.muted ? "coupé" : "activé"))
                 var host = home.activeHostName
                 var heard = home.micReady && host !== ""
                 homeScreen.notify(home.mic.muted
