@@ -1,15 +1,15 @@
 # Prochaines étapes
 
 <!-- memory:current:start -->
-## État courant — 2026-11-02
+## État courant — 2026-11-03
 
 Portée locale : `feat/micro-ui`, depuis `feat/cocoos-ui` avec l'outillage `ai/coco-opencode` (base et fusion autorisées par Coco). Les états de l'outillage ci-dessous restent le contexte historique de leur branche ; aucun déploiement de Micro dans les autres worktrees.
 Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À vérifier.
 
 | Chantier | Statut | Preuve / prochaine porte |
 |---|---|---|
-| Interface du micro (`feat/micro-ui`) | En cours : code des phases 1–6 présent, portes visuelles ouvertes | Reprise `687e1e00`, `97dc9f91` : concurrence/coupure/M'écouter, E1, gain, capture de niveau. Backend 43 PASS + 1 live SKIP ; QML Micro 11 PASS ; suite standard FAIL (17/18 : ConsoleHome dépasse 180 s), ConsoleHome seul 63/63 PASS en 236 s. Détails et limites : `docs/design/micro/VALIDATION.md`. Prochaine porte : parité du Centre de contrôle, pas validation réelle |
-| Aperçu Micro sans hôte | Code et binaire prêts ; raccourci bureau repointé, double-clic NON EXÉCUTÉ | `1db1d359`, `bf3e52be` : rubrique toujours visible, 13 vues interactives sans audio, vrais dessins QPainter. 13 tests Micro + 5 tests ConsoleHome ciblés PASS ; smoke du vrai aperçu PASS. Raccourci copié avec accord de Coco, retour arrière dans `docs/design/micro/README.md` |
+| Interface du micro (`feat/micro-ui`) | En cours : UI mesurée, validation réelle ouverte | Jusqu'à `0c3e99c4` : parité G/D/B/R ≤ 4 (pastille, rappel, E voix au-dessus), E1 centrée, audit corrigé, touche micro KDE animée à l'accueil. QML 18/18, backend 43 + live PASS. Ouverts : île avec jeux chargés (essai de Coco), île sur les onglets, bouton micro de la console, sons, matériel, `/v1/mic`. `docs/design/micro/VALIDATION.md`, `docs/ai/HANDOFF.md` |
+| Aperçu Micro sans hôte | Terminée localement | 15 vues, sons, net à la définition de l'écran ; raccourci du bureau sur ce worktree, utilisé par Coco (instance vue au `watch_mute.sh`). Guide et retour arrière : `docs/design/micro/README.md` |
 | Industrialisation OpenCode | Terminée localement | `230e5aa5`, preuves `docs/ai/TOOLING-REPORT.md` ; CI non exécutée |
 | Mémoire universelle | Terminée localement | 22 tests mémoire PASS ; `docs/ai/MEMORY-REPORT.md` ; autres CLI/fournisseurs non éprouvés |
 | Cockpit console-diy | Terminée, mise en service | 13 tests + --verify/réouvertures PASS ; --check signale SDK/plugin BLOCKED ; `docs/ai/ENVIRONMENT-AUDIT.md` |
@@ -21,10 +21,18 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Optimisation du flux | À vérifier | Phases/gates dans `docs/stream/STREAM-OPTIMISATION.md` ; audit d'abord |
 
 Prochaine action environnement : décider SDK Windows/plugin compatible et activer SSH/Tailscale uniquement après accord ; guide COCKPIT.md.
-Prochaine action produit locale : finir la parité des maquettes Micro, puis l'écoute humaine des sons et l'E2E à deux appareils. Ne pas confondre code présent et porte passée.
+Prochaine action produit locale : essai de Coco (touche micro, accueil avec jeux), île de l'accueil, bouton micro physique, écoute des sons, E2E à deux appareils. Ne pas confondre code présent et porte passée.
 Décisions : `docs/ai/decisions/README.md`. Dernière passation : `docs/ai/HANDOFF.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
+
+## Micro : audit et touche du clavier — 2026-11-03
+
+Audit SPEC/brief (`583d6920`, `98fc432b`) : aperçu manette X/Y, anneau et légende de R, ombre de la
+pastille, rebond de l'île, Source en choix, E4/E5 à l'accueil. Touche micro KDE sans effet visible :
+l'île exigeait un PC compatible (`ac54b501`), puis un accueil avec jeux (`0c3e99c4`). Essai réel de Coco
+enregistré par `docs/design/micro/tools/watch_mute.sh` ; vrai binaire capturé avec `COCOOS_SHOT`.
+PASS : check, build, QML 18/18, smoke, i18n. Île avec bibliothèque chargée : NON EXÉCUTÉ.
 
 ## Aperçu UI demandé par Coco — 2026-11-02
 

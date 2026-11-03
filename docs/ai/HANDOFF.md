@@ -1,91 +1,78 @@
-# Passation — UI Micro et aperçu sans hôte
+# Passation — UI Micro : parité, audit, touche micro du système
 
-Updated: 2026-11-02
+Updated: 2026-11-03
 Project: CocoOS
 Branch: feat/micro-ui
-Base: bf3e52be7f18838285d7fee0cfb5aa0fda43a694
+Base: 0c3e99c4e87f3ba724448fa36635aa86a422d8dc
 
 ## Objectif
 
-Interface Micro : passthrough existant, coupure Fedora synchronisée, panneau, témoins et Réglages.
-Dernière demande : voir les modifications depuis le raccourci du bureau, même sans PC fonctionnel.
-Plan validé par Coco. Base `feat/cocoos-ui` + fusion autorisée de `ai/coco-opencode`.
-Un seul écrivain dans `coco-micro-ui` ; pas de push ni intégration dans une autre branche.
+Interface Micro (brief `docs/design/micro/CLAUDE_BRIEF.md`) sur le passthrough existant, coupure Fedora
+synchronisée. Coco juge l'UI depuis `~/Desktop/CocoOS.desktop`, même sans PC compatible.
+Consigne de Coco : finir sans redemander de confirmation. Un seul écrivain ; pas de push ni intégration.
 
 ## Termine
 
-Phases 1–6 codées avant cette reprise (`13f249a5`, `0767c9f9`, `15a438b8`, `bf8d444e`),
-mais portes visuelles non passées. Aucun recommencement de ces écrans.
-Reprise `687e1e00` : transitions M'écouter/coupure sérialisées, notifications périmées réconciliées,
-snapshots pactl versionnés, fond du panneau protégé, watchdog réarmé, file Qt du retour bornée à 100 ms de PCM (hors buffers système).
-Reprise `97dc9f91` : vrais pas de gain 5 %, Y/E1 modal, veille/lancement retirent le contexte Micro,
-chargement paresseux du vu-mètre, nouveaux tests Micro et mise à jour TS/QM.
-`1db1d359`, `bf3e52be` : Micro visible sans hôte en simulation isolée ; 13 vues interactives du
-vrai peintre (menu, panneau, alertes, témoins, E1) sans capture ni commande au contrôleur audio.
-Découverte tardive d'hôte neutralisée pendant cette ouverture. Guide `docs/design/micro/README.md`.
+Phases 1–6 codées (`13f249a5` → `97dc9f91`) ; aperçu sans hôte (`1db1d359`, `bf3e52be`), 15 vues.
+Raccourci bureau repointé vers ce worktree (`57e9e301`, accord de Coco, original `.dev/CocoOS.desktop.before-micro-preview`).
+Parité (`3d50d51e`, `90aad98d`) : verre/ombre du panneau cuits dans `paintMicBehind`, ombres/filets
+de l'île, pastille et pilule, carte centrée E1 (`DialogCard`, `ConsoleDialog.centered`), volume en
+ligne et `Theme.listMicro` pour Réglages › Micro. Limite de `tst_ConsoleHome` : 420 s dans `test.sh`.
+Audit (`583d6920`, `98fc432b`) : X/Y de l'aperçu, anneau et légende de R, ombre recadrée, rebond
+d'île remplacée, Source en vrai choix, E4/E5 à l'accueil, aperçu net et sonore.
+Touche micro du clavier (`ac54b501`, `0c3e99c4`) : île et icône à l'accueil sans PC compatible, et
+sur l'écran sans jeux (`HomeScreen.notificationsAllowed`). Outils : `COCOOS_SHOT`, `tools/watch_mute.sh`,
+`tools/measure_panel.sh`, `tools/measure_islands.py`.
 
 ## Fichiers
 
-`app/gui/console/backend/{miccontroller,micstreamer,micsystem,streammenu}.*`, tests micstreamer ;
-`ConsoleHome.qml`, `ConsoleDialog.qml`, `SettingsList.qml`, TS/QM ; harnais Micro/ConsoleHome et
-`streammenu-rows.cpp`. Aucune nouvelle couture upstream dans cette reprise.
-Dernier ajout : `MicUiPreview.qml`, InputStatus.renderMicPreview, StreamPainter.paintMicPreview,
-ressources/Theme, harnais, TS/QM et raccourci préparé `docs/design/micro/CocoOS-preview.desktop`.
+Backend `streampainter.*`, `streammenu.cpp`, `inputstatus.*` ; QML `ConsoleHome`, `HomeScreen`,
+`ConsoleDialog`, `DialogCard` (neuf), `MicUiPreview`, `SettingsList`, `settings/SettingsScreen`, `Theme`,
+`console.qrc`, TS/QM ; harnais `tst_Micro`, `tst_ConsoleHome`, `ConsoleHomeDemo` (action `mute`),
+`MicIntroDemo`, `MicSettingsDemo`, `streammenu-*.cpp` ; `scripts/dev/test.sh`. Aucune couture upstream.
 
 ## Decisions
 
-Touche Lenovo KEY_MICMUTE gérée par KDE : synchro via état PipeWire, pas double interception.
-Dernier état conservé ; envoi maître vrai par défaut ; E1 avant premier flux, une fois ; pied du
-panneau masqué en jeu. Sortie par défaut (jack/USB/BT, sinon haut-parleurs), sans forçage caché.
-Un mute système produit du PCM nul : E2 ne détecte pas la voix dans ce cas, limite explicitée.
+KEY_MICMUTE géré par KDE (`mic_mute`, source par défaut) : CocoOS suit PipeWire, sans interception.
+`Ctrl+Alt+M` de Coco lance son script de retour audio, pas la coupure. Dernier état de coupure restauré.
+Priorité du brief : maquettes PNG > reste de la SPEC ; vert du vu-mètre `Theme.ok` ; « Sur la console »
+gardé pour Capture (SPEC dit « Sur le PC », à confirmer par Coco). Sous-titre de l'île sans nom de PC
+si aucun PC ne reçoit le micro.
 
 ## Tests
 
-Cette reprise : Fedora 43 / Qt 6.10.3.
-
-Stabilisation précédente PASS : check (59), backend micro (43, 1 live SKIP), QML Micro (11), Settings (5),
-hit-tests C++ sur 3 formats, build embedded, smoke 8 s, i18n (719 traduites), lint VuMeter.
-`scripts/dev/test.sh` FAIL : 17/18 suites, ConsoleHome dépasse 180 s (code 124).
-ConsoleHome complet en commande dédiée PASS 63/63 en 236 s ; timeout du script non modifié.
-Lint global incomplet/BLOCKED (imports C++ runtime absents, diagnostics existants), pas PASS.
-Captures menu/panneau/Réglages regardées ; parité non acquise. Dessin panneau 2560×1600 :
-13,02 ms/image sur Fedora, pas une mesure du flux ni de l'Orange Pi.
-Commandes, logs, premier crash d'une nouvelle fixture puis correction : `docs/design/micro/VALIDATION.md`.
-Aperçu : check 59, Micro 13, ConsoleHome ciblé 5, 13 rendus C++, build embedded et smoke 8 s PASS.
-Le vrai binaire a chargé le PNG (`Aperçu micro : rendu prêt (sans capture)`). i18n 748 et lint PASS.
-Suite globale alors FAIL 17/18 (timeout ConsoleHome) ; depuis, limite 420 s et 18/18 PASS.
-Captures panneau et Réglages regardées ; pas une nouvelle validation de parité ou de matériel.
+Fedora 43 / Qt 6.10.3, dernière passe à `0c3e99c4` : check PASS, build embedded PASS, QML 18/18 PASS
+(ConsoleHome 64 en 196 s), smoke PASS, i18n 754/0 PASS. `test-mic.sh` 43 PASS + 1 SKIP ; le test live
+`MIC_LIVE=1` exécuté seul : PASS (micro rétabli). Mesures (seuil 4) : G 3,06–4,00, D 3,46–3,48,
+B/E 3,37–4,48, R 3,95–4,16 ; pastille 7,99 et rappel 13,13 au-dessus. Détails : `docs/design/micro/VALIDATION.md`.
+Vrai binaire sous mutter (`COCOOS_SHOT`) : île et icône à la coupure `wpctl`, écran sans jeux.
+Essai de Coco (`watch_mute.sh`) : sa touche coupe la source par défaut, CocoOS ouvert.
 
 ## Problemes
 
-Le format de passation a été corrigé après un premier contrôle mémoire en échec.
-La suite QML standard dépasse sa limite ; ne pas assimiler la commande dédiée plus longue à son succès.
-Raccourci bureau : édition refusée par l'outil, puis copie shell autorisée par Coco ; il vise ce worktree.
-Original dans `.dev/CocoOS.desktop.before-micro-preview`. Double-clic NON EXÉCUTÉ, ancienne instance ouverte.
+Commit `583d6920` parti avec un test et trois traductions en échec (corrigé par `98fc432b`) :
+toujours conditionner le commit aux codes de retour. Sous-agent reviewer en échec (limite d'usage) :
+aucune revue indépendante de ces commits. `rm` bloqué par la politique : `/tmp/opencode/real.0Pli`
+contient une copie de la config Moonlight de Coco (clés d'appairage), à supprimer par Coco.
 
 ## Non resolu
 
-Lignes de temps image par image et H03–H09 non mesurées ; pastille, rappel et E voix au-dessus du seuil.
-Sons présents mais écoute humaine en attente.
-E2 système muet limité, avertissements QProcess/stderr dans tests monitor à investiguer.
-Matériel/manette/touche physique sous capture clavier/casque/retour audible/PC/Orange Pi NON EXÉCUTÉS.
-Réception locale WSS ≠ micro reçu par Windows ou le jeu. Aucun travail HostCompanion effectué.
+Île avec bibliothèque chargée et vrai PC : NON EXÉCUTÉ (retour de Coco attendu). À l'accueil, l'île
+de la barre recouvre les onglets. Bouton micro de la console à désigner (rien hors KDE). Lignes de temps,
+H03–H09, pastille/rappel/E voix au-dessus du seuil. Écoute des sons, manette, flux, Orange Pi, vanilla :
+NON EXÉCUTÉS. `/v1/mic` introuvable côté HostCompanion ; E2 impossible si le système coupe le PCM.
 
 ## Prochaine action
 
-UI mesurée (`tools/measure_*`, VALIDATION) : G, grille D, B, R hors focus ≤ 4 ; E1 centrée ; suite QML 18/18.
-Écarts dans VALIDATION. Manque : bouton micro à désigner (rien hors KDE). Reste : écoute, manette, flux, Orange Pi, /v1/mic.
-Pour voir l'UI maintenant : fermer l'ancienne instance, relancer le raccourci du bureau, puis
-Réglages → Micro → Aperçu de l'interface micro. LB/RB : vues ; A : action/appui long ; Y : niveau.
-Faire écouter les sons, puis organiser l'E2E après confirmation du bon worktree HostCompanion.
-Roadmap `next_steps.md` ; brief et contrat visuel `docs/design/micro/`.
+Recueillir l'essai de Coco (touche micro, accueil avec jeux). Puis : largeur de l'île de l'accueil,
+bouton micro physique, revue indépendante du diff `3e2995aa..HEAD`, écoute des sons, E2E HostCompanion
+après confirmation du worktree. Aperçu : Réglages → Micro → Aperçu de l'interface micro.
 
 ## Commits
 
-`687e1e00` : sécurité backend ; `97dc9f91` : UI/tests ; `f926039e` : suivi et validation.
-`1db1d359`, `bf3e52be` : aperçu local demandé par Coco. Aucun push ni intégration automatique.
+`57e9e301` → `0c3e99c4` (11 commits depuis `3e2995aa`), voir `git log 3e2995aa..`. Aucun push.
 
 ## Dependances croisees
 
-HostCompanion : chemin du worktree actif à confirmer avant toute intervention. Contrat canonique
-`docs/protocol.md` dans ce dépôt frère. Aucun contrat modifié ici, aucun E2E PC exécuté.
+HostCompanion : chemin du worktree actif à confirmer ; contrat `docs/protocol.md` du dépôt frère.
+Aucun contrat modifié ici, aucun E2E PC exécuté.
