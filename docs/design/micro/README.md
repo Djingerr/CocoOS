@@ -48,3 +48,4 @@ Aucune installation système, aucun changement de branche du clone principal, au
 produit le marqueur **Aperçu micro : rendu prêt (sans capture)**. Ne pas confondre ces pixels
 et données fictives avec un micro opérationnel sur le PC.
 Preuves et portes encore ouvertes : `VALIDATION.md` ; design canonique : `SPEC.md`.
+`COCOOS_SHOT="ms:fichier.png,…"` capture l'accueil du vrai binaire à ces instants (diagnostic).

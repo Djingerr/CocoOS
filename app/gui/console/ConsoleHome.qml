@@ -120,6 +120,12 @@ FocusScope {
                 micPreview.moveScene(Number(SystemStatus.env("COCOOS_MIC_PREVIEW_SCENE")) || 0)
             })
         }
+        // Développement : COCOOS_SHOT="ms:fichier.png,ms:fichier.png" capture la fenêtre du vrai binaire.
+        SystemStatus.env("COCOOS_SHOT").split(",").forEach(function(shot) {
+            var at = shot.indexOf(":")
+            if (at > 0) devShots.push({ ms: Number(shot.slice(0, at)), file: shot.slice(at + 1) })
+        })
+        if (devShots.length > 0) devShot.start()
         useIdleMock()
         hideUpstreamChrome()
         Sounds.enabled = consoleConfig.sounds
@@ -1221,6 +1227,21 @@ FocusScope {
         property bool badge: true
         property bool voiceAlert: true
         function setMonitoring(on) { monitoring = on && !muted; return monitoring }
+    }
+    property var devShots: []
+    property double devShotStart: Date.now()
+    Timer {
+        id: devShot
+        interval: 50; repeat: true
+        onTriggered: {
+            while (home.devShots.length > 0 && Date.now() - home.devShotStart >= home.devShots[0].ms) {
+                var file = home.devShots.shift().file
+                home.grabToImage(function(result) {
+                    console.info("[console-ui] Capture " + file + " : " + result.saveToFile(file))
+                })
+            }
+            if (home.devShots.length === 0) stop()
+        }
     }
     // Copie du dernier état annoncé, pas une liaison vers la valeur courante.
     property bool micSeenMuted: false

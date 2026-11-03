@@ -363,7 +363,9 @@ FocusScope {
                     }
                     systemShown: !sheet.opened && !root.panelOpen
                     contentShown: root.entryAllowed
-                    notificationsAllowed: root.notificationsAllowed && root.settled && root.statusLogoShown
+                    // (sans jeux, rien n'entre : l'écran d'attente — recherche, chargement — est déjà posé)
+                    notificationsAllowed: root.notificationsAllowed && (root.settled || !root.ready && root.entryAllowed)
+                                          && root.statusLogoShown
                                           && !sheet.opened && !root.panelOpen && !root.launching && !root.detailOpen
                     logoFade: 1 - root.detail
                 }
