@@ -80,6 +80,15 @@ Correction : île et icône suivent toujours `muted` ; le sous-titre ne nomme le
 En jeu, le chemin `StreamMenu` n'avait pas cette condition. PASS : test ConsoleHome dédié, QML 18/18
 (ConsoleHome 311 s, sous la limite de 420 s), build, smoke. Touche réelle dans le vrai binaire : NON EXÉCUTÉ.
 
+## Touche micro, essai réel — 2026-11-03
+
+`tools/watch_mute.sh` pendant l'essai de Coco : 5 bascules de la vraie touche, CocoOS ouvert, source par
+défaut et LED suivies (`.dev/gate3/watch-mute.log`). Vrai binaire sous mutter, coupure `wpctl`, captures
+`COCOOS_SHOT` : l'icône barrée paraissait, l'île **non** sur l'écran « Recherche de votre PC » : sans jeux,
+l'accueil n'« entre » jamais et la barre refusait toute notification. Corrigé (`HomeScreen`) : île coupée et
+activée capturées (`.dev/gate3/real-island*.png`). Bibliothèque chargée, avec un vrai PC : NON EXÉCUTÉ ici.
+Constat non corrigé : à l'accueil, l'île de la barre (largeur existante) recouvre les onglets.
+
 Pas de test de micro réel ni d'écoute. Contrôle final : pas de processus audio orphelin, source Fedora
 non coupée (0,53). L'aperçu ne simule ni un vrai `READY`/`STREAMING`, ni une capacité serveur.
 
