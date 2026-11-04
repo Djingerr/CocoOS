@@ -351,9 +351,11 @@ QtObject {
     readonly property real homeTitleLineHeight: 1.05
     readonly property int homeTitleWidth: 640        // colonne centrale (DESIGN_SYSTEM : 560 à 640)
     readonly property int homeTitleTravel: 12        // le nouveau titre monte (ou descend) de 12 px…
-    readonly property int homeTitleMove: 520         // …en 520 ms (curveMain), en fondu flou…
+    readonly property int homeTitleMove: 520         // …en 520 ms (curveMain), en fondu…
     readonly property int homeTitleFast: 200         // …ou 200 ms, flèche maintenue
-    readonly property real homeTitleBlur: 6
+    // Flou du titre en transition (6 px dans la maquette) : retiré à la demande de Coco (2026-11-04),
+    // le texte reste net pendant qu'il glisse.
+    readonly property real homeTitleBlur: 0
     readonly property int homeMetaTop: 10
     readonly property int homeMetaGap: 10
     readonly property int homeMetaSize: 15           // Sora 500
@@ -707,7 +709,8 @@ QtObject {
     // Flou du texte qui entre ou sort (blur(3px) du prototype). Rendu par un calque par texte,
     // à passer à 0 si la carte cible ne tient pas ses 60 images par seconde. swapBlurSpread :
     // rayon de MultiEffect pour cet écart type CSS.
-    readonly property real swapBlur: reducedMotion ? 0 : 3
+    // Coco l'a fait retirer (2026-11-04) : le texte reste net en glissant.
+    readonly property real swapBlur: 0
     readonly property real swapBlurSpread: 2
 
     // --- Réapparition d'un bloc (Appear), au retour d'un lancement ---
