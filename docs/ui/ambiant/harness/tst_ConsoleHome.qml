@@ -1764,6 +1764,15 @@ Item {
             compare(bar.cardKey, "")
         }
 
+        // L'île de la barre haute s'élargit par-dessus les catégories (retour de Coco, 2026-11-04).
+        function test_9y_islandAboveTabs() {
+            var bar = screen.statusBar
+            var tabs = find(screen, "labels")
+            verify(tabs)
+            compare(tabs.parent, bar.parent)
+            verify(bar.z > tabs.z)
+        }
+
         // « ≡ Rechercher » de l'aide de l'accueil : cliqué, il ouvre la recherche (comme Start).
         function test_9y_helpOpensSearch() {
             var help = find(home, "searchRequested")

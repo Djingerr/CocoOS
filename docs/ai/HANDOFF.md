@@ -28,6 +28,7 @@ engrenage visible dans la barre haute (ouvre les Réglages plein écran) ; ajout
 Titres de jeu coupés en défilant/changeant de catégorie : axe figé dans `SwapBox`, corrigé, `tst_SwapBox`.
 Flou des textes en transition retiré (`homeTitleBlur`, `swapBlur` à 0), demande de Coco.
 Jambages/accents des titres coupés : découpe élargie (`SwapBox.bleed`, `Theme.homeTitleBleed`).
+Île de la barre haute dessinée sous les catégories : `StatusBar` en `z: 1`.
 
 ## Fichiers
 
@@ -63,7 +64,7 @@ contient une copie de la config Moonlight de Coco (clés d'appairage), à suppri
 ## Non resolu
 
 Île avec bibliothèque chargée et vrai PC : NON EXÉCUTÉ (retour de Coco attendu). À l'accueil, l'île
-de la barre recouvre les onglets. Bouton micro de la console à désigner (rien hors KDE). Lignes de temps,
+de la barre recouvre une partie des onglets (désormais par-dessus, largeur inchangée). Bouton micro de la console à désigner (rien hors KDE). Lignes de temps,
 H03–H09, pastille/rappel/E voix au-dessus du seuil. Écoute des sons, manette, flux, Orange Pi, vanilla :
 NON EXÉCUTÉS. `/v1/mic` introuvable côté HostCompanion ; E2 impossible si le système coupe le PCM.
 
