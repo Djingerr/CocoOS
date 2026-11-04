@@ -49,9 +49,9 @@ Item {
     property bool wifiChangeable: false  // A sur le Wi-Fi : la liste des réseaux
     signal activated(string key)         // A ou clic : "wifi", "settings" (la batterie n'a rien à faire)
     signal leaveRequested()              // bas ou B
-    // L'engrenage (Réglages) n'est pas dans la barre CocoOS (AccueilCarrousel) : masqué tant que
-    // Coco ne l'a pas redemandé ; les réglages s'ouvrent par Y (Options).
-    property bool settingsShown: false
+    // L'engrenage (Réglages) : absent de la maquette AccueilCarrousel, ajouté à la demande de Coco
+    // (2026-11-04). Il ouvre les Réglages plein écran ; Y ouvre toujours les Options.
+    property bool settingsShown: true
     // La pastille du PC se choisit aussi (A : le choix du PC, ChoixPC) ; `hostRing` la cerne
     // tant que ce choix est ouvert.
     property bool hostRing: false

@@ -101,7 +101,8 @@ FocusScope {
     property alias wifi: status.wifi
     property alias batteryDetails: status.batteryDetails
     property alias wifiChangeable: status.wifiChangeable
-    signal systemRequested(string key)               // "wifi"
+    signal systemRequested(string key)               // "wifi", "host", "settings"
+    signal searchRequested()                         // « ≡ Rechercher » de l'aide, cliqué
     // Île de notification de la barre haute : permise une fois l'accueil entré (le logo de
     // démarrage a atterri), sans panneau ni lancement ; l'appelant y ajoute la veille.
     property bool notificationsAllowed: true
@@ -358,8 +359,7 @@ FocusScope {
                         Sounds.play("move")
                     }
                     onActivated: function(key) {
-                        if (key === "settings") sheet.open(1)
-                        else root.systemRequested(key)
+                        root.systemRequested(key)
                     }
                     systemShown: !sheet.opened && !root.panelOpen
                     contentShown: root.entryAllowed
@@ -507,6 +507,7 @@ FocusScope {
                 returnFade: root.ret.BarFade
                 returnMove: root.ret.BarMove
                 HomeHelp {
+                    onSearchRequested: root.searchRequested()
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Theme.canvasHeight - Theme.helpBottom - height
                     lit: shelf.heldDirection

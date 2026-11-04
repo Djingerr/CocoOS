@@ -2,13 +2,15 @@ import QtQuick
 import QtQuick.Shapes
 
 // Aide en bas de l'accueil CocoOS (AccueilCarrousel, MotionNavigation) :
-// « ◀ ▶ Parcourir   ↓ Plus d'infos ». Les flèches sont tracées (icônes au trait) dans des
-// cercles ; celle qu'on presse s'allume (`lit` : -1 gauche, +1 droite) ; la flèche du bas
-// oscille doucement (cocoNudge). Présentation pure.
+// « ◀ ▶ Parcourir   ↓ Plus d'infos   ≡ Rechercher ». Les flèches sont tracées (icônes au trait)
+// dans des cercles ; celle qu'on presse s'allume (`lit` : -1 gauche, +1 droite) ; la flèche du bas
+// oscille doucement (cocoNudge). « ≡ Rechercher » (ajout demandé par Coco, absent de la maquette)
+// dit que Start ouvre la recherche ; cliqué, il émet searchRequested().
 Row {
     id: root
 
     property int lit: 0
+    signal searchRequested()
     spacing: Theme.helpGap
 
     // Flèche au trait dans un cercle ; `angle` 0 : vers la droite.
@@ -65,5 +67,29 @@ Row {
             }
         }
         Label { text: qsTr("Plus d'infos") }
+    }
+    // (la zone de clic à côté de la rangée : une ancre dans un positionneur ne tiendrait pas)
+    Item {
+        anchors.verticalCenter: parent.verticalCenter
+        width: search.width; height: search.height
+        Row {
+            id: search
+            spacing: Theme.helpInnerGap
+            ButtonGlyph {
+                anchors.verticalCenter: parent.verticalCenter
+                label: "≡"
+                size: Theme.helpGlyphSize
+                ink: searchArea.containsMouse ? Theme.ink : Theme.helpGlyphStroke
+            }
+            Label {
+                text: qsTr("Rechercher")
+                color: searchArea.containsMouse ? Theme.ink : Theme.helpInk
+            }
+        }
+        HoverArea {
+            id: searchArea
+            anchors.fill: parent
+            onClicked: root.searchRequested()
+        }
     }
 }

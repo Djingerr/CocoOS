@@ -2074,7 +2074,9 @@ FocusScope {
         onSystemRequested: function(key) {
             if (key === "wifi") home.openWifi()
             else if (key === "host") home.openHostPicker()
+            else if (key === "settings") home.openSettings()
         }
+        onSearchRequested: home.openSearch()
         controllerBattery: InputStatus.controllerBattery
         controllerCount: InputStatus.controllerCount
         controllerFamily: InputStatus.layout
