@@ -26,6 +26,12 @@ Décisions : `docs/ai/decisions/README.md`. Dernière passation : `docs/ai/HANDO
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
 
+## Horloge à gauche de la barre haute — 2026-11-04
+
+Demande de Coco (la gauche était vide) : l'heure passe de la droite à côté du logo
+(`Theme.statusClockGap` 24). Elle s'efface avec le logo sur la fiche d'un jeu (« ↑ Bibliothèque »).
+Écart assumé à la maquette AccueilCarrousel. Autres idées proposées à Coco, non faites : voir la conversation.
+
 ## Île de la barre haute sous les catégories — 2026-11-04
 
 Signalé par Coco (« Réseau instable » sous « Récents / Apps / RB »). Les onglets étaient déclarés après la

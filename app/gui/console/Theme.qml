@@ -573,6 +573,7 @@ QtObject {
     readonly property int islandPoorDelay: 10000     // réseau mauvais tant de temps : notifié
     // Horloge, Wi-Fi, batterie
     readonly property int clockSize: 15              // Sora 600, chiffres tabulaires
+    readonly property int statusClockGap: 24         // l'horloge, à droite du logo
     readonly property int sysGap: 18
     readonly property int wifiSize: 17
     readonly property size batterySize: Qt.size(25, 12)
