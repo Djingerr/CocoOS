@@ -19,12 +19,28 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Veille/netteté/format | À vérifier sur matériel | Code/tests historiques ci-dessous ; 60 fps, manette, Orange Pi non prouvés |
 | Kiosk et décodage RK3588S | À faire | Carte puis mesures réelles ; pas de nouvelle couture sans accord |
 | Optimisation du flux | À vérifier | Phases/gates dans `docs/stream/STREAM-OPTIMISATION.md` ; audit d'abord |
+| Fermeture du jeu après inactivité | À faire, après HostCompanion | Demande de Coco (2026-11-04), spécification ci-dessous « Plus tard ». Ne pas commencer avant un contrat HostCompanion stable |
 
 Prochaine action environnement : décider SDK Windows/plugin compatible et activer SSH/Tailscale uniquement après accord ; guide COCKPIT.md.
 Prochaine action produit locale : essai de Coco (touche micro, accueil avec jeux), île de l'accueil, bouton micro physique, écoute des sons, E2E à deux appareils. Ne pas confondre code présent et porte passée.
 Décisions : `docs/ai/decisions/README.md`. Dernière passation : `docs/ai/HANDOFF.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
+
+## Plus tard — après HostCompanion (demande de Coco, 2026-11-04)
+
+Ne pas commencer tant que HostCompanion n'est pas fini : ces tâches dépendent de son contrat
+(`docs/protocol.md` du dépôt frère, chemin du worktree à confirmer).
+
+**Fermeture du jeu quand l'accueil est inactif.** Un jeu reste ouvert sur le PC quand on revient à
+l'accueil. Si l'accueil passe en veille (écran inactif, `consoleConfig.idleSeconds`) avec un jeu ouvert :
+- l'écran de veille affiche un compte à rebours en minutes : « Minecraft sera fermé sur PC-Salon dans 14 min » ;
+- toute action à la manette l'annule (retour à l'accueil, le jeu reste ouvert) ;
+- à zéro : fermeture du jeu sur le PC, île « Minecraft a été fermé » au réveil ;
+- réglage « Fermer le jeu après inactivité » : Jamais / 15 / 30 / 60 min (défaut à décider avec Coco) ;
+- côté PC : fermeture propre par HostCompanion (sauvegarde, avertissement), repli Moonlight « quitter »
+  seulement si Companion absent ; dire clairement que la progression non sauvegardée peut être perdue.
+Portes : tests QML du compte à rebours et de l'annulation ; E2E avec un vrai jeu sur le PC.
 
 ## Horloge à gauche de la barre haute — 2026-11-04
 
