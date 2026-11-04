@@ -19,7 +19,8 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Veille/netteté/format | À vérifier sur matériel | Code/tests historiques ci-dessous ; 60 fps, manette, Orange Pi non prouvés |
 | Kiosk et décodage RK3588S | À faire | Carte puis mesures réelles ; pas de nouvelle couture sans accord |
 | Optimisation du flux | À vérifier | Phases/gates dans `docs/stream/STREAM-OPTIMISATION.md` ; audit d'abord |
-| Fermeture du jeu après inactivité | À faire, après HostCompanion | Demande de Coco (2026-11-04), spécification ci-dessous « Plus tard ». Ne pas commencer avant un contrat HostCompanion stable |
+| Fonctions liées au PC (fermeture après inactivité, reprise, sauvegarde, mises à jour, batterie) | À faire, après HostCompanion | Choix de Coco (2026-11-04), section « Plus tard ». Ne pas commencer avant un contrat HostCompanion stable |
+| Bouton d'alimentation (court : veille ; long : menu) | Codé à l'accueil, à vérifier | En jeu et sur l'Orange Pi ; durée du réveil à mesurer |
 
 Prochaine action environnement : décider SDK Windows/plugin compatible et activer SSH/Tailscale uniquement après accord ; guide COCKPIT.md.
 Prochaine action produit locale : essai de Coco (touche micro, accueil avec jeux), île de l'accueil, bouton micro physique, écoute des sons, E2E à deux appareils. Ne pas confondre code présent et porte passée.
@@ -41,6 +42,26 @@ l'accueil. Si l'accueil passe en veille (écran inactif, `consoleConfig.idleSeco
 - côté PC : fermeture propre par HostCompanion (sauvegarde, avertissement), repli Moonlight « quitter »
   seulement si Companion absent ; dire clairement que la progression non sauvegardée peut être perdue.
 Portes : tests QML du compte à rebours et de l'annulation ; E2E avec un vrai jeu sur le PC.
+
+Retenu aussi par Coco (même condition : après HostCompanion) :
+- **Reprise rapide** : au réveil de la console, carte « Reprendre Minecraft » si le jeu tourne encore sur le PC.
+- **Fermer aussi le jeu sur le PC** quand on éteint la console : la question est posée à l'extinction.
+- **Rappel de sauvegarde** avant toute fermeture d'un jeu (« Pensez à sauvegarder ») ; sauvegarde rapide
+  par HostCompanion si le jeu en propose une.
+- **Mises à jour du PC pendant la veille de la console** (Steam, Windows) : option à cocher dans les
+  Réglages, désactivée par défaut, et proposée pendant la configuration de la console (SetupFlow) ;
+  au réveil, « 3 jeux mis à jour ».
+- **Batterie faible en partie** : sous 10 %, proposer de mettre le jeu en pause sur le PC plutôt que
+  de perdre la connexion.
+
+Écarté par Coco : **veille du PC** quand la console dort (Coco joue à distance, hors du réseau local :
+le réveil Wake-on-LAN ne marcherait pas) ; **contrôle parental / limite de temps**.
+
+**Bouton d'alimentation de la console** (ne dépend pas de HostCompanion) : appui court = veille, écran
+éteint, réveil très rapide comme le Steam Deck ; appui long = menu Veille / Redémarrer / Éteindre.
+Déjà codé à l'accueil (`ConsoleHome.onPowerKey`, `PowerMenu`, inhibition logind de la touche) ;
+**à vérifier** : en jeu (Qt suspendu pendant le flux, la touche peut ne pas arriver), sur l'Orange Pi,
+et durée du réveil mesurée.
 
 ## Horloge à gauche de la barre haute — 2026-11-04
 
