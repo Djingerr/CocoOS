@@ -75,15 +75,24 @@ Item {
     Timer { id: wait; interval: root.delay; onTriggered: root.swap() }
 
     function swap() {
+        motion.stop()   // une transition en cours repart de là où elle en est
         if (!animated) {
+            // Sans animation : tout est posé, même au milieu d'une transition arrêtée.
             currentItem.value = value
+            place(currentItem, 1)
+            place(items[1 - front], 0)
             return
         }
-        motion.stop()   // une transition en cours repart de là où elle en est
         var outgoing = items[front]
         front = 1 - front
         var incoming = items[front]
         incoming.value = value
+        // Seul l'axe de cette transition s'anime : l'autre, laissé à mi-course par une
+        // transition interrompue (défilement vertical, puis changement de catégorie
+        // horizontal), reviendrait sinon décaler le texte, coupé par la boîte.
+        var still = axis === "x" ? "y" : "x"
+        incoming[still] = 0
+        outgoing[still] = 0
         enterMove.target = enterFade.target = incoming
         exitMove.target = exitFade.target = outgoing
         var size = axis === "x" ? "width" : "height"
@@ -101,6 +110,11 @@ Item {
         ease(exitMove, swift ? exitCurve : null, Theme.easeOut)
         ease(exitFade, swift ? exitCurve : null, Easing.Linear)
         motion.start()
+    }
+    function place(slot, opacity) {
+        slot.x = 0
+        slot.y = 0
+        slot.opacity = opacity
     }
     function ease(animation, curve, type) {
         animation.easing.type = curve ? Easing.BezierSpline : type

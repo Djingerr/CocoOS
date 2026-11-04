@@ -26,6 +26,14 @@ Décisions : `docs/ai/decisions/README.md`. Dernière passation : `docs/ai/HANDO
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
 
+## Titres coupés en défilant ou en changeant de catégorie — 2026-11-04
+
+Signalé par Coco (capture : « Virtual Display » coupé en haut). Cause : `SwapBox` n'animait que l'axe de
+la transition en cours ; un glissement vertical interrompu par un horizontal laissait le texte décalé, coupé
+par la boîte. Idem pour un remplacement sans animation pendant une transition. Corrigé : l'autre axe est
+remis à zéro, le remplacement immédiat pose tout. `tst_SwapBox` reproduisait les deux cas (5,7 et 2,8 px)
+avant la correction. Vrai défilement à l'écran : à confirmer par Coco.
+
 ## Accueil : recherche signalée, engrenage — 2026-11-04
 
 Coco ne trouvait pas la recherche (Start/≡ seulement, rien à l'écran). Ajouts hors maquette demandés :
