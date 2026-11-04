@@ -1,7 +1,7 @@
 import QtQuick
 import "Format.js" as Format
 
-// Barre haute : logotype et pastille d'état du PC hôte (gauche), horloge / Wi-Fi /
+// Barre haute : logotype et horloge (gauche), pastille d'état du PC hôte, Wi-Fi /
 // batterie (droite). Occupe toute la largeur en haut de l'écran ; aucune dépendance
 // Moonlight. La pastille s'ouvre en île de notification pour un événement système
 // (manette, batterie, PC perdu ou retrouvé, réseau mauvais), puis se referme seule.
@@ -544,6 +544,22 @@ Item {
             }
         }
 
+        // --- Horloge, à droite du logo ---
+        // Déplacée de la droite à la demande de Coco (2026-11-04) : la gauche était vide. Elle part
+        // avec le logo (fiche d'un jeu : « ↑ Bibliothèque » prend sa place) et sous un panneau.
+        Text {
+            id: clockText
+            x: logoBox.width + Theme.statusClockGap
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.timeText
+            color: Theme.ink
+            font.family: Theme.fontUi; font.pixelSize: Theme.clockSize; font.weight: Font.DemiBold
+            font.features: { "tnum": 1 }
+            opacity: root.contentOpacity * root.logoFade * (root.logoShown ? 1 : 0) * shown
+            property real shown: root.systemShown ? 1 : 0
+            Behavior on shown { NumberAnimation { duration: Theme.sheetDimFade } }
+        }
+
         // Anneau de la pastille du PC (la pastille coupe ce qui déborde : posé à côté).
         Item {
             x: pill.x; y: pill.y; width: pill.width; height: pill.height
@@ -896,14 +912,6 @@ Item {
                 Behavior on opacity { NumberAnimation { duration: Theme.islandFade } }
                 Behavior on scale { NumberAnimation { duration: Theme.islandFade } }
             }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.timeText
-                color: Theme.ink
-                font.family: Theme.fontUi; font.pixelSize: Theme.clockSize; font.weight: Font.DemiBold
-                font.features: { "tnum": 1 }
-            }
-
             // Manette sans fil : sa silhouette et trois barres, sur une grille 24 × 16
             // puis 10 × 10. Orange quand il ne reste qu'une barre (ou aucune).
             Row {
