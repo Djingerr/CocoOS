@@ -30,6 +30,7 @@ Flou des textes en transition retiré (`homeTitleBlur`, `swapBlur` à 0), demand
 Jambages/accents des titres coupés : découpe élargie (`SwapBox.bleed`, `Theme.homeTitleBleed`).
 Île de la barre haute dessinée sous les catégories : `StatusBar` en `z: 1`.
 Horloge déplacée à gauche, après le logo (demande de Coco), effacée sur la fiche d'un jeu.
+À faire plus tard (après HostCompanion) : fermeture du jeu après inactivité, dans `next_steps.md`.
 
 ## Fichiers
 
