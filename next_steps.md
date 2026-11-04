@@ -26,6 +26,12 @@ Décisions : `docs/ai/decisions/README.md`. Dernière passation : `docs/ai/HANDO
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
 
+## Accueil : recherche signalée, engrenage — 2026-11-04
+
+Coco ne trouvait pas la recherche (Start/≡ seulement, rien à l'écran). Ajouts hors maquette demandés :
+« ≡ Rechercher » dans `HomeHelp` (clic : `openSearch`), engrenage de `StatusBar` affiché, ouvrant les
+Réglages plein écran (avant : Options, onglet Console). Tests `test_9y_*` adaptés et ajouté.
+
 ## Micro : audit et touche du clavier — 2026-11-03
 
 Audit SPEC/brief (`583d6920`, `98fc432b`) : aperçu manette X/Y, anneau et légende de R, ombre de la

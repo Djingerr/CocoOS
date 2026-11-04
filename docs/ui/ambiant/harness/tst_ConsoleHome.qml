@@ -1726,14 +1726,24 @@ Item {
         // Barre haute : haut depuis l'étagère (ou le héros) donne la manette à ses icônes
         // (Wi-Fi, batterie, réglages) ; l'icône choisie ouvre sa fiche, A agit : réglages →
         // options sur l'onglet Console, Wi-Fi → Réglages › Wi-Fi ; bas ou B la rendent.
-        // La barre CocoOS n'a pas d'engrenage : haut depuis le carrousel donne la batterie.
+        // L'engrenage (ajout demandé par Coco) est la dernière icône ; A y ouvre les Réglages plein écran.
         function test_9y_statusBarIcons() {
             var bar = screen.statusBar
+            var settings = find(home, "contentFocused")
             keyClick(Qt.Key_Up)
             verify(bar.activeFocus)
-            compare(bar.keys.indexOf("settings"), -1)
-            compare(bar.selected, "battery")
-            keyClick(Qt.Key_Right)                          // déjà au bout
+            compare(bar.keys[bar.keys.length - 1], "settings")
+            // (la barre retient l'icône choisie la dernière fois : aller au bout)
+            for (var i = 0; i < bar.keys.length; i++) keyClick(Qt.Key_Right)
+            compare(bar.selected, "settings")
+            compare(bar.cardKey, "settings")
+            keyClick(Qt.Key_Return)
+            tryVerify(function() { return settings.opened })
+            settings.close()
+            tryVerify(function() { return !screen.panelOpen })
+            if (!bar.activeFocus) keyClick(Qt.Key_Up)
+            verify(bar.activeFocus)
+            keyClick(Qt.Key_Left)
             compare(bar.cardKey, "battery")
             keyClick(Qt.Key_Return)                         // la batterie n'a rien à faire
             verify(!screen.options.opened && !screen.panelOpen)
@@ -1750,6 +1760,17 @@ Item {
             keyClick(Qt.Key_Escape)                         // B rend la manette à l'étagère
             verify(screen.shelf.activeFocus)
             compare(bar.cardKey, "")
+        }
+
+        // « ≡ Rechercher » de l'aide de l'accueil : cliqué, il ouvre la recherche (comme Start).
+        function test_9y_helpOpensSearch() {
+            var help = find(home, "searchRequested")
+            verify(help)
+            var search = find(home, "games")
+            help.searchRequested()
+            tryVerify(function() { return search.opened })
+            search.close()
+            tryVerify(function() { return !screen.panelOpen })
         }
 
         // En dernier : l'hôte du faux modèle est supprimé.

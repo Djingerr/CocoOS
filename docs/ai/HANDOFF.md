@@ -23,6 +23,8 @@ d'île remplacée, Source en vrai choix, E4/E5 à l'accueil, aperçu net et sono
 Touche micro du clavier (`ac54b501`, `0c3e99c4`) : île et icône à l'accueil sans PC compatible, et
 sur l'écran sans jeux (`HomeScreen.notificationsAllowed`). Outils : `COCOOS_SHOT`, `tools/watch_mute.sh`,
 `tools/measure_panel.sh`, `tools/measure_islands.py`.
+Demande de Coco hors Micro (2026-11-04) : « ≡ Rechercher » dans l'aide de l'accueil (cliquable) et
+engrenage visible dans la barre haute (ouvre les Réglages plein écran) ; ajouts absents des maquettes.
 
 ## Fichiers
 
