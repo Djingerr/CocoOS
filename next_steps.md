@@ -26,6 +26,11 @@ Décisions : `docs/ai/decisions/README.md`. Dernière passation : `docs/ai/HANDO
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
 
+## Flou des titres en transition retiré — 2026-11-04
+
+À la demande de Coco : `Theme.homeTitleBlur` (6 px) et `Theme.swapBlur` (3 px) passent à 0. Le titre du
+jeu et le libellé du bouton glissent et apparaissent en fondu, nets. Écart assumé aux maquettes.
+
 ## Titres coupés en défilant ou en changeant de catégorie — 2026-11-04
 
 Signalé par Coco (capture : « Virtual Display » coupé en haut). Cause : `SwapBox` n'animait que l'axe de

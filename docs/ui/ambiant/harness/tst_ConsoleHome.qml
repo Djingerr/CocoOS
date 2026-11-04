@@ -619,7 +619,8 @@ Item {
             verify(InputStatus.feedbacks.indexOf("nav_edge") >= 0)   // nom du pack CocoOS
         }
 
-        // « Réduire les animations » : plus de ressort ni de flou des textes, tout de suite.
+        // « Réduire les animations » : plus de ressort, tout de suite. (Le flou des textes en
+        // transition est retiré partout depuis le 2026-11-04, à la demande de Coco.)
         function test_9b_reduceMotion() {
             keyClick(Qt.Key_Hangup)
             keyClick(Qt.Key_PageDown)                       // onglet Console (R1)
@@ -633,7 +634,8 @@ Item {
             compare(Theme.swapBlur, 0)
             keyClick(Qt.Key_Return)
             verify(!Theme.reducedMotion)
-            verify(Theme.swapBlur > 0)
+            compare(Theme.swapBlur, 0)
+            compare(Theme.homeTitleBlur, 0)
             keyClick(Qt.Key_Escape)
         }
 

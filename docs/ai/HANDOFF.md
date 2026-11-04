@@ -26,6 +26,7 @@ sur l'écran sans jeux (`HomeScreen.notificationsAllowed`). Outils : `COCOOS_SHO
 Demande de Coco hors Micro (2026-11-04) : « ≡ Rechercher » dans l'aide de l'accueil (cliquable) et
 engrenage visible dans la barre haute (ouvre les Réglages plein écran) ; ajouts absents des maquettes.
 Titres de jeu coupés en défilant/changeant de catégorie : axe figé dans `SwapBox`, corrigé, `tst_SwapBox`.
+Flou des textes en transition retiré (`homeTitleBlur`, `swapBlur` à 0), demande de Coco.
 
 ## Fichiers
 
