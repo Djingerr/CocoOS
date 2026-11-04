@@ -223,6 +223,7 @@ Item {
             exitDuration: root.fast ? Theme.homeTitleFast : Theme.homeTitleMove
             enterCurve: Theme.curveMain; exitCurve: Theme.curveMain
             blur: Theme.homeTitleBlur
+            bleed: Theme.homeTitleBleed
 
             TitleAndMeta {}
             TitleAndMeta {}

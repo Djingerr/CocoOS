@@ -30,6 +30,11 @@ Item {
     readonly property bool blurred: blur > 0 && GraphicsInfo.api !== GraphicsInfo.Unknown
                                     && GraphicsInfo.api !== GraphicsInfo.Software
 
+    // Marge verticale de la découpe, au-dessus et au-dessous de la boîte : les accents et les
+    // jambages d'un grand titre (É, y, g) dépassent sa hauteur de ligne, plus encore pendant le
+    // glissement. 0 : découpe au ras de la boîte.
+    property real bleed: 0
+
     property int front: 0
     // Les deux exemplaires, relevés à la création (les calques de flou s'ajoutent ensuite
     // parmi les enfants de `holder`).
@@ -37,9 +42,13 @@ Item {
     readonly property Item currentItem: items[front]
     property bool completed: false
 
-    clip: true
-
-    Item { id: holder; width: parent.width; height: parent.height }
+    Item {
+        id: clipper
+        clip: true
+        y: -root.bleed
+        width: root.width; height: root.height + 2 * root.bleed
+        Item { id: holder; y: root.bleed; width: root.width; height: root.height }
+    }
 
     Component.onCompleted: {
         items = [holder.children[0], holder.children[1]]

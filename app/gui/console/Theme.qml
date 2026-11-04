@@ -356,6 +356,9 @@ QtObject {
     // Flou du titre en transition (6 px dans la maquette) : retiré à la demande de Coco (2026-11-04),
     // le texte reste net pendant qu'il glisse.
     readonly property real homeTitleBlur: 0
+    // Découpe du titre élargie au-dessus et au-dessous : course (12) + accents et jambages de Sora
+    // qui dépassent la hauteur de ligne (≈ 0,1 × la taille).
+    readonly property int homeTitleBleed: 24
     readonly property int homeMetaTop: 10
     readonly property int homeMetaGap: 10
     readonly property int homeMetaSize: 15           // Sora 500
