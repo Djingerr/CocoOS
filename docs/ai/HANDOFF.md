@@ -31,7 +31,9 @@ Jambages/accents des titres coupés : découpe élargie (`SwapBox.bleed`, `Theme
 Île de la barre haute dessinée sous les catégories : `StatusBar` en `z: 1`.
 Horloge déplacée à gauche, après le logo (demande de Coco), effacée sur la fiche d'un jeu.
 À faire plus tard (après HostCompanion) : fermeture après inactivité, reprise, rappel de sauvegarde, mises à jour
-optionnelles, batterie faible ; bouton d'alimentation à vérifier en jeu. Détail : `next_steps.md` « Plus tard ».
+optionnelles, batterie faible, test de connexion, économie 4G, clavier en jeu, mélangeur de volume (appui long
+sur la tuile Volume), suggestion du jour, jeux non installés ; bouton d'alimentation à vérifier en jeu.
+Détail : `next_steps.md` « Plus tard ».
 
 ## Fichiers
 

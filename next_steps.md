@@ -19,7 +19,7 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Veille/netteté/format | À vérifier sur matériel | Code/tests historiques ci-dessous ; 60 fps, manette, Orange Pi non prouvés |
 | Kiosk et décodage RK3588S | À faire | Carte puis mesures réelles ; pas de nouvelle couture sans accord |
 | Optimisation du flux | À vérifier | Phases/gates dans `docs/stream/STREAM-OPTIMISATION.md` ; audit d'abord |
-| Fonctions liées au PC (fermeture après inactivité, reprise, sauvegarde, mises à jour, batterie) | À faire, après HostCompanion | Choix de Coco (2026-11-04), section « Plus tard ». Ne pas commencer avant un contrat HostCompanion stable |
+| Fonctions liées au PC (fermeture après inactivité, reprise, sauvegarde, mises à jour, batterie, mélangeur, test de connexion, 4G, clavier en jeu, suggestion, jeux non installés) | À faire, après HostCompanion | Choix de Coco (2026-11-04), section « Plus tard ». Ne pas commencer avant un contrat HostCompanion stable |
 | Bouton d'alimentation (court : veille ; long : menu) | Codé à l'accueil, à vérifier | En jeu et sur l'Orange Pi ; durée du réveil à mesurer |
 
 Prochaine action environnement : décider SDK Windows/plugin compatible et activer SSH/Tailscale uniquement après accord ; guide COCKPIT.md.
@@ -53,6 +53,19 @@ Retenu aussi par Coco (même condition : après HostCompanion) :
   au réveil, « 3 jeux mis à jour ».
 - **Batterie faible en partie** : sous 10 %, proposer de mettre le jeu en pause sur le PC plutôt que
   de perdre la connexion.
+
+Idées retenues par Coco ensuite (2026-11-04) :
+- **Test de connexion avant de lancer un jeu** : latence, débit et pertes en ~3 s, puis qualité conseillée
+  et appliquée (« 720p 60 i/s conseillé ici »). Console seule possible ; mieux avec HostCompanion.
+- **Économie de données en 4G** : débit plafonné sur réseau mobile, compteur de Go de la partie.
+- **Clavier à l'écran en jeu** : par-dessus le flux (pseudo, chat), touches envoyées au PC ; dessiné en
+  QPainter (Qt suspendu pendant le flux), réutiliser la disposition de `KeyboardPanel`.
+- **Mélangeur de volume** : son de chaque application du PC (jeu, Discord, navigateur…), réglé en
+  **maintenant la tuile Volume** du Centre de contrôle (même geste que l'appui long de la tuile Micro,
+  panneau du même gabarit). Demande HostCompanion (liste des sessions audio Windows, volume par appli).
+- **Suggestion à l'accueil** : « Jeu du jour » / « Tu n'as pas joué à… », tiré de la bibliothèque.
+- **Lancer un jeu Steam non installé** : déclencher son téléchargement sur le PC depuis la console,
+  avec la progression ; dépend de HostCompanion.
 
 Écarté par Coco : **veille du PC** quand la console dort (Coco joue à distance, hors du réseau local :
 le réveil Wake-on-LAN ne marcherait pas) ; **contrôle parental / limite de temps**.
