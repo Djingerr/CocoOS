@@ -26,6 +26,13 @@ Décisions : `docs/ai/decisions/README.md`. Dernière passation : `docs/ai/HANDO
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
 
+## Jambages et accents des titres coupés — 2026-11-04
+
+Signalé par Coco (« PlayNite », bas du y coupé en début/fin de glissement). Sora dépasse la hauteur de
+ligne du titre (jambage +1,4 px, accent d'une capitale −4,6 px au repos) et la course est de 12 px : la
+découpe de `SwapBox` les tranchait. `SwapBox.bleed` élargit la découpe en haut et en bas ;
+`Theme.homeTitleBleed` = 24 pour le titre. Captures de la glissade Minecraft → Elden Ring regardées : g intacts.
+
 ## Flou des titres en transition retiré — 2026-11-04
 
 À la demande de Coco : `Theme.homeTitleBlur` (6 px) et `Theme.swapBlur` (3 px) passent à 0. Le titre du

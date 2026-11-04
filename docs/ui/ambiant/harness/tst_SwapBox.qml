@@ -50,6 +50,20 @@ Item {
             compare(box.currentItem.value, "Quatrième")
         }
 
+        // `bleed` : la découpe déborde de la boîte en haut et en bas (accents, jambages, glissement),
+        // pas sur les côtés ; à 0, elle reste au ras de la boîte.
+        function test_bleedWidensTheClip() {
+            var clipper = null
+            for (var i = 0; i < box.children.length; i++) if (box.children[i].clip) clipper = box.children[i]
+            verify(clipper)
+            compare(clipper.y, 0); compare(clipper.height, box.height)
+            box.bleed = 24
+            compare(clipper.y, -24); compare(clipper.height, box.height + 48)
+            compare(clipper.x, 0); compare(clipper.width, box.width)
+            compare(box.currentItem.mapToItem(box, 0, 0).y, box.currentItem.y)   // contenu à sa place
+            box.bleed = 0
+        }
+
         // Une transition en cours, puis un remplacement sans animation : tout est posé.
         function test_immediateAfterInterruptedSwap() {
             box.animated = true
