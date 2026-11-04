@@ -26,6 +26,13 @@ Décisions : `docs/ai/decisions/README.md`. Dernière passation : `docs/ai/HANDO
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
 
+## Île de la barre haute sous les catégories — 2026-11-04
+
+Signalé par Coco (« Réseau instable » sous « Récents / Apps / RB »). Les onglets étaient déclarés après la
+`StatusBar`, donc dessinés par-dessus l'île qui s'élargit. `StatusBar` passe en `z: 1` (ses zones de clic
+ne couvrent que la pastille et les icônes). Test `test_9y_islandAboveTabs`, capture regardée. Le verre
+de l'île (noir à 88 %) laisse deviner faiblement les onglets dessous, comme prévu par la maquette.
+
 ## Jambages et accents des titres coupés — 2026-11-04
 
 Signalé par Coco (« PlayNite », bas du y coupé en début/fin de glissement). Sora dépasse la hauteur de

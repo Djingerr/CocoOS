@@ -352,6 +352,9 @@ FocusScope {
 
                 StatusBar {
                     id: status
+                    // Au-dessus des catégories : l'île qui s'ouvre s'élargit par-dessus les onglets,
+                    // jamais dessous. (Ses zones de clic ne couvrent que la pastille et les icônes.)
+                    z: 1
                     anchors.fill: parent
                     focus: root.statusFocused && !root.staged && !sheet.opened
                     onLeaveRequested: {
