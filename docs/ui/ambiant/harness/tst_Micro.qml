@@ -33,6 +33,13 @@ Item {
         yKey: "settings"
         actions: [{ key: "ok", label: "Compris" }, { key: "settings", label: "Réglages du micro" }]
     }
+    // Un menu latéral sans message, comme « Source » des Réglages › Micro.
+    ConsoleDialog {
+        id: sourceMenu
+        anchors.fill: parent
+        title: "Source"
+        actions: [{ key: "0", label: "Automatique" }, { key: "1", label: "Micro de la console" }]
+    }
     SignalSpy { id: chosen; target: intro; signalName: "chosen" }
     SignalSpy { id: closes; target: intro; signalName: "closed" }
     MicUiPreview { id: preview; anchors.fill: parent; renderer: function(state) { return "" } }
@@ -121,6 +128,27 @@ Item {
             keyClick(Qt.Key_Escape)
             compare(chosen.count, 1)  // B n'acquitte pas le premier usage.
             verify(!intro.opened)
+        }
+        function findText(item, text) {
+            for (var i = 0; i < item.children.length; i++) {
+                var child = item.children[i]
+                if (child.text === text) return child
+                var found = findText(child, text)
+                if (found) return found
+            }
+            return null
+        }
+        // Panneau sans message (menu de l'accueil, téléchargement, Source) : les choix suivent le
+        // titre, sans la ligne vide d'un Text vide.
+        function test_dialogWithoutMessageHasNoBlankLine() {
+            sourceMenu.open()
+            var title = findText(sourceMenu, "Source")
+            var label = findText(sourceMenu, "Automatique")
+            verify(title && label)
+            // (dans le repère du panneau : l'échelle de l'écran ne compte pas ; label.parent : le choix)
+            var expected = title.y + title.height + Theme.dialogMessageTop + Theme.dialogChoicesTop
+            fuzzyCompare(label.parent.mapToItem(title.parent, 0, 0).y, expected, 1)
+            sourceMenu.close()
         }
         // E1 est une carte centrée : le panneau latéral reste caché, Y mène aux Réglages.
         function test_introCentredCard() {
