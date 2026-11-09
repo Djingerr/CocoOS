@@ -2335,7 +2335,8 @@ void StreamMenu::onButton(uint8_t button, bool pressed)
         else if (button == SDL_CONTROLLER_BUTTON_A && holdTile()) {
             startHold();
         }
-        else if (button == SDL_CONTROLLER_BUTTON_A && !s_micPanel && !s_powerOpen && s_focus == MIC) {
+        // (une tuile Micro devenue indisponible sous le focus reste inerte, comme si la manette la sautait)
+        else if (button == SDL_CONTROLLER_BUTTON_A && !s_micPanel && !s_powerOpen && s_focus == MIC && enabled(MIC)) {
             micHoldStart(SDL_GetTicks());
             requestRender();
         }
@@ -2490,7 +2491,7 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
                 if (hit >= 0 && holdTile()) {
                     startHold();   // le clic se maintient, comme A
                 }
-                else if (hit == MIC && s_focus == MIC) {
+                else if (hit == MIC && s_focus == MIC && enabled(MIC)) {
                     micHoldStart(SDL_GetTicks());
                     requestRender();
                 }
