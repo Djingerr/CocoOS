@@ -47,7 +47,8 @@ Backend `streampainter.*`, `streammenu.cpp`, `inputstatus.*` ; QML `ConsoleHome`
 
 ## Decisions
 
-KEY_MICMUTE géré par KDE (`mic_mute`, source par défaut) : CocoOS suit PipeWire, sans interception.
+KEY_MICMUTE géré par KDE (`mic_mute`) : CocoOS suit PipeWire, sans interception. Piège (2026-11-09) : KDE
+coupe toutes les sources mais ne rouvre que celles qu'il a coupées ; coupée par CocoOS, la source par défaut reste muette.
 `Ctrl+Alt+M` de Coco lance son script de retour audio, pas la coupure. Dernier état de coupure restauré.
 Priorité du brief : maquettes PNG > reste de la SPEC ; vert du vu-mètre `Theme.ok` ; « Sur la console »
 gardé pour Capture (SPEC dit « Sur le PC », à confirmer par Coco). Sous-titre de l'île sans nom de PC
@@ -58,8 +59,7 @@ si aucun PC ne reçoit le micro.
 2026-11-09, Fedora 43 / Qt 6.10.3, à `e3b6c5ba` : check PASS, build embedded PASS, test.sh 19/19 PASS
 (ConsoleHome 66, Micro 16), test-mic.sh 45 PASS + 1 SKIP, i18n PASS ; nouveaux tests rouges sur l'ancien
 code. smoke.sh 3 : 6/7 PASS, 1 blocage (SIGTERM capté, app vivante > 10 min, tuée), cause inconnue.
-Garde de la tuile Micro : compilée seulement (aucun harnais SDL). Passe précédente :
-Fedora 43 / Qt 6.10.3, dernière passe à `0c3e99c4` : check PASS, build embedded PASS, QML 18/18 PASS
+Garde de la tuile Micro : compilée seulement (aucun harnais SDL). Passe précédente, à `0c3e99c4` : check PASS, build embedded PASS, QML 18/18 PASS
 (ConsoleHome 64 en 196 s), smoke PASS, i18n 754/0 PASS. `test-mic.sh` 43 PASS + 1 SKIP ; le test live
 `MIC_LIVE=1` exécuté seul : PASS (micro rétabli). Mesures (seuil 4) : G 3,06–4,00, D 3,46–3,48,
 B/E 3,37–4,48, R 3,95–4,16 ; pastille 7,99 et rappel 13,13 au-dessus. Détails : `docs/design/micro/VALIDATION.md`.
