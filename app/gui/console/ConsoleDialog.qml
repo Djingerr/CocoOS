@@ -183,6 +183,7 @@ FocusScope {
                 x: Theme.sheetPadSide
                 y: title.y + title.height + Theme.dialogMessageTop
                 width: title.width
+                height: text !== "" ? implicitHeight : 0    // vide, un Text garde une ligne de haut
                 text: root.message
                 color: Theme.ink2
                 wrapMode: Text.WordWrap
