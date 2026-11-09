@@ -80,9 +80,9 @@ déclenchent yKey (`ConsoleDialog`), ligne figée de `MicUiPreview`, valeurs en 
 pactl bloquant sur le fil micro et `pactl subscribe` sans relance (à vérifier), FINAL des Q_PROPERTY.
 
 Île avec bibliothèque chargée et vrai PC : NON EXÉCUTÉ (retour de Coco attendu). À l'accueil, l'île
-de la barre recouvre une partie des onglets (désormais par-dessus, largeur inchangée). Bouton micro de la console à désigner (rien hors KDE). Lignes de temps,
-H03–H09, pastille/rappel/E voix au-dessus du seuil. Écoute des sons, manette, flux, Orange Pi, vanilla :
-NON EXÉCUTÉS. `/v1/mic` introuvable côté HostCompanion ; E2 impossible si le système coupe le PCM.
+de la barre recouvre une partie des onglets (désormais par-dessus, largeur inchangée). Bouton micro de la console à désigner : en jeu, KDE ne voit pas la touche micro et SDL2 la livre sans code
+(scancode 0, raw perdu par sdl2-compat, mesuré 2026-11-09) ; piste : evdev KEY_MICMUTE lu par CocoOS. Lignes de temps, H03–H09,
+pastille/rappel/E voix au-dessus du seuil. Écoute des sons, manette, flux, Orange Pi, vanilla : NON EXÉCUTÉS ; E2 impossible si le système coupe le PCM.
 
 ## Prochaine action
 
