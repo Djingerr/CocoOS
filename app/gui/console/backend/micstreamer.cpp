@@ -207,13 +207,17 @@ void MicStreamer::startSystem()
 
 void MicStreamer::retry()
 {
-    if (!m_wanted && !m_token.isEmpty()) {
-        m_wanted = true;
-        m_retryIndex = 0;
-        m_refusals = 0;
-        m_failures = 0;
-        connectToHost();
+    // « Réessayer » agit tout de suite, même quand une reprise est déjà programmée : après des
+    // reconnexions manquées, m_wanted reste vrai et le délai suivant court encore.
+    if (m_token.isEmpty() || m_socketUp) {
+        return;
     }
+    m_retryTimer->stop();
+    m_wanted = true;
+    m_retryIndex = 0;
+    m_refusals = 0;
+    m_failures = 0;
+    connectToHost();
 }
 
 void MicStreamer::start(const QString& host, quint16 port, const QString& token, const QString& pinnedFingerprint)
@@ -520,15 +524,20 @@ void MicStreamer::sendCaptured()
 
 void MicStreamer::failCapture()
 {
-    // Pas de micro ici : réessayer ne changerait rien avant le prochain lancement.
     qWarning() << "MicStreamer: capture impossible avec" << m_program;
+    stopCapture();
+    MicController::instance()->setMonitoring(false);
+    MicController::instance()->publishLevel(MicLevel::FLOOR_DB, MicLevel::FLOOR_DB, MicLevel::Silence);
+    // Hors session (vu-mètre, M'écouter des Réglages), rien ne part vers le PC : l'état du micro
+    // ne change pas, la prochaine demande de capture réessaie.
+    if (!m_wanted) {
+        return;
+    }
+    // Pas de micro ici : réessayer ne changerait rien avant le prochain lancement.
     m_wanted = false;
     m_socketUp = false;
     m_retryTimer->stop();
-    stopCapture();
     closeSocket();
-    MicController::instance()->setMonitoring(false);
-    MicController::instance()->publishLevel(MicLevel::FLOOR_DB, MicLevel::FLOOR_DB, MicLevel::Silence);
     MicController::instance()->setStatus(MicController::NoDevice);
     MicController::instance()->setHostReceiving(MicController::ReceivingFailed);
 }

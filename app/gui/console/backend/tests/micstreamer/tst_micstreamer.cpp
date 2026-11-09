@@ -729,6 +729,39 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(mic->hostReceiving(), int(MicController::ReceivingOk), 5000);
     }
 
+    // Reconnexions manquées : m_wanted reste vrai, une reprise est programmée ; « Réessayer » ne
+    // l'attend pas.
+    void retry_apresReconnexionsManquees_reconnecteSansAttendre()
+    {
+        MicController* mic = MicController::instance();
+        const quint16 port = m_server->serverPort();
+        m_server->close();
+        m_streamer->start(QStringLiteral("127.0.0.1"), port, QStringLiteral("jeton-test"), m_fingerprint);
+        QTRY_COMPARE_WITH_TIMEOUT(mic->hostReceiving(), int(MicController::ReceivingFailed), 3000);
+        m_streamer->setRetryDelays({ 60000 });   // la reprise automatique suivante : bien trop tard
+        QTest::qWait(100);
+
+        QVERIFY(m_server->listen(QHostAddress::LocalHost, port));
+        m_streamer->retry();
+        QTRY_VERIFY_WITH_TIMEOUT(!m_frames.isEmpty(), 3000);
+        QCOMPARE(mic->hostReceiving(), int(MicController::ReceivingOk));
+    }
+
+    // Capture locale (Réglages) qui ne livre rien : pas de session, donc ni « aucun micro » ni
+    // « le PC ne reçoit pas ».
+    void captureLocaleMuette_horsSession_neChangePasLEtat()
+    {
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression("capture impossible"));
+        m_streamer->setCaptureCommand(QStringLiteral("/bin/sh"), { QStringLiteral("-c"), QStringLiteral("exec sleep 30") });
+        MicController* mic = MicController::instance();
+        mic->setObserved(true);
+        QTest::qWait(2600);     // au-delà de SILENCE_TIMEOUT_MS
+        QCOMPARE(mic->status(), MicController::Inactive);
+        QCOMPARE(mic->hostReceiving(), int(MicController::ReceivingUnknown));
+        QCOMPARE(mic->levelDb(), MicLevel::FLOOR_DB);
+        mic->setObserved(false);
+    }
+
 private:
     void startStreamer()
     {
