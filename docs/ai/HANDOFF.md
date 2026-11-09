@@ -1,9 +1,9 @@
-# Passation — UI Micro : parité, audit, touche micro du système
+# Passation — UI Micro : parité, audit, touche micro, revue indépendante
 
-Updated: 2026-11-03
+Updated: 2026-11-09
 Project: CocoOS
 Branch: feat/micro-ui
-Base: 0c3e99c4e87f3ba724448fa36635aa86a422d8dc
+Base: 8bef47a24f42b6d5c9ccfd2eb8e8b33812b978e6
 
 ## Objectif
 
@@ -34,6 +34,9 @@ Horloge déplacée à gauche, après le logo (demande de Coco), effacée sur la 
 optionnelles, batterie faible, test de connexion, économie 4G, clavier en jeu, mélangeur de volume (appui long
 sur la tuile Volume), suggestion du jour, jeux non installés ; bouton d'alimentation à vérifier en jeu.
 Détail : `next_steps.md` « Plus tard ».
+Revue indépendante 2026-11-09 (qt-qml-review, qt-cpp-review ×2 agents, qml-review) ; corrigés :
+`8da0c2ac` Réessayer immédiat, capture locale hors session sans faux NoDevice, tuile Micro
+indisponible inerte ; `e3b6c5ba` ligne vide sous le titre des panneaux sans message (régression 97dc9f91).
 
 ## Fichiers
 
@@ -52,6 +55,10 @@ si aucun PC ne reçoit le micro.
 
 ## Tests
 
+2026-11-09, Fedora 43 / Qt 6.10.3, à `e3b6c5ba` : check PASS, build embedded PASS, test.sh 19/19 PASS
+(ConsoleHome 66, Micro 16), test-mic.sh 45 PASS + 1 SKIP, i18n PASS ; nouveaux tests rouges sur l'ancien
+code. smoke.sh 3 : 6/7 PASS, 1 blocage (SIGTERM capté, app vivante > 10 min, tuée), cause inconnue.
+Garde de la tuile Micro : compilée seulement (aucun harnais SDL). Passe précédente :
 Fedora 43 / Qt 6.10.3, dernière passe à `0c3e99c4` : check PASS, build embedded PASS, QML 18/18 PASS
 (ConsoleHome 64 en 196 s), smoke PASS, i18n 754/0 PASS. `test-mic.sh` 43 PASS + 1 SKIP ; le test live
 `MIC_LIVE=1` exécuté seul : PASS (micro rétabli). Mesures (seuil 4) : G 3,06–4,00, D 3,46–3,48,
@@ -62,11 +69,15 @@ Essai de Coco (`watch_mute.sh`) : sa touche coupe la source par défaut, CocoOS 
 ## Problemes
 
 Commit `583d6920` parti avec un test et trois traductions en échec (corrigé par `98fc432b`) :
-toujours conditionner le commit aux codes de retour. Sous-agent reviewer en échec (limite d'usage) :
-aucune revue indépendante de ces commits. `rm` bloqué par la politique : `/tmp/opencode/real.0Pli`
-contient une copie de la config Moonlight de Coco (clés d'appairage), à supprimer par Coco.
+toujours conditionner le commit aux codes de retour. `/tmp/opencode/real.0Pli` (copie de config
+Moonlight de Coco) : absent au 2026-11-09.
 
 ## Non resolu
+
+Reste de la revue (non corrigé) : texte espacé dessiné par unité UTF-16 (`streampainter.cpp:584`,
+emoji/CJK des titres), listes d'animations dupliquées (`streammenu.cpp` animating/freeze), X et Start
+déclenchent yKey (`ConsoleDialog`), ligne figée de `MicUiPreview`, valeurs en dur (VuMeter, 120 ms),
+pactl bloquant sur le fil micro et `pactl subscribe` sans relance (à vérifier), FINAL des Q_PROPERTY.
 
 Île avec bibliothèque chargée et vrai PC : NON EXÉCUTÉ (retour de Coco attendu). À l'accueil, l'île
 de la barre recouvre une partie des onglets (désormais par-dessus, largeur inchangée). Bouton micro de la console à désigner (rien hors KDE). Lignes de temps,
@@ -75,15 +86,15 @@ NON EXÉCUTÉS. `/v1/mic` introuvable côté HostCompanion ; E2 impossible si le
 
 ## Prochaine action
 
-Recueillir l'essai de Coco (touche micro, accueil avec jeux). Puis : largeur de l'île de l'accueil,
-bouton micro physique, revue indépendante du diff `3e2995aa..HEAD`, écoute des sons, E2E HostCompanion
+Recueillir l'essai de Coco (touche micro, accueil avec jeux). Puis : reste de la revue ci-dessus,
+largeur de l'île de l'accueil, bouton micro physique, cause du blocage smoke, écoute des sons, E2E HostCompanion
 après confirmation du worktree. Aperçu : Réglages → Micro → Aperçu de l'interface micro.
 
 ## Commits
 
-`57e9e301` → `0c3e99c4` (11 commits depuis `3e2995aa`), voir `git log 3e2995aa..`. Aucun push.
+`57e9e301` → `0c3e99c4` (11 commits depuis `3e2995aa`) ; corrections de revue `8da0c2ac`, `e3b6c5ba`. Aucun push.
 
 ## Dependances croisees
 
-HostCompanion : chemin du worktree actif à confirmer ; contrat `docs/protocol.md` du dépôt frère.
-Aucun contrat modifié ici, aucun E2E PC exécuté.
+HostCompanion : `host-opencode` (`ai/host-opencode`), contrat /v1/mic [spec] commité `64a3780` (2026-11-09) ;
+route /v1/mic côté Companion non écrite (Windows requis). Aucun contrat modifié ici, aucun E2E PC exécuté.
