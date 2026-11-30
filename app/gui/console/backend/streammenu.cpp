@@ -1,5 +1,6 @@
 #include "streammenu.h"
 #include "streampainter.h"
+#include "haptics.h"
 
 #include "streaming/session.h"
 #include "streaming/video/decoder.h"
@@ -15,6 +16,9 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QDateTime>
+#include <QTime>
+#include <QUrl>
+#include <QVariantMap>
 #include <QDir>
 #include <QRegularExpression>
 #include <QSettings>
@@ -38,30 +42,57 @@ const int STICK_PUSH = 20000;
 const int STICK_REST = 10000;
 
 const char* STATS_SETTING = "ConsoleUi/streamStats";
-const char* RUMBLE_SETTING = "ConsoleUi/rumble";
+const char* HAPTICS_SETTING = "ConsoleUi/haptics";
+const double HAPTICS_DEFAULT = 0.6;   // « Légères »
 const char* MOTION_SETTING = "ConsoleUi/reduceMotion";
 // Départ sans action pour l'accueil : le flux s'est fermé autrement que par le menu.
 const char* ENDED = "ended";
 const char* SOUNDS_SETTING = "ConsoleUi/sounds";
 
-// Durées et courbes de Theme.qml (ConsoleDialog, OptionsSheet, Toast), en ms.
-const int SHEET_SLIDE = 440;        // panneau, easeQuint
+// Durées du centre de contrôle (MotionMenuJeu), en ms.
+const int ENTRY_TOTAL = 8 * 35 + 560;   // la dernière tuile a fini d'entrer (streampainter)
+const int CLOSE_MOVE = 260;         // fermeture : tuiles et en-tête s'effacent en rétrécissant
 const int SHEET_DIM_FADE = 320;     // fond, linéaire
-const int SHEET_FOCUS_MOVE = 220;   // surlignage, easeOut
-const int SHEET_FOCUS_FADE = 160;   // couleur des libellés, glyphe A
+const int TILE_FOCUS_FADE = 300;    // anneau et contour de la tuile en focus
 const int SHEET_VALUE_SWAP = 260;   // « Affichées » / « Masquées »
+const int POWER_IN = 420;           // carte d'alimentation : arrive (ressort), part plus vite
+const int POWER_OUT = 200;
 const int BLUR_FADE = 200;          // l'image floutée remplace le voile
 const int STATS_FADE = 220;         // Theme.toastFade
 const int CURTAIN_FADE = 250;       // fondu au noir avant de quitter le flux
 const int STREAM_FADE_IN = 400;     // au début du flux, le noir s'efface sur ses premières images
-const int NOTICE_FADE = 220;        // un avis pendant le jeu paraît, reste NOTICE_HOLD, s'efface
-const Uint32 NOTICE_HOLD = 3000;
+// Par-dessus le jeu (MotionAlertes, MotionReseau, MotionCapture) : la bannière arrive au ressort
+// (640 ms), reste, repart (360) ; la carte de la manette (560, après 150), « reconnectée » puis
+// s'efface ; la capture : flash, vignette au ressort (640, après 150), étiquette, départ.
+const int BANNER_IN = 640;
+const int BANNER_OUT = 360;
+const Uint32 BANNER_HOLD = 3600;
+const int PAUSE_IN = 560;
+const int PAUSE_OUT = 260;
+const Uint32 PAUSE_RESUME = 1300;   // « Manette reconnectée », le temps de le lire
+const int SHOT_FLASH = 380;
+const int SHOT_FLY = 640;
+const int SHOT_OUT = 420;
+const Uint32 SHOT_HOLD = 2700;
+const int BATTERY_CRITICAL = 5;     // %, sur batterie : la bannière « Batterie très faible »…
+const Uint32 BATTERY_SLEEP_MS = 120000;   // …puis la veille, toujours pas branchée
+// Volume (MotionHud) : la capsule paraît (160 ms), s'épaissit (420, après 120) ; sans appui
+// pendant HUD_HOLD, elle s'amincit (300), puis part (260, après 120).
+const int HUD_SHOW = 160;
+const int HUD_HIDE = 260;
+const int HUD_EXPAND = 420;
+const int HUD_COLLAPSE = 300;
+const int HUD_BUMP = 660;
+const Uint32 HUD_HOLD = 1400;
+const Uint32 HUD_LINGER = 600;      // fine, encore un instant
+const char* HUD_SETTING = "ConsoleUi/volumeHud";
 const int VALUE_STEP = 5;           // volume, luminosité : ← / → de 5 % (la souris aussi, par crans de 5)
 const int SLIDER_MOVE = 160;        // la poignée rejoint la nouvelle valeur, OutCubic
 const int BRIGHTNESS_MIN = 5;       // SystemStatus.setBrightness : jamais tout à fait noir
 const int POOR_SECONDS = 10;        // réseau « mauvais » (Format.networkQuality) aussi longtemps : un avis
 const int POOR_RTT = 50;            // au-delà : mauvais (ms), comme la pastille de l'accueil
 const int POOR_VARIANCE = 15;
+const int STATS_HISTORY = 24;       // la courbe de la latence : les 24 dernières secondes
 // Appui maintenu des confirmations (Theme.hold*, HoldFill.qml) : plein en HOLD_DURATION,
 // affiché progression^HOLD_CURVE, vidé en HOLD_DRAIN si on lâche ; plein, la coche arrive en
 // HOLD_SWAP, puis l'action part après HOLD_FINISH.
@@ -90,11 +121,16 @@ const int SHOW_SETTLE_MS = 50;
 // plus qu'une image à 60 i/s), le décodeur réaffiche la dernière sous le menu.
 const Uint32 REPEAT_AFTER_MS = 20;
 
-// Sons de l'accueil (sounds/*.wav, 44,1 kHz mono 16 bits), joués par SDL :
-// QtMultimedia ne tourne pas pendant un flux.
-const int SOUND_RATE = 44100;
-const double SOUND_VOLUME = 0.125;  // Theme.soundVolume
-const char* const SOUND_NAMES[] = { "move", "edge", "select", "open", "close", "tick", "hold", "confirm" };
+// Sons du pack CocoOS (sounds/*.wav, 48 kHz stéréo 16 bits), joués par SDL :
+// QtMultimedia ne tourne pas pendant un flux. Seuls ceux qui ont leur place par-dessus
+// le jeu (SPEC §2 : menu en jeu, curseurs, volume).
+const int SOUND_RATE = 48000;
+const int SOUND_CHANNELS = 2;
+const double SOUND_VOLUME = 0.8;  // Theme.soundVolume
+const char* const SOUND_NAMES[] = { "ingame_menu_open", "ingame_menu_close", "focus_tick", "nav_edge", "select",
+                                    "hold_fill", "hold_done", "volume_tick", "volume_limit", "brightness_tick",
+                                    "slider_limit", "battery_critical", "controller_disconnected", "controller_connected",
+                                    "capture", "network_unstable", "deny" };
 
 // Une valeur qui va de `from` à `to` en `duration` ms à partir de `start`.
 struct Anim {
@@ -106,6 +142,9 @@ struct Anim {
 
     double at(Uint32 now) const
     {
+        if (duration > 0 && (Sint32)(now - start) < 0) {
+            return from;   // (pas encore partie : `delay`)
+        }
         if (!running(now)) {
             return to;
         }
@@ -113,13 +152,13 @@ struct Anim {
     }
     bool running(Uint32 now) const
     {
-        return duration > 0 && now - start < (Uint32)duration;
+        return duration > 0 && (Sint32)(now - start) < duration;
     }
-    void go(double target, int ms, Uint32 now, QEasingCurve::Type curve = QEasingCurve::Linear)
+    void go(double target, int ms, Uint32 now, QEasingCurve::Type curve = QEasingCurve::Linear, int delay = 0)
     {
         from = at(now);
         to = target;
-        start = now;
+        start = now + delay;
         duration = ms;
         easing = curve;
     }
@@ -130,34 +169,41 @@ struct Anim {
     }
 };
 
-struct Action {
-    QString key;
-    QString label;
-};
-
 QMutex s_lock;
 Session* s_session = nullptr;   // le flux où le menu a été ouvert
 bool s_open = false;
-int s_focus = 0;
+int s_focus = 0;                // tuile en focus (ordre de StreamPainter : resume, brightness, volume…)
 bool s_armed = false;           // A enfoncé dans le menu : l'action part au relâché
-int s_stick = 0;
+int s_stickX = 0, s_stickY = 0;
 QSize s_screen;
 QString s_game;
 QStringList s_power;
 QString s_layout;
 QString s_exit;
-std::atomic<bool> s_stats { false };    // statistiques affichées (réglage mémorisé)
+QImage s_cover;                         // jaquette du jeu (en-tête)
+QString s_host;
+int s_latency = -1;                     // vers le PC (ms), mise à jour par les statistiques
+qint64 s_startedAt = 0;                 // début de la partie (ms depuis l'époque) ; 0 : inconnu
+int s_battery = -1;
+QString s_batteryLife;                  // « environ 3 h 10 » (carte d'alimentation)
+QString s_batteryShort;                 // « 3 h 10 » (statistiques)
+std::atomic<int> s_stats { 0 };         // statistiques : StreamPainter::Stats::Mode (réglage mémorisé)
+QVector<qreal> s_latencyHistory;        // latence totale, une valeur par seconde (la courbe)
 StreamPainter::Stats s_statsView;       // les dernières reçues
 std::atomic<bool> s_wantFrame { false };    // le menu attend une image du jeu
 QImage s_backdrop;                      // l'image du jeu floutée, à la taille de l'écran
 
 // Animations (StreamPainter::Frame) et le minuteur qui les fait avancer.
-Anim s_reveal, s_veil, s_blurMix, s_focusY, s_swap, s_statsFade;
-QVector<Anim> s_highlight;              // par ligne de la page
-int s_swapRow = -1;
+Anim s_openMs, s_closing, s_veil, s_blurMix, s_swap, s_statsFade;
+QVector<Anim> s_highlight;              // par tuile
+int s_swapTile = -1;
 QString s_swapFrom;
+bool s_powerOpen = false;               // la carte d'alimentation est ouverte
+int s_powerFocus = 0;
+Anim s_powerMix;
+QVector<Anim> s_powerHighlight;
 Anim s_curtain;                         // fondu au noir avant de quitter le flux
-int s_repeatDir = 0;                    // direction tenue, répétée par le minuteur
+int s_repeatKey = 0;                    // direction tenue (bouton de la croix), répétée par le minuteur
 Uint32 s_repeatAt = 0;
 int s_repeats = 0;
 QString s_leaving;                      // action choisie, le temps du fondu au noir
@@ -168,17 +214,35 @@ int s_volume = -1;                      // ses valeurs, gardées ici (lues sur t
 int s_brightness = -1;
 Anim s_volumeAnim, s_brightnessAnim;    // leurs curseurs, qui glissent (en %)
 bool s_dragSlider = false;              // la souris tient un curseur
-StreamPainter::Notice s_notice;         // l'avis en cours, hors du menu (en haut à droite)
-Anim s_noticeFade;
-SDL_TimerID s_noticeTimer = 0;
+// Par-dessus le jeu, hors du menu (StreamPainter::Overlay).
+StreamPainter::Banner s_banner;         // la bannière en cours, en haut
+Anim s_bannerIn, s_bannerOut;
+SDL_TimerID s_bannerTimer = 0;
+int s_pads = 0;                         // manettes branchées à la dernière seconde
+bool s_paused = false;                  // la carte « Manette déconnectée » est là
+Anim s_pauseShow, s_pauseBack, s_pauseBackdrop;
+SDL_TimerID s_pauseTimer = 0;
+QImage s_pauseImage;                    // l'image du jeu floutée, sous la carte
+std::atomic<bool> s_wantPauseFrame { false };
+QImage s_shotImage;                     // la dernière capture, réduite (sa vignette)
+QString s_shotTitle;
+Anim s_flash, s_shotFly, s_shotLabel, s_shotOut;
+SDL_TimerID s_shotTimer = 0;
+bool s_batteryLow = false;              // batterie de la console très faible : déjà dit
+Uint32 s_criticalAt = 0;                // …depuis (0 : non) ; la veille au bout de BATTERY_SLEEP_MS
+// Volume (MotionHud) : la capsule en haut, aux touches de volume de la console.
+Anim s_hudShow, s_hudExpand, s_hudBump;
+bool s_hudBumpRight = true;
+int s_hudPosition = 0;                  // réglage ConsoleUi/volumeHud : left, center, right
+SDL_TimerID s_hudTimer = 0;
 std::atomic<bool> s_shotWanted { false };   // une capture d'écran attend la prochaine image
-QString s_shotValue;                    // valeur de la ligne « Capture d'écran » (« Enregistrée »…)
+QString s_shotSub;                      // sous-titre de la tuile Capture (« Capture… »…) ; vide : l'habituel
 int s_poorSeconds = 0;                  // réseau mauvais depuis… (s), bon depuis…
 int s_goodSeconds = 0;
 bool s_poorNoticed = false;
 bool s_batteryNoticed = false;
-Anim s_hold, s_holdDone;                // appui maintenu sur une confirmation, puis sa coche
-bool s_holding = false;                 // A (ou le clic) tenu sur la ligne à maintenir
+Anim s_hold, s_holdDone;                // appui maintenu sur Quitter le jeu, puis sa coche
+bool s_holding = false;                 // A (ou le clic) tenu sur la tuile à maintenir
 Uint32 s_holdDoneAt = 0;                // plein à cet instant ; 0 : pas encore
 bool s_wasAnimating = false;            // la dernière image dessinée était en mouvement
 SDL_TimerID s_timer = 0;
@@ -192,8 +256,8 @@ std::atomic<bool> s_repeat { false };       // l'overlay a changé depuis la der
 std::atomic<Uint32> s_lastFrameTicks { 0 };
 
 bool s_soundsOn = false;
-bool s_rumbleOn = true;
-bool s_reducedMotion = false;           // « Réduire les animations » : pas de fondu d'entrée
+double s_haptics = HAPTICS_DEFAULT;     // intensité des vibrations (0 : coupées)
+bool s_reducedMotion = false;           // « Réduire les animations » : ni cascade ni fondu d'entrée
 std::atomic<bool> s_fadedIn { false };  // le flux a eu son fondu d'entrée
 QHash<QString, QByteArray> s_sounds;    // échantillons, volume appliqué
 SDL_AudioDeviceID s_audio = 0;
@@ -201,9 +265,17 @@ SDL_AudioDeviceID s_audio = 0;
 // Textes du menu, contexte de traduction « StreamMenu » (Text::tr, que lupdate sait lire).
 struct Text { Q_DECLARE_TR_FUNCTIONS(StreamMenu) };
 
-QString statsValue(bool shown)
+QString statsValue(int mode)
 {
-    return shown ? Text::tr("Affichées") : Text::tr("Masquées");
+    return mode == StreamPainter::Stats::Detailed ? Text::tr("Détaillées")
+         : mode == StreamPainter::Stats::Compact ? Text::tr("Compactes") : Text::tr("Masquées");
+}
+
+// Le réglage : 0 masquées, 1 détaillées, 2 compactes (« true » d'avant : détaillées).
+int readStatsMode()
+{
+    const QString value = QSettings().value(STATS_SETTING, 0).toString();
+    return value == QLatin1String("true") ? 1 : qBound(0, value.toInt(), 2);
 }
 
 QString percent(int value)
@@ -211,77 +283,116 @@ QString percent(int value)
     return Text::tr("%1 %").arg(value);
 }
 
-QList<Action> actions()
+// « 1 h 24 min », « 24 min » : la durée de la partie.
+QString duration(qint64 ms)
 {
-    QList<Action> list = {
-        { "resume", Text::tr("Reprendre") },
-        { "shot", Text::tr("Capture d'écran") },
-    };
-    if (s_volume >= 0) list.append({ "volume", Text::tr("Volume") });
-    if (s_brightness >= 0) list.append({ "brightness", Text::tr("Luminosité") });
-    list += QList<Action> {
-        { "stats", Text::tr("Statistiques du flux") },
-        { "home", Text::tr("Retour à l'accueil") },
-        { "quit", s_game.isEmpty() ? Text::tr("Quitter le jeu") : Text::tr("Quitter %1").arg(s_game) },
-    };
-    if (s_power.contains(QLatin1String("suspend"))) list.append({ "suspend", Text::tr("Mettre en veille") });
-    if (s_power.contains(QLatin1String("reboot"))) list.append({ "reboot", Text::tr("Redémarrer") });
-    if (s_power.contains(QLatin1String("poweroff"))) list.append({ "poweroff", Text::tr("Éteindre") });
-    return list;
+    const qint64 minutes = qMax<qint64>(1, ms / 60000);
+    return minutes < 60 ? Text::tr("%1 min").arg(minutes)
+                        : Text::tr("%1 h %2 min").arg(minutes / 60).arg(minutes % 60);
 }
 
-int actionIndex(const QString& key)
+// Les tuiles, dans l'ordre de la grille (StreamPainter) ; leurs voisines à la croix.
+enum { RESUME, BRIGHTNESS, VOLUME, SHOT, STATS, HOME, QUIT, SLEEP, POWER, TILES };
+// Vers le haut, le bas, la gauche, la droite ; -1 : bord. Sur un curseur, haut et bas le règlent.
+const int NEIGHBOURS[4][TILES] = {
+    { -1, -1, -1, RESUME, RESUME, SHOT, STATS, BRIGHTNESS, VOLUME },
+    { SHOT, -1, -1, HOME, QUIT, -1, -1, -1, -1 },
+    { -1, RESUME, BRIGHTNESS, -1, SHOT, -1, HOME, QUIT, SLEEP },
+    { BRIGHTNESS, VOLUME, -1, STATS, BRIGHTNESS, QUIT, SLEEP, POWER, -1 },
+};
+
+bool hasPower()
 {
-    const QList<Action> list = actions();
-    for (int i = 0; i < list.size(); i++) {
-        if (list[i].key == key) {
-            return i;
+    return s_power.contains(QLatin1String("reboot")) || s_power.contains(QLatin1String("poweroff"));
+}
+
+bool enabled(int tile)
+{
+    switch (tile) {
+    case BRIGHTNESS: return s_brightness >= 0;
+    case VOLUME: return s_volume >= 0;
+    case SLEEP: return s_power.contains(QLatin1String("suspend"));
+    case POWER: return hasPower();
+    default: return true;
+    }
+}
+
+bool isSlider(int tile)
+{
+    return tile == BRIGHTNESS || tile == VOLUME;
+}
+
+// Quitter le jeu : pas de confirmation, la tuile elle-même se maintient (A, Entrée ou le clic
+// tenus), comme « Quitter la partie » à l'accueil.
+bool holdTile()
+{
+    return s_focus == QUIT && !s_powerOpen;
+}
+
+QStringList powerKeys()
+{
+    QStringList keys;
+    for (const char* key : { "suspend", "reboot", "poweroff" }) {
+        if (s_power.contains(QLatin1String(key))) {
+            keys.append(QLatin1String(key));
         }
     }
-    return 0;
+    return keys;
 }
 
-// Quitter le jeu, redémarrer, éteindre : pas de page de confirmation, la ligne elle-même
-// se maintient (A, Entrée ou le clic tenus), comme « Quitter la partie » à l'accueil.
-bool holdRow()
+StreamPainter::Control control()
 {
-    const QString key = actions().value(s_focus).key;
-    return key == QLatin1String("quit") || key == QLatin1String("reboot") || key == QLatin1String("poweroff");
-}
-
-// Les libellés de fin de l'accueil (ConsoleHome.homeMenuChosen).
-QString doneLabel()
-{
-    const QString key = actions().value(s_focus).key;
-    return key == QLatin1String("quit") ? Text::tr("Fermeture du jeu")
-         : key == QLatin1String("reboot") ? Text::tr("Redémarrage") : Text::tr("Extinction");
-}
-
-StreamPainter::Page page()
-{
-    StreamPainter::Page page;
-    page.focus = s_focus;
-    page.title = s_game.isEmpty() ? Text::tr("Menu") : s_game;
-    for (const Action& action : actions()) {
-        page.sliders.append(action.key == QLatin1String("volume") ? s_volume / 100.0
-                          : action.key == QLatin1String("brightness") ? s_brightness / 100.0 : -1);
-        page.labels.append(action.label);
-        page.values.append(action.key == QLatin1String("stats") ? statsValue(s_stats)
-                         : action.key == QLatin1String("volume") ? percent(s_volume)
-                         : action.key == QLatin1String("brightness") ? percent(s_brightness)
-                         : action.key == QLatin1String("shot") ? s_shotValue : QString());
+    StreamPainter::Control control;
+    control.game = s_game.isEmpty() ? Text::tr("Menu") : s_game;
+    control.status = s_startedAt > 0 ? Text::tr("En pause · %1").arg(duration(QDateTime::currentMSecsSinceEpoch() - s_startedAt))
+                                     : Text::tr("En pause");
+    control.cover = s_cover;
+    control.host = s_host;
+    control.latency = s_latency > 0 ? Text::tr("%1 ms").arg(s_latency) : QString();
+    control.time = QTime::currentTime().toString(QStringLiteral("HH:mm"));
+    control.battery = s_battery;
+    control.focus = s_focus;
+    control.tiles = {
+        { QStringLiteral("resume"), Text::tr("Reprendre"), Text::tr("Retour au jeu") },
+        { QStringLiteral("brightness"), Text::tr("Luminosité"), s_brightness >= 0 ? percent(s_brightness) : QString(),
+          s_brightness >= 0 ? s_brightness / 100.0 : 0 },
+        { QStringLiteral("volume"), Text::tr("Volume"), s_volume >= 0 ? percent(s_volume) : QString(),
+          s_volume >= 0 ? s_volume / 100.0 : 0 },
+        { QStringLiteral("shot"), Text::tr("Capture"), s_shotSub.isEmpty() ? Text::tr("Sur la console") : s_shotSub },
+        { QStringLiteral("stats"), Text::tr("Statistiques"), statsValue(s_stats) },
+        { QStringLiteral("home"), Text::tr("Accueil"), QString() },
+        { QStringLiteral("quit"), Text::tr("Quitter le jeu"), QString() },
+        { QStringLiteral("sleep"), Text::tr("Veille"), QString() },
+        { QStringLiteral("power"), Text::tr("Alimentation"), Text::tr("Redémarrer · Éteindre") },
+    };
+    for (int i = 0; i < TILES; i++) {
+        control.tiles[i].enabled = enabled(i);
     }
-    page.backLabel = Text::tr("Fermer");
-    if (holdRow()) {
-        page.confirmLabel = Text::tr("Maintenir");
+    control.activateLabel = holdTile() ? Text::tr("Maintenir") : Text::tr("Activer");
+    return control;
+}
+
+StreamPainter::Power powerCard()
+{
+    StreamPainter::Power power;
+    if (s_battery >= 0) {
+        power.header = s_batteryLife.isEmpty() ? Text::tr("Batterie %1 %").arg(s_battery)
+                                               : Text::tr("Batterie %1 % · %2").arg(s_battery).arg(s_batteryLife);
     }
-    return page;
+    power.keys = powerKeys();
+    for (const QString& key : power.keys) {
+        power.labels.append(key == QLatin1String("suspend") ? Text::tr("Mise en veille")
+                          : key == QLatin1String("reboot") ? Text::tr("Redémarrer") : Text::tr("Éteindre"));
+    }
+    power.focus = s_powerFocus;
+    power.note = Text::tr("Le stream en cours sera fermé proprement avant l'arrêt.");
+    return power;
 }
 
 void resetHighlights(int focus)
 {
-    s_highlight = QVector<Anim>(page().labels.size());
-    for (int i = 0; i < s_highlight.size(); i++) {
+    s_highlight = QVector<Anim>(TILES);
+    for (int i = 0; i < TILES; i++) {
         s_highlight[i].set(i == focus ? 1 : 0);
     }
 }
@@ -289,15 +400,22 @@ void resetHighlights(int focus)
 StreamPainter::Frame frame(Uint32 now)
 {
     StreamPainter::Frame frame;
-    frame.page = page();
-    frame.focusY = s_focusY.at(now);
+    frame.control = control();
     for (const Anim& highlight : s_highlight) {
-        frame.highlight.append(highlight.at(now));
+        frame.tileFocus.append(highlight.at(now));
     }
-    frame.swapRow = s_swapRow;
+    frame.control.tiles[BRIGHTNESS].value = qMax(0.0, s_brightnessAnim.at(now) / 100);
+    frame.control.tiles[VOLUME].value = qMax(0.0, s_volumeAnim.at(now) / 100);
+    frame.openMs = s_openMs.at(now);
+    frame.closing = s_closing.at(now);
+    frame.swapTile = s_swapTile;
     frame.swapFrom = s_swapFrom;
     frame.swapProgress = s_swap.at(now);
-    frame.reveal = s_reveal.at(now);
+    frame.power = powerCard();
+    frame.powerMix = s_powerMix.at(now);
+    for (const Anim& highlight : s_powerHighlight) {
+        frame.powerFocus.append(highlight.at(now));
+    }
     frame.veil = s_veil.at(now);
     frame.blurMix = s_blurMix.at(now);
     frame.backdrop = s_backdrop;
@@ -305,42 +423,47 @@ StreamPainter::Frame frame(Uint32 now)
     frame.statsOpacity = s_statsFade.at(now);
     frame.layout = s_layout;
     frame.curtain = s_curtain.at(now);
-    const QList<Action> list = actions();
-    for (int i = 0; i < list.size() && i < frame.page.sliders.size(); i++) {
-        if (list[i].key == QLatin1String("volume")) frame.page.sliders[i] = s_volumeAnim.at(now) / 100;
-        if (list[i].key == QLatin1String("brightness")) frame.page.sliders[i] = s_brightnessAnim.at(now) / 100;
-    }
     frame.hold = qPow(s_hold.at(now), HOLD_CURVE);
     frame.holdDone = s_holdDone.at(now);
-    frame.doneLabel = doneLabel();
+    frame.doneLabel = Text::tr("Fermeture du jeu");
     return frame;
 }
 
 bool animating(Uint32 now)
 {
-    for (const Anim* anim : { &s_reveal, &s_veil, &s_blurMix, &s_focusY, &s_swap, &s_statsFade, &s_curtain,
-                              &s_hold, &s_holdDone, &s_noticeFade, &s_volumeAnim, &s_brightnessAnim }) {
+    for (const Anim* anim : { &s_openMs, &s_closing, &s_veil, &s_blurMix, &s_swap, &s_statsFade, &s_curtain,
+                              &s_hold, &s_holdDone, &s_volumeAnim, &s_brightnessAnim, &s_powerMix,
+                              &s_bannerIn, &s_bannerOut, &s_pauseShow, &s_pauseBack, &s_pauseBackdrop,
+                              &s_flash, &s_shotFly, &s_shotLabel, &s_shotOut,
+                              &s_hudShow, &s_hudExpand, &s_hudBump }) {
         if (anim->running(now)) {
             return true;
         }
     }
-    for (const Anim& highlight : s_highlight) {
-        if (highlight.running(now)) {
-            return true;
+    for (const QVector<Anim>* list : { &s_highlight, &s_powerHighlight }) {
+        for (const Anim& highlight : *list) {
+            if (highlight.running(now)) {
+                return true;
+            }
         }
     }
-    return false;
+    return s_paused && s_pauseBack.at(now) < 1;   // la roue d'attente tourne
 }
 
 // Arrête toutes les animations là où elles en sont.
 void freeze(Uint32 now)
 {
-    for (Anim* anim : { &s_reveal, &s_veil, &s_blurMix, &s_focusY, &s_swap, &s_statsFade, &s_curtain,
-                        &s_hold, &s_holdDone, &s_noticeFade, &s_volumeAnim, &s_brightnessAnim }) {
+    for (Anim* anim : { &s_openMs, &s_closing, &s_veil, &s_blurMix, &s_swap, &s_statsFade, &s_curtain,
+                        &s_hold, &s_holdDone, &s_volumeAnim, &s_brightnessAnim, &s_powerMix,
+                        &s_bannerIn, &s_bannerOut, &s_pauseShow, &s_pauseBack, &s_pauseBackdrop,
+                        &s_flash, &s_shotFly, &s_shotLabel, &s_shotOut,
+                        &s_hudShow, &s_hudExpand, &s_hudBump }) {
         anim->set(anim->at(now));
     }
-    for (Anim& highlight : s_highlight) {
-        highlight.set(highlight.at(now));
+    for (QVector<Anim>* list : { &s_highlight, &s_powerHighlight }) {
+        for (Anim& highlight : *list) {
+            highlight.set(highlight.at(now));
+        }
     }
 }
 
@@ -364,7 +487,7 @@ void loadSounds()
         if (SDL_LoadWAV_RW(SDL_RWFromConstMem(wav.constData(), wav.size()), 1, &spec, &buffer, &length) == nullptr) {
             continue;
         }
-        if (spec.format == AUDIO_S16SYS && spec.channels == 1 && spec.freq == SOUND_RATE) {
+        if (spec.format == AUDIO_S16SYS && spec.channels == SOUND_CHANNELS && spec.freq == SOUND_RATE) {
             QByteArray samples(reinterpret_cast<const char*>(buffer), length);
             int16_t* data = reinterpret_cast<int16_t*>(samples.data());
             for (int i = 0; i < samples.size() / 2; i++) {
@@ -379,8 +502,8 @@ void loadSounds()
 // Un son à la fois, comme à l'accueil : le suivant coupe le précédent.
 void play(const char* name)
 {
-    if (s_rumbleOn) {
-        StreamMenu::rumble(QLatin1String(name));
+    if (s_haptics > 0) {
+        StreamMenu::rumble(QLatin1String(name), s_haptics);
     }
     const QByteArray samples = s_sounds.value(QLatin1String(name));
     if (!s_soundsOn || samples.isEmpty()) {
@@ -395,7 +518,7 @@ void play(const char* name)
         SDL_zero(want);
         want.freq = SOUND_RATE;
         want.format = AUDIO_S16SYS;
-        want.channels = 1;
+        want.channels = SOUND_CHANNELS;
         want.samples = 512;
         s_audio = SDL_OpenAudioDevice(nullptr, 0, &want, nullptr, 0);
         if (s_audio == 0) {
@@ -497,10 +620,7 @@ Uint32 tick(Uint32, void*)
     QSize screen;
     bool menuShown;
     StreamPainter::Frame view;
-    StreamPainter::Stats stats;
-    qreal statsOpacity;
-    StreamPainter::Notice notice;
-    qreal noticeOpacity;
+    StreamPainter::Overlay overlay;
     {
         QMutexLocker locker(&s_lock);
         if (Session::get() == nullptr || Session::get() != s_session) {
@@ -508,7 +628,7 @@ Uint32 tick(Uint32, void*)
             return 0;
         }
         now = SDL_GetTicks();
-        if (s_repeatDir != 0 && (Sint32)(now - s_repeatAt) >= 0) {
+        if (s_repeatKey != 0 && (Sint32)(now - s_repeatAt) >= 0) {
             repeatStep(now);
         }
         holdStep(now);
@@ -516,7 +636,7 @@ Uint32 tick(Uint32, void*)
         // maintenue attend son départ) : pas d'image, mais le minuteur continue.
         const bool moving = animating(now);
         if (!s_dirty && !moving && !s_wasAnimating) {
-            if (s_repeatDir != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
+            if (s_repeatKey != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
                 return FRAME_MS;
             }
             s_timer = 0;
@@ -531,20 +651,43 @@ Uint32 tick(Uint32, void*)
             }
         }
         screen = s_screen;
-        menuShown = s_open || s_reveal.at(now) > 0 || s_veil.at(now) > 0 || s_curtain.at(now) > 0;
+        menuShown = s_open || s_veil.at(now) > 0 || s_curtain.at(now) > 0;
         if (menuShown) {
             view = frame(now);
         }
-        stats = s_statsView;
-        statsOpacity = s_statsFade.at(now);
-        notice = s_notice;
-        noticeOpacity = s_noticeFade.at(now);
+        overlay.stats = s_statsView;
+        overlay.statsOpacity = s_statsFade.at(now);
+        overlay.banner = s_banner;
+        overlay.bannerIn = s_bannerIn.at(now);
+        overlay.bannerOut = s_bannerOut.at(now);
+        overlay.pause.title = Text::tr("Manette déconnectée");
+        overlay.pause.body = Text::tr("Reconnectez la manette pour reprendre.");
+        overlay.pause.backTitle = Text::tr("Manette reconnectée");
+        overlay.pause.backBody = Text::tr("Reprise du jeu…");
+        overlay.pause.waiting = Text::tr("Recherche de la manette…");
+        overlay.pauseShow = s_pauseShow.at(now);
+        overlay.pauseBack = s_pauseBack.at(now);
+        overlay.backdrop = s_pauseImage;
+        overlay.backdropShow = s_pauseBackdrop.at(now);
+        overlay.spin = (now % 1000) / 1000.0;
+        overlay.shot.image = s_shotImage;
+        overlay.shot.title = s_shotTitle;
+        overlay.shot.sub = Text::tr("sur la console");
+        overlay.flash = s_flash.at(now);
+        overlay.shotFly = s_shotFly.at(now);
+        overlay.shotLabel = s_shotLabel.at(now);
+        overlay.shotOut = s_shotOut.at(now);
+        overlay.hudLevel = qMax(0.0, s_volumeAnim.at(now) / 100);
+        overlay.hudShow = s_hudShow.at(now);
+        overlay.hudExpand = s_hudExpand.at(now);
+        overlay.hudBump = s_hudBump.at(now);
+        overlay.hudBumpRight = s_hudBumpRight;
+        overlay.hudPosition = s_hudPosition;
     }
 
-    // Le menu (ouvert ou en train de se fermer), sinon les statistiques, sinon rien.
+    // Le menu (ouvert ou en train de se fermer), sinon ce qui est par-dessus le jeu, sinon rien.
     SDL_Surface* surface = menuShown ? menuSurface(view, screen)
-                                     : toSurface(StreamPainter::paintStats(stats, statsOpacity, screen,
-                                                                           notice, noticeOpacity));
+                                     : toSurface(StreamPainter::paintOverlay(overlay, screen));
 
     QMutexLocker locker(&s_lock);
     Session* session = Session::get();
@@ -563,7 +706,7 @@ Uint32 tick(Uint32, void*)
         LiWakeWaitForVideoFrame();
     }
 
-    if (animating(now) || s_dirty || s_repeatDir != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
+    if (animating(now) || s_dirty || s_repeatKey != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
         return FRAME_MS;
     }
     s_timer = 0;
@@ -590,35 +733,56 @@ void attach()
     if (session != s_session) {
         s_session = session;
         s_open = false;
-        s_reveal.set(0);
         s_veil.set(0);
     }
+}
+
+// Batterie de la console (en-tête, carte d'alimentation) : relue à chaque ouverture. Fil
+// principal (celui du flux ; Qt y est suspendu, SystemStatus se lit directement).
+void readBattery()
+{
+    if (s_system == nullptr) {
+        return;
+    }
+    s_battery = s_system->property("batteryPercent").toInt();
+    const int minutes = s_system->property("batteryDetails").toMap().value(QStringLiteral("minutes"), -1).toInt();
+    const bool charging = s_system->property("charging").toBool();
+    s_batteryShort = minutes <= 0 || charging ? QString()
+                   : minutes < 60 ? Text::tr("%1 min").arg(minutes)
+                   : Text::tr("%1 h %2").arg(minutes / 60).arg(minutes % 60, 2, 10, QLatin1Char('0'));
+    s_batteryLife = s_batteryShort.isEmpty() ? QString() : Text::tr("environ %1").arg(s_batteryShort);
 }
 
 void openMenu()
 {
     const Uint32 now = SDL_GetTicks();
     s_open = true;
-    s_focus = 0;
-    s_shotValue.clear();
+    s_focus = RESUME;
+    s_shotSub.clear();
     resetHold();
     s_armed = false;
-    s_stick = 0;
-    s_repeatDir = 0;
+    s_stickX = s_stickY = 0;
+    s_repeatKey = 0;
     s_leaving.clear();
+    s_powerOpen = false;
+    s_powerMix.set(0);
     s_curtain.set(0);
     s_screen = screenSize();
+    readBattery();
     s_wantFrame = true;   // l'image floutée remplacera le voile (offerFrame)
     if (s_backdrop.isNull()) {
         s_blurMix.set(0);
     }
-    s_reveal.go(1, SHEET_SLIDE, now, QEasingCurve::OutQuint);
+    s_closing.set(0);
+    s_openMs.set(s_reducedMotion ? ENTRY_TOTAL : 0);
+    if (!s_reducedMotion) {
+        s_openMs.go(ENTRY_TOTAL, ENTRY_TOTAL, now);
+    }
     s_veil.go(1, SHEET_DIM_FADE, now);
-    s_focusY.set(0);
     s_swap.set(1);
-    s_swapRow = -1;
-    resetHighlights(0);
-    play("open");
+    s_swapTile = -1;
+    resetHighlights(RESUME);
+    play("ingame_menu_open");
     requestRender();
 }
 
@@ -627,12 +791,16 @@ void closeMenu(bool sound = true)
     const Uint32 now = SDL_GetTicks();
     s_open = false;
     s_armed = false;
-    s_repeatDir = 0;
+    s_repeatKey = 0;
     s_wantFrame = false;
-    s_reveal.go(0, SHEET_SLIDE, now, QEasingCurve::OutQuint);
+    s_closing.go(1, CLOSE_MOVE, now, QEasingCurve::Linear);
     s_veil.go(0, SHEET_DIM_FADE, now);
+    if (s_powerOpen) {
+        s_powerOpen = false;
+        s_powerMix.go(0, POWER_OUT, now);
+    }
     if (sound) {
-        play("close");
+        play("ingame_menu_close");
     }
     requestRender();
 }
@@ -642,23 +810,50 @@ void closeMenu(bool sound = true)
 void beginLeave(const QString& action)
 {
     s_leaving = action;
-    s_repeatDir = 0;
+    s_repeatKey = 0;
     s_wantFrame = false;
     s_curtain.go(1, CURTAIN_FADE, SDL_GetTicks());
     s_finishPending = true;
     requestRender();
 }
 
-// Le surlignage glisse jusqu'à la ligne `next` (qui existe et n'est pas la ligne en focus).
-void focusRow(int next)
+// L'anneau passe à la tuile `next` (qui existe et n'est pas la tuile en focus).
+void focusTile(int next)
 {
     resetHold();
     const Uint32 now = SDL_GetTicks();
-    s_highlight[s_focus].go(0, SHEET_FOCUS_FADE, now);
-    s_highlight[next].go(1, SHEET_FOCUS_FADE, now);
+    s_highlight[s_focus].go(0, TILE_FOCUS_FADE, now);
+    s_highlight[next].go(1, TILE_FOCUS_FADE, now);
     s_focus = next;
-    s_focusY.go(next, SHEET_FOCUS_MOVE, now, QEasingCurve::OutCubic);
-    play("move");
+    play("focus_tick");
+    requestRender();
+}
+
+// Carte d'alimentation : le choix `next`.
+void focusPower(int next)
+{
+    const Uint32 now = SDL_GetTicks();
+    s_powerHighlight[s_powerFocus].go(0, TILE_FOCUS_FADE, now);
+    s_powerHighlight[next].go(1, TILE_FOCUS_FADE, now);
+    s_powerFocus = next;
+    play("focus_tick");
+    requestRender();
+}
+
+void openPower(bool open)
+{
+    const Uint32 now = SDL_GetTicks();
+    s_powerOpen = open;
+    if (open) {
+        const QStringList keys = powerKeys();
+        s_powerFocus = qMax(0, keys.indexOf(QStringLiteral("reboot")));
+        s_powerHighlight = QVector<Anim>(keys.size());
+        for (int i = 0; i < keys.size(); i++) {
+            s_powerHighlight[i].set(i == s_powerFocus ? 1 : 0);
+        }
+    }
+    s_powerMix.go(open ? 1 : 0, s_reducedMotion ? 200 : open ? POWER_IN : POWER_OUT, now);
+    play(open ? "select" : "ingame_menu_close");
     requestRender();
 }
 
@@ -673,13 +868,13 @@ void resetHold()
     s_holdDoneAt = 0;
 }
 
-// A (ou le clic) enfoncé sur une ligne à maintenir : elle se remplit.
+// A (ou le clic) enfoncé sur la tuile à maintenir : elle se remplit.
 void startHold()
 {
     const Uint32 now = SDL_GetTicks();
     s_holding = true;
     s_hold.go(1, int((1 - s_hold.at(now)) * HOLD_DURATION), now);
-    play("hold");
+    play("hold_fill");
     requestRender();
 }
 
@@ -706,10 +901,10 @@ void holdStep(Uint32 now)
     if (s_holding && s_holdDoneAt == 0 && s_hold.at(now) >= 1) {
         s_holdDoneAt = now;
         s_holdDone.go(1, HOLD_SWAP, now, QEasingCurve::OutCubic);
-        play("confirm");
+        play("hold_done");
     }
     if (s_holdDoneAt != 0 && s_leaving.isEmpty() && now - s_holdDoneAt >= (Uint32)HOLD_FINISH) {
-        beginLeave(actions().value(s_focus).key);
+        beginLeave(QStringLiteral("quit"));
         s_holding = false;
         s_holdDoneAt = 0;   // un seul départ : finishLeave vide s_leaving, il ne doit pas repartir
         SDL_Event quit;
@@ -719,65 +914,216 @@ void holdStep(Uint32 now)
     }
 }
 
-// Renvoie faux à une extrémité de la liste.
-bool step(int direction)
+int setValue(int tile, int wanted, bool dragged);
+
+// Une direction de la croix (0 haut, 1 bas, 2 gauche, 3 droite) : la tuile voisine (les
+// indisponibles sont sautées), ou, sur un curseur, haut et bas le règlent ; dans la carte
+// d'alimentation, gauche et droite. Renvoie le réglage à appliquer (-1 : aucun) dans `value`,
+// et faux à un bord.
+bool move(int direction, int* value)
 {
-    const int next = s_focus + direction;
-    if (next < 0 || next >= s_highlight.size()) {
-        play("edge");
+    *value = -1;
+    if (s_powerOpen) {
+        const int next = s_powerFocus + (direction == 2 ? -1 : direction == 3 ? 1 : 0);
+        if (direction < 2 || next < 0 || next >= s_powerHighlight.size()) {
+            play("nav_edge");
+            return false;
+        }
+        focusPower(next);
+        return true;
+    }
+    if (isSlider(s_focus) && direction < 2) {
+        const int current = s_focus == VOLUME ? s_volume : s_brightness;
+        const int floor = current / VALUE_STEP * VALUE_STEP;
+        const int wanted = direction == 0 ? floor + VALUE_STEP : (current == floor ? floor - VALUE_STEP : floor);
+        *value = setValue(s_focus, wanted, false);
+        return *value >= 0;
+    }
+    int next = NEIGHBOURS[direction][s_focus];
+    while (next >= 0 && !enabled(next)) {
+        next = NEIGHBOURS[direction][next];
+    }
+    if (next < 0) {
+        play("nav_edge");
         return false;
     }
-    focusRow(next);
+    focusTile(next);
     return true;
 }
 
 // Croix ou stick enfoncés : une marche tout de suite, la suite par le minuteur.
-void hold(int direction)
+int press(int direction)
 {
-    s_repeatDir = step(direction) ? direction : 0;
+    int value;
+    s_repeatKey = move(direction, &value) ? direction + 1 : 0;
     s_repeats = 0;
     s_repeatAt = SDL_GetTicks() + REPEAT_DELAY;
     requestRender();   // le minuteur tourne tant que la direction est tenue
+    return value;
 }
 
-// Fil du minuteur : la répétition s'arrête au bout de la liste.
+void applySettingLater(int tile, int value);
+
+// Fil du minuteur : la répétition s'arrête au bord (ou au bout d'un curseur).
 void repeatStep(Uint32 now)
 {
-    if (!s_open || !s_leaving.isEmpty() || !step(s_repeatDir)) {
-        s_repeatDir = 0;
+    int value;
+    if (!s_open || !s_leaving.isEmpty() || !move(s_repeatKey - 1, &value)) {
+        s_repeatKey = 0;
         return;
+    }
+    if (value >= 0) {
+        applySettingLater(s_focus, value);
     }
     s_repeats++;
     s_repeatAt = now + qMax(REPEAT_MIN, REPEAT_INTERVAL - s_repeats * REPEAT_STEP);
 }
 
-// Un avis bref, hors du menu (en haut à droite) : il paraît, reste NOTICE_HOLD, s'efface.
-Uint32 hideNotice(Uint32, void*)
+// Une bannière en haut (MotionAlertes, MotionReseau) : elle arrive, reste BANNER_HOLD, repart.
+// Une nouvelle remplace celle qui est là.
+Uint32 hideBanner(Uint32, void*)
 {
     QMutexLocker locker(&s_lock);
-    s_noticeTimer = 0;
-    s_noticeFade.go(0, NOTICE_FADE, SDL_GetTicks());
+    s_bannerTimer = 0;
+    s_bannerOut.go(1, BANNER_OUT, SDL_GetTicks());
     requestRender();
     return 0;
 }
 
-void showNotice(const QString& text, StreamPainter::Notice::Tone tone)
+void showBanner(StreamPainter::Banner::Icon icon, bool alert, bool accent, const QString& title, const QString& sub)
 {
-    s_notice.text = text;
-    s_notice.tone = tone;
-    s_noticeFade.go(1, NOTICE_FADE, SDL_GetTicks(), QEasingCurve::OutCubic);
-    if (s_noticeTimer != 0) {
-        SDL_RemoveTimer(s_noticeTimer);
+    const Uint32 now = SDL_GetTicks();
+    s_banner.icon = icon;
+    s_banner.alert = alert;
+    s_banner.accent = accent;
+    s_banner.title = title;
+    s_banner.sub = sub;
+    s_bannerIn.set(0);
+    s_bannerIn.go(1, s_reducedMotion ? 200 : BANNER_IN, now);
+    s_bannerOut.set(0);
+    if (s_bannerTimer != 0) {
+        SDL_RemoveTimer(s_bannerTimer);
     }
-    s_noticeTimer = SDL_AddTimer(NOTICE_HOLD, hideNotice, nullptr);
+    s_bannerTimer = SDL_AddTimer(BANNER_HOLD, hideBanner, nullptr);
     requestRender();
 }
 
-// La valeur d'une ligne change : l'ancienne sort, la nouvelle entre (SwapBox).
-void swapValue(int row, const QString& from)
+// Manette déconnectée : la carte paraît sur l'image du jeu floutée (offerFrame la prépare) ;
+// revenue, « Manette reconnectée », puis tout s'efface.
+Uint32 endPause(Uint32, void*)
+{
+    QMutexLocker locker(&s_lock);
+    const Uint32 now = SDL_GetTicks();
+    s_pauseTimer = 0;
+    s_paused = false;
+    s_pauseShow.go(0, PAUSE_OUT, now);
+    s_pauseBackdrop.go(0, PAUSE_OUT, now, QEasingCurve::Linear, 200);
+    requestRender();
+    return 0;
+}
+
+void padsChanged(int count)
 {
     const Uint32 now = SDL_GetTicks();
-    s_swapRow = row;
+    if (count == 0 && s_pads > 0 && !s_open) {
+        play("controller_disconnected");
+        s_paused = true;
+        s_pauseBack.set(0);
+        s_pauseShow.go(1, PAUSE_IN, now, QEasingCurve::Linear, 150);
+        s_pauseBackdrop.go(1, PAUSE_IN, now);
+        s_wantPauseFrame = true;
+        if (s_pauseTimer != 0) {
+            SDL_RemoveTimer(s_pauseTimer);
+            s_pauseTimer = 0;
+        }
+        requestRender();
+    }
+    else if (count > 0 && s_paused && s_pauseTimer == 0) {
+        play("controller_connected");
+        s_pauseBack.go(1, PAUSE_IN, now);
+        s_pauseTimer = SDL_AddTimer(PAUSE_RESUME, endPause, nullptr);
+        requestRender();
+    }
+    s_pads = count;
+}
+
+// Volume : sans appui pendant HUD_HOLD, la capsule s'amincit, puis part.
+Uint32 hudStep(Uint32, void*)
+{
+    QMutexLocker locker(&s_lock);
+    const Uint32 now = SDL_GetTicks();
+    if (s_hudExpand.to > 0) {
+        s_hudExpand.go(0, HUD_COLLAPSE, now, QEasingCurve::OutCubic);
+        s_hudTimer = SDL_AddTimer(HUD_LINGER, hudStep, nullptr);
+    }
+    else {
+        s_hudTimer = 0;
+        s_hudShow.go(0, HUD_HIDE, now, QEasingCurve::InCubic, 120);
+    }
+    requestRender();
+    return 0;
+}
+
+// Un appui : la capsule paraît et s'épaissit ; en butée (`limit`), elle s'étire du côté poussé.
+void hudPress(int direction, bool limit)
+{
+    const Uint32 now = SDL_GetTicks();
+    if (s_hudShow.to < 1) {
+        s_hudShow.go(1, s_reducedMotion ? 200 : HUD_SHOW, now);
+    }
+    if (s_hudExpand.to < 1) {
+        s_hudExpand.go(1, s_reducedMotion ? 200 : HUD_EXPAND, now, QEasingCurve::Linear, s_reducedMotion ? 0 : 120);
+    }
+    if (limit && !s_reducedMotion) {
+        s_hudBumpRight = direction > 0;
+        s_hudBump.set(0);
+        s_hudBump.go(1, HUD_BUMP, now);
+    }
+    if (s_hudTimer != 0) {
+        SDL_RemoveTimer(s_hudTimer);
+    }
+    s_hudTimer = SDL_AddTimer(HUD_HOLD, hudStep, nullptr);
+    requestRender();
+}
+
+// Capture d'écran (MotionCapture) : un flash, l'image se réduit en vignette en bas à gauche,
+// l'étiquette paraît ; plus tard, la vignette part à gauche.
+Uint32 endShot(Uint32, void*)
+{
+    QMutexLocker locker(&s_lock);
+    const Uint32 now = SDL_GetTicks();
+    s_shotTimer = 0;
+    s_shotLabel.go(0, 200, now);
+    s_shotOut.go(1, SHOT_OUT, now);
+    requestRender();
+    return 0;
+}
+
+void showShot(const QImage& image)
+{
+    const Uint32 now = SDL_GetTicks();
+    play("capture");
+    s_shotImage = image;
+    s_shotTitle = Text::tr("Capture enregistrée");
+    s_flash.set(1);
+    s_flash.go(0, SHOT_FLASH, now, QEasingCurve::OutCubic, 80);
+    s_shotFly.set(0);
+    s_shotFly.go(1, SHOT_FLY, now, QEasingCurve::Linear, 150);
+    s_shotLabel.set(0);
+    s_shotLabel.go(1, 500, now, QEasingCurve::Linear, 500);
+    s_shotOut.set(0);
+    if (s_shotTimer != 0) {
+        SDL_RemoveTimer(s_shotTimer);
+    }
+    s_shotTimer = SDL_AddTimer(SHOT_HOLD, endShot, nullptr);
+    requestRender();
+}
+
+// Le sous-titre d'une tuile change : l'ancien sort, le nouveau entre (SwapBox).
+void swapSub(int tile, const QString& from)
+{
+    const Uint32 now = SDL_GetTicks();
+    s_swapTile = tile;
     s_swapFrom = from;
     s_swap.set(0);
     s_swap.go(1, SHEET_VALUE_SWAP, now);
@@ -790,32 +1136,26 @@ void requestShot()
 {
     s_shotWanted = true;
     if (s_open) {
-        const QString from = s_shotValue;
-        s_shotValue = Text::tr("Capture…");
-        swapValue(actionIndex(QStringLiteral("shot")), from);
+        const QString from = control().tiles[SHOT].sub;
+        s_shotSub = Text::tr("Capture…");
+        swapSub(SHOT, from);
     }
     s_repeat = true;
     LiWakeWaitForVideoFrame();
 }
 
-bool valueRow()
+// Le volume ou la luminosité passe à `wanted` : le remplissage glisse, la valeur change (en
+// glissant, sauf `dragged` : elle suit la souris). Le réglage lui-même (SystemStatus) se fait
+// hors du verrou, par l'appelant : renvoie la valeur à poser, -1 sinon.
+int setValue(int tile, int wanted, bool dragged)
 {
-    const QString key = actions().value(s_focus).key;
-    return key == QLatin1String("volume") || key == QLatin1String("brightness");
-}
-
-// Le volume ou la luminosité (ligne en focus) passe à `wanted` : la poignée glisse, la valeur
-// change (en glissant, sauf `dragged` : elle suit la souris). Le réglage lui-même
-// (SystemStatus) se fait hors du verrou, par l'appelant : renvoie la valeur à poser, -1 sinon.
-int setValue(int wanted, bool dragged)
-{
-    const bool volume = actions().value(s_focus).key == QLatin1String("volume");
+    const bool volume = tile == VOLUME;
     int& value = volume ? s_volume : s_brightness;
     Anim& anim = volume ? s_volumeAnim : s_brightnessAnim;
     const int next = qBound(volume ? 0 : BRIGHTNESS_MIN, wanted, 100);
     if (next == value) {
         if (!dragged) {
-            play("edge");
+            play(volume ? "volume_limit" : "slider_limit");
         }
         return -1;
     }
@@ -823,54 +1163,64 @@ int setValue(int wanted, bool dragged)
     value = next;
     if (dragged) {
         anim.set(next);
-        s_swapRow = -1;
+        s_swapTile = -1;
         requestRender();
     }
     else {
         anim.go(next, SLIDER_MOVE, SDL_GetTicks(), QEasingCurve::OutCubic);
-        swapValue(s_focus, from);
+        swapSub(tile, from);
     }
-    play("tick");
+    play(volume ? "volume_tick" : "brightness_tick");
     return next;
 }
 
-// ← / → sur le volume ou la luminosité : le cran de 5 % suivant (61 → 65, 61 → 60).
-int adjust(int direction)
-{
-    const int value = actions().value(s_focus).key == QLatin1String("volume") ? s_volume : s_brightness;
-    const int floor = value / VALUE_STEP * VALUE_STEP;
-    return setValue(direction > 0 ? floor + VALUE_STEP : (value == floor ? floor - VALUE_STEP : floor), false);
-}
-
 // Fil principal (celui du flux : Qt y est suspendu, mais SystemStatus s'appelle directement).
-void applySetting(const QString& key, int value)
+void applySetting(int tile, int value)
 {
-    if (value < 0 || s_system == nullptr) {
+    if (value < 0 || s_system == nullptr || !isSlider(tile)) {
         return;
     }
-    QMetaObject::invokeMethod(s_system, key == QLatin1String("volume") ? "setVolume" : "setBrightness",
+    QMetaObject::invokeMethod(s_system, tile == VOLUME ? "setVolume" : "setBrightness",
                               Qt::DirectConnection, Q_ARG(int, value));
+}
+
+// Depuis le minuteur (répétition tenue) : le réglage passe par le fil principal.
+void applySettingLater(int tile, int value)
+{
+    if (s_system == nullptr) {
+        return;
+    }
+    QMetaObject::invokeMethod(s_system, tile == VOLUME ? "setVolume" : "setBrightness",
+                              Qt::QueuedConnection, Q_ARG(int, value));
 }
 
 void back()
 {
-    closeMenu();
+    if (s_powerOpen) {
+        openPower(false);
+    }
+    else {
+        closeMenu();
+    }
 }
 
 void switchStats()
 {
     const Uint32 now = SDL_GetTicks();
-    s_swapFrom = statsValue(s_stats);
-    s_stats = !s_stats;
+    // Masquées → détaillées → compactes → masquées.
+    const QString from = statsValue(s_stats);
+    s_stats = (s_stats + 1) % 3;
     QSettings().setValue(STATS_SETTING, s_stats.load());
     if (s_open) {
-        s_swapRow = actionIndex(QStringLiteral("stats"));
-        s_swap.set(0);
-        s_swap.go(1, SHEET_VALUE_SWAP, now);
+        swapSub(STATS, from);
     }
-    if (s_stats) {
+    if (s_stats == StreamPainter::Stats::Detailed) {
         s_statsView = StreamPainter::Stats();   // elles apparaîtront avec les premiers chiffres
+        s_statsView.total = -1;
         s_statsFade.set(0);
+    }
+    else if (s_stats == StreamPainter::Stats::Compact) {
+        s_statsView.mode = StreamPainter::Stats::Compact;   // les mêmes chiffres, en pastille
     }
     else {
         s_statsFade.go(0, STATS_FADE, now);
@@ -880,28 +1230,45 @@ void switchStats()
 
 void activate()
 {
-    if (holdRow()) {
+    if (s_powerOpen) {
+        const QString key = powerKeys().value(s_powerFocus);
+        if (!key.isEmpty()) {
+            play("select");
+            beginLeave(key);   // A suffit (MenuAlimentation)
+        }
+        return;
+    }
+    if (holdTile()) {
         return;   // elle se maintient (startHold)
     }
-    const QString key = actions().value(s_focus).key;
-    if (key == QLatin1String("resume")) {
+    switch (s_focus) {
+    case RESUME:
         play("select");
         closeMenu(false);
-    }
-    else if (key == QLatin1String("stats")) {
-        play("tick");
+        break;
+    case STATS:
+        play("focus_tick");
         switchStats();
-    }
-    else if (key == QLatin1String("shot")) {
+        break;
+    case SHOT:
         play("select");
         requestShot();
-    }
-    else if (key == QLatin1String("volume") || key == QLatin1String("brightness")) {
-        play("edge");   // ← / → les règlent
-    }
-    else {
+        break;
+    case BRIGHTNESS:
+    case VOLUME:
+        play("slider_limit");   // haut / bas les règlent
+        break;
+    case HOME:
         play("select");
-        beginLeave(key);
+        beginLeave(QStringLiteral("home"));
+        break;
+    case SLEEP:
+        play("select");
+        beginLeave(QStringLiteral("suspend"));
+        break;
+    case POWER:
+        openPower(true);
+        break;
     }
 }
 
@@ -939,15 +1306,18 @@ void shotDone(bool saved)
 {
     QMutexLocker locker(&s_lock);
     if (s_open) {
-        const QString from = s_shotValue;
-        s_shotValue = saved ? Text::tr("Enregistrée") : Text::tr("Échec");
-        swapValue(actionIndex(QStringLiteral("shot")), from);
+        const QString from = control().tiles[SHOT].sub;
+        s_shotSub = saved ? Text::tr("Enregistrée") : Text::tr("Échec");
+        swapSub(SHOT, from);
     }
-    else {
-        showNotice(saved ? Text::tr("Capture enregistrée") : Text::tr("Capture impossible"),
-                   saved ? StreamPainter::Notice::Good : StreamPainter::Notice::Bad);
+    else if (!saved) {
+        s_shotLabel.set(0);   // (l'étiquette « Capture enregistrée » ne paraîtra pas)
+        s_shotTitle.clear();
+        showBanner(StreamPainter::Banner::Check, false, false, Text::tr("Capture impossible"), QString());
     }
-    play(saved ? "confirm" : "deny");
+    if (!saved) {
+        play("deny");   // (enregistrée : le son « capture » a déjà été joué)
+    }
 }
 
 // Fil du décodeur : une capture est demandée, voici l'image. Elle est convertie ici, puis
@@ -966,6 +1336,14 @@ void captureIfWanted(const AVFrame* frame)
     if (image.isNull()) {
         shotDone(false);
         return;
+    }
+    // Hors du menu : le flash et la vignette tout de suite, l'enregistrement suit.
+    {
+        const QImage thumbnail = image.scaledToWidth(qMin(640, image.width()), Qt::SmoothTransformation);
+        QMutexLocker locker(&s_lock);
+        if (!s_open) {
+            showShot(thumbnail);
+        }
     }
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + QStringLiteral("/CocoOS");
     const QString name = (game.isEmpty() ? QStringLiteral("CocoOS") : game)
@@ -990,24 +1368,55 @@ void checkHealth(const VIDEO_STATS& stats)
         s_goodSeconds = poor ? 0 : s_goodSeconds + 1;
         if (s_poorSeconds == POOR_SECONDS && !s_poorNoticed) {
             s_poorNoticed = true;
-            showNotice(Text::tr("Réseau instable"), StreamPainter::Notice::Bad);
+            play("network_unstable");
+            showBanner(StreamPainter::Banner::Network, false, false, Text::tr("Réseau instable"),
+                       Text::tr("Latence %1 ms · gigue %2 ms").arg(stats.lastRtt).arg(stats.lastRttVariance));
         }
         if (s_goodSeconds >= POOR_SECONDS) {
             s_poorNoticed = false;
         }
     }
     bool low = false;
+    int pads = 0;
     if (SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
         for (int i = 0; i < SDL_NumJoysticks(); i++) {
             SDL_GameController* gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
             if (gc != nullptr) {
+                pads++;
                 const SDL_JoystickPowerLevel level = SDL_JoystickCurrentPowerLevel(SDL_GameControllerGetJoystick(gc));
                 low |= level == SDL_JOYSTICK_POWER_LOW || level == SDL_JOYSTICK_POWER_EMPTY;
             }
         }
     }
+    padsChanged(pads);
+    // La batterie de la console (SDL), très faible et hors charge : une bannière, une fois ; puis,
+    // toujours pas branchée, la veille au bout de BATTERY_SLEEP_MS (le flux se ferme d'abord).
+    int percent = -1;
+    const SDL_PowerState power = SDL_GetPowerInfo(nullptr, &percent);
+    const bool critical = power == SDL_POWERSTATE_ON_BATTERY && percent >= 0 && percent <= BATTERY_CRITICAL;
+    const bool canSleep = s_power.contains(QLatin1String("suspend"));
+    const Uint32 now = SDL_GetTicks();
+    if (critical && !s_batteryLow) {
+        play("battery_critical");
+        showBanner(StreamPainter::Banner::Battery, true, false, Text::tr("Batterie très faible · %1 %").arg(percent),
+                   canSleep ? Text::tr("Branchez la console. Mise en veille dans 2 min.") : Text::tr("Branchez la console."));
+        s_criticalAt = now;
+    }
+    s_batteryLow = critical;
+    if (!critical) {
+        s_criticalAt = 0;
+    }
+    else if (canSleep && s_criticalAt != 0 && now - s_criticalAt >= BATTERY_SLEEP_MS && s_leaving.isEmpty()) {
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "[console-ui] Batterie très faible : mise en veille");
+        s_criticalAt = 0;
+        beginLeave(QStringLiteral("suspend"));
+        SDL_Event quit;            // interceptQuit fera la suite sur le fil des événements
+        quit.type = SDL_QUIT;
+        quit.quit.timestamp = now;
+        SDL_PushEvent(&quit);
+    }
     if (low && !s_batteryNoticed) {
-        showNotice(Text::tr("Manette presque vide"), StreamPainter::Notice::Warn);
+        showBanner(StreamPainter::Banner::Pad, false, true, Text::tr("Manette presque vide"), Text::tr("Pensez à la recharger"));
     }
     s_batteryNoticed = low;
 }
@@ -1027,8 +1436,10 @@ QString codecName(int videoFormat)
     return codec;
 }
 
-// Les chiffres de Moonlight (ffmpeg.cpp, stringifyVideoStats) en quatre lignes.
-StreamPainter::Stats statsView(const VIDEO_STATS& stats, int videoFormat, int width, int height, double megabitsPerSec)
+// Les chiffres de Moonlight (ffmpeg.cpp, stringifyVideoStats) pour la carte (StatsOverlay) :
+// latence totale (réseau, encodage sur le PC, décodage), sa courbe, l'image, le débit, les
+// images perdues, la batterie ; et la pastille compacte. s_lock tenu.
+StreamPainter::Stats statsView(const VIDEO_STATS& stats, int videoFormat, int height, double megabitsPerSec)
 {
     // Nombres à la façon de la langue de l'interface (réglage Langue ; Auto : celle du système).
     const StreamingPreferences::Language language = StreamingPreferences::get()->language;
@@ -1038,26 +1449,60 @@ StreamPainter::Stats statsView(const VIDEO_STATS& stats, int videoFormat, int wi
     auto number = [&](double value) { return locale.toString(value, 'f', 1); };
 
     StreamPainter::Stats view;
-    view.lines.append(Text::tr("%1 × %2 · %3 i/s · %4 · %5 Mb/s").arg(width).arg(height)
-                          .arg(number(stats.decodedFps), codecName(videoFormat), number(megabitsPerSec)));
-    view.dotLine = 1;
-    view.dot = StreamPainter::networkColor(stats.lastRtt, stats.lastRttVariance);
-    view.lines.append(stats.lastRtt != 0 ? Text::tr("Latence réseau %1 ms (± %2 ms)").arg(stats.lastRtt).arg(stats.lastRttVariance)
-                                         : Text::tr("Latence réseau : mesure en cours"));
-    if (stats.totalFrames != 0 && stats.decodedFrames != 0) {
-        view.lines.append(Text::tr("Images perdues : %1 % réseau · %2 % gigue")
-                              .arg(number(100.0 * stats.networkDroppedFrames / stats.totalFrames),
-                                   number(100.0 * stats.pacerDroppedFrames / stats.decodedFrames)));
+    view.mode = StreamPainter::Stats::Mode(s_stats.load());
+    view.host = s_host;
+    const double network = stats.lastRtt;
+    const double encode = stats.framesWithHostProcessingLatency != 0
+                        ? stats.totalHostProcessingLatency / 10.0 / stats.framesWithHostProcessingLatency : 0;
+    const double decode = stats.decodedFrames != 0 ? stats.totalDecodeTimeUs / 1000.0 / stats.decodedFrames : 0;
+    if (stats.lastRtt == 0) {
+        view.total = -1;   // pas encore de mesure du réseau
+        return view;
     }
-    if (stats.decodedFrames != 0 && stats.renderedFrames != 0) {
-        QString times = Text::tr("Décodage %1 ms · Affichage %2 ms")
-                            .arg(number(stats.totalDecodeTimeUs / 1000.0 / stats.decodedFrames),
-                                 number(stats.totalRenderTimeUs / 1000.0 / stats.renderedFrames));
-        if (stats.framesWithHostProcessingLatency != 0) {
-            times += Text::tr(" · PC %1 ms").arg(number(stats.totalHostProcessingLatency / 10.0
-                                                  / stats.framesWithHostProcessingLatency));
-        }
-        view.lines.append(times);
+    view.total = qRound(network + encode + decode);
+    // Les seuils de la pastille de l'accueil (Format.networkQuality).
+    const bool good = stats.lastRtt <= 20 && stats.lastRttVariance <= 5;
+    const bool fair = stats.lastRtt <= 50 && stats.lastRttVariance <= 15;
+    view.quality = (good ? Text::tr("Excellent") : fair ? Text::tr("Correct") : Text::tr("Faible")).toUpper();
+    s_latencyHistory.append(view.total);
+    while (s_latencyHistory.size() > STATS_HISTORY) {
+        s_latencyHistory.removeFirst();
+    }
+    view.history = s_latencyHistory;
+
+    const QString ms = Text::tr("%1 ms");
+    view.labels.append(Text::tr("Réseau"));
+    view.values.append(ms.arg(stats.lastRtt));
+    if (encode > 0) {
+        view.labels.append(Text::tr("Encodage sur le PC"));
+        view.values.append(ms.arg(number(encode)));
+    }
+    if (decode > 0) {
+        view.labels.append(Text::tr("Décodage"));
+        view.values.append(ms.arg(number(decode)));
+    }
+    view.labels.append(QString());
+    view.values.append(QString());
+    const QString codec = codecName(videoFormat);
+    view.labels.append(Text::tr("Image"));
+    view.values.append(Text::tr("%1p · %2 i/s").arg(height).arg(qRound(stats.decodedFps))
+                       + (codec.isEmpty() ? QString() : QStringLiteral(" · ") + codec));
+    view.labels.append(Text::tr("Débit"));
+    view.values.append(Text::tr("%1 Mb/s").arg(number(megabitsPerSec)));
+    if (stats.totalFrames != 0) {
+        view.labels.append(Text::tr("Images perdues"));
+        view.values.append(Text::tr("%1 %").arg(number(100.0 * (stats.networkDroppedFrames + stats.pacerDroppedFrames)
+                                                       / stats.totalFrames)));
+    }
+    if (s_battery >= 0) {
+        view.labels.append(Text::tr("Batterie"));
+        view.values.append(s_batteryShort.isEmpty() ? percent(s_battery)
+                                                    : Text::tr("%1 % · %2").arg(s_battery).arg(s_batteryShort));
+    }
+    view.compact = QStringList { ms.arg(view.total), Text::tr("%1 i/s").arg(qRound(stats.decodedFps)),
+                                 Text::tr("%1 Mb/s").arg(qRound(megabitsPerSec)) };
+    if (s_battery >= 0) {
+        view.compact.append(percent(s_battery));
     }
     return view;
 }
@@ -1125,21 +1570,55 @@ void finishLeave()
 }
 
 void StreamMenu::prepare(const QString& game, const QStringList& powerActions, const QString& buttonLayout,
-                         QObject* system)
+                         QObject* system, const QVariantMap& info)
 {
+    // La jaquette (une URL file:// du cache de l'accueil), lue avant de prendre le verrou.
+    const QUrl coverUrl(info.value(QStringLiteral("cover")).toString());
+    const QImage cover(coverUrl.isLocalFile() ? coverUrl.toLocalFile() : coverUrl.toString());
     QMutexLocker locker(&s_lock);
+    StreamPainter::setAccent(QColor(info.value(QStringLiteral("accent")).toString()));
+    s_cover = cover.isNull() ? QImage() : cover.scaledToHeight(160, Qt::SmoothTransformation);
+    s_host = info.value(QStringLiteral("host")).toString();
+    s_latency = info.value(QStringLiteral("latency"), -1).toInt();
+    s_startedAt = info.value(QStringLiteral("startedAt"), 0).toLongLong();
+    s_battery = -1;
+    s_batteryLife.clear();
+    s_batteryShort.clear();
     s_system = system;
+    readBattery();
     s_volume = system != nullptr ? system->property("volume").toInt() : -1;
     s_brightness = system != nullptr ? system->property("brightness").toInt() : -1;
     s_volumeAnim.set(s_volume);
     s_brightnessAnim.set(s_brightness);
     s_dragSlider = false;
-    s_notice = StreamPainter::Notice();
-    s_noticeFade.set(0);
-    if (s_noticeTimer != 0) {
-        SDL_RemoveTimer(s_noticeTimer);
-        s_noticeTimer = 0;
+    s_banner = StreamPainter::Banner();
+    s_bannerIn.set(0);
+    s_bannerOut.set(0);
+    s_hudShow.set(0);
+    s_hudExpand.set(0);
+    s_hudBump.set(1);
+    const QString hud = QSettings().value(HUD_SETTING, QStringLiteral("left")).toString();
+    s_hudPosition = hud == QLatin1String("center") ? 1 : hud == QLatin1String("right") ? 2 : 0;
+    for (SDL_TimerID* timer : { &s_bannerTimer, &s_pauseTimer, &s_shotTimer, &s_hudTimer }) {
+        if (*timer != 0) {
+            SDL_RemoveTimer(*timer);
+            *timer = 0;
+        }
     }
+    s_pads = 0;
+    s_paused = false;
+    s_pauseShow.set(0);
+    s_pauseBack.set(0);
+    s_pauseBackdrop.set(0);
+    s_pauseImage = QImage();
+    s_wantPauseFrame = false;
+    s_shotImage = QImage();
+    s_flash.set(0);
+    s_shotFly.set(0);
+    s_shotLabel.set(0);
+    s_shotOut.set(0);
+    s_batteryLow = false;
+    s_criticalAt = 0;
     s_shotWanted = false;
     s_poorSeconds = s_goodSeconds = 0;
     s_poorNoticed = s_batteryNoticed = false;
@@ -1154,13 +1633,16 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_screen = QSize();
     s_wantFrame = false;
     s_backdrop = QImage();
-    s_reveal.set(0);
     s_veil.set(0);
-    s_stats = QSettings().value(STATS_SETTING, false).toBool();
+    s_closing.set(0);
+    s_powerOpen = false;
+    s_powerMix.set(0);
+    s_stats = readStatsMode();
+    s_latencyHistory.clear();
     s_statsView = StreamPainter::Stats();
     s_statsFade.set(0);   // les statistiques apparaissent avec les premiers chiffres
     s_soundsOn = QSettings().value(SOUNDS_SETTING, true).toBool();
-    s_rumbleOn = QSettings().value(RUMBLE_SETTING, true).toBool();
+    s_haptics = QSettings().value(HAPTICS_SETTING, HAPTICS_DEFAULT).toDouble();
     s_reducedMotion = QSettings().value(MOTION_SETTING, false).toBool();
     s_fadedIn = false;
     if (s_soundsOn) {
@@ -1197,25 +1679,20 @@ void StreamMenu::toggle()
 
 void StreamMenu::onButton(uint8_t button, bool pressed)
 {
-    QString setting;      // volume ou luminosité réglés : appliqués hors du verrou
+    int tile = -1;        // volume ou luminosité réglés : appliqués hors du verrou
     int settingValue = -1;
     {
         QMutexLocker locker(&s_lock);
         if (!s_open || !s_leaving.isEmpty() || s_holdDoneAt != 0) {
             return;
         }
-        // Haut / bas : la ligne ; gauche / droite : la valeur (volume, luminosité).
-        const int direction = button == SDL_CONTROLLER_BUTTON_DPAD_UP ? -1
-                            : button == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? 1 : 0;
-        const int sideways = button == SDL_CONTROLLER_BUTTON_DPAD_LEFT ? -1
-                           : button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ? 1 : 0;
-        if (pressed && sideways != 0 && valueRow()) {
-            setting = actions().value(s_focus).key;
-            settingValue = adjust(sideways);
-        }
+        const int direction = button == SDL_CONTROLLER_BUTTON_DPAD_UP ? 0
+                            : button == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? 1
+                            : button == SDL_CONTROLLER_BUTTON_DPAD_LEFT ? 2
+                            : button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ? 3 : -1;
         if (!pressed) {
-            if (direction != 0 && direction == s_repeatDir) {
-                s_repeatDir = 0;
+            if (direction >= 0 && direction + 1 == s_repeatKey) {
+                s_repeatKey = 0;
             }
             if (button == SDL_CONTROLLER_BUTTON_A && s_holding) {
                 releaseHold();
@@ -1225,10 +1702,11 @@ void StreamMenu::onButton(uint8_t button, bool pressed)
                 activate();
             }
         }
-        else if (direction != 0) {
-            hold(direction);
+        else if (direction >= 0) {
+            tile = s_focus;
+            settingValue = press(direction);
         }
-        else if (button == SDL_CONTROLLER_BUTTON_A && holdRow()) {
+        else if (button == SDL_CONTROLLER_BUTTON_A && holdTile()) {
             startHold();
         }
         else if (button == SDL_CONTROLLER_BUTTON_A) {
@@ -1239,12 +1717,46 @@ void StreamMenu::onButton(uint8_t button, bool pressed)
         }
         if (!s_finishPending) {
             locker.unlock();
-            applySetting(setting, settingValue);
+            applySetting(tile, settingValue);
             return;
         }
         s_finishPending = false;
     }
     finishLeave();
+}
+
+void StreamMenu::volumeKey(int direction)
+{
+    int value = -1;
+    {
+        QMutexLocker locker(&s_lock);
+        attach();
+        if (s_volume < 0) {
+            return;
+        }
+        const int floor = s_volume / VALUE_STEP * VALUE_STEP;
+        const int wanted = direction > 0 ? floor + VALUE_STEP : (s_volume == floor ? floor - VALUE_STEP : floor);
+        if (s_open) {
+            value = setValue(VOLUME, wanted, false);   // la tuile du volume suit
+        }
+        else {
+            if (!s_screen.isValid()) {
+                s_screen = screenSize();
+            }
+            const int next = qBound(0, wanted, 100);
+            hudPress(direction, next == s_volume);
+            if (next != s_volume) {
+                s_volume = next;
+                s_volumeAnim.go(next, SLIDER_MOVE * 260 / 160, SDL_GetTicks(), QEasingCurve::OutCubic);
+                value = next;
+                play("volume_tick");
+            }
+            else {
+                play("volume_limit");
+            }
+        }
+    }
+    applySetting(VOLUME, value);
 }
 
 void StreamMenu::screenshot()
@@ -1258,7 +1770,7 @@ void StreamMenu::screenshot()
 
 void StreamMenu::onPointer(int x, int y, int button, bool pressed)
 {
-    QString setting;      // volume ou luminosité tirés : appliqués hors du verrou
+    int tile = -1;        // volume ou luminosité tirés : appliqués hors du verrou
     int settingValue = -1;
     {
         QMutexLocker locker(&s_lock);
@@ -1273,53 +1785,76 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
         }
         const qreal scale = width > 0 ? qreal(s_screen.width()) / width : 1;
         const QPointF at = QPointF(x, y) * scale;
-        const int row = StreamPainter::rowAt(page(), s_screen, at);
-        if (row >= 0 && row != s_focus && row < s_highlight.size() && !s_holding && !s_dragSlider) {
-            focusRow(row);
-        }
-        // Un curseur (volume, luminosité) : cliqué, la poignée y vient ; tiré, elle suit.
-        const qreal slider = StreamPainter::sliderAt(page(), s_screen, at);
-        if (button == SDL_BUTTON_LEFT && pressed && slider >= 0) {
-            s_dragSlider = true;
-        }
-        else if (button == SDL_BUTTON_LEFT && !pressed && s_dragSlider) {
-            s_dragSlider = false;
-            s_armed = false;
-            button = 0;   // (rien d'autre à faire de ce relâché)
-        }
-        if (s_dragSlider && valueRow()) {
-            // Où que soit la souris, la position horizontale sur le rail, par crans de 5 %.
-            const qreal fraction = StreamPainter::sliderAt(page(), s_screen, at, true);
-            setting = actions().value(s_focus).key;
-            settingValue = setValue(qRound(fraction * 100 / VALUE_STEP) * VALUE_STEP, true);
-        }
-        if (button == SDL_BUTTON_LEFT && pressed && s_dragSlider) {
-            // (un clic sur un curseur ne fait que le régler)
-        }
-        else if (button == SDL_BUTTON_LEFT && pressed) {
-            s_armed = row >= 0 && !holdRow();
-            if (row >= 0 && holdRow()) {
-                startHold();   // le clic se maintient, comme A
+
+        if (s_powerOpen) {
+            // Carte d'alimentation : survol, clic ; à côté de la carte ou clic droit : comme B.
+            const int item = StreamPainter::powerAt(powerCard(), s_screen, at);
+            if (item >= 0 && item != s_powerFocus) {
+                focusPower(item);
             }
-            else if (row == -2) {
-                back();     // à côté du panneau : comme B
+            if (button == SDL_BUTTON_LEFT && pressed) {
+                s_armed = item >= 0;
+                if (item == -2) {
+                    back();
+                }
+            }
+            else if (button == SDL_BUTTON_LEFT && s_armed) {
+                s_armed = false;
+                if (item == s_powerFocus) {
+                    activate();
+                }
+            }
+            else if (button == SDL_BUTTON_RIGHT && pressed) {
+                back();
             }
         }
-        else if (button == SDL_BUTTON_LEFT && s_holding) {
-            releaseHold();
-        }
-        else if (button == SDL_BUTTON_LEFT && s_armed) {
-            s_armed = false;
-            if (row == s_focus) {
-                activate();
+        else {
+            const int hit = StreamPainter::tileAt(control(), s_screen, at);
+            if (hit >= 0 && hit != s_focus && enabled(hit) && !s_holding && !s_dragSlider) {
+                focusTile(hit);
             }
-        }
-        else if (button == SDL_BUTTON_RIGHT && pressed) {
-            back();
+            // Un curseur (volume, luminosité) : cliqué, il se règle à cette hauteur ; tiré, il suit.
+            if (button == SDL_BUTTON_LEFT && pressed && hit >= 0 && isSlider(hit) && enabled(hit)) {
+                s_dragSlider = true;
+            }
+            else if (button == SDL_BUTTON_LEFT && !pressed && s_dragSlider) {
+                s_dragSlider = false;
+                s_armed = false;
+                button = 0;   // (rien d'autre à faire de ce relâché)
+            }
+            if (s_dragSlider && isSlider(s_focus)) {
+                const qreal fraction = StreamPainter::sliderAt(s_focus, s_screen, at);
+                tile = s_focus;
+                settingValue = setValue(s_focus, qRound(fraction * 100 / VALUE_STEP) * VALUE_STEP, true);
+            }
+            if (button == SDL_BUTTON_LEFT && pressed && s_dragSlider) {
+                // (un clic sur un curseur ne fait que le régler)
+            }
+            else if (button == SDL_BUTTON_LEFT && pressed) {
+                s_armed = hit >= 0 && !holdTile();
+                if (hit >= 0 && holdTile()) {
+                    startHold();   // le clic se maintient, comme A
+                }
+                else if (hit < 0) {
+                    back();     // à côté des tuiles : comme B
+                }
+            }
+            else if (button == SDL_BUTTON_LEFT && s_holding) {
+                releaseHold();
+            }
+            else if (button == SDL_BUTTON_LEFT && s_armed) {
+                s_armed = false;
+                if (hit == s_focus) {
+                    activate();
+                }
+            }
+            else if (button == SDL_BUTTON_RIGHT && pressed) {
+                back();
+            }
         }
         if (!s_finishPending) {
             locker.unlock();
-            applySetting(setting, settingValue);
+            applySetting(tile, settingValue);
             return;
         }
         s_finishPending = false;
@@ -1329,50 +1864,96 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
 
 void StreamMenu::onAxis(uint8_t axis, int16_t value)
 {
-    if (axis != SDL_CONTROLLER_AXIS_LEFTY) {
+    if (axis != SDL_CONTROLLER_AXIS_LEFTX && axis != SDL_CONTROLLER_AXIS_LEFTY) {
         return;
     }
-    QMutexLocker locker(&s_lock);
-    if (!s_open || !s_leaving.isEmpty() || s_holdDoneAt != 0) {
-        return;
+    int tile = -1, settingValue = -1;
+    {
+        QMutexLocker locker(&s_lock);
+        if (!s_open || !s_leaving.isEmpty() || s_holdDoneAt != 0) {
+            return;
+        }
+        // Stick gauche : comme la croix (0 haut, 1 bas, 2 gauche, 3 droite).
+        const bool vertical = axis == SDL_CONTROLLER_AXIS_LEFTY;
+        int& stick = vertical ? s_stickY : s_stickX;
+        const int sign = value <= -STICK_PUSH ? -1 : value >= STICK_PUSH ? 1 : 0;
+        const int direction = sign == 0 ? -1 : vertical ? (sign < 0 ? 0 : 1) : (sign < 0 ? 2 : 3);
+        if (sign != 0 && sign != stick) {
+            tile = s_focus;
+            settingValue = press(direction);
+        }
+        else if (sign == 0 && qAbs(value) < STICK_REST && stick != 0) {
+            const int held = vertical ? (stick < 0 ? 0 : 1) : (stick < 0 ? 2 : 3);
+            if (s_repeatKey == held + 1) {
+                s_repeatKey = 0;   // stick revenu au repos
+            }
+        }
+        if (sign != 0 || qAbs(value) < STICK_REST) {
+            stick = sign;
+        }
     }
-    const int direction = value <= -STICK_PUSH ? -1 : value >= STICK_PUSH ? 1 : 0;
-    if (direction != 0 && direction != s_stick) {
-        hold(direction);
-    }
-    else if (direction == 0 && qAbs(value) < STICK_REST && s_stick != 0 && s_repeatDir == s_stick) {
-        s_repeatDir = 0;   // stick revenu au repos
-    }
-    if (direction != 0 || qAbs(value) < STICK_REST) {
-        s_stick = direction;
+    applySetting(tile, settingValue);
+}
+
+// --- Vibrations : un motif de haptics.json, pas après pas, par un minuteur SDL ---
+
+namespace {
+
+QMutex s_rumbleLock;
+const Haptics::Pattern* s_rumblePattern = nullptr;
+int s_rumbleStep = 0;
+double s_rumbleLevel = 0;
+int s_rumbleRun = 0;            // numéro du motif en cours : un ancien minuteur s'arrête seul
+const Uint32 RUMBLE_SLACK_MS = 20;   // chaque pas dure un peu plus : le suivant le remplace sans trou
+
+void setRumble(double low, double high, Uint32 ms)
+{
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        SDL_GameController* gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
+        if (gc != nullptr) {
+            SDL_GameControllerRumble(gc, Uint16(low * s_rumbleLevel * 0xFFFF),
+                                     Uint16(high * s_rumbleLevel * 0xFFFF), ms);
+        }
     }
 }
 
-void StreamMenu::rumble(const QString& sound)
+// Joue le pas suivant (verrou pris) ; rend sa durée, 0 une fois le motif fini.
+Uint32 nextRumbleStep()
 {
-    // Moteur grave, moteur aigu (0 à 0xFFFF), durée : une touche légère pour une butée,
-    // un coup franc pour une confirmation, une poussée douce pour un lancement.
-    struct Rumble { const char* sound; Uint16 low; Uint16 high; Uint32 ms; };
-    static const Rumble RUMBLES[] = {
-        { "edge", 0x2800, 0x5000, 40 },
-        { "deny", 0x7000, 0x3000, 90 },
-        { "confirm", 0xA000, 0xC000, 120 },
-        { "launch", 0x6000, 0x2000, 220 },
-    };
-    if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
+    if (s_rumblePattern == nullptr || s_rumbleStep >= s_rumblePattern->steps.size()) {
+        setRumble(0, 0, 0);
+        s_rumblePattern = nullptr;
+        return 0;
+    }
+    const Haptics::Step& step = s_rumblePattern->steps.at(s_rumbleStep++);
+    setRumble(step.low, step.high, Uint32(step.ms) + RUMBLE_SLACK_MS);
+    return Uint32(step.ms);
+}
+
+Uint32 rumbleTimer(Uint32, void* run)
+{
+    QMutexLocker locker(&s_rumbleLock);
+    if (int(reinterpret_cast<intptr_t>(run)) != s_rumbleRun) {
+        return 0;
+    }
+    return nextRumbleStep();
+}
+
+}
+
+void StreamMenu::rumble(const QString& sound, double level)
+{
+    const Haptics::Pattern* pattern = Haptics::forSound(sound);
+    if (pattern == nullptr || level <= 0 || !SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
         return;
     }
-    for (const Rumble& r : RUMBLES) {
-        if (sound != QLatin1String(r.sound)) {
-            continue;
-        }
-        for (int i = 0; i < SDL_NumJoysticks(); i++) {
-            SDL_GameController* gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
-            if (gc != nullptr) {
-                SDL_GameControllerRumble(gc, r.low, r.high, r.ms);
-            }
-        }
-        return;
+    QMutexLocker locker(&s_rumbleLock);
+    s_rumblePattern = pattern;
+    s_rumbleStep = 0;
+    s_rumbleLevel = level;
+    const Uint32 first = nextRumbleStep();
+    if (first > 0) {
+        SDL_AddTimer(first, rumbleTimer, reinterpret_cast<void*>(intptr_t(++s_rumbleRun)));
     }
 }
 
@@ -1415,7 +1996,7 @@ void StreamMenu::toggleStats()
     QMutexLocker locker(&s_lock);
     attach();
     s_screen = screenSize();
-    play("tick");
+    play("focus_tick");
     switchStats();
 }
 
@@ -1426,21 +2007,22 @@ bool StreamMenu::wantsStats()
 
 void StreamMenu::updateStats(const VIDEO_STATS& stats, int videoFormat, int width, int height, double megabitsPerSec)
 {
-    {
-        QMutexLocker locker(&s_lock);
-        attach();
-        checkHealth(stats);
-        if (!s_stats) {
-            return;
-        }
-    }
-    const StreamPainter::Stats view = statsView(stats, videoFormat, width, height, megabitsPerSec);
+    Q_UNUSED(width);
     QMutexLocker locker(&s_lock);
-    if (!s_stats) {
+    attach();
+    checkHealth(stats);
+    if (stats.lastRtt != 0) {
+        s_latency = int(stats.lastRtt);
+    }
+    if (s_stats == StreamPainter::Stats::Hidden) {
+        return;
+    }
+    const StreamPainter::Stats view = statsView(stats, videoFormat, height, megabitsPerSec);
+    if (view.total < 0) {
         return;
     }
     const Uint32 now = SDL_GetTicks();
-    if (s_statsView.lines.isEmpty()) {
+    if (s_statsView.total < 0 || s_statsView.mode == StreamPainter::Stats::Hidden) {
         s_statsFade.go(1, STATS_FADE, now);
     }
     s_statsView = view;
@@ -1465,6 +2047,25 @@ void StreamMenu::offerFrame(const AVFrame* frame)
             const Uint32 now = SDL_GetTicks();
             s_curtain.set(1);
             s_curtain.go(0, STREAM_FADE_IN, now, QEasingCurve::OutCubic);
+            requestRender();
+        }
+    }
+
+    // Manette déconnectée : l'image floutée sous sa carte.
+    if (s_wantPauseFrame.exchange(false)) {
+        QSize screen;
+        {
+            QMutexLocker locker(&s_lock);
+            if (!s_screen.isValid()) {
+                s_screen = screenSize();
+            }
+            screen = s_screen;
+        }
+        const QImage small = snapshot(frame, 8);
+        if (!small.isNull() && !screen.isEmpty()) {
+            const QImage backdrop = StreamPainter::blurred(small, screen);
+            QMutexLocker locker(&s_lock);
+            s_pauseImage = backdrop;
             requestRender();
         }
     }

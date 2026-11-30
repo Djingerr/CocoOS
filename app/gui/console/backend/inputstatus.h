@@ -19,6 +19,8 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <QVariantList>
+#include <QVariantMap>
 
 class InputStatus : public QObject
 {
@@ -32,6 +34,8 @@ class InputStatus : public QObject
     Q_PROPERTY(int controllerBattery READ controllerBattery NOTIFY controllersChanged)
     // Manettes branchées (l'île de notification de la barre haute en suit les arrivées).
     Q_PROPERTY(int controllerCount READ controllerCount NOTIFY controllersChanged)
+    // Les manettes branchées, dans l'ordre de SDL : { name, family, battery (0 à 3, -1) }.
+    Q_PROPERTY(QVariantList controllers READ controllers NOTIFY controllersChanged)
 
 public:
     explicit InputStatus(QObject* parent = nullptr);
@@ -39,16 +43,21 @@ public:
     QString layout() const { return m_layout; }
     int controllerBattery() const { return m_controllerBattery; }
     int controllerCount() const { return m_controllerCount; }
+    QVariantList controllers() const { return m_controllers; }
 
     // Menu en jeu (StreamMenu) : le nom du jeu, les actions d'alimentation et les
     // glyphes à montrer, avant chaque flux ; au retour, l'action choisie ("home",
     // "quit", "suspend", "reboot", "poweroff"), vide si le flux s'est fini autrement.
     Q_INVOKABLE void prepareStreamMenu(const QString& game, const QStringList& powerActions,
-                                       const QString& buttonLayout, QObject* system = nullptr);
+                                       const QString& buttonLayout, QObject* system = nullptr,
+                                       const QVariantMap& info = QVariantMap());
     Q_INVOKABLE QString takeStreamExit();
-    // Un son de l'interface vient d'être joué (Sounds.played) : la manette vibre pour
-    // certains (StreamMenu::rumble), sauf réglage ConsoleUi/rumble éteint.
-    Q_INVOKABLE void feedback(const QString& sound);
+    // Un son de l'interface vient d'être joué (Sounds.played) : la manette vibre selon son
+    // motif (StreamMenu::rumble), à l'intensité `level` (0 : coupées, 0,6 : légères, 1 : fortes).
+    Q_INVOKABLE void feedback(const QString& sound, double level);
+    // Start (≡) enfoncé sur une manette, à l'instant : la navigation upstream envoie la même
+    // touche Qt (Key_Hangup) pour Y et Start, le clavier à l'écran les distingue ainsi.
+    Q_INVOKABLE bool startHeld() const;
 
     // Correspondances SDL → UI (statiques pour être vérifiables seules).
     static QString layoutForType(int sdlControllerType);
@@ -59,7 +68,11 @@ signals:
     void homePressed();         // bouton Home de la manette
     void bumperPressed(int direction);   // L1 (-1) ou R1 (+1)
     void triggerPressed(int direction);  // L2 (-1) ou R2 (+1), enfoncée au-delà de la moitié
+    void stickPressed(int side);         // clic du stick gauche (-1, L3) ou droit (+1, R3)
     void controllersChanged();
+    // Touche power de la console (Qt::Key_PowerOff, Key_PowerDown, Key_Sleep, Key_Suspend),
+    // enfoncée puis relâchée ; prise avant tout le reste (elle n'atteint aucun écran).
+    void powerKey(bool pressed);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -78,8 +91,11 @@ private:
     bool m_leftDown = false;
     bool m_rightDown = false;
     bool m_leftTriggerDown = false;
+    bool m_leftStickDown = false;
+    bool m_rightStickDown = false;
     bool m_rightTriggerDown = false;
     QString m_layout;
     int m_controllerBattery = -1;
     int m_controllerCount = 0;
+    QVariantList m_controllers;
 };

@@ -12,10 +12,12 @@ QtObject {
     property bool eventsConnected: false
     property string certFingerprint: ""
     property string hostName: "Djinger"
+    property string hostAddress: ""
     property var demo: Harness.DemoGames {}
     // Trace des appels, pour les tests
     property string launched: ""
     property int cancels: 0
+    property string probedAddress: ""   // connectToHost : repli quand mDNS ne trouve rien
     property int forgets: 0
     property string confirmedCode: ""
     property var updateAnswers: []
@@ -40,7 +42,7 @@ QtObject {
     property var logos: ({})
 
     signal libraryChanged()
-    signal pairingFailed(string code)
+    signal pairingFailed(string code, int retryAfterSec)
     signal pairingSucceeded()
     signal launchStateChanged(string sessionId, string gameId, string state)
     signal updateRequired(string sessionId, string gameId, double sizeBytes)
@@ -53,6 +55,7 @@ QtObject {
     signal uninstallFailed(string gameId, string code)
 
     function startDiscovery() {}
+    function connectToHost(address) { probedAddress = address }
     function games() {
         var list = []
         for (var i = 0; i < demo.count; i++) {
@@ -79,4 +82,7 @@ QtObject {
     function pauseDownload(gameId) { downloadCalls = downloadCalls.concat(["pause:" + gameId]) }
     function cancelDownload(gameId) { downloadCalls = downloadCalls.concat(["cancel:" + gameId]) }
     function uninstall(gameId) { uninstallCalls = uninstallCalls.concat([gameId]) }
+    function startMic() {}
+    function stopMic() {}
+    function micSources() { return [{ name: "alsa_input.usb-fifine", label: "fifine SC3 Stéréo analogique" }] }
 }

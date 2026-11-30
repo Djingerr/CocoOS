@@ -12,6 +12,10 @@ Item {
 
     property string hostName: ""
     property bool connected: false
+    // État du PC dans la pastille (MotionReveilPC, EtatHorsLigne) : "" (connecté, ou connexion…),
+    // "asleep" (en veille), "offline" (hors ligne), "waking" (réveil en cours), "online" (il
+    // vient de se réveiller : coche, « PC-Salon est en ligne », un instant).
+    property string hostState: ""
     // -1 = pas de donnée → élément masqué (jamais de fausse jauge).
     property int latencyMs: -1
     property int jitterMs: -1
@@ -25,6 +29,7 @@ Item {
     // temps de voler jusqu'à lui (BootSplash).
     readonly property alias logo: logo
     property bool logoShown: true
+    property real logoFade: 1            // la fiche le remplace par « ↑ Bibliothèque »
     // Pastille de l'hôte, horloge, Wi-Fi, batterie : en fondu à l'entrée de l'accueil.
     property bool contentShown: true
     property real contentOpacity: contentShown ? 1 : 0
@@ -43,14 +48,20 @@ Item {
     property bool wifiChangeable: false  // A sur le Wi-Fi : la liste des réseaux
     signal activated(string key)         // A ou clic : "wifi", "settings" (la batterie n'a rien à faire)
     signal leaveRequested()              // bas ou B
+    // L'engrenage (Réglages) n'est pas dans la barre CocoOS (AccueilCarrousel) : masqué tant que
+    // Coco ne l'a pas redemandé ; les réglages s'ouvrent par Y (Options).
+    property bool settingsShown: false
+    // La pastille du PC se choisit aussi (A : le choix du PC, ChoixPC) ; `hostRing` la cerne
+    // tant que ce choix est ouvert.
+    property bool hostRing: false
     readonly property var keys: {
-        var k = []
+        var k = hostName !== "" ? ["host"] : []
         if (signalStrength >= 0) k.push("wifi")
         if (batteryPercent >= 0) k.push("battery")
-        k.push("settings")
+        if (settingsShown) k.push("settings")
         return k
     }
-    property string selected: "settings"
+    property string selected: keys.length > 0 ? keys[keys.length - 1] : ""
     property bool aHeld: false
     property string hoveredKey: ""
     // La fiche ouverte : l'icône survolée, sinon celle qui a la manette.
@@ -58,7 +69,7 @@ Item {
                                     : hoveredKey !== "" ? hoveredKey : activeFocus ? selected : ""
     onActiveFocusChanged: {
         aHeld = false
-        if (keys.indexOf(selected) < 0) selected = "settings"
+        if (keys.indexOf(selected) < 0) selected = keys.length > 0 ? keys[keys.length - 1] : ""
     }
     function move(dir) {
         var next = keys.indexOf(selected) + dir
@@ -72,6 +83,7 @@ Item {
     }
     function activate(key) {
         if (key === "battery" || key === "wifi" && !wifiChangeable) Sounds.play("edge")
+        else if (key === "host") { Sounds.play("select"); activated(key) }
         else activated(key)
     }
     // La souris entre (ou sort) d'une icône ou de sa fiche ; en sortant, elle a un instant
@@ -510,8 +522,8 @@ Item {
     }
 
     Item {
-        x: Theme.margin; y: Theme.topBarY
-        width: root.width - 2 * Theme.margin
+        x: Theme.marginScreen; y: Theme.topBarY
+        width: root.width - Theme.marginScreen - Theme.statusRight
         height: Theme.topBarHeight
 
         // --- Logotype ---
@@ -527,7 +539,21 @@ Item {
                 scale: Theme.statusLogoScale
                 transformOrigin: Item.TopLeft
                 width: implicitWidth; height: implicitHeight
-                opacity: root.logoShown ? 1 : 0
+                opacity: root.logoShown ? root.logoFade : 0
+            }
+        }
+
+        // Anneau de la pastille du PC (la pastille coupe ce qui déborde : posé à côté).
+        Item {
+            x: pill.x; y: pill.y; width: pill.width; height: pill.height
+            visible: !root.islandOpen
+            scale: pill.scale
+            transformOrigin: Item.Right
+            FocusRing { inset: 0; shown: root.hostRing || root.activeFocus && root.selected === "host" }
+            HoverArea {
+                anchors.fill: parent
+                enabled: !root.islandOpen && root.contentShown
+                onClicked: root.activate("host")
             }
         }
 
@@ -545,7 +571,17 @@ Item {
         // --- Pastille de l'hôte, qui s'ouvre en île de notification ---
         Rectangle {
             id: pill
-            readonly property real idleWidth: Theme.hostPillPadLeft + pillRow.width + Theme.hostPillPadRight
+            // Largeur au repos : celle du calque affiché ; elle suit au ressort (MotionReveilPC).
+            readonly property real layerWidth: (root.hostState === "waking" ? wakingRow.width
+                                               : root.hostState === "online" ? onlineRow.width : pillRow.width)
+            property real idleWidth: Theme.hostPillPadLeft + layerWidth + Theme.hostPillPadRight
+            Behavior on idleWidth {
+                enabled: root.contentShown
+                NumberAnimation {
+                    duration: Theme.motion(Theme.hostPillResize, Theme.curveHostPill).duration
+                    easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motion(0, Theme.curveHostPill).curve
+                }
+            }
             readonly property real idleHeight: hostLabel.height + 2 * Theme.hostPillPadV
             // 0 = pastille, 1 = île : la taille suit le ressort « souple », le rayon à part.
             property real open: root.islandOpen ? 1 : 0
@@ -571,14 +607,28 @@ Item {
             }
 
             opacity: root.contentOpacity
-            x: logoBox.width + Theme.statusLogoGap
+            // À droite, devant l'heure (CocoOS) : l'île s'ouvre vers la gauche.
+            anchors.right: parent.right
+            anchors.rightMargin: sysRow.width + Theme.sysGap
             anchors.verticalCenter: parent.verticalCenter
             width: idleWidth + (Theme.islandSize.width - idleWidth) * open
             height: idleHeight + (Theme.islandSize.height - idleHeight) * open
             radius: idleHeight / 2 + (Theme.islandRadius - idleHeight / 2) * round
-            color: root.islandOpen ? Theme.islandFill : Theme.hostPillFill
+            color: root.islandOpen ? Theme.islandFill : root.hostState === "online" ? Theme.hostPillOnlineFill : Theme.hostPillFill
             Behavior on color { ColorAnimation { duration: Theme.islandRadiusMove } }
-            scale: 1 + (Theme.islandBounce - 1) * (1 - Math.abs(2 * bump - 1))
+            // (en ligne : la pastille s'éclaire et rebondit un instant)
+            property real onlineBump: 0
+            SequentialAnimation {
+                id: onlineBumpAnim
+                NumberAnimation { target: pill; property: "onlineBump"; to: 1; duration: Theme.hostOnlineBump / 2; easing.type: Easing.OutQuad }
+                NumberAnimation { target: pill; property: "onlineBump"; to: 0; duration: Theme.hostOnlineBump / 2; easing.type: Easing.InQuad }
+            }
+            Connections {
+                target: root
+                function onHostStateChanged() { if (root.hostState === "online" && !Theme.reducedMotion) onlineBumpAnim.restart() }
+            }
+            scale: (1 + (Theme.islandBounce - 1) * (1 - Math.abs(2 * bump - 1))) * (1 + (Theme.hostOnlineScale - 1) * onlineBump)
+            transformOrigin: Item.Right
             clip: true
 
             // Filet posé PAR-DESSUS le fond (une bordure de Rectangle le remplacerait).
@@ -605,7 +655,7 @@ Item {
                 spacing: Theme.hostPillGap
                 // Effacé à l'ouverture de l'île, de retour après sa fermeture.
                 states: State {
-                    name: "hidden"; when: root.islandOpen
+                    name: "hidden"; when: root.islandOpen || root.hostState === "waking" || root.hostState === "online"
                     PropertyChanges { target: pillRow; opacity: 0 }
                 }
                 transitions: [
@@ -628,22 +678,30 @@ Item {
                     }
                 ]
 
-                // Point d'état : orange clignotant pendant la connexion, puis fixe, de la
-                // couleur de la qualité du réseau (vert sans mesure).
+                // Point d'état, accent : il respire une fois connecté (cocoLive), clignote
+                // pendant la connexion. La qualité du réseau ne colore plus que les
+                // statistiques en jeu (SPEC §1).
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.hostDotSize; height: width; radius: width / 2
-                    color: !root.connected ? Theme.accent
-                         : root.quality === "poor" ? Theme.poor
-                         : root.quality === "fair" ? Theme.fair : Theme.ok
-                    Behavior on color { ColorAnimation { duration: Theme.sheetFocusFade } }
-                    opacity: root.connected ? 1 : blink
+                    // En veille : gris, immobile ; hors ligne : rouge, immobile.
+                    readonly property bool still: root.hostState === "asleep" || root.hostState === "offline"
+                    color: root.hostState === "asleep" ? Theme.hostDotAsleep
+                         : root.hostState === "offline" ? Theme.danger : Theme.accent
+                    opacity: still ? 1 : blink
                     property real blink: 1
                     SequentialAnimation on blink {
-                        running: !root.connected
+                        running: !Theme.reducedMotion && !parent.still
                         loops: Animation.Infinite
-                        NumberAnimation { to: Theme.hostDotBlinkMin; duration: Theme.hostDotBlink / 2; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 1; duration: Theme.hostDotBlink / 2; easing.type: Easing.InOutSine }
+                        NumberAnimation {
+                            to: root.connected ? Theme.hostDotBreathMin : Theme.hostDotBlinkMin
+                            duration: (root.connected ? Theme.hostDotBreath : Theme.hostDotBlink) / 2
+                            easing.type: Easing.InOutSine
+                        }
+                        NumberAnimation {
+                            to: 1; duration: (root.connected ? Theme.hostDotBreath : Theme.hostDotBlink) / 2
+                            easing.type: Easing.InOutSine
+                        }
                     }
                 }
                 Text {
@@ -651,16 +709,61 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.hostName
                     color: Theme.ink
-                    font.family: Theme.fontUi; font.pixelSize: Theme.hostNameSize; font.weight: Font.Medium
+                    font.family: Theme.fontUi; font.pixelSize: Theme.hostNameSize; font.weight: Font.DemiBold
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: text !== ""
-                    text: !root.connected ? qsTr("connexion…")
+                    text: root.hostState === "asleep" ? qsTr("En veille")
+                        : root.hostState === "offline" ? qsTr("hors ligne")
+                        : !root.connected ? qsTr("connexion…")
                         : root.latencyMs >= 0 ? qsTr("%1 ms").arg(root.latencyMs) : ""
-                    color: Theme.ink2
-                    font.family: Theme.fontUi; font.pixelSize: Theme.hostDetailSize
+                    color: Theme.hostDetailInk
+                    font.family: Theme.fontUi; font.pixelSize: Theme.hostDetailSize; font.weight: Font.Medium
                     font.features: { "tnum": 1 }
+                }
+            }
+
+            // Réveil du PC : roue, « Réveil de PC-Salon… » ; puis coche, « PC-Salon est en ligne ».
+            PillLayer {
+                id: wakingRow
+                shown: root.hostState === "waking"
+                LoaderRing {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.hostSpinnerSize
+                    stroke: Theme.hostSpinnerStroke
+                    track: Theme.accentTrack
+                    arc: Theme.hostSpinnerArc
+                    period: Theme.hostSpinnerSpin
+                    spinning: parent.visible
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Réveil de %1…").arg(root.hostName)
+                    color: Theme.ink
+                    font.family: Theme.fontUi; font.pixelSize: Theme.hostNameSize; font.weight: Font.DemiBold
+                }
+            }
+            PillLayer {
+                id: onlineRow
+                shown: root.hostState === "online"
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.hostSpinnerSize; height: width; radius: width / 2
+                    color: Theme.accent
+                    CheckMark {
+                        anchors.centerIn: parent
+                        width: parent.width; height: width
+                        color: Theme.ink
+                        checked: onlineRow.shown
+                        drawDelay: Theme.hostLayerDelay
+                    }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("%1 est en ligne").arg(root.hostName)
+                    color: Theme.ink
+                    font.family: Theme.fontUi; font.pixelSize: Theme.hostNameSize; font.weight: Font.DemiBold
                 }
             }
 
@@ -764,6 +867,7 @@ Item {
             opacity: root.contentOpacity
 
         Row {
+            id: sysRow
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.sysGap
@@ -774,7 +878,8 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.timeText
                 color: Theme.ink
-                font.family: Theme.fontUi; font.pixelSize: Theme.clockSize; font.weight: Font.Medium
+                font.family: Theme.fontUi; font.pixelSize: Theme.clockSize; font.weight: Font.DemiBold
+                font.features: { "tnum": 1 }
             }
 
             // Manette sans fil : sa silhouette et trois barres, sur une grille 24 × 16
@@ -861,6 +966,7 @@ Item {
 
             SysButton {
                 key: "settings"
+                visible: root.settingsShown
                 width: Theme.settingsIconSize; height: width
                 Image {
                     anchors.fill: parent
@@ -920,5 +1026,25 @@ Item {
             source: "icons/settings.svg"
             sourceSize: Qt.size(width * Theme.scale, height * Theme.scale)
         }
+    }
+
+    component PillLayer: Row {
+        id: layer
+        property bool shown: false
+        x: Theme.hostPillPadLeft
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Theme.hostPillGap
+        opacity: 0
+        visible: opacity > 0 && !root.islandOpen
+        onShownChanged: {
+            fadeIn.stop(); fadeOut.stop()
+            if (shown) fadeIn.restart(); else fadeOut.restart()
+        }
+        SequentialAnimation {
+            id: fadeIn
+            PauseAnimation { duration: Theme.hostLayerDelay }
+            NumberAnimation { target: layer; property: "opacity"; to: 1; duration: Theme.hostLayerFade }
+        }
+        NumberAnimation { id: fadeOut; target: layer; property: "opacity"; to: 0; duration: Theme.hostLayerFade }
     }
 }

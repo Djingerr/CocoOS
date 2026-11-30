@@ -4,6 +4,7 @@
 #include <QEasingCurve>
 #include <QFontMetricsF>
 #include <QHash>
+#include <QImageReader>
 #include <QPainter>
 #include <QPainterPath>
 #include <QTextLayout>
@@ -16,79 +17,126 @@ namespace {
 
 // Jetons de Theme.qml, en pixels du canevas de 800 de haut.
 const qreal CANVAS_HEIGHT = 800;
-const QColor INK("#F2F0EC");
-const QColor INK2("#A19D97");
-const QColor INK3("#7C7973");
-const QColor ACCENT("#F2802A");
-const QColor INK_ON_ACCENT("#160B03");
+const QColor INK("#F5F5F7");
+const QColor INK2(245, 245, 247, qRound(0.6 * 255));
+const QColor INK3(245, 245, 247, qRound(0.5 * 255));
+// (l'accent du jeu : setAccent)
+QColor ACCENT("#F2802A");
+const QColor INK_ON_ACCENT("#1B0E04");
+const QColor INK_DARK("#1C1C1E");          // texte et icônes sur une tuile claire
 const qreal HOLD_SWAP_SHIFT = 16;        // Theme.holdSwapShift × la hauteur du libellé
 const qreal HOLD_CHECK_SIZE = 18;
 const qreal HOLD_CHECK_GAP = 8;
 const qreal CHECK_STROKE = 2.4;          // sur la grille 24 × 24 de CheckMark.qml
-// Curseur d'une ligne (volume, luminosité), comme celui du panneau d'options : un rail, un
-// remplissage orange, une poignée (plus grande sur la ligne en focus).
-const qreal SLIDER_WIDTH = 120;
-const qreal SLIDER_GAP = 16;             // entre la valeur et le rail
-const qreal SLIDER_RAIL = 4;
-const qreal SLIDER_THUMB = 12;
-const qreal SLIDER_THUMB_FOCUS = 16;
-const qreal SLIDER_HIT = 12;             // marge de clic autour du rail
-const QColor SLIDER_RAIL_COLOR(255, 255, 255, qRound(0.16 * 255));
 const QColor OK("#69D08E");
 const QColor FAIR("#E8C547");
-const QColor POOR("#E5574F");
-const QColor SHEET_FILL(18, 18, 20, qRound(0.95 * 255));
-const QColor SHEET_EDGE(255, 255, 255, qRound(0.08 * 255));
-const QColor FOCUS_FILL(255, 255, 255, qRound(0.10 * 255));
-const qreal SHEET_DIM = 0.62;
-const qreal BACKDROP_DIM = 0.45;         // moins que SHEET_DIM : le jeu flouté reste visible
+const QColor POOR("#FF453A");
+const qreal SHEET_DIM = 0.62;            // voile, en attendant l'image floutée
+const qreal BACKDROP_DIM = 0.45;         // image floutée : luminosité 0,6 puis voile de 25 % (JeuControle)
 const int BACKDROP_BLUR = 3;             // rayon du flou en boîte, en pixels de l'image réduite
-const qreal SHEET_WIDTH = 472;
-const qreal SHEET_PAD_TOP = 44;
-const qreal SHEET_PAD_SIDE = 44;
-const qreal SHEET_PAD_BOTTOM = 34;
-const qreal SHEET_TITLE_SIZE = 26;
-const qreal SHEET_TITLE_SPACING = -0.26;
-const qreal SHEET_ROW_HEIGHT = 60;
-const qreal SHEET_LABEL_SIZE = 17;
-const qreal SHEET_VALUE_SIZE = 14;
-const qreal SHEET_FOCUS_RADIUS = 14;
-const qreal SHEET_FOCUS_OUTSET = 16;
-const qreal SHEET_HINT_RIGHT = 24;
-const qreal SHEET_HIDDEN_SHIFT = 0.04;   // fermé, il attend juste au-delà du bord droit
-const qreal SHEET_VALUE_BOX = 136;       // Theme.sheetValueBox.width
-const qreal SHEET_VALUE_TRAVEL = 36;
-const qreal SWAP_ENTER_FADE = 0.7;       // Theme.swapEnterFade, swapExitTravel…
-const qreal SWAP_EXIT_TRAVEL = 0.8;
-const qreal SWAP_EXIT_DURATION = 0.8;
-const qreal SWAP_EXIT_FADE = 0.45;
-const qreal DIALOG_MESSAGE_TOP = 14;
-const qreal DIALOG_MESSAGE_SIZE = 15;
-const qreal DIALOG_MESSAGE_LINE_HEIGHT = 1.45;
-const qreal DIALOG_CHOICES_TOP = 30;
-const qreal LEGEND_SIZE = 14;
-const qreal LEGEND_GAP = 24;
-const qreal LEGEND_GLYPH_GAP = 10;
-const qreal GLYPH_SIZE = 22;
-const qreal GLYPH_BORDER = 1.5;
-const qreal GLYPH_FONT_SIZE = 10.5;
-const qreal GLYPH_SYMBOL_SCALE = 0.42;
-const qreal HOST_DOT_SIZE = 7;
-const qreal HOST_DOT_GAP = 8;
 
-// Panneau des statistiques (absent du prototype, dans le langage des pastilles).
+// Centre de contrôle (JeuControle) : une grille de 8 colonnes de 80 px (16 entre elles),
+// lignes de 80 px, centrée ; l'en-tête au-dessus, la légende en dessous.
+const qreal GRID_WIDTH = 752;
+const qreal GRID_TOP = 152;
+const qreal GRID_CELL = 80;
+const qreal GRID_GAP = 16;
+const qreal TILE_RADIUS = 28;
+const QColor TILE_FILL(255, 255, 255, qRound(0.10 * 255));
+const QColor TILE_EDGE(255, 255, 255, qRound(0.10 * 255));
+const QColor TILE_EDGE_FOCUS(255, 255, 255, qRound(0.55 * 255));
+const QColor TILE_RING(245, 245, 247, qRound(0.28 * 255));
+const qreal TILE_RING_WIDTH = 4;
+const qreal TILE_FOCUS_SCALE = 1.03;
+const QColor TILE_ICON_FILL(255, 255, 255, qRound(0.14 * 255));
+const QColor SLIDER_FILL(245, 245, 247, qRound(0.94 * 255));
+const QColor RESUME_SUB(0, 0, 0, qRound(0.55 * 255));
+const QColor RESUME_GLYPH(0, 0, 0, qRound(0.4 * 255));
+const QColor SUB_INK(245, 245, 247, qRound(0.62 * 255));
+const QColor STATUS_INK(245, 245, 247, qRound(0.65 * 255));
+const qreal HEADER_CENTER = 100;         // milieu de l'en-tête (haut 72, vignette de 56)
+const qreal LEGEND_TOP = 680;
+const qreal LEGEND_SIZE = 13;
+const qreal LEGEND_GAP = 24;
+const qreal LEGEND_GLYPH_GAP = 8;
+const QColor LEGEND_INK(245, 245, 247, qRound(0.65 * 255));
+const QColor GLYPH_EDGE(245, 245, 247, qRound(0.45 * 255));
+const qreal GLYPH_SIZE = 22;
+const qreal GLYPH_BORDER = 1;
+const qreal GLYPH_FONT_SIZE = 11;
+const qreal GLYPH_SYMBOL_SCALE = 0.42;
+const qreal GLYPH_PILL_PAD = 7;
+// Entrée (MotionMenuJeu) : chaque tuile 35 ms après la précédente, fondu de 380 ms, échelle de
+// 0,9 à 1 au ressort (560 ms) ; l'en-tête après 60 ms (fondu 380, 10 px vers le bas en 520).
+// Fermeture : fondu de 220 ms, échelle vers 0,9 (260 ms).
+const qreal ENTRY_STAGGER = 35;
+const qreal ENTRY_FADE = 380;
+const qreal ENTRY_MOVE = 560;
+const qreal ENTRY_FROM = 0.9;
+const qreal HEADER_DELAY = 60;
+const qreal HEADER_MOVE = 520;
+const qreal HEADER_SHIFT = 10;
+const qreal CLOSE_FADE = 220;
+const qreal CLOSE_MOVE = 260;
+// Menu d'alimentation (MenuAlimentation) : carte centrée de 600 × 330, trois pastilles.
+const qreal POWER_WIDTH = 600;
+const qreal POWER_HEIGHT = 330;
+const qreal POWER_TOP = 220;
+const qreal POWER_RADIUS = 36;
+const QColor POWER_FILL(44, 44, 46, qRound(0.84 * 255));
+const QColor POWER_DIM(0, 0, 0, qRound(0.45 * 255));
+const qreal POWER_ITEM = 150;
+const qreal POWER_GAP = 22;
+const qreal POWER_DISC = 92;
+const qreal POWER_DISC_FOCUS = 1.08;
+const QColor POWER_DISC_FILL(255, 255, 255, qRound(0.12 * 255));
+const QColor POWER_LABEL(245, 245, 247, qRound(0.7 * 255));
+const QColor POWER_NOTE(245, 245, 247, qRound(0.55 * 255));
+const qreal POWER_FROM = 0.96;           // la carte arrive d'une échelle de 0,96
+const qreal POWER_RECEDE = 0.7;          // derrière elle, le centre de contrôle s'estompe d'autant
+const qreal LEGEND_BOTTOM = 34;          // légende de la carte : centrée en bas
+
+// Statistiques (StatsOverlay) : une carte de verre sombre de 300 px, ou une pastille.
 const qreal STATS_MARGIN = 24;
-const qreal STATS_PAD_X = 16;
-const qreal STATS_PAD_Y = 12;
-const qreal STATS_RADIUS = 12;
-const QColor STATS_FILL(0, 0, 0, qRound(0.6 * 255));
-const qreal STATS_TITLE_SIZE = 14;       // Sora 500, la ligne du flux
-const qreal STATS_LINE_SIZE = 13;
-const qreal STATS_LINE_HEIGHT = 1.5;
-const qreal NOTICE_HEIGHT = 40;          // l'avis : une pastille sombre, un point, un texte
-const qreal NOTICE_PAD_X = 16;
-const qreal NOTICE_SIZE = 14;            // Sora 500
-const qreal NOTICE_SHIFT = 10;           // il descend d'autant en apparaissant
+const qreal STATS_WIDTH = 300;
+const qreal STATS_PAD_X = 18;
+const qreal STATS_PAD_Y = 16;
+const qreal STATS_RADIUS = 22;
+const qreal STATS_GAP = 12;
+const QColor STATS_FILL(20, 20, 22, qRound(0.62 * 255));
+const QColor STATS_EDGE(255, 255, 255, qRound(0.12 * 255));
+const qreal STATS_ROW = 16.5;            // Sora 13
+const qreal STATS_ROW_GAP = 7;
+const qreal STATS_SPARK = 30;
+const qreal COMPACT_HEIGHT = 34;
+const qreal COMPACT_PAD = 14;
+const qreal COMPACT_GAP = 14;
+const QColor COMPACT_FILL(20, 20, 22, qRound(0.55 * 255));
+QColor ACCENT_SOFT(242, 128, 42, qRound(0.22 * 255));   // accent à 22 % (pastille, courbe)
+// Bannière en haut (MotionAlertes : 64 px ; MotionReseau : 56), carte de la manette, capture.
+const qreal BANNER_TOP = 22;
+const QColor BANNER_FILL(28, 28, 30, qRound(0.8 * 255));
+const QColor BANNER_DISC(255, 255, 255, qRound(0.1 * 255));
+const qreal BANNER_SHIFT = 24;           // elle descend d'autant en arrivant…
+const qreal BANNER_FROM = 0.9;           // …et grandit depuis 0,9
+const qreal PAUSE_WIDTH = 420;
+const qreal PAUSE_TOP = 230;
+const qreal PAUSE_RADIUS = 32;
+const qreal PAUSE_FROM = 0.94;
+const qreal SHOT_SCALE = 0.15;           // la vignette : 15 % de l'écran, en bas à gauche
+const qreal SHOT_LEFT = 32;
+const qreal SHOT_BOTTOM = 32;
+const qreal SHOT_BORDER = 3;             // filet clair (20 px à l'échelle de l'image entière)
+const qreal SHOT_RADIUS = 12;
+const QColor SHOT_LABEL_FILL(28, 28, 30, qRound(0.72 * 255));
+const qreal HUD_WIDTH = 220;
+const qreal HUD_TOP = 14;
+const qreal HUD_SIDE = 120;              // de son bord d'écran (à gauche, à droite)
+const qreal HUD_THIN = 10;
+const qreal HUD_THICK = 48;
+const qreal HUD_BUMP_HEIGHT = 6;         // en butée : 6 px moins haute…
+const qreal HUD_BUMP_WIDTH = 0.07;       // …et 7 % plus large
+const QColor HUD_FILL(40, 40, 42, qRound(0.62 * 255));
 
 // Les tailles sont en points sur une image à 72 ppp (1 point = 1 pixel) : QFont
 // n'accepte que des tailles de pixel entières, le canevas a des demi-pixels.
@@ -104,45 +152,16 @@ QFont sora(qreal size, QFont::Weight weight = QFont::Normal, qreal spacing = 0)
     return font;
 }
 
-// Un texte à la manière d'un Text QML en WordWrap ; renvoie le bas du bloc.
-qreal drawWrapped(QPainter& p, const QString& text, const QFont& font, const QColor& color,
-                  qreal x, qreal y, qreal width, qreal lineHeight = 1, bool paint = true)
-{
-    if (text.isEmpty()) {
-        return y;
-    }
-    QTextLayout layout(text, font, p.device());
-    QTextOption option;
-    option.setWrapMode(QTextOption::WordWrap);
-    layout.setTextOption(option);
-    qreal bottom = 0;
-    layout.beginLayout();
-    for (QTextLine line = layout.createLine(); line.isValid(); line = layout.createLine()) {
-        line.setLineWidth(width);
-        line.setPosition(QPointF(0, bottom));
-        bottom += line.height() * lineHeight;
-    }
-    layout.endLayout();
-    if (paint) {
-        p.setPen(color);
-        layout.draw(&p, QPointF(x, y));
-    }
-    return y + bottom;
-}
-
-// Haut de la première ligne de choix, sous le titre et le message (dessinés si `paint`).
-qreal choicesTop(QPainter& p, const StreamPainter::Page& page, qreal x, qreal width, bool paint)
-{
-    qreal y = drawWrapped(p, page.title, sora(SHEET_TITLE_SIZE, QFont::DemiBold, SHEET_TITLE_SPACING),
-                          INK, x, SHEET_PAD_TOP, width, 1, paint);
-    y = drawWrapped(p, page.message, sora(DIALOG_MESSAGE_SIZE), INK2,
-                    x, y + DIALOG_MESSAGE_TOP, width, DIALOG_MESSAGE_LINE_HEIGHT, paint);
-    return y + DIALOG_CHOICES_TOP;
-}
-
 // Glyphe d'un bouton désigné par sa position (A en bas, B à droite…), comme
-// ButtonGlyph.qml : lettres inversées sur une Nintendo, symboles sur une PlayStation.
-void drawGlyph(QPainter& p, QPointF topLeft, const QString& button, const QString& layout, const QColor& ink)
+// ButtonGlyph.qml : lettres inversées sur une Nintendo, symboles sur une PlayStation ;
+// "◀▶" et "▲▼" : une pastille à deux flèches.
+qreal glyphWidth(const QString& button)
+{
+    return button.size() > 1 && button.at(0).unicode() > 0x2000 ? GLYPH_SIZE + 2 * GLYPH_PILL_PAD : GLYPH_SIZE;
+}
+
+void drawGlyph(QPainter& p, QPointF topLeft, const QString& button, const QString& layout, const QColor& ink,
+               const QColor& edge, qreal size = GLYPH_SIZE, qreal fontSize = GLYPH_FONT_SIZE)
 {
     static const QHash<QString, QString> nintendo = { { "A", "B" }, { "B", "A" }, { "X", "Y" }, { "Y", "X" } };
     static const QHash<QString, QString> playstation = { { "A", "cross" }, { "B", "circle" },
@@ -150,27 +169,47 @@ void drawGlyph(QPainter& p, QPointF topLeft, const QString& button, const QStrin
     const QString face = layout == QLatin1String("nintendo") ? nintendo.value(button, button)
                        : layout == QLatin1String("playstation") ? playstation.value(button, button)
                        : button;
-
-    const QRectF r(topLeft, QSizeF(GLYPH_SIZE, GLYPH_SIZE));
+    const bool arrows = button.size() > 1 && button.at(0).unicode() > 0x2000;
+    const QRectF r(topLeft, QSizeF(arrows ? glyphWidth(button) * size / GLYPH_SIZE : size, size));
     const QPointF c = r.center();
-    const qreal symbol = GLYPH_SIZE * GLYPH_SYMBOL_SCALE;
+    const qreal symbol = size * GLYPH_SYMBOL_SCALE;
     const qreal half = GLYPH_BORDER / 2;
 
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(ink, GLYPH_BORDER, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.drawEllipse(r.adjusted(half, half, -half, -half));   // le trait reste dans le rond
+    p.setPen(QPen(edge, GLYPH_BORDER, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawRoundedRect(r.adjusted(half, half, -half, -half), size / 2 - half, size / 2 - half);
+    p.setPen(QPen(ink, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
 
-    if (face == QLatin1String("cross")) {
-        const qreal arm = (symbol * 1.15 - GLYPH_BORDER) / 2 / M_SQRT2;
+    if (arrows) {
+        // Deux petits triangles pleins, côte à côte (◀▶) ou l'un sur l'autre (▲▼).
+        const bool vertical = button.at(0) == QChar(0x25B2);
+        const qreal t = size * 0.18;
+        p.setPen(Qt::NoPen);
+        p.setBrush(ink);
+        for (int side = -1; side <= 1; side += 2) {
+            QPolygonF tri;
+            if (vertical) {
+                const QPointF o = c + QPointF(0, side * t * 0.9);
+                tri << o + QPointF(-t, -side * t * 0.5) << o + QPointF(t, -side * t * 0.5) << o + QPointF(0, side * t * 0.6);
+            }
+            else {
+                const QPointF o = c + QPointF(side * t * 1.1, 0);
+                tri << o + QPointF(-side * t * 0.5, -t) << o + QPointF(-side * t * 0.5, t) << o + QPointF(side * t * 0.6, 0);
+            }
+            p.drawPolygon(tri);
+        }
+    }
+    else if (face == QLatin1String("cross")) {
+        const qreal arm = symbol * 1.15 / 2 / M_SQRT2;
         p.drawLine(c + QPointF(-arm, -arm), c + QPointF(arm, arm));
         p.drawLine(c + QPointF(-arm, arm), c + QPointF(arm, -arm));
     }
     else if (face == QLatin1String("circle")) {
-        const qreal radius = symbol * 0.95 / 2 - half;
+        const qreal radius = symbol * 0.95 / 2;
         p.drawEllipse(c, radius, radius);
     }
     else if (face == QLatin1String("square")) {
-        const qreal side = symbol * 0.8 - GLYPH_BORDER;
+        const qreal side = symbol * 0.8;
         p.drawRoundedRect(QRectF(c.x() - side / 2, c.y() - side / 2, side, side), 1, 1);
     }
     else if (face == QLatin1String("triangle")) {
@@ -180,59 +219,135 @@ void drawGlyph(QPainter& p, QPointF topLeft, const QString& button, const QStrin
         p.drawPolygon(points, 3);
     }
     else {
-        p.setFont(sora(GLYPH_FONT_SIZE, QFont::Medium));
+        QFont font(QStringLiteral("Sora"));
+        font.setPointSizeF(fontSize);
+        font.setWeight(QFont::DemiBold);
+        font.setHintingPreference(QFont::PreferNoHinting);
+        p.setFont(font);
         p.setPen(ink);
         p.drawText(r, Qt::AlignCenter, face);
     }
 }
 
-QFont statsFont(int line)
-{
-    return line == 0 ? sora(STATS_TITLE_SIZE, QFont::Medium) : sora(STATS_LINE_SIZE);
-}
-
-// Taille du panneau des statistiques, en pixels du canevas.
+// Taille des statistiques, en pixels du canevas.
 QSizeF statsSize(const StreamPainter::Stats& stats, QPaintDevice* device)
 {
-    qreal width = 0, height = 0;
-    for (int i = 0; i < stats.lines.size(); i++) {
-        const QFontMetricsF metrics(statsFont(i), device);
-        const qreal dot = i == stats.dotLine ? HOST_DOT_SIZE + HOST_DOT_GAP : 0;
-        width = qMax(width, dot + metrics.horizontalAdvance(stats.lines[i]));
-        height += metrics.height() * STATS_LINE_HEIGHT;
+    if (stats.mode == StreamPainter::Stats::Compact) {
+        const QFont font = sora(12, QFont::DemiBold);
+        qreal width = 2 * COMPACT_PAD + 6 + 6;
+        for (const QString& item : stats.compact) {
+            width += QFontMetricsF(font, device).horizontalAdvance(item) + COMPACT_GAP;
+        }
+        return QSizeF(width - COMPACT_GAP, COMPACT_HEIGHT);
     }
-    return QSizeF(width + 2 * STATS_PAD_X, height + 2 * STATS_PAD_Y);
+    int rows = 0, rules = 0;
+    for (const QString& label : stats.labels) {
+        label.isEmpty() ? rules++ : rows++;
+    }
+    const qreal grid = rows * STATS_ROW + (rows + rules - 1) * STATS_ROW_GAP + rules;
+    return QSizeF(STATS_WIDTH, 2 * STATS_PAD_Y + 15 + STATS_GAP + 46 + STATS_GAP + STATS_SPARK + STATS_GAP + grid);
 }
 
 void drawStats(QPainter& p, const StreamPainter::Stats& stats, qreal opacity)
 {
-    if (stats.lines.isEmpty() || opacity <= 0) {
+    if (stats.mode == StreamPainter::Stats::Hidden || stats.total < 0 || opacity <= 0) {
         return;
     }
+    p.save();
     p.setOpacity(opacity);
     const QSizeF size = statsSize(stats, p.device());
-    p.setPen(Qt::NoPen);
-    p.setBrush(STATS_FILL);
-    p.drawRoundedRect(QRectF(QPointF(STATS_MARGIN, STATS_MARGIN), size), STATS_RADIUS, STATS_RADIUS);
+    const QRectF box(QPointF(STATS_MARGIN, STATS_MARGIN), size);
+    p.setPen(QPen(STATS_EDGE, 1));
+    const auto text = [&](const QRectF& r, int align, const QString& t, const QFont& f, const QColor& c) {
+        p.setFont(f);
+        p.setPen(c);
+        p.drawText(r, align | Qt::TextSingleLine, t);
+    };
+    const QColor ink2(245, 245, 247, qRound(0.6 * 255));
 
-    qreal y = STATS_MARGIN + STATS_PAD_Y;
-    for (int i = 0; i < stats.lines.size(); i++) {
-        const QFont font = statsFont(i);
-        const qreal lineHeight = QFontMetricsF(font, p.device()).height() * STATS_LINE_HEIGHT;
-        const QRectF line(STATS_MARGIN + STATS_PAD_X, y, size.width() - 2 * STATS_PAD_X, lineHeight);
-        qreal x = line.x();
-        if (i == stats.dotLine) {
-            p.setPen(Qt::NoPen);
-            p.setBrush(stats.dot);
-            p.drawEllipse(QRectF(x, line.center().y() - HOST_DOT_SIZE / 2, HOST_DOT_SIZE, HOST_DOT_SIZE));
-            x += HOST_DOT_SIZE + HOST_DOT_GAP;
+    if (stats.mode == StreamPainter::Stats::Compact) {
+        p.setBrush(COMPACT_FILL);
+        p.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), COMPACT_HEIGHT / 2, COMPACT_HEIGHT / 2);
+        const QFont font = sora(12, QFont::DemiBold);
+        qreal x = box.x() + COMPACT_PAD;
+        p.setPen(Qt::NoPen);
+        p.setBrush(ACCENT);
+        p.drawEllipse(QRectF(x, box.center().y() - 3, 6, 6));
+        x += 12;
+        for (int i = 0; i < stats.compact.size(); i++) {
+            const qreal w = QFontMetricsF(font, p.device()).horizontalAdvance(stats.compact[i]);
+            text(QRectF(x, box.y(), w + 1, box.height()), Qt::AlignLeft | Qt::AlignVCenter, stats.compact[i], font,
+                 i == 0 ? INK : ink2);
+            x += w + COMPACT_GAP;
         }
-        p.setFont(font);
-        p.setPen(i == 0 ? INK : INK2);
-        p.drawText(QRectF(x, line.y(), line.right() - x, lineHeight), Qt::AlignLeft | Qt::AlignVCenter, stats.lines[i]);
-        y += lineHeight;
+        p.restore();
+        return;
     }
-    p.setOpacity(1);
+
+    p.setBrush(STATS_FILL);
+    p.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), STATS_RADIUS, STATS_RADIUS);
+    const qreal x = box.x() + STATS_PAD_X, width = box.width() - 2 * STATS_PAD_X;
+    qreal y = box.y() + STATS_PAD_Y;
+    // « LATENCE TOTALE », le PC
+    text(QRectF(x, y, width, 15), Qt::AlignLeft | Qt::AlignVCenter, QCoreApplication::translate("StreamMenu", "Latence totale").toUpper(),
+         sora(12, QFont::DemiBold, 0.72), QColor(245, 245, 247, qRound(0.55 * 255)));
+    text(QRectF(x, y, width, 15), Qt::AlignRight | Qt::AlignVCenter, stats.host, sora(11, QFont::Medium),
+         QColor(245, 245, 247, qRound(0.45 * 255)));
+    y += 15 + STATS_GAP;
+    // 11 ms, et la qualité
+    const QFont big = sora(38, QFont::DemiBold, -1.14);
+    const QString number = QString::number(stats.total);
+    const qreal numberWidth = QFontMetricsF(big, p.device()).horizontalAdvance(number);
+    text(QRectF(x, y + 3, numberWidth + 2, 46), Qt::AlignLeft | Qt::AlignVCenter, number, big, INK);
+    text(QRectF(x + numberWidth + 6, y + 11, 40, 46), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("ms"),
+         sora(15, QFont::Medium), ink2);
+    if (!stats.quality.isEmpty()) {
+        const QFont chip = sora(11, QFont::Bold);
+        const qreal w = QFontMetricsF(chip, p.device()).horizontalAdvance(stats.quality) + 18;
+        const QRectF r(x + width - w, y + 29 - 11, w, 22);
+        p.setPen(Qt::NoPen);
+        p.setBrush(ACCENT_SOFT);
+        p.drawRoundedRect(r, 11, 11);
+        text(r, Qt::AlignCenter, stats.quality, chip, ACCENT);
+    }
+    y += 46 + STATS_GAP;
+    // La courbe de la latence (la dernière valeur à droite, pointée).
+    if (stats.history.size() > 1) {
+        qreal top = 1;
+        for (qreal v : stats.history) top = qMax(top, v);
+        QPainterPath line;
+        for (int i = 0; i < stats.history.size(); i++) {
+            const QPointF pt(x + width * i / (stats.history.size() - 1), y + STATS_SPARK - 22 * stats.history[i] / top);
+            i == 0 ? line.moveTo(pt) : line.lineTo(pt);
+        }
+        QPainterPath area = line;
+        area.lineTo(x + width, y + STATS_SPARK);
+        area.lineTo(x, y + STATS_SPARK);
+        area.closeSubpath();
+        p.setPen(Qt::NoPen);
+        p.setBrush(ACCENT_SOFT);
+        p.drawPath(area);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(ACCENT, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPath(line);
+        p.setPen(Qt::NoPen);
+        p.setBrush(ACCENT);
+        p.drawEllipse(line.currentPosition(), 2.6, 2.6);
+    }
+    y += STATS_SPARK + STATS_GAP;
+    // Le détail.
+    const QFont row = sora(13, QFont::Medium);
+    for (int i = 0; i < stats.labels.size(); i++) {
+        if (stats.labels[i].isEmpty()) {
+            p.fillRect(QRectF(x, y, width, 1), QColor(255, 255, 255, qRound(0.08 * 255)));
+            y += 1 + STATS_ROW_GAP;
+            continue;
+        }
+        text(QRectF(x, y, width, STATS_ROW), Qt::AlignLeft | Qt::AlignVCenter, stats.labels[i], row, ink2);
+        text(QRectF(x, y, width, STATS_ROW), Qt::AlignRight | Qt::AlignVCenter, stats.values.value(i), row, INK);
+        y += STATS_ROW + STATS_ROW_GAP;
+    }
+    p.restore();
 }
 
 // Une image à 72 ppp (1 point = 1 pixel) et un peintre à l'échelle du canevas.
@@ -316,85 +431,6 @@ QColor StreamPainter::networkColor(int latencyMs, int jitterMs)
     return POOR;
 }
 
-int StreamPainter::rowAt(const Page& page, QSize screen, QPointF pos)
-{
-    if (screen.isEmpty()) {
-        return -2;
-    }
-    const QPointF c = pos * (CANVAS_HEIGHT / screen.height());
-    const qreal panelX = screen.width() * CANVAS_HEIGHT / screen.height() - SHEET_WIDTH;
-    if (c.x() < panelX) {
-        return -2;
-    }
-    QImage image = canvasImage(QSize(1, 1));
-    QPainter p(&image);
-    const qreal x = panelX + SHEET_PAD_SIDE;
-    const qreal width = SHEET_WIDTH - 2 * SHEET_PAD_SIDE;
-    const qreal row = (c.y() - choicesTop(p, page, x, width, false)) / SHEET_ROW_HEIGHT;
-    if (row < 0 || row >= page.labels.size()
-            || c.x() < x - SHEET_FOCUS_OUTSET || c.x() > x + width + SHEET_FOCUS_OUTSET) {
-        return -1;
-    }
-    return int(row);
-}
-
-qreal StreamPainter::sliderAt(const Page& page, QSize screen, QPointF pos, bool dragging)
-{
-    const int row = dragging ? page.focus : rowAt(page, screen, pos);
-    if (screen.isEmpty() || row < 0 || page.sliders.value(row, -1) < 0) {
-        return -1;
-    }
-    const qreal canvasX = pos.x() * CANVAS_HEIGHT / screen.height();
-    const qreal right = screen.width() * CANVAS_HEIGHT / screen.height() - SHEET_PAD_SIDE;
-    const qreal left = right - SLIDER_WIDTH;
-    if (!dragging && canvasX < left - SLIDER_HIT) {
-        return -1;
-    }
-    return qBound<qreal>(0, (canvasX - left) / SLIDER_WIDTH, 1);
-}
-
-QImage StreamPainter::paintStats(const Stats& stats, qreal opacity, QSize screen,
-                                 const Notice& notice, qreal noticeOpacity)
-{
-    const bool showStats = !stats.lines.isEmpty() && opacity > 0;
-    const bool showNotice = !notice.text.isEmpty() && noticeOpacity > 0;
-    if ((!showStats && !showNotice) || screen.isEmpty()) {
-        return QImage();
-    }
-    const qreal scale = screen.height() / CANVAS_HEIGHT;
-    QImage image = canvasImage(QSize(1, 1));
-    const QSizeF size = showStats ? statsSize(stats, &image) : QSizeF();
-    // L'avis est à droite : l'image prend alors toute la largeur (une bande, en haut).
-    const qreal width = showNotice ? screen.width() / scale : STATS_MARGIN + size.width();
-    const qreal height = qMax(showStats ? STATS_MARGIN + size.height() : 0.0,
-                              showNotice ? STATS_MARGIN + NOTICE_HEIGHT : 0.0);
-    image = canvasImage(QSize(qCeil(width * scale), qCeil(height * scale)));
-    image.fill(Qt::transparent);
-    QPainter p(&image);
-    beginCanvas(p, screen);
-    if (showStats) {
-        drawStats(p, stats, opacity);
-    }
-    if (showNotice) {
-        const QFont font = sora(NOTICE_SIZE, QFont::Medium);
-        const qreal textWidth = QFontMetricsF(font, p.device()).horizontalAdvance(notice.text);
-        const qreal pill = NOTICE_PAD_X + HOST_DOT_SIZE + HOST_DOT_GAP + textWidth + NOTICE_PAD_X;
-        const QRectF box(width - STATS_MARGIN - pill, STATS_MARGIN - NOTICE_SHIFT * (1 - noticeOpacity),
-                         pill, NOTICE_HEIGHT);
-        p.setOpacity(noticeOpacity);
-        p.setPen(Qt::NoPen);
-        p.setBrush(STATS_FILL);
-        p.drawRoundedRect(box, NOTICE_HEIGHT / 2, NOTICE_HEIGHT / 2);
-        p.setBrush(notice.tone == Notice::Good ? OK : notice.tone == Notice::Warn ? ACCENT : POOR);
-        p.drawEllipse(QRectF(box.x() + NOTICE_PAD_X, box.center().y() - HOST_DOT_SIZE / 2, HOST_DOT_SIZE, HOST_DOT_SIZE));
-        p.setFont(font);
-        p.setPen(INK);
-        p.drawText(QRectF(box.x() + NOTICE_PAD_X + HOST_DOT_SIZE + HOST_DOT_GAP, box.y(), textWidth + 1, box.height()),
-                   Qt::AlignLeft | Qt::AlignVCenter, notice.text);
-    }
-    return image;
-}
-
 namespace {
 
 QColor mix(const QColor& a, const QColor& b, qreal t)
@@ -406,19 +442,6 @@ QColor mix(const QColor& a, const QColor& b, qreal t)
 qreal ease(QEasingCurve::Type type, qreal t)
 {
     return QEasingCurve(type).valueForProgress(qBound<qreal>(0, t, 1));
-}
-
-void drawValue(QPainter& p, const QRectF& row, const QString& value, qreal dx, qreal opacity, const QColor& ink)
-{
-    if (value.isEmpty() || opacity <= 0) {
-        return;
-    }
-    const qreal base = p.opacity();
-    p.setOpacity(base * opacity);
-    p.setFont(sora(SHEET_VALUE_SIZE));
-    p.setPen(ink);
-    p.drawText(row.translated(dx, 0), Qt::AlignRight | Qt::AlignVCenter, value);
-    p.setOpacity(base);
 }
 
 // La coche de CheckMark.qml (polyligne sur une grille 24 × 24), tracée jusqu'à `drawn`.
@@ -441,134 +464,483 @@ void drawCheck(QPainter& p, const QRectF& box, const QColor& color, qreal drawn)
     p.restore();
 }
 
-// Le rail d'un curseur, à droite de la ligne `row`.
-QRectF sliderRail(const QRectF& row)
-{
-    return QRectF(row.right() - SLIDER_WIDTH, row.center().y() - SLIDER_RAIL / 2, SLIDER_WIDTH, SLIDER_RAIL);
-}
+// Icônes (SVG blancs d'icons/), rendues à la taille de l'écran puis teintées.
+QString s_iconRoot = QStringLiteral(":/gui/console/icons/");
+qreal s_pixelScale = 1;                     // pixels de l'écran par pixel du canevas
 
-void drawSlider(QPainter& p, const QRectF& row, qreal at, qreal focus)
+QImage icon(const QString& name, QSizeF size, const QColor& color)
 {
-    const QRectF rail = sliderRail(row);
-    const qreal fill = rail.width() * qBound<qreal>(0, at, 1);
-    p.setPen(Qt::NoPen);
-    p.setBrush(SLIDER_RAIL_COLOR);
-    p.drawRoundedRect(rail, SLIDER_RAIL / 2, SLIDER_RAIL / 2);
-    p.setBrush(ACCENT);
-    p.drawRoundedRect(QRectF(rail.x(), rail.y(), fill, rail.height()), SLIDER_RAIL / 2, SLIDER_RAIL / 2);
-    const qreal thumb = SLIDER_THUMB + (SLIDER_THUMB_FOCUS - SLIDER_THUMB) * focus;
-    p.setBrush(INK);
-    p.drawEllipse(QPointF(rail.x() + fill, rail.center().y()), thumb / 2, thumb / 2);
-}
-
-// Le remplissage d'un appui maintenu sur la ligne `row` (HoldFill.qml).
-void drawHold(QPainter& p, const QRectF& row, const QString& label, const StreamPainter::Frame& frame, qreal opacity)
-{
-    const QRectF box = row.adjusted(-SHEET_FOCUS_OUTSET, 0, SHEET_FOCUS_OUTSET, 0);
-    p.save();
-    p.setClipRect(QRectF(box.x(), box.y(), box.width() * frame.hold, box.height()));
-    p.setPen(Qt::NoPen);
-    p.setBrush(ACCENT);
-    p.drawRoundedRect(box, SHEET_FOCUS_RADIUS, SHEET_FOCUS_RADIUS);
-    p.setFont(sora(SHEET_LABEL_SIZE));
-    p.setPen(INK_ON_ACCENT);
-    const qreal done = frame.holdDone;
-    p.setOpacity(opacity * (1 - done));     // le libellé monte en s'effaçant…
-    p.drawText(row.translated(0, -HOLD_SWAP_SHIFT * done), Qt::AlignLeft | Qt::AlignVCenter, label);
-    if (done > 0) {                         // …la coche et le libellé de fin arrivent d'en dessous
-        const QRectF lower = row.translated(0, HOLD_SWAP_SHIFT * (1 - done));
-        p.setOpacity(opacity * done);
-        drawCheck(p, QRectF(lower.x(), lower.center().y() - HOLD_CHECK_SIZE / 2, HOLD_CHECK_SIZE, HOLD_CHECK_SIZE),
-                  INK_ON_ACCENT, done);
-        p.setPen(INK_ON_ACCENT);
-        p.drawText(lower.adjusted(HOLD_CHECK_SIZE + HOLD_CHECK_GAP, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter,
-                   frame.doneLabel);
+    static QHash<QString, QImage> cache;
+    const QSize px(qMax(1, qRound(size.width() * s_pixelScale)), qMax(1, qRound(size.height() * s_pixelScale)));
+    const QString key = QStringLiteral("%1/%2x%3/%4").arg(name).arg(px.width()).arg(px.height()).arg(color.rgba());
+    auto found = cache.constFind(key);
+    if (found != cache.constEnd()) {
+        return *found;
     }
+    QImageReader reader(s_iconRoot + name + QStringLiteral(".svg"));
+    reader.setScaledSize(px);
+    QImage image = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    if (!image.isNull()) {
+        QPainter tint(&image);
+        tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        tint.fillRect(image.rect(), color);
+    }
+    cache.insert(key, image);
+    return image;
+}
+
+void drawIcon(QPainter& p, const QString& name, QPointF center, QSizeF size, const QColor& color)
+{
+    const QImage image = icon(name, size, color);
+    if (!image.isNull()) {
+        p.drawImage(QRectF(center.x() - size.width() / 2, center.y() - size.height() / 2, size.width(), size.height()), image);
+    }
+}
+
+void drawIcon(QPainter& p, const QString& name, QPointF center, qreal size, const QColor& color)
+{
+    drawIcon(p, name, center, QSizeF(size, size), color);
+}
+
+void drawText(QPainter& p, const QRectF& box, int align, const QString& text, const QFont& font, const QColor& color)
+{
+    p.setFont(font);
+    p.setPen(color);
+    p.drawText(box, align | Qt::TextSingleLine, text);
+}
+
+qreal textWidth(QPainter& p, const QString& text, const QFont& font)
+{
+    return QFontMetricsF(font, p.device()).horizontalAdvance(text);
+}
+
+// Courbes CocoOS : curveMain et le ressort des dialogues (Theme.curveSpring).
+qreal curve(qreal t, QPointF c1, QPointF c2)
+{
+    QEasingCurve easing(QEasingCurve::BezierSpline);
+    easing.addCubicBezierSegment(c1, c2, QPointF(1, 1));
+    return easing.valueForProgress(qBound<qreal>(0, t, 1));
+}
+qreal curveMain(qreal t) { return curve(t, QPointF(0.32, 0.72), QPointF(0, 1)); }
+qreal curveSpring(qreal t) { return curve(t, QPointF(0.3, 1.25), QPointF(0.4, 1)); }
+
+const char* const TILE_ORDER[] = { "resume", "brightness", "volume", "shot", "stats", "home", "quit", "sleep", "power" };
+// Place de chaque tuile dans la grille : colonne, ligne, largeur, hauteur (en cases).
+const int TILE_CELLS[][4] = { { 0, 0, 4, 2 }, { 4, 0, 2, 4 }, { 6, 0, 2, 4 }, { 0, 2, 2, 2 }, { 2, 2, 2, 2 },
+                              { 0, 4, 2, 1 }, { 2, 4, 2, 1 }, { 4, 4, 2, 1 }, { 6, 4, 2, 1 } };
+
+qreal canvasWidth(QSize screen)
+{
+    return screen.width() * CANVAS_HEIGHT / screen.height();
+}
+
+int cellsOf(const QString& key)
+{
+    for (int i = 0; i < 9; i++) {
+        if (key == QLatin1String(TILE_ORDER[i])) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+QRectF tileRect(const QString& key, qreal width)
+{
+    const int i = cellsOf(key);
+    if (i < 0) {
+        return QRectF();
+    }
+    const qreal step = GRID_CELL + GRID_GAP;
+    const qreal left = (width - GRID_WIDTH) / 2;
+    return QRectF(left + TILE_CELLS[i][0] * step, GRID_TOP + TILE_CELLS[i][1] * step,
+                  TILE_CELLS[i][2] * step - GRID_GAP, TILE_CELLS[i][3] * step - GRID_GAP);
+}
+
+QRectF powerCard(qreal width)
+{
+    return QRectF((width - POWER_WIDTH) / 2, POWER_TOP, POWER_WIDTH, POWER_HEIGHT);
+}
+
+// Les pastilles de la carte d'alimentation, centrées dans la carte.
+QRectF powerItem(const StreamPainter::Power& power, int i, qreal width)
+{
+    const QRectF card = powerCard(width);
+    const qreal total = power.keys.size() * POWER_ITEM + (power.keys.size() - 1) * POWER_GAP;
+    const qreal x = card.center().x() - total / 2 + i * (POWER_ITEM + POWER_GAP);
+    return QRectF(x, card.y() + 36 + 17 + 30, POWER_ITEM, POWER_DISC + 14 + 20);
+}
+
+// Une légende centrée : glyphe, libellé ; à la ligne `top`.
+void drawLegend(QPainter& p, const QList<QPair<QString, QString>>& hints, qreal width, qreal top,
+                const QString& layout, qreal gap = LEGEND_GAP)
+{
+    const QFont font = sora(LEGEND_SIZE, QFont::Medium);
+    qreal total = -gap;
+    for (const auto& hint : hints) {
+        total += gap + glyphWidth(hint.first) + LEGEND_GLYPH_GAP + textWidth(p, hint.second, font);
+    }
+    qreal x = (width - total) / 2;
+    for (const auto& hint : hints) {
+        drawGlyph(p, QPointF(x, top), hint.first, layout, INK, GLYPH_EDGE);
+        x += glyphWidth(hint.first) + LEGEND_GLYPH_GAP;
+        const qreal w = textWidth(p, hint.second, font);
+        drawText(p, QRectF(x, top, w + 1, GLYPH_SIZE), Qt::AlignLeft | Qt::AlignVCenter, hint.second, font, LEGEND_INK);
+        x += w + gap;
+    }
+}
+
+// La batterie de la barre haute (le SVG des maquettes) : contour, remplissage, borne.
+void drawBattery(QPainter& p, QPointF topLeft, int percent)
+{
+    const qreal k = 25.0 / 27;
+    p.save();
+    p.translate(topLeft);
+    p.scale(k, k * 12 / 13);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor(245, 245, 247, qRound(0.45 * 255)), 1));
+    p.drawRoundedRect(QRectF(0.5, 0.5, 23, 12), 3.5, 3.5);
+    p.setPen(Qt::NoPen);
+    p.setBrush(percent < 20 ? ACCENT : INK);
+    p.drawRoundedRect(QRectF(2, 2, 20 * qBound(0, percent, 100) / 100.0, 9), 2, 2);
+    p.setBrush(QColor(245, 245, 247, qRound(0.45 * 255)));
+    p.drawRoundedRect(QRectF(24.8, 4.5, 1.6, 4), 0.8, 0.8);
     p.restore();
 }
 
-// Le contenu du panneau (titre, message, choix, légende), à l'opacité donnée.
-void drawPage(QPainter& p, const StreamPainter::Page& page, const StreamPainter::Frame& frame,
-              qreal focusY, const QVector<qreal>& highlight, qreal panelX, qreal opacity, bool current)
+void drawHeader(QPainter& p, const StreamPainter::Control& control, qreal width, qreal opacity, qreal shift)
 {
     if (opacity <= 0) {
         return;
     }
-    p.setOpacity(opacity);
-    const qreal x = panelX + SHEET_PAD_SIDE;
-    const qreal width = SHEET_WIDTH - 2 * SHEET_PAD_SIDE;
-    const qreal y = choicesTop(p, page, x, width, true);
+    p.save();
+    p.setOpacity(p.opacity() * opacity);
+    p.translate(0, shift);
+    const qreal left = (width - GRID_WIDTH) / 2, right = left + GRID_WIDTH;
+    qreal x = left;
+    if (!control.cover.isNull()) {
+        const QRectF thumb(x, HEADER_CENTER - 28, 40, 56);
+        QPainterPath clip;
+        clip.addRoundedRect(thumb, 6, 6);
+        p.save();
+        p.setClipPath(clip);
+        const QImage cover = control.cover;
+        const qreal scale = qMax(thumb.width() / cover.width(), thumb.height() / cover.height());
+        const QSizeF size(cover.width() * scale, cover.height() * scale);
+        p.drawImage(QRectF(thumb.center() - QPointF(size.width() / 2, size.height() / 2), size), cover);
+        p.restore();
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(255, 255, 255, qRound(0.12 * 255)), 1));
+        p.drawRoundedRect(thumb, 6, 6);
+        x += 40 + 14;
+    }
+    const QFont title = sora(22, QFont::DemiBold, -0.44);
+    const QFont status = sora(13, QFont::Medium);
+    drawText(p, QRectF(x, HEADER_CENTER - 29, right - x, 28), Qt::AlignLeft | Qt::AlignVCenter, control.game, title, INK);
+    drawText(p, QRectF(x, HEADER_CENTER + 1, right - x, 18), Qt::AlignLeft | Qt::AlignVCenter, control.status, status, STATUS_INK);
 
-    // --- Choix ---
-    p.setPen(Qt::NoPen);
-    p.setBrush(FOCUS_FILL);
-    p.drawRoundedRect(QRectF(x - SHEET_FOCUS_OUTSET, y + focusY * SHEET_ROW_HEIGHT,
-                             width + 2 * SHEET_FOCUS_OUTSET, SHEET_ROW_HEIGHT),
-                      SHEET_FOCUS_RADIUS, SHEET_FOCUS_RADIUS);
-    for (int i = 0; i < page.labels.size(); i++) {
-        const QRectF line(x, y + i * SHEET_ROW_HEIGHT, width, SHEET_ROW_HEIGHT);
-        const qreal h = highlight.value(i, i == page.focus ? 1 : 0);
-        // Un curseur : il prend la droite de la ligne, la valeur se range à sa gauche.
-        const qreal slider = page.sliders.value(i, -1);
-        if (slider >= 0) {
-            drawSlider(p, line, slider, h);
-        }
-        const QRectF row = slider >= 0 ? line.adjusted(0, 0, -(SLIDER_WIDTH + SLIDER_GAP), 0) : line;
-        const QColor ink = mix(INK2, INK, h);
-        const QString value = page.values.value(i);
-        p.setFont(sora(SHEET_LABEL_SIZE));
-        p.setPen(ink);
-        p.drawText(row, Qt::AlignLeft | Qt::AlignVCenter, page.labels[i]);
-        if (!value.isEmpty()) {
-            if (current && i == frame.swapRow && frame.swapProgress < 1) {
-                // SwapBox : la nouvelle valeur entre par la droite, l'ancienne sort à gauche.
-                const qreal t = frame.swapProgress;
-                p.save();
-                p.setClipRect(QRectF(row.right() - SHEET_VALUE_BOX, row.y(), SHEET_VALUE_BOX, row.height()));
-                drawValue(p, row, frame.swapFrom,
-                          -SHEET_VALUE_TRAVEL * SWAP_EXIT_TRAVEL * ease(QEasingCurve::OutCubic, t / SWAP_EXIT_DURATION),
-                          1 - qMin<qreal>(1, t / SWAP_EXIT_FADE), ink);
-                drawValue(p, row, value, SHEET_VALUE_TRAVEL * (1 - ease(QEasingCurve::OutQuint, t)),
-                          qMin<qreal>(1, t / SWAP_ENTER_FADE), ink);
-                p.restore();
-            }
-            else {
-                drawValue(p, row, value, 0, 1, ink);
-            }
-        }
-        else if (h > 0) {
-            p.setOpacity(opacity * h);
-            drawGlyph(p, QPointF(row.right() - SHEET_HINT_RIGHT - GLYPH_SIZE, row.center().y() - GLYPH_SIZE / 2),
-                      QStringLiteral("A"), frame.layout, INK3);
-            p.setOpacity(opacity);
-        }
+    // À droite : le PC et sa latence, l'heure, la batterie.
+    const QFont small = sora(13, QFont::DemiBold);
+    const QFont thin = sora(13, QFont::Medium);
+    const QFont clock = sora(15, QFont::DemiBold);
+    qreal r = right;
+    const QRectF line(0, HEADER_CENTER - 10, 0, 20);
+    if (control.battery >= 0) {
+        r -= 25;
+        drawBattery(p, QPointF(r, HEADER_CENTER - 6), control.battery);
+        const QString label = QStringLiteral("%1 %").arg(control.battery);
+        r -= 6 + textWidth(p, label, small);
+        drawText(p, QRectF(r, line.y(), 100, line.height()), Qt::AlignLeft | Qt::AlignVCenter, label, small, INK);
+        r -= 16;
     }
-    if (current && frame.hold > 0 && page.focus < page.labels.size()) {
-        drawHold(p, QRectF(x, y + page.focus * SHEET_ROW_HEIGHT, width, SHEET_ROW_HEIGHT),
-                 page.labels[page.focus], frame, opacity);
+    if (!control.time.isEmpty()) {
+        r -= textWidth(p, control.time, clock);
+        drawText(p, QRectF(r, line.y(), 100, line.height()), Qt::AlignLeft | Qt::AlignVCenter, control.time, clock, INK);
+        r -= 16;
     }
-
-    // --- Légende ---
-    const QFont legendFont = sora(LEGEND_SIZE);
-    const QFontMetricsF metrics(legendFont, p.device());
-    qreal legendX = x;
-    const qreal legendY = CANVAS_HEIGHT - SHEET_PAD_BOTTOM - GLYPH_SIZE;
-    const QList<QPair<QString, QString>> hints = {
-        { "B", page.backLabel },
-        { "A", page.confirmLabel.isEmpty() ? QCoreApplication::translate("StreamMenu", "Valider") : page.confirmLabel }
-    };
-    for (const auto& hint : hints) {
-        drawGlyph(p, QPointF(legendX, legendY), hint.first, frame.layout, INK2);
-        legendX += GLYPH_SIZE + LEGEND_GLYPH_GAP;
-        const qreal labelWidth = metrics.horizontalAdvance(hint.second);
-        p.setFont(legendFont);
-        p.setPen(INK2);
-        p.drawText(QRectF(legendX, legendY, labelWidth + 1, GLYPH_SIZE), Qt::AlignLeft | Qt::AlignVCenter, hint.second);
-        legendX += labelWidth + LEGEND_GAP;
+    if (!control.host.isEmpty()) {
+        if (!control.latency.isEmpty()) {
+            r -= textWidth(p, control.latency, thin);
+            drawText(p, QRectF(r, line.y(), 100, line.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                     control.latency, thin, QColor(245, 245, 247, qRound(0.6 * 255)));
+            r -= 8;
+        }
+        r -= textWidth(p, control.host, small);
+        drawText(p, QRectF(r, line.y(), 200, line.height()), Qt::AlignLeft | Qt::AlignVCenter, control.host, small, INK);
+        r -= 8 + 6;
+        p.setPen(Qt::NoPen);
+        p.setBrush(ACCENT);
+        p.drawEllipse(QRectF(r, HEADER_CENTER - 3, 6, 6));
     }
-    p.setOpacity(1);
+    p.restore();
 }
 
+// Le remplissage d'un appui maintenu sur la tuile `box` (HoldFill.qml) : orange, de gauche à
+// droite ; plein, le libellé cède la place à une coche et au libellé de fin.
+void drawHold(QPainter& p, const QRectF& box, const QString& icon, const QString& label, const StreamPainter::Frame& frame)
+{
+    p.save();
+    QPainterPath shape;
+    shape.addRoundedRect(box, TILE_RADIUS, TILE_RADIUS);
+    p.setClipPath(shape);
+    p.setClipRect(QRectF(box.x(), box.y(), box.width() * frame.hold, box.height()), Qt::IntersectClip);
+    p.fillRect(box, ACCENT);
+    const QFont font = sora(14, QFont::DemiBold);
+    const qreal done = frame.holdDone;
+    const qreal base = p.opacity();
+    p.setOpacity(base * (1 - done));         // le libellé monte en s'effaçant…
+    drawIcon(p, icon, QPointF(box.x() + 16 + 10, box.center().y() - HOLD_SWAP_SHIFT * done), 20, INK_ON_ACCENT);
+    drawText(p, QRectF(box.x() + 48, box.y() - HOLD_SWAP_SHIFT * done, box.width() - 56, box.height()),
+             Qt::AlignLeft | Qt::AlignVCenter, label, font, INK_ON_ACCENT);
+    if (done > 0) {                          // …la coche et le libellé de fin arrivent d'en dessous
+        const qreal y = box.y() + HOLD_SWAP_SHIFT * (1 - done);
+        p.setOpacity(base * done);
+        drawCheck(p, QRectF(box.x() + 16, y + box.height() / 2 - HOLD_CHECK_SIZE / 2, HOLD_CHECK_SIZE, HOLD_CHECK_SIZE),
+                  INK_ON_ACCENT, done);
+        drawText(p, QRectF(box.x() + 16 + HOLD_CHECK_SIZE + HOLD_CHECK_GAP, y, box.width() - 50, box.height()),
+                 Qt::AlignLeft | Qt::AlignVCenter, frame.doneLabel, font, INK_ON_ACCENT);
+    }
+    p.restore();
+}
+
+// Le sous-titre d'une tuile, qui glisse quand il change (SwapBox) : l'ancien monte en
+// s'effaçant, le nouveau arrive d'en dessous.
+void drawSub(QPainter& p, const QRectF& box, int align, const QString& text, const QString& from, qreal swap,
+             const QFont& font, const QColor& color)
+{
+    if (swap >= 1 || from.isEmpty()) {
+        drawText(p, box, align, text, font, color);
+        return;
+    }
+    const qreal base = p.opacity();
+    const qreal shift = 8;
+    p.setOpacity(base * (1 - qMin<qreal>(1, swap / 0.45)));
+    drawText(p, box.translated(0, -shift * ease(QEasingCurve::OutCubic, swap / 0.8)), align, from, font, color);
+    p.setOpacity(base * qMin<qreal>(1, swap / 0.7));
+    drawText(p, box.translated(0, shift * (1 - ease(QEasingCurve::OutQuint, swap))), align, text, font, color);
+    p.setOpacity(base);
+}
+
+void drawTile(QPainter& p, const StreamPainter::Tile& tile, int index, const StreamPainter::Frame& frame, qreal width)
+{
+    const QRectF box = tileRect(tile.key, width);
+    if (box.isEmpty()) {
+        return;
+    }
+    const qreal focus = frame.tileFocus.value(index, index == frame.control.focus ? 1 : 0);
+    // Entrée en cascade (au ressort), ou fermeture.
+    const qreal t = frame.openMs - index * ENTRY_STAGGER;
+    qreal opacity = qBound<qreal>(0, t / ENTRY_FADE, 1);
+    qreal scale = ENTRY_FROM + (1 - ENTRY_FROM) * curveSpring(t / ENTRY_MOVE);
+    if (frame.closing > 0) {
+        opacity *= 1 - qMin<qreal>(1, frame.closing * CLOSE_MOVE / CLOSE_FADE);
+        scale *= 1 - (1 - ENTRY_FROM) * curveMain(frame.closing);
+    }
+    scale *= 1 + (TILE_FOCUS_SCALE - 1) * focus;
+    if (!tile.enabled) {
+        opacity *= 0.4;
+    }
+    if (opacity <= 0) {
+        return;
+    }
+    p.save();
+    p.setOpacity(p.opacity() * opacity);
+    p.translate(box.center());
+    p.scale(scale, scale);
+    p.translate(-box.center());
+
+    const bool resume = tile.key == QLatin1String("resume");
+    const bool slider = tile.value >= 0;
+    // Anneau de focus (4 px, clair) autour de la tuile.
+    if (focus > 0) {
+        const qreal ring = TILE_RING_WIDTH;
+        QColor color = TILE_RING;
+        color.setAlphaF(color.alphaF() * focus);
+        p.setPen(QPen(color, ring));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(box.adjusted(-ring / 2, -ring / 2, ring / 2, ring / 2), TILE_RADIUS + ring / 2, TILE_RADIUS + ring / 2);
+    }
+    p.setPen(resume ? Qt::NoPen : QPen(mix(TILE_EDGE, TILE_EDGE_FOCUS, focus), 1));
+    p.setBrush(resume ? INK : TILE_FILL);
+    p.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), TILE_RADIUS, TILE_RADIUS);
+
+    const QString swapFrom = index == frame.swapTile ? frame.swapFrom : QString();
+    if (resume) {
+        // Reprendre : rond noir et ▶, libellé en bas à gauche, glyphe A en bas à droite.
+        const qreal pad = 22;
+        p.setPen(Qt::NoPen);
+        p.setBrush(Qt::black);
+        p.drawEllipse(QRectF(box.x() + pad, box.y() + pad, 52, 52));
+        drawIcon(p, QStringLiteral("game-play"), QPointF(box.x() + pad + 26, box.y() + pad + 26), 20, INK);
+        drawText(p, QRectF(box.x() + pad, box.bottom() - pad - 18 - 2 - 36, box.width() - 2 * pad, 36),
+                 Qt::AlignLeft | Qt::AlignVCenter, tile.label, sora(28, QFont::DemiBold, -0.84), Qt::black);
+        drawText(p, QRectF(box.x() + pad, box.bottom() - pad - 18, box.width() - 2 * pad, 18),
+                 Qt::AlignLeft | Qt::AlignVCenter, tile.sub, sora(13, QFont::Medium), RESUME_SUB);
+        drawGlyph(p, QPointF(box.right() - pad - 26, box.bottom() - pad - 26), QStringLiteral("A"), frame.layout,
+                  Qt::black, RESUME_GLYPH, 26, 12);
+    }
+    else if (slider) {
+        // Curseur vertical : remplissage clair depuis le bas ; ce qu'il recouvre passe en sombre.
+        QPainterPath shape;
+        shape.addRoundedRect(box, TILE_RADIUS, TILE_RADIUS);
+        const qreal fill = box.height() * qBound<qreal>(0, tile.value, 1);
+        const QRectF filled(box.x(), box.bottom() - fill, box.width(), fill);
+        p.save();
+        p.setClipPath(shape);
+        p.fillRect(filled, SLIDER_FILL);
+        p.restore();
+        const QString iconName = tile.key == QLatin1String("volume") ? QStringLiteral("game-speaker") : QStringLiteral("game-sun");
+        for (int pass = 0; pass < 2; pass++) {
+            p.save();
+            if (pass == 1) {
+                p.setClipRect(filled);
+            }
+            const bool dark = pass == 1;
+            drawText(p, QRectF(box.x(), box.y() + 18, box.width(), 18), Qt::AlignHCenter | Qt::AlignVCenter,
+                     tile.label, sora(13, QFont::DemiBold), dark ? INK_DARK : INK);
+            drawSub(p, QRectF(box.x(), box.y() + 38, box.width(), 16), Qt::AlignHCenter | Qt::AlignVCenter,
+                    tile.sub, swapFrom, frame.swapProgress, sora(12, QFont::Medium),
+                    dark ? QColor(28, 28, 30, qRound(0.6 * 255)) : STATUS_INK);
+            drawIcon(p, iconName, QPointF(box.center().x(), box.bottom() - 24 - 13), 26, dark ? INK_DARK : INK);
+            p.restore();
+        }
+    }
+    else if (box.height() > GRID_CELL) {
+        // Tuile carrée : rond d'icône en haut, libellé et sous-titre en bas.
+        const qreal pad = 20;
+        p.setPen(Qt::NoPen);
+        p.setBrush(TILE_ICON_FILL);
+        p.drawEllipse(QRectF(box.x() + pad, box.y() + pad, 52, 52));
+        drawIcon(p, tile.key == QLatin1String("shot") ? QStringLiteral("game-camera") : QStringLiteral("game-stats"),
+                 QPointF(box.x() + pad + 26, box.y() + pad + 26), 22, INK);
+        drawText(p, QRectF(box.x() + pad, box.bottom() - pad - 18 - 2 - 20, box.width() - 2 * pad, 20),
+                 Qt::AlignLeft | Qt::AlignVCenter, tile.label, sora(15, QFont::DemiBold), INK);
+        drawSub(p, QRectF(box.x() + pad, box.bottom() - pad - 18, box.width() - 2 * pad, 18),
+                Qt::AlignLeft | Qt::AlignVCenter, tile.sub, swapFrom, frame.swapProgress, sora(13, QFont::Medium), SUB_INK);
+    }
+    else {
+        // Tuile basse : icône et libellé (et, pour l'alimentation, ses choix en dessous).
+        static const QHash<QString, QString> icons = { { "home", "game-home" }, { "quit", "game-quit" },
+                                                       { "sleep", "game-moon" }, { "power", "game-power" } };
+        const QString iconName = icons.value(tile.key);
+        drawIcon(p, iconName, QPointF(box.x() + 16 + 10, box.center().y()), 20, INK);
+        const qreal x = box.x() + 16 + 20 + 12;
+        if (tile.sub.isEmpty()) {
+            drawText(p, QRectF(x, box.y(), box.right() - x - 12, box.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                     tile.label, sora(14, QFont::DemiBold), INK);
+        }
+        else {
+            const QFont font = sora(11, QFont::Medium);
+            const QRectF textBox(x, 0, box.right() - x - 14, 1000);
+            const QRectF sub = QFontMetricsF(font, p.device()).boundingRect(textBox, Qt::TextWordWrap, tile.sub);
+            const qreal height = 18 + 1 + sub.height();
+            const qreal top = box.center().y() - height / 2;
+            drawText(p, QRectF(x, top, textBox.width(), 18), Qt::AlignLeft | Qt::AlignVCenter, tile.label,
+                     sora(14, QFont::DemiBold), INK);
+            p.setFont(font);
+            p.setPen(QColor(245, 245, 247, qRound(0.6 * 255)));
+            p.drawText(QRectF(x, top + 19, textBox.width(), sub.height() + 1), Qt::AlignLeft | Qt::TextWordWrap, tile.sub);
+        }
+        if (index == frame.control.focus && frame.hold > 0) {
+            drawHold(p, box, iconName, tile.label, frame);
+        }
+    }
+    p.restore();
+}
+
+void drawPower(QPainter& p, const StreamPainter::Frame& frame, qreal width)
+{
+    const qreal shown = frame.powerMix;
+    if (shown <= 0) {
+        return;
+    }
+    p.save();
+    p.setOpacity(shown);
+    p.resetTransform();
+    p.fillRect(QRectF(0, 0, p.device()->width(), p.device()->height()), POWER_DIM);
+    p.restore();
+
+    const StreamPainter::Power& power = frame.power;
+    const QRectF card = powerCard(width);
+    p.save();
+    p.setOpacity(shown);
+    const qreal scale = POWER_FROM + (1 - POWER_FROM) * curveSpring(shown);
+    p.translate(card.center());
+    p.scale(scale, scale);
+    p.translate(-card.center());
+    p.setPen(QPen(QColor(255, 255, 255, qRound(0.1 * 255)), 1));
+    p.setBrush(POWER_FILL);
+    p.drawRoundedRect(card.adjusted(0.5, 0.5, -0.5, -0.5), POWER_RADIUS, POWER_RADIUS);
+    drawText(p, QRectF(card.x(), card.y() + 36, card.width(), 17), Qt::AlignHCenter | Qt::AlignVCenter,
+             power.header.toUpper(), sora(13, QFont::DemiBold, 0.78), INK3);
+    static const QHash<QString, QString> icons = { { "suspend", "power-moon" }, { "reboot", "power-reboot" },
+                                                   { "poweroff", "power-off" } };
+    for (int i = 0; i < power.keys.size(); i++) {
+        const QRectF item = powerItem(power, i, width);
+        const qreal f = frame.powerFocus.value(i, i == power.focus ? 1 : 0);
+        const QPointF center(item.center().x(), item.y() + POWER_DISC / 2);
+        const qreal disc = POWER_DISC * (1 + (POWER_DISC_FOCUS - 1) * f);
+        p.setPen(Qt::NoPen);
+        p.setBrush(mix(POWER_DISC_FILL, INK, f));
+        p.drawEllipse(center, disc / 2, disc / 2);
+        drawIcon(p, icons.value(power.keys[i]), center, 30, mix(INK, Qt::black, f));
+        drawText(p, QRectF(item.x() - 20, item.y() + POWER_DISC + 14, item.width() + 40, 20), Qt::AlignHCenter | Qt::AlignVCenter,
+                 power.labels.value(i), sora(15, f > 0.5 ? QFont::DemiBold : QFont::Medium), mix(POWER_LABEL, INK, f));
+    }
+    drawText(p, QRectF(card.x(), card.bottom() - 28 - 18, card.width(), 18), Qt::AlignHCenter | Qt::AlignVCenter,
+             power.note, sora(13, QFont::Medium), POWER_NOTE);
+    p.restore();
+}
+
+}
+
+void StreamPainter::setAccent(const QColor& accent)
+{
+    ACCENT = accent.isValid() ? accent : QColor("#F2802A");
+    ACCENT_SOFT = QColor(ACCENT.red(), ACCENT.green(), ACCENT.blue(), qRound(0.22 * 255));
+}
+
+void StreamPainter::setIconRoot(const QString& root)
+{
+    s_iconRoot = root.endsWith(QLatin1Char('/')) ? root : root + QLatin1Char('/');
+}
+
+int StreamPainter::tileAt(const Control& control, QSize screen, QPointF pos)
+{
+    if (screen.isEmpty()) {
+        return -1;
+    }
+    const QPointF c = pos * (CANVAS_HEIGHT / screen.height());
+    for (int i = 0; i < control.tiles.size(); i++) {
+        if (tileRect(control.tiles[i].key, canvasWidth(screen)).contains(c)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+qreal StreamPainter::sliderAt(int tile, QSize screen, QPointF pos)
+{
+    if (screen.isEmpty() || tile < 0 || tile >= 9) {
+        return -1;
+    }
+    const QRectF box = tileRect(QLatin1String(TILE_ORDER[tile]), canvasWidth(screen));
+    const qreal y = pos.y() * CANVAS_HEIGHT / screen.height();
+    return qBound<qreal>(0, (box.bottom() - y) / box.height(), 1);
+}
+
+int StreamPainter::powerAt(const Power& power, QSize screen, QPointF pos)
+{
+    if (screen.isEmpty()) {
+        return -2;
+    }
+    const QPointF c = pos * (CANVAS_HEIGHT / screen.height());
+    const qreal width = canvasWidth(screen);
+    for (int i = 0; i < power.keys.size(); i++) {
+        if (powerItem(power, i, width).contains(c)) {
+            return i;
+        }
+    }
+    return powerCard(width).contains(c) ? -1 : -2;
 }
 
 bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
@@ -609,26 +981,367 @@ bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
     }
 
     beginCanvas(p, screen);
-    drawStats(p, frame.stats, frame.statsOpacity);
+    s_pixelScale = screen.height() / CANVAS_HEIGHT;
 
-    // --- Panneau ---
-    const qreal canvasWidth = screen.width() * CANVAS_HEIGHT / screen.height();
-    const qreal panelX = canvasWidth - SHEET_WIDTH * frame.reveal + SHEET_WIDTH * SHEET_HIDDEN_SHIFT * (1 - frame.reveal);
-    if (panelX < canvasWidth) {
-        p.fillRect(QRectF(panelX, 0, SHEET_WIDTH, CANVAS_HEIGHT), SHEET_FILL);
-        p.fillRect(QRectF(panelX - 1, 0, 1, CANVAS_HEIGHT), SHEET_EDGE);
+    // --- Centre de contrôle ---
+    const qreal width = canvasWidth(screen);
+    const qreal headerT = frame.openMs - HEADER_DELAY;
+    qreal headerOpacity = qBound<qreal>(0, headerT / ENTRY_FADE, 1);
+    qreal headerShift = -HEADER_SHIFT * (1 - curveMain(headerT / HEADER_MOVE));
+    if (frame.closing > 0) {
+        headerOpacity *= 1 - qMin<qreal>(1, frame.closing * CLOSE_MOVE / 200);
+        headerShift = -HEADER_SHIFT * frame.closing;
+    }
+    // Les statistiques s'effacent derrière le centre de contrôle, et reviennent à sa fermeture.
+    drawStats(p, frame.stats, frame.statsOpacity * (1 - headerOpacity));
+    // Sous la carte d'alimentation, le centre de contrôle s'estompe (la maquette le floute).
+    p.setOpacity(1 - POWER_RECEDE * frame.powerMix);
+    drawHeader(p, frame.control, width, headerOpacity, headerShift);
+    for (int i = 0; i < frame.control.tiles.size(); i++) {
+        drawTile(p, frame.control.tiles[i], i, frame, width);
+    }
+    p.setOpacity(1);
+    const qreal legendOpacity = headerOpacity * (1 - frame.powerMix);
+    if (legendOpacity > 0) {
+        p.setOpacity(legendOpacity);
+        drawLegend(p, { { QStringLiteral("B"), QCoreApplication::translate("StreamMenu", "Reprendre") },
+                        { QStringLiteral("A"), frame.control.activateLabel },
+                        { QString(QChar(0x25B2)) + QChar(0x25BC), QCoreApplication::translate("StreamMenu", "Régler") } },
+                   width, LEGEND_TOP, frame.layout);
+        p.setOpacity(1);
     }
 
-    // Changement de page : l'ancienne s'efface sur la première moitié, la nouvelle
-    // apparaît sur la seconde (un fondu croisé superposerait deux textes).
-    if (frame.pageMix < 0.5) {
-        drawPage(p, frame.previous, frame, frame.previous.focus, QVector<qreal>(), panelX, 1 - 2 * frame.pageMix, false);
+    // --- Menu d'alimentation ---
+    drawPower(p, frame, width);
+    if (frame.powerMix > 0) {
+        p.setOpacity(frame.powerMix);
+        drawLegend(p, { { QString(QChar(0x25C0)) + QChar(0x25B6), QCoreApplication::translate("StreamMenu", "Choisir") },
+                        { QStringLiteral("A"), QCoreApplication::translate("StreamMenu", "Confirmer") },
+                        { QStringLiteral("B"), QCoreApplication::translate("StreamMenu", "Annuler") } },
+                   width, CANVAS_HEIGHT - LEGEND_BOTTOM - GLYPH_SIZE, frame.layout, 26);
+        p.setOpacity(1);
     }
-    drawPage(p, frame.page, frame, frame.focusY < 0 ? frame.page.focus : frame.focusY, frame.highlight,
-             panelX, frame.pageMix < 1 ? qMax<qreal>(0, 2 * frame.pageMix - 1) : 1, true);
+
     if (frame.curtain > 0) {
         p.resetTransform();
         p.fillRect(image.rect(), QColor(0, 0, 0, qRound(255 * frame.curtain)));
     }
     return solid;
+}
+
+namespace {
+
+qreal easeIn(qreal t) { return curve(t, QPointF(0.4, 0), QPointF(1, 1)); }
+
+// La batterie presque vide de la bannière : contour, un trait orange.
+void drawLowBattery(QPainter& p, QPointF center)
+{
+    p.save();
+    p.translate(center - QPointF(13, 6.5));
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor(245, 245, 247, qRound(0.7 * 255)), 1));
+    p.drawRoundedRect(QRectF(0.5, 0.5, 23, 12), 3.5, 3.5);
+    p.setPen(Qt::NoPen);
+    p.setBrush(ACCENT);
+    p.drawRoundedRect(QRectF(2, 2, 2.6, 9), 1.2, 1.2);
+    p.setBrush(QColor(245, 245, 247, qRound(0.7 * 255)));
+    p.drawRoundedRect(QRectF(24.8, 4.5, 1.6, 4), 0.8, 0.8);
+    p.restore();
+}
+
+void drawBanner(QPainter& p, const StreamPainter::Overlay& o, qreal width)
+{
+    const StreamPainter::Banner& b = o.banner;
+    if (b.title.isEmpty() || o.bannerIn <= 0) {
+        return;
+    }
+    // Arrivée : fondu de 240 ms, glissement et échelle au ressort (640) ; départ plus vif (360).
+    qreal opacity = qMin<qreal>(1, o.bannerIn * 640 / 240), move = curveSpring(o.bannerIn);
+    if (o.bannerOut > 0) {
+        opacity *= 1 - qMin<qreal>(1, o.bannerOut * 360 / 280);
+        move *= 1 - easeIn(o.bannerOut);
+    }
+    if (opacity <= 0) {
+        return;
+    }
+    const qreal height = b.alert ? 64 : 56, disc = b.alert ? 44 : 40, gap = b.alert ? 14 : 12;
+    const qreal padLeft = b.alert ? 12 : 10, padRight = 22;
+    const QFont title = sora(b.alert ? 15 : 14, QFont::DemiBold);
+    const QFont sub = sora(12, QFont::Medium);
+    const qreal textW = qMax(textWidth(p, b.title, title), textWidth(p, b.sub, sub));
+    const QRectF box((width - (padLeft + disc + gap + textW + padRight)) / 2, BANNER_TOP,
+                     padLeft + disc + gap + textW + padRight, height);
+    p.save();
+    p.setOpacity(opacity);
+    p.translate(box.center().x(), box.top() - BANNER_SHIFT * (1 - move));
+    const qreal scale = BANNER_FROM + (1 - BANNER_FROM) * move;
+    p.scale(scale, scale);
+    p.translate(-box.center().x(), -box.top());
+    p.setPen(QPen(QColor(255, 255, 255, qRound(0.12 * 255)), 1));
+    p.setBrush(BANNER_FILL);
+    p.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), height / 2, height / 2);
+    const QPointF c(box.x() + padLeft + disc / 2, box.center().y());
+    p.setPen(Qt::NoPen);
+    p.setBrush(b.accent ? ACCENT : BANNER_DISC);
+    p.drawEllipse(c, disc / 2, disc / 2);
+    if (b.icon == StreamPainter::Banner::Battery) {
+        drawLowBattery(p, c);
+    }
+    else if (b.icon == StreamPainter::Banner::Network) {
+        drawIcon(p, QStringLiteral("game-wifi"), c, QSizeF(19, 14), INK);
+    }
+    else if (b.icon == StreamPainter::Banner::Pad) {
+        drawIcon(p, QStringLiteral("game-pad"), c, QSizeF(24, 17.5), INK);
+    }
+    else {
+        drawCheck(p, QRectF(c.x() - 10, c.y() - 10, 20, 20), INK, 1);
+    }
+    const qreal x = box.x() + padLeft + disc + gap;
+    drawText(p, QRectF(x, c.y() - 18, textW + 1, 19), Qt::AlignLeft | Qt::AlignVCenter, b.title, title, INK);
+    drawText(p, QRectF(x, c.y() + 2, textW + 1, 16), Qt::AlignLeft | Qt::AlignVCenter, b.sub, sub,
+             QColor(245, 245, 247, qRound(0.62 * 255)));
+    p.restore();
+}
+
+// La roue d'attente (LoaderRing en petit) : piste orange à 25 %, arc qui tourne.
+void drawSpinner(QPainter& p, QPointF c, qreal size, qreal turn)
+{
+    const qreal r = size * 7 / 18, stroke = size * 2.4 / 18;
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor(ACCENT.red(), ACCENT.green(), ACCENT.blue(), qRound(0.25 * 255)), stroke));
+    p.drawEllipse(c, r, r);
+    p.setPen(QPen(ACCENT, stroke, Qt::SolidLine, Qt::RoundCap));
+    p.drawArc(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), int((90 - turn * 360) * 16), int(-360 * 12 / 44.0 * 16));
+}
+
+void drawPause(QPainter& p, const StreamPainter::Overlay& o, qreal width)
+{
+    if (o.pauseShow <= 0) {
+        return;
+    }
+    const StreamPainter::Pause& pause = o.pause;
+    const qreal back = o.pauseBack;
+    const QRectF card((width - PAUSE_WIDTH) / 2, PAUSE_TOP, PAUSE_WIDTH, 32 + 64 + 20 + 76 + 14 + 18 + 28);
+    p.save();
+    p.setOpacity(qMin<qreal>(1, o.pauseShow * 560 / 260));
+    const qreal scale = PAUSE_FROM + (1 - PAUSE_FROM) * curveSpring(o.pauseShow);
+    p.translate(card.center());
+    p.scale(scale, scale);
+    p.translate(-card.center());
+    p.setPen(QPen(QColor(255, 255, 255, qRound(0.1 * 255)), 1));
+    p.setBrush(QColor(44, 44, 46, qRound(0.84 * 255)));
+    p.drawRoundedRect(card.adjusted(0.5, 0.5, -0.5, -0.5), PAUSE_RADIUS, PAUSE_RADIUS);
+    // La manette, et la pastille orange cochée quand elle revient.
+    const QPointF pad(card.center().x(), card.y() + 32 + 2 + 30.5);
+    drawIcon(p, QStringLiteral("game-pad"), pad, QSizeF(84, 61), INK);
+    if (back > 0) {
+        const QPointF badge(pad.x() + 42 + 6 - 15, card.y() + 32 + 64 + 6 - 15);
+        const qreal s = 0.3 + 0.7 * curve(back, QPointF(0.3, 1.7), QPointF(0.4, 1));
+        p.setOpacity(p.opacity() * qMin<qreal>(1, back * 560 / 150));
+        p.setPen(QPen(QColor(44, 44, 46), 3));
+        p.setBrush(ACCENT);
+        p.drawEllipse(badge, 15 * s, 15 * s);
+        drawCheck(p, QRectF(badge.x() - 8 * s, badge.y() - 8 * s, 16 * s, 16 * s), Qt::white, 1);
+        p.setOpacity(qMin<qreal>(1, o.pauseShow * 560 / 260));
+    }
+    // Les textes, en fondu enchaîné (le nouveau monte de 10 px).
+    const qreal top = card.y() + 32 + 64 + 20;
+    const QFont title = sora(20, QFont::DemiBold, -0.4);
+    const QFont body = sora(14, QFont::Medium);
+    for (int i = 0; i < 2; i++) {
+        const qreal shown = i == 0 ? 1 - back : back;
+        if (shown <= 0) continue;
+        const qreal base = p.opacity();
+        p.setOpacity(base * shown);
+        const qreal dy = (i == 0 ? -10 : 10) * (1 - shown);
+        drawText(p, QRectF(card.x(), top + dy, card.width(), 26), Qt::AlignHCenter | Qt::AlignVCenter,
+                 i == 0 ? pause.title : pause.backTitle, title, INK);
+        p.setFont(body);
+        p.setPen(QColor(245, 245, 247, qRound(0.65 * 255)));
+        p.drawText(QRectF(card.x() + 20, top + 34 + dy, card.width() - 40, 44), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
+                   i == 0 ? pause.body : pause.backBody);
+        p.setOpacity(base);
+    }
+    // « Recherche de la manette… »
+    if (back < 1) {
+        const qreal base = p.opacity();
+        p.setOpacity(base * (1 - back));
+        const QFont font = sora(13, QFont::Medium);
+        const qreal w = 16 + 10 + textWidth(p, pause.waiting, font);
+        const qreal x = card.center().x() - w / 2, y = top + 76 + 14;
+        drawSpinner(p, QPointF(x + 8, y + 9), 16, o.spin);
+        drawText(p, QRectF(x + 26, y, w, 18), Qt::AlignLeft | Qt::AlignVCenter, pause.waiting, font,
+                 QColor(245, 245, 247, qRound(0.55 * 255)));
+        p.setOpacity(base);
+    }
+    p.restore();
+}
+
+void drawShot(QPainter& p, const StreamPainter::Overlay& o, qreal width)
+{
+    if (o.flash > 0) {
+        p.fillRect(QRectF(0, 0, width, CANVAS_HEIGHT), QColor(255, 255, 255, qRound(0.6 * 255 * o.flash)));
+    }
+    const StreamPainter::Shot& shot = o.shot;
+    if (!shot.image.isNull() && o.shotOut < 1) {
+        // Plein écran → vignette (ressort étiré, 640 ms), puis elle part à gauche en s'effaçant.
+        const qreal t = curve(o.shotFly, QPointF(0.3, 1.12), QPointF(0.4, 1));
+        const qreal scale = 1 + (SHOT_SCALE - 1) * t;
+        const QRectF end(SHOT_LEFT, CANVAS_HEIGHT - SHOT_BOTTOM - CANVAS_HEIGHT * SHOT_SCALE, width * SHOT_SCALE, CANVAS_HEIGHT * SHOT_SCALE);
+        QRectF box(end.x() * t, end.y() * t, width * scale, CANVAS_HEIGHT * scale);
+        box.translate(-(end.x() + end.width() + 40) * easeIn(o.shotOut), 0);
+        p.save();
+        p.setOpacity(1 - qMin<qreal>(1, qMax<qreal>(0, o.shotOut * 420 - 120) / 300));
+        const qreal radius = SHOT_RADIUS * qMin<qreal>(1, o.shotFly * 640 / 420);
+        QPainterPath clip;
+        clip.addRoundedRect(box, radius, radius);
+        p.setClipPath(clip);
+        p.drawImage(box, shot.image);
+        p.setClipping(false);
+        const qreal border = SHOT_BORDER * qMin<qreal>(1, o.shotFly * 640 / 380);
+        if (border > 0) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(INK, border));
+            p.drawRoundedRect(box.adjusted(border / 2, border / 2, -border / 2, -border / 2), radius, radius);
+        }
+        p.restore();
+    }
+    if (o.shotLabel > 0 && !shot.title.isEmpty()) {
+        const QFont title = sora(13, QFont::DemiBold), sub = sora(13, QFont::Medium);
+        const qreal w = 12 + 16 + 10 + textWidth(p, shot.title, title) + 10 + textWidth(p, shot.sub, sub) + 16;
+        const QRectF box(SHOT_LEFT + width * SHOT_SCALE + 12 - 12 * (1 - curveMain(o.shotLabel)),
+                         CANVAS_HEIGHT - SHOT_BOTTOM - CANVAS_HEIGHT * SHOT_SCALE / 2 - 22, w, 44);
+        p.save();
+        p.setOpacity(qMin<qreal>(1, o.shotLabel * 500 / 300));
+        p.setPen(QPen(QColor(255, 255, 255, qRound(0.12 * 255)), 1));
+        p.setBrush(SHOT_LABEL_FILL);
+        p.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 22, 22);
+        const QPointF c(box.x() + 12 + 8, box.center().y());
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(ACCENT, 1.8 * 16 / 20));
+        p.drawEllipse(c, 8 * 16 / 20.0 * 1.0, 8 * 16 / 20.0);
+        drawCheck(p, QRectF(c.x() - 8, c.y() - 8, 16, 16), ACCENT, 1);
+        qreal x = c.x() + 8 + 10;
+        drawText(p, QRectF(x, box.y(), 300, box.height()), Qt::AlignLeft | Qt::AlignVCenter, shot.title, title, INK);
+        x += textWidth(p, shot.title, title) + 10;
+        drawText(p, QRectF(x, box.y(), 300, box.height()), Qt::AlignLeft | Qt::AlignVCenter, shot.sub, sub,
+                 QColor(245, 245, 247, qRound(0.6 * 255)));
+        p.restore();
+    }
+}
+
+}
+
+namespace {
+
+// Le haut-parleur du HUD (20 × 20) : corps, deux ondes selon le niveau, ou barré à 0.
+void drawSpeaker(QPainter& p, QPointF topLeft, qreal level, const QColor& color)
+{
+    p.save();
+    p.translate(topLeft);
+    QPainterPath body;
+    body.moveTo(3, 7.5); body.lineTo(6, 7.5); body.lineTo(10, 4.3); body.lineTo(10, 15.7);
+    body.lineTo(6, 12.5); body.lineTo(3, 12.5); body.closeSubpath();
+    p.setPen(Qt::NoPen);
+    p.setBrush(color);
+    p.drawPath(body);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(color, 1.7, Qt::SolidLine, Qt::RoundCap));
+    if (level <= 0) {
+        p.drawLine(QPointF(13, 7), QPointF(18, 13));
+        p.drawLine(QPointF(18, 7), QPointF(13, 13));
+    }
+    else {
+        p.drawArc(QRectF(10.55 - 3.5, 10 - 3.5, 7, 7), int(45.6 * 16), int(-91.2 * 16));
+        if (level >= 0.5) {
+            p.drawArc(QRectF(10.6 - 7, 10 - 7, 14, 14), int(45.6 * 16), int(-91.2 * 16));
+        }
+    }
+    p.restore();
+}
+
+void drawVolumeHud(QPainter& p, const StreamPainter::Overlay& o, qreal width)
+{
+    if (o.hudShow <= 0) {
+        return;
+    }
+    const qreal expand = curve(o.hudExpand, QPointF(0.3, 1.3), QPointF(0.4, 1));
+    // Butée : 140 ms pour s'étirer, puis le retour au ressort (520 ms).
+    const qreal rise = 140.0 / 660;
+    const qreal bump = o.hudBump >= 1 ? 0 : o.hudBump < rise ? ease(QEasingCurve::OutQuad, o.hudBump / rise)
+                     : 1 - curve((o.hudBump - rise) / (1 - rise), QPointF(0.3, 1.5), QPointF(0.4, 1));
+    const qreal height = HUD_THIN + (HUD_THICK - HUD_THIN) * expand - HUD_BUMP_HEIGHT * bump * o.hudExpand;
+    const qreal left = o.hudPosition == 1 ? (width - HUD_WIDTH) / 2 : o.hudPosition == 2 ? width - HUD_SIDE - HUD_WIDTH : HUD_SIDE;
+    const QRectF box(left, HUD_TOP - 40 * (1 - curveSpring(o.hudShow)), HUD_WIDTH, height);
+    p.save();
+    p.setOpacity(qMin<qreal>(1, o.hudShow * 3));
+    const qreal origin = o.hudBumpRight ? box.left() : box.right();
+    p.translate(origin, 0);
+    p.scale(1 + HUD_BUMP_WIDTH * bump, 1);
+    p.translate(-origin, 0);
+    QPainterPath capsule;
+    capsule.addRoundedRect(box, height / 2, height / 2);
+    p.setPen(Qt::NoPen);
+    p.setBrush(HUD_FILL);
+    p.drawPath(capsule);
+    p.setClipPath(capsule);
+    p.fillRect(QRectF(box.x(), box.y(), box.width() * qBound<qreal>(0, o.hudLevel, 1), box.height()), INK);
+    p.setClipping(false);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor(255, 255, 255, qRound(0.12 * 255)), 1));
+    p.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), height / 2 - 0.5, height / 2 - 0.5);
+    // L'icône, dans la capsule épaisse : sombre dès que le remplissage la recouvre.
+    if (o.hudExpand > 0) {
+        p.setOpacity(p.opacity() * qMin<qreal>(1, o.hudExpand * 420 / 180));
+        const qreal s = 0.6 + 0.4 * expand;
+        const QPointF c(box.x() + 14 + 10, box.center().y());
+        p.translate(c);
+        p.scale(s, s);
+        drawSpeaker(p, QPointF(-10, -10), o.hudLevel, o.hudLevel >= 0.2 ? INK_DARK : INK);
+    }
+    p.restore();
+}
+
+}
+
+bool StreamPainter::overlayShown(const Overlay& o)
+{
+    return o.hudShow > 0 || (o.stats.mode != Stats::Hidden && o.stats.total >= 0 && o.statsOpacity > 0)
+        || (!o.banner.title.isEmpty() && o.bannerIn > 0 && o.bannerOut < 1)
+        || o.pauseShow > 0 || o.backdropShow > 0 || o.flash > 0
+        || (!o.shot.image.isNull() && o.shotOut < 1) || o.shotLabel > 0;
+}
+
+QImage StreamPainter::paintOverlay(const Overlay& o, QSize screen)
+{
+    if (!overlayShown(o) || screen.isEmpty()) {
+        return QImage();
+    }
+    const qreal scale = screen.height() / CANVAS_HEIGHT;
+    const bool statsOnly = o.hudShow <= 0 && !(o.bannerIn > 0 && o.bannerOut < 1) && o.pauseShow <= 0 && o.backdropShow <= 0
+                        && o.flash <= 0 && (o.shot.image.isNull() || o.shotOut >= 1) && o.shotLabel <= 0;
+    QImage image = canvasImage(QSize(1, 1));
+    if (statsOnly) {   // juste le coin des statistiques
+        const QSizeF size = statsSize(o.stats, &image);
+        image = canvasImage(QSize(qCeil((STATS_MARGIN + size.width() + 1) * scale), qCeil((STATS_MARGIN + size.height() + 1) * scale)));
+    }
+    else {
+        image = canvasImage(screen);
+    }
+    image.fill(Qt::transparent);
+    QPainter p(&image);
+    if (o.backdropShow > 0 && o.backdrop.size() == screen) {   // l'image du jeu floutée, sous la carte
+        p.setOpacity(o.backdropShow);
+        p.drawImage(0, 0, o.backdrop);
+        p.setOpacity(1);
+    }
+    beginCanvas(p, screen);
+    s_pixelScale = scale;
+    const qreal width = canvasWidth(screen);
+    drawStats(p, o.stats, o.statsOpacity * (1 - o.pauseShow));
+    drawShot(p, o, width);
+    drawPause(p, o, width);
+    drawBanner(p, o, width);
+    drawVolumeHud(p, o, width);
+    return image;
 }

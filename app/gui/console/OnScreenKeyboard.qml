@@ -1,39 +1,62 @@
 import QtQuick
 
-// Clavier à l'écran, à la manette : saisie d'un mot de passe Wi-Fi, sans bureau.
-// Un panneau en bas de l'écran (le reste s'assombrit) : la question, le texte saisi
-// (masqué sauf le dernier caractère), puis les touches en AZERTY (QWERTY en anglais),
-// sur quatre couches (abc, ABC, 123, #+=). Flèches : touche voisine ; A tape ; B efface (ou ferme si
-// rien n'est saisi) ; X : majuscules / autres symboles ; Y (Start) valide. Un vrai
-// clavier marche aussi. Remplit son parent et se dessine, comme ConsoleDialog, sur
-// le canevas mis à l'échelle. Aucune dépendance Moonlight.
+// Clavier à l'écran CocoOS (ClavierWifi, MotionClavier) : saisie d'un mot de passe Wi-Fi à la
+// manette, sans bureau. Plein écran : la question, le champ (masqué, le dernier caractère
+// visible un instant ; R3 affiche tout), puis le clavier de verre (KeyboardPanel), qui monte du
+// bas. Remplit son parent et se dessine sur le canevas mis à l'échelle. Aucune dépendance
+// Moonlight : l'appelant route LB / RB, LT et R3 (moveCursor, shift, toggleReveal) et dit si
+// Key_Hangup vient de Start (`startDown`).
 FocusScope {
     id: root
 
-    property string prompt: ""          // « Mot de passe de Freebox-172425 »
-    property string text: ""
+    property string prompt: ""          // « Mot de passe de « Livebox-7A3C » »
+    property string context: ""         // au-dessus, en capitales (première configuration)
     property bool masked: true
-    property int minLength: 0           // OK ne valide qu'à partir de cette longueur
-    property bool qwerty: false         // disposition anglaise
+    property int minLength: 0           // Valider ne passe qu'à partir de cette longueur
+    property alias qwerty: panel.qwerty // disposition anglaise (le globe la change)
+    property alias startDown: panel.startDown
 
     signal accepted(string text)
     signal cancelled()
 
     property bool opened: false
-    property string keyLayer: "abc"     // abc, ABC, 123, sym
-    property int row: 0
-    property int col: 0
-    property real reveal: opened ? 1 : 0
-    Behavior on reveal { NumberAnimation { duration: Theme.sheetSlide; easing.type: Theme.easeQuint } }
+    property bool revealed: false       // R3 : tout le mot de passe en clair
+    // Le clavier : sa saisie et ses gestes (aussi pour les harnais).
+    readonly property alias panel: panel
+    readonly property alias text: panel.text
+    readonly property alias cursor: panel.cursor
+    property alias lastTyped: panel.lastTyped
+    property alias row: panel.row
+    property alias col: panel.col
+    readonly property alias keys: panel.keys
+    readonly property alias accent: panel.accent
+    readonly property alias bubble: panel.bubble
+    readonly property alias caps: panel.caps
+    readonly property alias pressing: panel.pressing
+    function pressA() { panel.pressA() }
+    function releaseA() { panel.releaseA() }
+    function moveCol(dir) { panel.moveCol(dir) }
+    function moveRow(dir) { panel.moveRow(dir) }
+    function moveCursor(dir) { panel.moveCursor(dir) }
+    function shift() { panel.shift() }
+    function backspace() { panel.backspace() }
+    function press(key) { panel.press(key) }
 
-    visible: reveal > 0
+    property real reveal: opened ? 1 : 0
+    Behavior on reveal {
+        NumberAnimation {
+            duration: root.opened ? Theme.kbIn.duration : Theme.kbOut.duration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.opened ? Theme.kbIn.curve : Theme.kbOut.curve
+        }
+    }
+    visible: reveal > 0 || panel.opacity > 0
 
     function open(initialText) {
-        text = initialText || ""
-        keyLayer = "abc"
-        row = 0; col = 0
+        panel.reset(initialText)
+        revealed = false
         opened = true
-        forceActiveFocus()
+        panel.forceActiveFocus()
         Sounds.play("open")
     }
     function close() {
@@ -41,273 +64,203 @@ FocusScope {
         opened = false
         Sounds.play("close")
     }
-
-    // Touches : `t` est tapé ; les autres sont des commandes. `w` : largeur en unités.
-    readonly property var keyLayers: ({
-        abc: qwerty ? ["qwertyuiop", "asdfghjkl'", "zxcvbnm,.-"] : ["azertyuiop", "qsdfghjklm", "wxcvbn,.'-"],
-        ABC: qwerty ? ["QWERTYUIOP", "ASDFGHJKL;", "ZXCVBNM:?!"] : ["AZERTYUIOP", "QSDFGHJKLM", "WXCVBN;:?!"],
-        "123": ["1234567890", "@#$%&*+=_/", "!?:;\"()[]\\"],
-        sym: ["{}<>|~^`€£", "°§µ²«»¿¡¨¤", "àâçéèêëîôù"]
-    })
-    readonly property var keys: {
-        var rows = keyLayers[keyLayer].map(function(line) {
-            return line.split("").map(function(c) { return { t: c, w: 1 } })
-        })
-        var symbols = keyLayer === "123" || keyLayer === "sym"
-        rows.push([
-            { cmd: "shift", label: symbols ? (keyLayer === "sym" ? "123" : "#+=") : (keyLayer === "ABC" ? "abc" : "ABC"), w: 1.5 },
-            { cmd: "layer", label: symbols ? "abc" : "123", w: 1.5 },
-            { cmd: "space", label: qsTr("Espace"), w: 3 },
-            { cmd: "back", label: "⌫", w: 1.5 },
-            { cmd: "ok", label: qsTr("OK"), w: 2.5 }
-        ])
-        return rows
+    function cancel() {
+        close()
+        cancelled()
     }
-
-    function press(key) {
-        if (key.t !== undefined) {
-            text += key.t
-            Sounds.play("tick")
-            if (keyLayer === "ABC") keyLayer = "abc"      // une majuscule, comme sur un téléphone
-        } else if (key.cmd === "shift") {
-            keyLayer = keyLayer === "abc" ? "ABC" : keyLayer === "ABC" ? "abc" : keyLayer === "123" ? "sym" : "123"
-            Sounds.play("move")
-        } else if (key.cmd === "layer") {
-            keyLayer = keyLayer === "123" || keyLayer === "sym" ? "abc" : "123"
-            Sounds.play("move")
-        } else if (key.cmd === "space") {
-            text += " "
-            Sounds.play("tick")
-        } else if (key.cmd === "back") {
-            backspace()
-        } else if (key.cmd === "ok") {
-            submit()
-        }
-        col = Math.min(col, keys[row].length - 1)
-    }
-    function backspace() {
-        if (text.length === 0) {
-            Sounds.play("edge")
-            return
-        }
-        text = text.slice(0, -1)
+    function toggleReveal() {
+        revealed = !revealed
         Sounds.play("tick")
     }
     function submit() {
-        if (text.length < minLength) {
-            Sounds.play("edge")
+        if (panel.text.length < minLength) {
+            field.refuse()
+            Sounds.play("deny")
             return
         }
-        opened = false
+        close()
         Sounds.play("select")
-        accepted(text)
+        accepted(panel.text)
     }
 
-    // Haut / bas : la touche de la rangée voisine la plus proche horizontalement.
-    function center(r, c) {
-        var x = 0
-        for (var i = 0; i < c; i++) x += keys[r][i].w
-        return x + keys[r][c].w / 2
-    }
-    function moveRow(dir) {
-        var next = row + dir
-        if (next < 0 || next >= keys.length) {
-            Sounds.play("edge")
-            return
-        }
-        var x = center(row, col), best = 0
-        for (var i = 1; i < keys[next].length; i++)
-            if (Math.abs(center(next, i) - x) < Math.abs(center(next, best) - x)) best = i
-        row = next
-        col = best
-        Sounds.play("move")
-    }
-    function moveCol(dir) {
-        var next = col + dir
-        if (next < 0 || next >= keys[row].length) {
-            Sounds.play("edge")
-            return
-        }
-        col = next
-        Sounds.play("move")
-    }
-
-    PadRepeat {
-        id: pad
-        keys: [Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right]
-        onTriggered: function(key) {
-            if (key === Qt.Key_Up) root.moveRow(-1)
-            else if (key === Qt.Key_Down) root.moveRow(1)
-            else root.moveCol(key === Qt.Key_Left ? -1 : 1)
-        }
-    }
-    Keys.onPressed: function(event) {
-        event.accepted = true                     // modal : rien ne traverse
-        if (!opened || pad.press(event)) return
-        switch (event.key) {
-        case Qt.Key_Return:
-        case Qt.Key_Enter:
-            // A sur la manette (touche sans texte, cf. SdlGamepadKeyNavigation) : la
-            // touche en focus. Entrée d'un vrai clavier : valide.
-            if (event.text === "") press(keys[row][col])
-            else submit()
-            break
-        case Qt.Key_Escape:                       // B
-            if (text.length > 0) backspace()
-            else { close(); cancelled() }
-            break
-        case Qt.Key_Backspace:
-            backspace()
-            break
-        case Qt.Key_Menu:                         // X
-            press({ cmd: "shift" })
-            break
-        case Qt.Key_Hangup:                       // Y / Start
-            submit()
-            break
-        default:
-            // Un vrai clavier : le caractère tapé.
-            if (event.text.length === 1 && event.text >= " ") {
-                text += event.text
-                Sounds.play("tick")
-            }
-        }
-    }
-    Keys.onReleased: function(event) { pad.release(event) }
-    onActiveFocusChanged: if (!activeFocus) pad.stop()
-
+    // --- Dessin, sur le canevas ---
     Item {
+        id: canvas
         width: root.width / Theme.scale
         height: Theme.canvasHeight
         scale: Theme.scale
         transformOrigin: Item.TopLeft
+        opacity: Math.min(1, root.reveal * 2)
 
         Rectangle {
             anchors.fill: parent
             color: Theme.background
-            opacity: Theme.sheetDim * root.reveal
             MouseArea { anchors.fill: parent; enabled: root.opened }
         }
+        // Lueurs : l'orange en bas, un bleu en haut à droite.
+        Glow {
+            x: (canvas.width - width) / 2 + Theme.kbGlowLow.x; y: Theme.kbGlowLow.y
+            width: Theme.kbGlowLow.width; height: Theme.kbGlowLow.height
+            color: Theme.kbGlowAccent
+        }
+        Glow {
+            x: canvas.width / 2 + Theme.kbGlowHigh.x; y: Theme.kbGlowHigh.y
+            width: Theme.kbGlowHigh.width; height: Theme.kbGlowHigh.height
+            color: Theme.kbGlowBlue
+        }
 
-        Rectangle {
-            id: panel
+        Text {
+            visible: root.context !== ""
             width: parent.width
-            height: Theme.keyboardHeight
-            y: parent.height - height * root.reveal
-            color: Theme.sheetFill
-            Rectangle { width: parent.width; height: 1; color: Theme.sheetEdge }
+            y: Theme.kbContextTop
+            horizontalAlignment: Text.AlignHCenter
+            text: root.context
+            color: Theme.ink3
+            font.family: Theme.fontUi; font.pixelSize: Theme.listSectionSize; font.weight: Font.DemiBold
+            font.letterSpacing: 0.08 * Theme.listSectionSize; font.capitalization: Font.AllUppercase
+        }
+        Text {
+            width: parent.width
+            y: Theme.kbTitleTop
+            horizontalAlignment: Text.AlignHCenter
+            text: root.prompt
+            color: Theme.ink
+            elide: Text.ElideMiddle
+            font.family: Theme.fontUi; font.pixelSize: Theme.kbTitleSize; font.weight: Font.DemiBold
+            font.letterSpacing: -0.03 * Theme.kbTitleSize
+        }
 
-            Column {
-                id: header
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: Theme.keyboardPadTop
-                width: keyGrid.width
-                spacing: Theme.keyboardFieldGap
-
-                Text {
-                    text: root.prompt
-                    color: Theme.ink2
-                    font.family: Theme.fontUi; font.pixelSize: Theme.keyboardPromptSize
-                }
-                Rectangle {
-                    width: parent.width; height: Theme.keyboardFieldHeight
-                    radius: Theme.sheetFocusRadius
-                    color: Theme.sheetFocusFill
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: Theme.keyboardFieldPad
-                        width: parent.width - 2 * Theme.keyboardFieldPad
-                        elide: Text.ElideLeft
-                        // Masqué, sauf le dernier caractère tapé.
-                        text: (root.masked && root.text.length > 0
-                               ? "•".repeat(root.text.length - 1) + root.text.charAt(root.text.length - 1)
-                               : root.text) + "│"
-                        color: Theme.ink
-                        font.family: Theme.fontUi; font.pixelSize: Theme.keyboardFieldSize
-                    }
-                }
+        // Le champ : cadenas, caractères (masqués), curseur, « R3 Afficher ».
+        Pressable {
+            id: field
+            x: (canvas.width - width) / 2; y: Theme.kbFieldTop
+            width: Theme.kbField.width; height: Theme.kbField.height
+            Rectangle {                       // halo orange autour
+                anchors.fill: parent
+                anchors.margins: -Theme.kbFieldRing
+                radius: height / 2
+                color: "transparent"
+                border.width: Theme.kbFieldRing; border.color: Theme.kbFieldRingFill
             }
-
-            Column {
-                id: keyGrid
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: header.y + header.height + Theme.keyboardKeysTop
-                width: 10 * Theme.keyboardKeySize.width + 9 * Theme.keyboardKeyGap
-                spacing: Theme.keyboardKeyGap
-
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                color: Theme.kbFieldFill
+                border.width: Theme.kbFieldStroke; border.color: Theme.accent
+                border.pixelAligned: false
+            }
+            Image {
+                x: Theme.kbFieldPadLeft; anchors.verticalCenter: parent.verticalCenter
+                source: "icons/lock.svg"
+                width: 13; height: 16
+                sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
+                opacity: 0.55
+            }
+            Row {
+                id: chars
+                x: Theme.kbFieldPadLeft + 13 + Theme.kbFieldGap
+                anchors.verticalCenter: parent.verticalCenter
+                height: Theme.kbCaretHeight
+                spacing: 0
                 Repeater {
-                    model: root.keys
-                    Row {
-                        id: keyRow
-                        required property var modelData
-                        required property int index
-                        spacing: Theme.keyboardKeyGap
-                        Repeater {
-                            model: keyRow.modelData
-                            Rectangle {
-                                required property var modelData
-                                required property int index
-                                readonly property bool focused: root.row === keyRow.index && root.col === index
-                                readonly property bool ok: modelData.cmd === "ok"
-                                width: modelData.w * Theme.keyboardKeySize.width
-                                       + (modelData.w - 1) * Theme.keyboardKeyGap
-                                height: Theme.keyboardKeySize.height
-                                radius: Theme.keyboardKeyRadius
-                                color: focused ? (ok ? Theme.accent : Theme.ink)
-                                     : ok ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.25)
-                                     : Theme.keyboardKeyFill
-                                Behavior on color { ColorAnimation { duration: Theme.sheetFocusFade } }
-                                // Cliquée, elle s'écrase ; relâchée, elle revient au ressort « rebond ».
-                                scale: keyMouse.pressed ? Theme.pressScale : 1
-                                Behavior on scale {
-                                    NumberAnimation {
-                                        duration: keyMouse.pressed ? Theme.pressDuration : Theme.springBouncy.duration
-                                        easing.type: Easing.BezierSpline
-                                        easing.bezierCurve: keyMouse.pressed ? Theme.curveOut : Theme.springBouncy.curve
-                                    }
-                                }
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: parent.modelData.t !== undefined ? parent.modelData.t : parent.modelData.label
-                                    color: parent.focused ? Theme.inkOnAccent : Theme.ink
-                                    font.family: Theme.fontUi; font.pixelSize: Theme.keyboardKeyTextSize
-                                    font.weight: Font.Medium
-                                }
-                                HoverArea {
-                                    id: keyMouse
-                                    anchors.fill: parent
-                                    onPointed: if (!parent.focused) {
-                                        root.row = keyRow.index
-                                        root.col = parent.index
-                                        Sounds.play("move")
-                                    }
-                                    onClicked: {
-                                        root.row = keyRow.index
-                                        root.col = parent.index
-                                        root.press(parent.modelData)
-                                    }
-                                }
+                    model: panel.text.length + 1          // la dernière place : le curseur au bout
+                    Item {
+                        readonly property bool caretBefore: index === panel.cursor
+                        readonly property string ch: index < panel.text.length ? panel.text.charAt(index) : ""
+                        readonly property bool clear: root.revealed || !root.masked || index === panel.lastTyped
+                        width: (ch === "" ? 0 : root.revealed || !root.masked ? letter.implicitWidth + Theme.kbCharSpacing
+                                                                             : Theme.kbCharWidth) + (caretBefore ? Theme.kbCaretGap : 0)
+                        height: parent.height
+                        Rectangle {                     // le curseur, avant ce caractère
+                            visible: parent.caretBefore
+                            width: 2; height: Theme.kbCaretHeight; radius: 1
+                            color: Theme.accent
+                            SequentialAnimation on opacity {
+                                running: root.opened; loops: Animation.Infinite
+                                PropertyAction { value: 1 }
+                                PauseAnimation { duration: Theme.kbCaretBlink }
+                                PropertyAction { value: 0 }
+                                PauseAnimation { duration: Theme.kbCaretBlink }
+                            }
+                        }
+                        Item {
+                            x: parent.caretBefore ? Theme.kbCaretGap : 0
+                            width: parent.width - x; height: parent.height
+                            visible: parent.ch !== ""
+                            Text {
+                                id: letter
+                                anchors.centerIn: parent
+                                text: parent.parent.ch
+                                color: Theme.ink
+                                opacity: parent.parent.clear ? 1 : 0
+                                Behavior on opacity { NumberAnimation { duration: Theme.kbClearFade } }
+                                font.family: Theme.fontUi; font.pixelSize: Theme.kbFieldSize; font.weight: Font.DemiBold
+                            }
+                            Rectangle {                 // le point du masque
+                                anchors.centerIn: parent
+                                width: Theme.kbDot; height: width; radius: 1
+                                color: Theme.ink
+                                opacity: parent.parent.clear ? 0 : 1
+                                Behavior on opacity { NumberAnimation { duration: Theme.kbClearFade } }
                             }
                         }
                     }
                 }
             }
+            Row {
+                anchors.right: parent.right; anchors.rightMargin: Theme.kbFieldPadRight
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.legendGlyphGapCoco
+                visible: root.masked
+                ButtonGlyph { anchors.verticalCenter: parent.verticalCenter; label: "R3"; ink: Theme.ink2 }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.revealed ? qsTr("Masquer") : qsTr("Afficher")
+                    color: Theme.ink2
+                    font.family: Theme.fontUi; font.pixelSize: Theme.listSubSize; font.weight: Font.DemiBold
+                }
+                HoverArea { width: 1; height: 1 }
+            }
+            HoverArea {
+                x: parent.width - Theme.kbRevealTouch; width: Theme.kbRevealTouch; height: parent.height
+                visible: root.masked
+                onClicked: root.toggleReveal()
+            }
+        }
+        Text {
+            width: parent.width
+            y: Theme.kbHintTop
+            horizontalAlignment: Text.AlignHCenter
+            text: [root.minLength > 0 ? qsTr("%1 caractères minimum").arg(root.minLength) : "",
+                   qsTr("%1 saisis").arg(panel.text.length)].filter(Boolean).join(" · ")
+            color: Theme.ink3
+            font.family: Theme.fontUi; font.pixelSize: Theme.optHostSize; font.weight: Font.Medium
+        }
 
-            ControllerLegend {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: Theme.sheetPadBottom
-                hints: [ { glyph: "A", label: qsTr("Taper") }, { glyph: "B", label: qsTr("Effacer") },
-                         { glyph: "X", label: qsTr("Majuscules") }, { glyph: "Y", label: qsTr("Valider") } ]
-                // Les mêmes gestes qu'à la manette (cf. Keys.onPressed).
-                onTriggered: function(glyph) {
-                    if (glyph === "A") root.press(root.keys[root.row][root.col])
-                    else if (glyph === "X") root.press({ cmd: "shift" })
-                    else if (glyph === "Y") root.submit()
-                    else if (root.text.length > 0) root.backspace()
-                    else { root.close(); root.cancelled() }
+        // Le clavier, en verre ; il monte du bas.
+        KeyboardPanel {
+            id: panel
+            x: (canvas.width - width) / 2
+            y: Theme.kbTop + Theme.kbTravel * (1 - root.reveal) * Theme.move
+            focus: true
+            live: root.opened
+            chips: Theme.kbChips
+            globe: true
+            hints: [ { glyph: "X", label: qsTr("Effacer") }, { glyph: "Y", label: qsTr("Espace") },
+                     { glyph: "LT", label: qsTr("Majuscule") }, { glyph: "LB RB", label: qsTr("Curseur") },
+                     { glyph: "A", label: qsTr("Maintenir pour les accents") },
+                     { glyph: "≡", label: qsTr("Valider") }, { glyph: "B", label: qsTr("Annuler") } ]
+            opacity: root.opened ? 1 : 0
+            Behavior on opacity {
+                SequentialAnimation {
+                    PauseAnimation { duration: root.opened ? 0 : Theme.kbFadeOutDelay }
+                    NumberAnimation { duration: root.opened ? Theme.kbFadeIn : Theme.kbFadeOut }
                 }
             }
+            onSubmitted: root.submit()
+            onCancelled: root.cancel()
+            onChipChosen: function(chip) { panel.insert(chip) }
+            onUpRequested: Sounds.play("edge")
         }
     }
 }

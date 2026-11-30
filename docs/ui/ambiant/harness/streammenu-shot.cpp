@@ -1,25 +1,27 @@
-// Dessine le menu en jeu (app/gui/console/backend/streampainter.cpp) hors de
-// l'application, pour le comparer au panneau QML qu'il imite. Depuis ce dossier :
+// Dessine le menu en jeu (app/gui/console/backend/streampainter.cpp) hors de l'application,
+// pour le comparer aux planches CocoOS (JeuControle, MotionMenuJeu, StatsOverlay…). Depuis ce
+// dossier :
 //
 //   g++ -std=c++17 -fPIC -I../../../../app/gui/console/backend streammenu-shot.cpp \
 //       ../../../../app/gui/console/backend/streampainter.cpp \
 //       $(pkg-config --cflags --libs Qt6Gui) -o /tmp/streammenu-shot
-//   QT_QPA_PLATFORM=offscreen /tmp/streammenu-shot /tmp/m.png page=menu size=1280x720 layout=xbox
+//   QT_QPA_PLATFORM=offscreen /tmp/streammenu-shot /tmp/m.png size=1280x800 backdrop=art/minecraft.jpg
 //
-// page : menu | confirm | stats | dialog (le dialog de PagesDemo, à comparer avec
-// ./shot.sh /tmp/q.png view=PagesDemo page=dialog size=1280x720). stats=1 ajoute
-// les statistiques au menu ; latency=N (ms) en change le point ; backdrop=art/x.jpg
-// pose cette image en fond flouté, comme une image du jeu. Une étape d'animation :
-// reveal=, veil=, blur=, focusY=, pageMix= (avec page=confirm : la liste s'efface),
-// swap= (avec stats=1 : « Masquées » sort, « Affichées » entre), de 0 à 1.
-// hold= (page=confirm focus=1 : le remplissage de l'appui maintenu), holdDone= (la coche).
-// page=stats notice="Réseau instable" tone=bad : l'avis pendant le jeu, en haut à droite.
+// page : menu (le centre de contrôle) | power (la carte d'alimentation par-dessus) | stats (hors
+// du menu : les statistiques, compact=1 en pastille) | overlay (bannière, carte de la manette,
+// capture : voir plus bas).
+// focus=N : la tuile en focus (0 Reprendre, 1 Luminosité, 2 Volume, 3 Capture, 4 Statistiques,
+// 5 Accueil, 6 Quitter, 7 Veille, 8 Alimentation) ; volume=, brightness= (en %) ; cover=… la
+// jaquette de l'en-tête ; layout=xbox|playstation|nintendo. Une étape d'animation : open=ms
+// (depuis l'ouverture), closing=, veil=, blur=, powerMix=, swap= (avec stats=1 : « Masquées »
+// sort, « Détaillées » entre), hold= et holdDone= (focus=6 : l'appui maintenu sur Quitter).
 
 #include "streampainter.h"
 
 #include <QDir>
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QPainter>
 
 int main(int argc, char* argv[])
 {
@@ -38,81 +40,71 @@ int main(int argc, char* argv[])
     for (const QString& file : fonts.entryList({ QStringLiteral("Sora-*.ttf") })) {
         QFontDatabase::addApplicationFont(fonts.filePath(file));
     }
+    StreamPainter::setIconRoot(QStringLiteral("../../../../app/gui/console/icons/"));
 
-    const QStringList size = opt.value(QStringLiteral("size"), QStringLiteral("1280x720")).split('x');
+    const QStringList size = opt.value(QStringLiteral("size"), QStringLiteral("1280x800")).split('x');
     const QString page = opt.value(QStringLiteral("page"), QStringLiteral("menu"));
-
-    StreamPainter::Frame frame;
-    StreamPainter::Page& menu = frame.page;
-    frame.layout = opt.value(QStringLiteral("layout"), QStringLiteral("xbox"));
-    menu.focus = opt.value(QStringLiteral("focus"), QStringLiteral("0")).toInt();
-    if (page == QLatin1String("dialog")) {
-        menu.title = QStringLiteral("Un jeu est déjà en cours");
-        menu.message = QStringLiteral("Hades II est en cours sur votre PC. Le fermer et lancer Elden Ring ? "
-                                      "Toute progression non sauvegardée sera perdue.");
-        menu.labels = QStringList { QStringLiteral("Annuler"), QStringLiteral("Fermer et jouer") };
-        menu.backLabel = QStringLiteral("Annuler");
-    }
-    else if (page == QLatin1String("confirm")) {
-        menu.title = QStringLiteral("Quitter Elden Ring ?");
-        menu.message = QStringLiteral("Toute progression non sauvegardée sera perdue.");
-        menu.labels = QStringList { QStringLiteral("Annuler"), QStringLiteral("Quitter") };
-        menu.backLabel = QStringLiteral("Annuler");
-    }
-    else {
-        menu.title = QStringLiteral("Elden Ring");
-        menu.labels = QStringList { QStringLiteral("Reprendre"), QStringLiteral("Statistiques du flux"),
-                                    QStringLiteral("Retour à l'accueil"), QStringLiteral("Quitter Elden Ring"),
-                                    QStringLiteral("Mettre en veille"), QStringLiteral("Redémarrer"),
-                                    QStringLiteral("Éteindre") };
-        menu.values = QStringList { QString(), QStringLiteral("Masquées") };
-        menu.backLabel = QStringLiteral("Fermer");
-    }
-    if (opt.value(QStringLiteral("sliders")) == QLatin1String("1") && page == QLatin1String("menu")) {
-        // sliders=1 : Volume et Luminosité, des curseurs (comme dans le vrai menu, après Reprendre)
-        menu.labels.insert(1, QStringLiteral("Luminosité"));
-        menu.labels.insert(1, QStringLiteral("Volume"));
-        menu.values = QStringList { QString(), QStringLiteral("60 %"), QStringLiteral("85 %"), QStringLiteral("Masquées") };
-        menu.sliders = QVector<qreal> { -1, 0.6, 0.85 };
-    }
-
-    const int latency = opt.value(QStringLiteral("latency"), QStringLiteral("12")).toInt();
-    StreamPainter::Stats stats;
-    stats.lines = QStringList { QStringLiteral("1920 × 1080 · 59,9 i/s · HEVC · 28,4 Mb/s"),
-                                QStringLiteral("Latence réseau %1 ms (± 2 ms)").arg(latency),
-                                QStringLiteral("Images perdues : 0,1 % réseau · 0,0 % gigue"),
-                                QStringLiteral("Décodage 1,8 ms · Affichage 4,2 ms · PC 3,1 ms") };
-    stats.dotLine = 1;
-    stats.dot = StreamPainter::networkColor(latency, 2);
-    if (opt.value(QStringLiteral("stats")) == QLatin1String("1")) {
-        frame.stats = stats;
-        menu.values = QStringList { QString(), QStringLiteral("Affichées") };
-        frame.swapRow = 1;
-        frame.swapFrom = QStringLiteral("Masquées");
-    }
     auto number = [&](const char* key, qreal fallback) {
         return opt.contains(QLatin1String(key)) ? opt.value(QLatin1String(key)).toDouble() : fallback;
     };
-    frame.reveal = number("reveal", 1);
+
+    StreamPainter::Frame frame;
+    frame.layout = opt.value(QStringLiteral("layout"), QStringLiteral("xbox"));
+    StreamPainter::Control& control = frame.control;
+    control.game = QStringLiteral("Minecraft");
+    control.status = QStringLiteral("En pause · 1 h 24 min");
+    control.cover = QImage(opt.value(QStringLiteral("cover")));
+    control.host = QStringLiteral("PC-Salon");
+    control.latency = QStringLiteral("4 ms");
+    control.time = opt.value(QStringLiteral("time"), QStringLiteral("21:42"));
+    control.battery = int(number("battery", 82));
+    control.focus = int(number("focus", 0));
+    const int brightness = int(number("brightness", 100)), volume = int(number("volume", 30));
+    const bool statsShown = opt.value(QStringLiteral("stats")) == QLatin1String("1");
+    control.tiles = {
+        { QStringLiteral("resume"), QStringLiteral("Reprendre"), QStringLiteral("Retour au jeu") },
+        { QStringLiteral("brightness"), QStringLiteral("Luminosité"), QStringLiteral("%1 %").arg(brightness), brightness / 100.0 },
+        { QStringLiteral("volume"), QStringLiteral("Volume"), QStringLiteral("%1 %").arg(volume), volume / 100.0 },
+        { QStringLiteral("shot"), QStringLiteral("Capture"), QStringLiteral("Sur la console") },
+        { QStringLiteral("stats"), QStringLiteral("Statistiques"), statsShown ? QStringLiteral("Détaillées") : QStringLiteral("Masquées") },
+        { QStringLiteral("home"), QStringLiteral("Accueil"), QString() },
+        { QStringLiteral("quit"), QStringLiteral("Quitter le jeu"), QString() },
+        { QStringLiteral("sleep"), QStringLiteral("Veille"), QString() },
+        { QStringLiteral("power"), QStringLiteral("Alimentation"), QStringLiteral("Redémarrer · Éteindre") },
+    };
+    control.activateLabel = control.focus == 6 ? QStringLiteral("Maintenir") : QStringLiteral("Activer");
+    if (statsShown) {
+        frame.swapTile = 4;
+        frame.swapFrom = QStringLiteral("Masquées");
+    }
+    frame.openMs = number("open", 1e9);
+    frame.closing = number("closing", 0);
     frame.veil = number("veil", 1);
     frame.blurMix = number("blur", 1);
-    frame.focusY = number("focusY", -1);
     frame.swapProgress = number("swap", 1);
-    frame.pageMix = number("pageMix", 1);
-    frame.hold = number("hold", 0);          // appui maintenu (page=confirm focus=1), déjà courbé
-    frame.holdDone = number("holdDone", 0);  // puis la coche et le libellé de fin
+    frame.hold = number("hold", 0);
+    frame.holdDone = number("holdDone", 0);
     frame.doneLabel = QStringLiteral("Fermeture du jeu");
-    if (frame.hold > 0) {
-        menu.confirmLabel = QStringLiteral("Maintenir");
-    }
-    if (frame.pageMix < 1) {
-        frame.previous.title = QStringLiteral("Elden Ring");
-        frame.previous.labels = QStringList { QStringLiteral("Reprendre"), QStringLiteral("Statistiques du flux"),
-                                              QStringLiteral("Retour à l'accueil"), QStringLiteral("Quitter Elden Ring") };
-        frame.previous.values = QStringList { QString(), QStringLiteral("Masquées") };
-        frame.previous.focus = 3;
-        frame.previous.backLabel = QStringLiteral("Fermer");
-    }
+
+    StreamPainter::Power& power = frame.power;
+    power.header = QStringLiteral("Batterie 82 % · environ 3 h 10");
+    power.keys = QStringList { QStringLiteral("suspend"), QStringLiteral("reboot"), QStringLiteral("poweroff") };
+    power.labels = QStringList { QStringLiteral("Mise en veille"), QStringLiteral("Redémarrer"), QStringLiteral("Éteindre") };
+    power.focus = int(number("powerFocus", 1));
+    power.note = QStringLiteral("Le stream en cours sera fermé proprement avant l’arrêt.");
+    frame.powerMix = page == QLatin1String("power") ? number("powerMix", 1) : 0;
+
+    // Les statistiques de la maquette (StatsOverlay) ; compact=1 : la pastille.
+    StreamPainter::Stats stats;
+    stats.mode = opt.value(QStringLiteral("compact")) == QLatin1String("1") ? StreamPainter::Stats::Compact
+                                                                           : StreamPainter::Stats::Detailed;
+    stats.host = QStringLiteral("PC-Salon");
+    stats.total = int(number("latency", 11));
+    stats.quality = QStringLiteral("EXCELLENT");
+    stats.history = { 8, 9, 7, 10, 9, 11, 8, 10, 9, 22, 12, 9, 10, 8, 9, 10, 9, 8, 10, 9, 9 };
+    stats.labels = QStringList { "Réseau", "Encodage sur le PC", "Décodage", "", "Image", "Débit", "Images perdues", "Batterie" };
+    stats.values = QStringList { "4 ms", "3,8 ms", "3,1 ms", "", "720p · 60 i/s · HEVC", "18,4 Mb/s", "0,1 %", "82 % · 3 h 10" };
+    stats.compact = QStringList { "11 ms", "60 i/s", "18 Mb/s", "82 %" };
 
     const QSize screen(size.value(0).toInt(), size.value(1).toInt());
     const QImage game(opt.value(QStringLiteral("backdrop")));
@@ -121,17 +113,73 @@ int main(int argc, char* argv[])
                                                             Qt::SmoothTransformation), screen);
     }
     QImage image(screen, QImage::Format_ARGB32_Premultiplied);
-    if (page == QLatin1String("stats")) {
-        // notice=texte (tone=good|warn|bad) : l'avis en haut à droite ; stats=0 : lui seul.
-        StreamPainter::Notice notice;
-        notice.text = opt.value(QStringLiteral("notice"));
-        const QString tone = opt.value(QStringLiteral("tone"));
-        notice.tone = tone == QLatin1String("warn") ? StreamPainter::Notice::Warn
-                    : tone == QLatin1String("bad") ? StreamPainter::Notice::Bad : StreamPainter::Notice::Good;
-        image = StreamPainter::paintStats(opt.value(QStringLiteral("stats")) == QLatin1String("0") ? StreamPainter::Stats() : stats,
-                                          number("opacity", 1), screen, notice, number("noticeOpacity", 1));
+    if (page == QLatin1String("stats") || page == QLatin1String("overlay")) {
+        // page=overlay : par-dessus le jeu. banner=battery|network|pad (in=, out=) ; pause=0..1
+        // (back=0..1) ; shot=1 (flash=, fly=, label=, out=) ; game=image du jeu sous tout ça.
+        StreamPainter::Overlay overlay;
+        overlay.stats = stats;
+        if (page == QLatin1String("overlay") && opt.value(QStringLiteral("stats")) != QLatin1String("1")) {
+            overlay.stats.mode = StreamPainter::Stats::Hidden;
+        }
+        overlay.statsOpacity = number("opacity", 1);
+        const QString banner = opt.value(QStringLiteral("banner"));
+        if (banner == QLatin1String("battery")) {
+            overlay.banner = { StreamPainter::Banner::Battery, false, true, QStringLiteral("Batterie très faible · 5 %"),
+                               QStringLiteral("Branchez la console.") };
+        }
+        else if (banner == QLatin1String("network")) {
+            overlay.banner = { StreamPainter::Banner::Network, false, false, QStringLiteral("Réseau instable"),
+                               QStringLiteral("Latence 64 ms · gigue 18 ms") };
+        }
+        else if (banner == QLatin1String("pad")) {
+            overlay.banner = { StreamPainter::Banner::Pad, true, false, QStringLiteral("Manette presque vide"),
+                               QStringLiteral("Pensez à la recharger") };
+        }
+        overlay.bannerIn = number("in", 1);
+        overlay.bannerOut = number("out", 0);
+        overlay.pause = { QStringLiteral("Manette déconnectée"), QStringLiteral("Reconnectez la manette pour reprendre."),
+                          QStringLiteral("Manette reconnectée"), QStringLiteral("Reprise du jeu…"),
+                          QStringLiteral("Recherche de la manette…") };
+        overlay.pauseShow = number("pause", 0);
+        overlay.pauseBack = number("back", 0);
+        overlay.spin = 0.3;
+        const QImage still(opt.value(QStringLiteral("game")));
+        if (overlay.pauseShow > 0 && !still.isNull()) {
+            overlay.backdrop = StreamPainter::blurred(still.scaled(still.size() / 8, Qt::IgnoreAspectRatio, Qt::SmoothTransformation), screen);
+            overlay.backdropShow = 1;
+        }
+        if (opt.value(QStringLiteral("shot")) == QLatin1String("1") && !still.isNull()) {
+            overlay.shot.image = still.scaledToWidth(640, Qt::SmoothTransformation);
+            overlay.shot.title = QStringLiteral("Capture enregistrée");
+            overlay.shot.sub = QStringLiteral("sur la console");
+            overlay.flash = number("flash", 0);
+            overlay.shotFly = number("fly", 1);
+            overlay.shotLabel = number("label", 1);
+            overlay.shotOut = number("shotOut", 0);
+        }
+        // hud=0..1 (le niveau du volume) : la capsule ; expand=, hudBump= (butée), position=0|1|2.
+        if (opt.contains(QStringLiteral("hud"))) {
+            overlay.hudLevel = number("hud", 0.5);
+            overlay.hudShow = number("hudShow", 1);
+            overlay.hudExpand = number("expand", 1);
+            overlay.hudBump = number("hudBump", 1);
+            overlay.hudPosition = int(number("position", 0));
+        }
+        const QImage layer = StreamPainter::paintOverlay(overlay, screen);
+        // Posé sur l'image du jeu (game=…), comme Moonlight le compose.
+        image = still.isNull() ? QImage(screen, QImage::Format_ARGB32_Premultiplied)
+                               : still.scaled(screen, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                                      .convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        if (still.isNull()) {
+            image.fill(Qt::transparent);
+        }
+        QPainter p(&image);
+        p.drawImage(0, 0, layer);
     }
     else {
+        if (statsShown) {
+            frame.stats = stats;
+        }
         StreamPainter::paintFrame(frame, image);
     }
     return image.save(args[1]) ? 0 : 1;

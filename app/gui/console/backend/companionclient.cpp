@@ -22,6 +22,8 @@
 #include <QStandardPaths>
 #include <QDebug>
 
+#include "micstreamer.h"
+
 // Clés QSettings (même convention que ConsoleUi/* côté QML console).
 static const char* kSettingsGroup   = "ConsoleUi/companion";
 static const char* kKeyToken        = "token";
@@ -127,6 +129,9 @@ void CompanionClient::persist()
 
 void CompanionClient::startDiscovery()
 {
+    // Adresse déjà connue (appairage, ou PC Moonlight via connectToHost) : sans attendre mDNS,
+    // qui ne traverse pas un VPN (Tailscale).
+    fetchInfo();
     if (m_browser) {
         return; // déjà en cours
     }
@@ -238,6 +243,11 @@ void CompanionClient::startPairing(const QString& deviceName)
     QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         reply->deleteLater();
+        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 429) {
+            // Trop d'essais (protocol.md §2) : on affiche le délai, sans réessayer.
+            emit pairingFailed(QStringLiteral("PAIR_RATE_LIMITED"), reply->rawHeader("Retry-After").toInt());
+            return;
+        }
         if (reply->error() != QNetworkReply::NoError) {
             emit errorOccurred(QStringLiteral("pair/start: ") + reply->errorString());
             return;
@@ -489,6 +499,33 @@ void CompanionClient::cacheMedia()
             });
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Micro vers le PC (WS /v1/mic) : le thread capture et envoie, se reconnecte seul.
+void CompanionClient::startMic(const QString& source)
+{
+    stopMic();
+    if (m_hostAddress.isNull() || m_token.isEmpty() || m_pinnedFingerprint.isEmpty()) {
+        return; // Companion non appairé : pas de micro
+    }
+    QUrl url(QStringLiteral("wss://%1:%2/v1/mic").arg(m_hostAddress.toString()).arg(m_port));
+    QUrlQuery q;
+    q.addQueryItem(QStringLiteral("token"), m_token);
+    url.setQuery(q);
+    m_mic = new MicStreamer(url, m_pinnedFingerprint, source, this);
+    m_mic->start();
+}
+
+QVariantList CompanionClient::micSources() const
+{
+    return MicStreamer::sources();
+}
+
+void CompanionClient::stopMic()
+{
+    delete m_mic; // ~MicStreamer arrête la capture et attend le thread
+    m_mic = nullptr;
 }
 
 // ---------------------------------------------------------------------------

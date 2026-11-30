@@ -44,6 +44,7 @@ class QNetworkRequest;
 class QNetworkReply;
 class QWebSocket;
 class QTimer;
+class QThread;
 
 class CompanionClient : public QObject
 {
@@ -141,12 +142,19 @@ public:
     // POST /v1/games/{id}/uninstall — désinstalle le jeu du PC ; la suite en uninstallStateChanged.
     Q_INVOKABLE void uninstall(const QString& gameId);
 
+    // --- Micro vers le PC (WS /v1/mic, protocol.md §3 bis) : ouvert pendant tout le flux ---
+    // source : nom PulseAudio choisi dans les réglages (micSources()), vide = micro du système.
+    Q_INVOKABLE void startMic(const QString& source = QString());
+    Q_INVOKABLE void stopMic();
+    Q_INVOKABLE QVariantList micSources() const; // [{ name, label }] des micros branchés
+
 signals:
     void stateChanged();
     void discovered(const QString& hostName, const QString& address);
     void pairingStarted(int expiresInSec);
     void pairingSucceeded();                  // confirm réussi (≠ propriété `paired`)
-    void pairingFailed(const QString& code);  // PAIR_CODE_INVALID | PAIR_EXPIRED
+    // PAIR_CODE_INVALID | PAIR_EXPIRED | PAIR_RATE_LIMITED (retryAfterSec : délai du host, 429)
+    void pairingFailed(const QString& code, int retryAfterSec = 0);
     void errorOccurred(const QString& message);
 
     void libraryChanged();
@@ -200,6 +208,7 @@ private:
     // WebSocket /v1/events + reconnexion à backoff (1s → 2s → 5s, plafond 5s)
     QWebSocket* m_ws = nullptr;
     QTimer* m_reconnectTimer = nullptr;
+    QThread* m_mic = nullptr;                 // MicStreamer pendant un flux, sinon nul
     bool m_eventsConnected = false;
     bool m_wantEvents = false;                // on souhaite rester connecté (pilote la reco)
     int m_reconnectDelayMs = 1000;

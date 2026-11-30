@@ -1,10 +1,11 @@
 import QtQuick
 
-// Écran d'accueil « Ambiant » : assemble le fond, la barre haute, le bloc héros,
-// l'étagère et le panneau d'options, et règle leur mouvement d'ensemble (entrée
-// en cascade, dérive du fond, effacement au lancement d'un jeu).
-// Présentation pure : les données viennent de ConsoleHome (ou du harnais de
-// docs/ui/ambiant/harness/). Aucune dépendance Moonlight.
+// Écran d'accueil CocoOS (AccueilCarrousel) : assemble le fond flouté, la barre haute et
+// ses onglets de catégories, le carrousel 3D, le bloc titre, l'aide en bas et le panneau
+// d'options, et règle leur mouvement d'ensemble (entrée, dérive du fond, effacement au
+// lancement d'un jeu).
+// Présentation pure : les données viennent de ConsoleHome (ou des harnais de
+// docs/ui/ambiant/harness/ et docs/ui/cocoos/harness/). Aucune dépendance Moonlight.
 //
 // Remplit son parent. Tout le contenu est dessiné sur un canevas de 800 de haut
 // (Theme.canvasHeight), mis à l'échelle de l'écran en une seule transformation ;
@@ -28,6 +29,10 @@ FocusScope {
     property alias runningGame: shelf.runningName   // son point sur l'étagère
     property alias playLabel: hero.playLabel        // « Télécharger »… ; vide = Jouer
     property alias favorite: hero.favorite          // épinglé : X le détache
+    // Méta sous le titre (« Mojang Studios », « 2011 », « Bac à sable » : un absent n'y est
+    // pas) et le PEGI (« PEGI 7 » ; vide : pas de pastille).
+    property var meta: []
+    property string pegi: ""
     property alias backdrop: backdropLayer.source    // image de fond du jeu sélectionné
     // Teinte ambiante (couleur dominante du fond) : le bas du voile. Par défaut
     // l'accent, sans teinte du voile.
@@ -37,6 +42,51 @@ FocusScope {
     // --- PC hôte et état de la console ---
     property alias hostName: status.hostName
     property alias connected: status.connected
+    property alias hostState: status.hostState       // "asleep", "offline", "waking", "online" (StatusBar)
+    property alias waking: hero.waking               // le bouton Jouer suit le réveil du PC
+    // PC hors ligne (EtatHorsLigne) : carrousel grisé, et son message à la place du bloc titre.
+    property bool hostOffline: false
+    // Un menu centré par-dessus (choix du PC, menu d'alimentation) : le carrousel s'assombrit sous
+    // la barre haute, le bloc titre et l'aide s'effacent.
+    property bool menuShown: false
+    // Le retour de l'accueil (`launching` repasse à faux) : "game" (MotionQuitter), "wake"
+    // (MotionVeille : plus vif, de moins loin), "idle" (MotionReveil : après l'écran de veille,
+    // les jaquettes s'ouvrent en éventail depuis le centre) ou "boot" (Demarrage, plus lent).
+    property string returnStyle: "game"
+    // Ses minutages : délais, durées, décalages de chaque bloc (Theme.return*, wake*, idle*).
+    readonly property var ret: returnStyle === "wake" ? {
+            CoverDelay: 0, CoverStagger: Theme.wakeCoverStagger, CoverMove: Theme.wakeCoverMove,
+            CoverFade: Theme.wakeCoverFade, CoverGather: Theme.wakeCoverGather, CoverScale: Theme.wakeCoverScale,
+            TitleDelay: Theme.wakeTitleDelay, RiseFade: Theme.wakeRiseFade, RiseMove: Theme.wakeRiseMove,
+            RiseShift: Theme.wakeRiseShift, BarDelay: Theme.wakeBarDelay, BarFade: Theme.wakeBarFade,
+            BarMove: Theme.wakeBarMove, BarShift: Theme.wakeBarShift, HelpDelay: Theme.wakeBarDelay }
+        : returnStyle === "boot" ? {
+            CoverDelay: Theme.bootCoverDelay, CoverStagger: Theme.bootCoverStagger, CoverMove: Theme.bootCoverMove,
+            CoverFade: Theme.bootCoverMove, CoverGather: 1, CoverScale: Theme.bootCoverScale,
+            TitleDelay: Theme.bootTitleDelay, RiseFade: Theme.bootRise, RiseMove: Theme.bootRise,
+            RiseShift: Theme.returnRiseShift, BarDelay: Theme.bootBarDelay, BarFade: Theme.bootRise,
+            BarMove: Theme.bootRise, BarShift: Theme.returnBarShift, HelpDelay: Theme.bootHelpDelay }
+        : returnStyle === "idle" ? {
+            CoverDelay: Theme.idleCoverDelay, CoverStagger: Theme.idleCoverStagger, CoverMove: Theme.idleCoverMove,
+            CoverFade: Theme.idleCoverMove, CoverGather: 1, CoverScale: Theme.idleCoverScale,
+            TitleDelay: Theme.idleTitleDelay, RiseFade: Theme.idleRise, RiseMove: Theme.idleRise,
+            RiseShift: Theme.returnRiseShift, BarDelay: Theme.idleBarDelay, BarFade: Theme.idleBarMove,
+            BarMove: Theme.idleBarMove, BarShift: Theme.returnBarShift, HelpDelay: Theme.idleHelpDelay }
+        : {
+            CoverDelay: Theme.returnCoverDelay, CoverStagger: Theme.returnCoverStagger, CoverMove: Theme.returnCoverMove,
+            CoverFade: Theme.returnCoverFade, CoverGather: Theme.returnCoverGather, CoverScale: Theme.returnCoverScale,
+            TitleDelay: Theme.returnTitleDelay, RiseFade: Theme.returnRiseFade, RiseMove: Theme.returnRiseMove,
+            RiseShift: Theme.returnRiseShift, BarDelay: Theme.returnBarDelay, BarFade: Theme.returnBarFade,
+            BarMove: Theme.returnBarMove, BarShift: Theme.returnBarShift, HelpDelay: Theme.returnBarDelay }
+    // Le départ (`launching` passe à vrai) : "spread" (un jeu : les voisines s'écartent) ou
+    // "collapse" (l'extinction : elles se replient vers le centre, en rapetissant).
+    property string leaveStyle: "spread"
+    readonly property bool collapseStyle: leaveStyle === "collapse"
+    // Mise en veille (MotionVeille) : l'accueil recule et s'efface, un point s'allume au centre
+    // puis s'éteint. Au réveil, `napping` repasse à faux et l'accueil revient (`launching`).
+    property bool napping: false
+    onNappingChanged: if (napping && !Theme.reducedMotion) sleepDot.restart()
+    readonly property alias offline: offlineState
     property alias latencyMs: status.latencyMs
     property alias jitterMs: status.jitterMs
     property alias signalStrength: status.signalStrength
@@ -67,6 +117,17 @@ FocusScope {
     // `staged` est vrai, le héros et l'étagère s'effacent et la manette va à `stage`.
     readonly property alias stage: stage
     property bool staged: false
+    // --- Fiche du jeu (GamePage) : à poser dans `detailStage` ; `detailOpen` fait glisser la
+    //     jaquette centrale à gauche et efface le reste de l'accueil (MotionFiche). ---
+    readonly property alias detailStage: detailStage
+    property bool detailOpen: false
+    readonly property real detail: shelf.detail
+    // Favori ajouté ou retiré : la bannière (MotionFavori), sur l'accueil comme sur la fiche.
+    function favoriteFeedback(added) {
+        favBanner.show(added)
+        Sounds.play(added ? "favorite_add" : "favorite_remove")
+    }
+    readonly property alias favoriteBanner: favBanner
 
     // L'accueil entre quand on le lui permet (`entryAllowed` : l'animation de démarrage
     // en est à sa sortie) : la barre haute d'emblée, le héros et l'étagère dès que
@@ -86,9 +147,7 @@ FocusScope {
     property bool launching: false
     // Place de la vignette du jeu sélectionné sur le canevas (agrandie) : l'écran de
     // lancement en part.
-    readonly property rect activeThumbRect: Qt.rect(
-        shelf.activeRect.x, Theme.shelfBottom - Theme.shelfThumbSize.height + shelf.activeRect.y,
-        shelf.activeRect.width, shelf.activeRect.height)
+    readonly property rect activeThumbRect: shelf.activeRect
 
     // --- Options (bouton Y) : cf. OptionsSheet ---
     readonly property alias options: sheet           // options.open(), options.opened…
@@ -100,7 +159,7 @@ FocusScope {
     // la partie s'arrête ou qu'un lancement commence.
     property alias optionTabs: sheet.tabs            // [{ label, rows }]
     readonly property alias optionRows: sheet.rows   // lignes de l'onglet affiché
-    property alias optionsHost: sheet.hostName       // PC que le panneau propose d'oublier
+    property alias optionsSubtitle: sheet.subtitle   // « PC-Salon · connecté · 4 ms »
     // Un autre panneau latéral (ConsoleDialog) est ouvert par-dessus l'accueil.
     property bool panelOpen: false
 
@@ -108,7 +167,7 @@ FocusScope {
     signal quitRequested()                           // Quitter la partie, tenu jusqu'au bout
     signal optionChanged(string key, int index)
     signal optionAction(string key)
-    signal forgetRequested()
+    signal forgetRequested()                         // « Oublier ce PC », maintenu jusqu'au bout
     signal favoriteRequested()                       // X sur l'étagère
     signal detailsRequested()                        // bas sur l'étagère : la fiche du jeu
     // Collections de l'étagère : leurs libellés (masquées s'il n'y en a qu'une) et celle
@@ -116,6 +175,19 @@ FocusScope {
     property var collectionLabels: []
     property int collectionIndex: 0
     signal collectionRequested(int direction)
+    // La catégorie affichée est « Favoris » et elle est vide : son état remplace le carrousel.
+    property bool favoritesEmpty: false
+    signal recentRequested()                         // le bouton « Voir les jeux récents »
+
+        // À appeler juste AVANT de changer la collection affichée : LB / RB s'allument, le titre
+    // suivant arrivera de côté (MotionCategories). Le carrousel, lui, entre par shelf.slideIn.
+    property int categoryDirection: 0
+    function categoryStart(direction) {
+        categoryDirection = direction
+        tabs.pressed(direction)
+        categoryEnd.restart()
+    }
+    Timer { id: categoryEnd; interval: Theme.categoryEnterMove; onTriggered: root.categoryDirection = 0 }
 
     // Message bref au-dessus de l'étagère.
     function toast(message) { toastItem.show(message) }
@@ -151,6 +223,50 @@ FocusScope {
 
     Rectangle { anchors.fill: parent; color: Theme.background }
 
+    // S'efface au lancement d'un jeu (fondu, `leaveShift` vers le bas), revient au retour après
+    // `returnDelay`, depuis `shift` (MotionLancement, MotionQuitter). Sans déplacement en
+    // animations réduites.
+    component LaunchFade: Item {
+        id: fade
+        property real shift: 0
+        property real leaveShift: 0
+        property int returnDelay: 0
+        property int returnFade: 0
+        property int returnMove: 0
+        readonly property bool away: root.launching
+        // Au départ, il glisse de `leaveShift` ; une fois effacé, il se place à `shift` pour revenir.
+        property real dy: 0
+        // (créé déjà caché, au démarrage : prêt à revenir)
+        Component.onCompleted: if (away) { opacity = 0; dy = Theme.reducedMotion ? 0 : shift }
+        onAwayChanged: {
+            leave.stop(); back.stop()
+            if (away) leave.restart(); else back.restart()
+        }
+        ParallelAnimation {
+            id: leave
+            NumberAnimation { target: fade; property: "opacity"; to: 0; duration: Theme.launchHomeFade }
+            SequentialAnimation {
+                NumberAnimation {
+                    target: fade; property: "dy"; to: Theme.reducedMotion ? 0 : fade.leaveShift; duration: Theme.launchHomeMove
+                    easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain
+                }
+                PropertyAction { target: fade; property: "dy"; value: Theme.reducedMotion ? 0 : fade.shift }
+            }
+        }
+        SequentialAnimation {
+            id: back
+            PauseAnimation { duration: Theme.reducedMotion ? 0 : fade.returnDelay }
+            ParallelAnimation {
+                NumberAnimation { target: fade; property: "opacity"; to: 1; duration: Theme.reducedMotion ? Theme.reducedSpring.duration : fade.returnFade }
+                NumberAnimation {
+                    target: fade; property: "dy"; to: 0; duration: fade.returnMove
+                    easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain
+                }
+            }
+        }
+        transform: Translate { y: fade.dy }
+    }
+
     Item {
         id: canvas
         width: root.width / Theme.scale
@@ -158,190 +274,353 @@ FocusScope {
         scale: Theme.scale
         transformOrigin: Item.TopLeft
 
-        BackdropLayer {
-            id: backdropLayer
+        // L'accueil recule derrière la feuille d'options (MotionOptions) : il rétrécit autour
+        // de Theme.recedeOrigin, s'assombrit et s'arrondit.
+        Item {
+            id: homeLayer
             anchors.fill: parent
-            driftEnabled: root.driftAllowed && idle.running && !root.launching && !sheet.opened && !Theme.reducedMotion
-            opacity: root.entered ? 1 : 0
-            zoom: root.launching ? Theme.launchBackdropZoom : 1
-            unveiled: root.launching
-            tint: root.ambientTint ? root.ambient : "transparent"
+            property real recede: sheet.opened ? 1 : 0
+            Behavior on recede {
+                NumberAnimation {
+                    duration: Theme.reducedMotion ? Theme.reducedSpring.duration : sheet.opened ? Theme.recedeIn : Theme.recedeOut
+                    easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain
+                }
+            }
+            transform: [
+                Scale {
+                    origin.x: homeLayer.width * Theme.recedeOrigin.x
+                    origin.y: homeLayer.height * Theme.recedeOrigin.y
+                    xScale: 1 - (1 - Theme.recedeScale) * homeLayer.recede * (Theme.reducedMotion ? 0 : 1)
+                    yScale: xScale
+                },
+                // Mise en veille : il recule vers le centre en s'effaçant ; au réveil, il est déjà en place.
+                Scale {
+                    origin.x: homeLayer.width / 2; origin.y: homeLayer.height / 2
+                    xScale: homeLayer.sleepScale; yScale: xScale
+                }
+            ]
+            property real sleepScale: root.napping && !Theme.reducedMotion ? Theme.sleepScale : 1
+            Behavior on sleepScale { enabled: root.napping; NumberAnimation { duration: Theme.sleepShrink; easing.type: Easing.InCubic } }
+            opacity: root.napping ? 0 : 1
             Behavior on opacity {
                 NumberAnimation {
-                    duration: root.entered ? Theme.entryCardFade : 0
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveEmph
+                    duration: root.napping ? Theme.sleepFade : Theme.wakeFade
+                    easing.type: root.napping ? Easing.InCubic : Easing.OutCubic
                 }
             }
-            Behavior on zoom { NumberAnimation { duration: Theme.backdropZoomDuration; easing.type: Theme.easeOut } }
-        }
 
-        // Chaque bloc est enveloppé deux fois : pour son entrée, puis pour son
-        // effacement à chaque lancement d'un jeu. La barre haute fait entrer ses textes
-        // elle-même (son logo arrive de l'animation de démarrage).
-        Appear {
-            anchors { top: parent.top; left: parent.left; right: parent.right }
-            height: status.implicitHeight
-            shown: !root.launching
-            hiddenY: 0
-            hideDuration: Theme.launchHide
-            animateInitially: false
-
-            StatusBar {
-                id: status
+            BackdropLayer {
+                id: backdropLayer
                 anchors.fill: parent
-                focus: root.statusFocused && !root.staged && !sheet.opened
-                onLeaveRequested: {
-                    root.statusFocused = false
-                    Sounds.play("move")
+                driftEnabled: root.driftAllowed && idle.running && !root.launching && !sheet.opened && !Theme.reducedMotion
+                opacity: root.entered ? 1 : 0
+                vignetteAt: Qt.point(Theme.vignetteAt.x + (Theme.vignetteAtFiche.x - Theme.vignetteAt.x) * root.detail,
+                                     Theme.vignetteAt.y + (Theme.vignetteAtFiche.y - Theme.vignetteAt.y) * root.detail)
+                vignetteIn: Theme.vignetteIn + (Theme.vignetteInFiche - Theme.vignetteIn) * root.detail
+                vignetteOut: (root.hostOffline ? Theme.vignetteOutOffline : Theme.vignetteOut)
+                             + (Theme.vignetteOutFiche - Theme.vignetteOut) * root.detail
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: root.entered ? Theme.entryCardFade : 0
+                        easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveEmph
+                    }
                 }
-                onActivated: function(key) {
-                    if (key === "settings") sheet.open(1)
-                    else root.systemRequested(key)
-                }
-                systemShown: !sheet.opened && !root.panelOpen
-                contentShown: root.entryAllowed
-                notificationsAllowed: root.notificationsAllowed && root.settled && root.statusLogoShown
-                                      && !sheet.opened && !root.panelOpen && !root.launching
             }
-        }
 
-        Appear {
-            x: Theme.margin
-            y: Theme.heroBottom - height
-            width: hero.width; height: hero.implicitHeight
-            shown: root.entered
-            hiddenY: 0
-            hideDuration: 0
-            fadeDuration: Theme.entryTextFade
-            fadeEasing: Easing.OutCubic
+            // Favoris vide : son état (et son fond) à la place du carrousel, sous la barre haute.
+            EmptyFavorites {
+                anchors.fill: parent
+                visible: opacity > 0
+                opacity: root.favoritesEmpty && root.entered && !root.staged ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.entryTextFade } }
+                onRecentRequested: root.recentRequested()
+            }
 
+            // Au lancement d'un jeu, la barre haute s'efface ; au retour, elle revient la
+            // dernière, de 10 px plus haut (MotionQuitter). Elle fait entrer ses textes
+            // elle-même (son logo arrive de l'animation de démarrage).
+            LaunchFade {
+                z: 2
+                anchors { top: parent.top; left: parent.left; right: parent.right }
+                height: status.implicitHeight
+                shift: root.ret.BarShift
+                returnDelay: root.ret.BarDelay
+                returnFade: root.ret.BarFade
+                returnMove: root.ret.BarMove
+
+                StatusBar {
+                    id: status
+                    anchors.fill: parent
+                    focus: root.statusFocused && !root.staged && !sheet.opened
+                    onLeaveRequested: {
+                        root.statusFocused = false
+                        Sounds.play("move")
+                    }
+                    onActivated: function(key) {
+                        if (key === "settings") sheet.open(1)
+                        else root.systemRequested(key)
+                    }
+                    systemShown: !sheet.opened && !root.panelOpen
+                    contentShown: root.entryAllowed
+                    notificationsAllowed: root.notificationsAllowed && root.settled && root.statusLogoShown
+                                          && !sheet.opened && !root.panelOpen && !root.launching && !root.detailOpen
+                    logoFade: 1 - root.detail
+                }
+
+                // Catégories, au centre de la barre haute.
+                CategoryTabs {
+                    id: tabs
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Theme.tabsTop
+                    labels: root.collectionLabels
+                    currentIndex: root.collectionIndex
+                    visible: labels.length > 1 && opacity > 0
+                    opacity: (root.entryAllowed ? 1 : 0) * (1 - root.detail)
+                    transform: Translate { y: -8 * root.detail }
+                    Behavior on opacity { enabled: root.detail === 0; NumberAnimation { duration: Theme.entryTextFade } }
+                    onRequested: function(delta) { root.collectionRequested(delta) }
+                }
+            }
+
+            // Le carrousel (fondus des bords compris) : il descend sous un écran de message ;
+            // au lancement d'un jeu, ses jaquettes s'écartent (CoverFlow.launching).
             Appear {
-                anchors.fill: parent
-                shown: !root.launching && !root.staged
-                hiddenX: Theme.launchHeroShift
-                hiddenY: 0
-                hideDuration: Theme.launchHide
+                width: parent.width; height: parent.height
+                shown: !root.staged
+                hiddenY: Theme.stageShelfShift
+                hideDuration: Theme.stageHide
                 animateInitially: false
 
-                HeroBlock {
-                    id: hero
-                    anchors.bottom: parent.bottom
-                    focus: root.heroFocused && !root.statusFocused && !root.staged && !sheet.opened
-                    direction: shelf.direction
-                    held: shelf.pressing
-                    animated: root.entered
-                    actionsShown: root.entered
-                    onPlayRequested: root.launchRequested(shelf.currentIndex)
-                    onQuitRequested: root.quitRequested()
-                    onLeaveRequested: {
-                        root.heroFocused = false
-                        Sounds.play("move")
-                    }
+                CoverFlow {
+                    id: shelf
+                    anchors.fill: parent
+                    // La manette va au carrousel, à l'écran de message ou au panneau ouvert :
+                    // le focus suit ces liaisons, il revient seul à la fermeture.
+                    focus: !root.staged && !root.detailOpen && !sheet.opened && !root.heroFocused && !root.statusFocused
+                    shown: root.entered
+                    launching: root.launching
+                    gatherDelay: root.ret.CoverDelay
+                    gatherStagger: root.ret.CoverStagger
+                    gatherMove: root.ret.CoverMove
+                    gatherFade: root.ret.CoverFade
+                    gatherAmount: root.collapseStyle ? 1 : root.ret.CoverGather
+                    gatherScale: root.collapseStyle ? Theme.shutdownCoverScale : root.ret.CoverScale
+                    leaveGather: root.collapseStyle
+                    greyed: root.hostOffline
+                    detailOpen: root.detailOpen
+                    onLaunchRequested: function(index) { root.launchRequested(index) }
+                    onDetailsRequested: root.detailsRequested()
                     onUpRequested: {
-                        root.statusFocused = true
+                        if (hero.running) root.heroFocused = true
+                        else if (status.keys.length > 0) root.statusFocused = true
+                        else return
                         Sounds.play("move")
                     }
-                    onHoldHintRequested: root.toast(qsTr("Maintenez A pour quitter la partie"))
-                    onOptionsRequested: sheet.open()
-                    onFavoriteRequested: root.favoriteRequested()
+                    Keys.onMenuPressed: root.favoriteRequested()      // bouton X
+                    onCollectionRequested: function(direction) { root.collectionRequested(direction) }
                 }
             }
-        }
 
-        Appear {
-            y: Theme.shelfBottom - Theme.shelfThumbSize.height
-            width: parent.width; height: shelf.implicitHeight
-            shown: !root.launching && !root.staged
-            hiddenY: Theme.launchShelfShift
-            hideDuration: Theme.launchHide
-            animateInitially: false
+            Appear {
+                y: Theme.homeTitleTop
+                width: parent.width; height: hero.implicitHeight
+                shown: root.entered && !root.favoritesEmpty
+                hiddenY: 0
+                hideDuration: 0
+                fadeDuration: Theme.entryTextFade
+                fadeEasing: Easing.OutCubic
 
-            GameShelf {
-                id: shelf
-                anchors.fill: parent
-                // La manette va à l'étagère, à l'écran de message ou au panneau
-                // ouvert : le focus suit ces liaisons, il revient seul à la fermeture.
-                focus: !root.staged && !sheet.opened && !root.heroFocused && !root.statusFocused
-                shown: root.entered
-                enterStep: root.settled ? 0 : Theme.entryCardStagger
-                onLaunchRequested: function(index) { root.launchRequested(index) }
-                onDetailsRequested: root.detailsRequested()
-                onUpRequested: {
-                    if (hero.running) root.heroFocused = true
-                    else root.statusFocused = true
-                    Sounds.play("move")
-                }
-                Keys.onMenuPressed: root.favoriteRequested()      // bouton X
-                onCollectionRequested: function(direction) { root.collectionRequested(direction) }
-            }
+                Appear {
+                    anchors.fill: parent
+                    shown: !root.staged
+                    hiddenX: Theme.stageHeroShift
+                    hiddenY: 0
+                    hideDuration: Theme.stageHide
+                    animateInitially: false
 
-            // Collections : [LB] Tous  Favoris  Récents [RB], à droite au-dessus de l'étagère.
-            Row {
-                id: collectionStrip
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.margin
-                y: -Theme.collectionsBottom - Theme.collectionsHeight
-                height: Theme.collectionsHeight
-                spacing: Theme.collectionsGap
-                visible: root.collectionLabels.length > 1
-                opacity: shelf.focused || root.heroFocused ? 1 : Theme.shelfRestOpacity
-                Behavior on opacity { NumberAnimation { duration: Theme.shelfFocusFade } }
+                    LaunchFade {
+                    anchors.fill: parent
+                    shift: root.ret.RiseShift
+                    leaveShift: Theme.launchHomeShift
+                    returnDelay: root.ret.TitleDelay
+                    returnFade: root.ret.RiseFade
+                    returnMove: root.ret.RiseMove
 
-                ButtonGlyph { anchors.verticalCenter: parent.verticalCenter; label: "LB"; ink: Theme.ink3 }
-                Repeater {
-                    id: collectionRepeater
-                    model: root.collectionLabels
-                    Item {
-                        readonly property bool active: index === root.collectionIndex
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: collectionLabel.width; height: Theme.collectionsHeight
-                        Text {
-                            id: collectionLabel
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: modelData
-                            color: parent.active || collectionMouse.containsMouse ? Theme.ink : Theme.ink3
-                            Behavior on color { ColorAnimation { duration: Theme.hoverFade } }
-                            font.family: Theme.fontUi; font.pixelSize: Theme.collectionsSize
-                            font.weight: parent.active ? Font.DemiBold : Font.Medium
+                    HeroBlock {
+                        id: hero
+                        width: parent.width
+                        // Fiche ouverte : le bloc titre part vers le haut en fondu (220 ms), et revient
+                        // après 300 ms quand elle se referme (MotionFiche).
+                        opacity: root.detailOpen || root.hostOffline || root.menuShown ? 0 : 1
+                        property real lift: root.detailOpen ? -Theme.homeLeaveTravel : 0
+                        transform: Translate { y: hero.lift }
+                        Behavior on opacity {
+                            SequentialAnimation {
+                                PauseAnimation { duration: root.detailOpen ? 0 : Theme.homeReturnDelay }
+                                NumberAnimation { duration: root.detailOpen ? Theme.ficheOut : Theme.homeReturn }
+                            }
                         }
-                        HoverArea {
-                            id: collectionMouse
-                            anchors.fill: parent
-                            onClicked: if (!parent.active) root.collectionRequested(index - root.collectionIndex)
+                        Behavior on lift {
+                            SequentialAnimation {
+                                PauseAnimation { duration: root.detailOpen ? 0 : Theme.homeReturnDelay }
+                                NumberAnimation {
+                                    duration: root.detailOpen ? Theme.ficheOut + 100 : Theme.homeReturnMove
+                                    easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain
+                                }
+                            }
                         }
+                        focus: root.heroFocused && !root.statusFocused && !root.staged && !sheet.opened
+                        meta: root.meta
+                        pegi: root.pegi
+                        axis: root.categoryDirection !== 0 ? "x" : "y"
+                        direction: root.categoryDirection !== 0 ? root.categoryDirection : shelf.direction
+                        fast: shelf.fast
+                        held: shelf.pressing
+                        animated: root.entered
+                        actionsShown: root.entered
+                        onPlayRequested: root.launchRequested(shelf.currentIndex)
+                        onQuitRequested: root.quitRequested()
+                        onLeaveRequested: {
+                            root.heroFocused = false
+                            Sounds.play("move")
+                        }
+                        onUpRequested: {
+                            root.statusFocused = true
+                            Sounds.play("move")
+                        }
+                        onHoldHintRequested: root.toast(qsTr("Maintenez A pour quitter la partie"))
+                        onOptionsRequested: sheet.open()
+                        onFavoriteRequested: root.favoriteRequested()
+                    }
                     }
                 }
-                ButtonGlyph { anchors.verticalCenter: parent.verticalCenter; label: "RB"; ink: Theme.ink3 }
             }
-            ElasticIndicator {
-                readonly property Item activeTab: collectionRepeater.count > root.collectionIndex
-                                                  ? collectionRepeater.itemAt(root.collectionIndex) : null
-                visible: collectionStrip.visible
-                opacity: collectionStrip.opacity
-                y: collectionStrip.y + collectionStrip.height - Theme.underlineHeight
-                height: Theme.underlineHeight
-                targetLeft: activeTab ? collectionStrip.x + activeTab.x : 0
-                targetRight: activeTab ? collectionStrip.x + activeTab.x + activeTab.width : 0
-                animated: root.entered
-                Rectangle { anchors.fill: parent; radius: Theme.underlineRadius; color: Theme.accent }
+
+            // Aide en bas : « ◀ ▶ Parcourir   ↓ Plus d'infos ».
+            // (au retour d'un jeu, elle revient avec la barre haute)
+            LaunchFade {
+                anchors.fill: parent
+                returnDelay: root.ret.HelpDelay
+                returnFade: root.ret.BarFade
+                returnMove: root.ret.BarMove
+                HomeHelp {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Theme.canvasHeight - Theme.helpBottom - height
+                    lit: shelf.heldDirection
+                    opacity: root.entered && !root.staged && !root.favoritesEmpty && !root.detailOpen
+                             && !favBanner.shown && !root.hostOffline && !root.menuShown ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Theme.entryTextFade } }
+                }
+            }
+
+            // PC hors ligne : son message, ses boutons et sa légende.
+            LaunchFade {
+                anchors.fill: parent
+                shift: root.ret.RiseShift
+                leaveShift: Theme.launchHomeShift
+                returnDelay: root.ret.TitleDelay
+                returnFade: root.ret.RiseFade
+                returnMove: root.ret.RiseMove
+                OfflineState {
+                    id: offlineState
+                    anchors.fill: parent
+                    hostName: status.hostName
+                    pressing: shelf.pressing
+                    visible: opacity > 0
+                    opacity: root.hostOffline && root.entered && !root.staged && !root.favoritesEmpty && !root.detailOpen ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Theme.offlineFade } }
+                }
+            }
+
+            Toast { id: toastItem }
+
+            // La fiche du jeu (GamePage), par-dessus le carrousel.
+            FocusScope {
+                id: detailStage
+                anchors.fill: parent
+                focus: root.detailOpen && !sheet.opened
+            }
+
+            FavoriteBanner {
+                id: favBanner
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: Theme.canvasHeight - Theme.bannerBottom - height
+            }
+
+            FocusScope {
+                id: stage
+                anchors.fill: parent
+                focus: root.staged && !sheet.opened
+            }
+
+            // Sous la barre haute, pendant le choix du PC.
+            Rectangle {
+                z: 1
+                anchors.fill: parent
+                color: Theme.pickerDim
+                opacity: root.menuShown ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: Theme.pickerOut } }
+            }
+
+            // Assombri, et coins arrondis : un cadre noir dont le bord intérieur s'arrondit.
+            Rectangle {
+                z: 3
+                anchors.fill: parent
+                color: Theme.background
+                opacity: Theme.recedeDim * homeLayer.recede
+            }
+            Rectangle {
+                z: 3
+                visible: homeLayer.recede > 0
+                x: -Theme.recedeFrame; y: -Theme.recedeFrame
+                width: parent.width + 2 * Theme.recedeFrame; height: parent.height + 2 * Theme.recedeFrame
+                radius: Theme.recedeFrame + Theme.recedeRadius * homeLayer.recede
+                color: "transparent"
+                border.width: Theme.recedeFrame; border.color: Theme.background
             }
         }
 
-        Toast { id: toastItem }
-
-        FocusScope {
-            id: stage
-            anchors.fill: parent
-            focus: root.staged && !sheet.opened
+        // Le point de la mise en veille : il s'allume au centre, puis s'éteint.
+        Rectangle {
+            id: dot
+            x: (parent.width - width) / 2; y: Theme.canvasHeight / 2 - height / 2
+            width: Theme.sleepDot; height: width; radius: width / 2
+            color: Theme.accent
+            opacity: 0
+            Glow {
+                anchors.centerIn: parent
+                width: Theme.sleepGlow; height: width
+                color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.sleepGlowAlpha)
+                z: -1
+            }
+            SequentialAnimation {
+                id: sleepDot
+                PropertyAction { target: dot; property: "scale"; value: Theme.sleepDotFrom }
+                PauseAnimation { duration: Theme.sleepDotDelay }
+                ParallelAnimation {
+                    NumberAnimation { target: dot; property: "opacity"; to: 1; duration: Theme.sleepDotIn; easing.type: Easing.OutCubic }
+                    NumberAnimation {
+                        target: dot; property: "scale"; to: 1; duration: Theme.sleepDotMove
+                        easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain
+                    }
+                }
+                PauseAnimation { duration: Theme.sleepDotHold }
+                ParallelAnimation {
+                    NumberAnimation { target: dot; property: "opacity"; to: 0; duration: Theme.sleepDotOut; easing.type: Easing.InCubic }
+                    NumberAnimation { target: dot; property: "scale"; to: Theme.sleepDotTo; duration: Theme.sleepDotOut; easing.type: Easing.InCubic }
+                }
+            }
         }
 
         OptionsSheet {
             id: sheet
             anchors.fill: parent
+            backdrop: homeLayer
             connected: status.connected
             onChanged: function(key, index) { root.optionChanged(key, index) }
             onActionRequested: function(key) { root.optionAction(key) }
-            onForgetConfirmed: root.forgetRequested()
+            onHoldCompleted: function(key) { if (key === "forget") root.forgetRequested() }
             onClosed: idle.restart()
         }
     }
