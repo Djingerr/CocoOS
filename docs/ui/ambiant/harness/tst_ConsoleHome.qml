@@ -708,6 +708,17 @@ Item {
             home.applyOption("sleep", 3)
             keyClick(Qt.Key_Right)
             compare(screen.currentIndex, 1)
+
+            // Micro envoyé au PC : « Micro du système », puis les micros branchés (faux module).
+            home.refreshSettings()
+            var page = settings.pages.find(function(p) { return p.key === "screen" })
+            var mic = page.rows.find(function(r) { return r.key === "mic" })
+            compare(mic.options, ["Micro du système", "fifine SC3 Stéréo analogique"])
+            compare(mic.index, 0)
+            home.applySetting("mic", 1)
+            page = settings.pages.find(function(p) { return p.key === "screen" })
+            compare(page.rows.find(function(r) { return r.key === "mic" }).index, 1)
+            home.applySetting("mic", 0)                     // (remis : micro du système)
         }
 
         // ≡ (Start, même touche que Y) : la recherche ; Y garde les options. Un résultat choisi :

@@ -853,6 +853,12 @@ Fichiers (dans `app/gui/console/`) :
 - `backend/streammenu.{h,cpp}` — menu en jeu et statistiques du flux (état, manette, chiffres,
   capture et flou de l'image, animations, sons par SDL), sur l'overlay de Moonlight. Build
   `embedded` uniquement.
+- `backend/micstreamer.{h,cpp}` — micro de la console vers le PC pendant le flux (PCM 48 kHz mono
+  sur le WebSocket `/v1/mic` du HostCompanion, qui le joue dans VB-Cable), thread à part,
+  `CompanionClient.startMic(source)` / `stopMic()` depuis `ConsoleHome`. Entrée choisie dans
+  Réglages › Écran et son › Micro (`ConsoleUi/micSource`, vide = micro du système ; liste par
+  `CompanionClient.micSources()`, sans les « monitor »). Build `embedded` ;
+  `libpulse-simple` (`pulseaudio-libs-devel` sur Fedora).
 - `backend/haptics.{h,cpp}` — motifs de vibration CocoOS (`haptics.json`, copie de
   `docs/ui/cocoos/motion/haptics.json` embarquée par `console.qrc`) découpés en pas de 10 ms ;
   joués par `StreamMenu::rumble(son, intensité)` (minuteur SDL), à l'accueil comme en jeu.
