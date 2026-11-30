@@ -1153,7 +1153,7 @@
         <location filename="../ConsoleHome.qml" line="1629"/>
         <location filename="../ConsoleHome.qml" line="1695"/>
         <location filename="../ConsoleHome.qml" line="2134"/>
-        <location filename="../ConsoleHome.qml" line="2950"/>
+        <location filename="../ConsoleHome.qml" line="2963"/>
         <source>Console</source>
         <translation>Console</translation>
     </message>
@@ -1442,55 +1442,60 @@ or wake it remotely.</translation>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2962"/>
+        <location filename="../ConsoleHome.qml" line="2974"/>
         <source>Code expiré — relancez la liaison depuis le PC.</source>
         <translation>Code expired — restart pairing from the PC.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2963"/>
+        <location filename="../ConsoleHome.qml" line="2975"/>
+        <source>Trop de tentatives. Réessayez dans %1 min.</source>
+        <translation>Too many attempts. Try again in %1 min.</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2977"/>
         <source>Code incorrect — réessayez.</source>
         <translation>Wrong code — try again.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2972"/>
+        <location filename="../ConsoleHome.qml" line="2986"/>
         <source>%1 a été désinstallé</source>
         <translation>%1 was uninstalled</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2975"/>
-        <location filename="../ConsoleHome.qml" line="2982"/>
+        <location filename="../ConsoleHome.qml" line="2989"/>
+        <location filename="../ConsoleHome.qml" line="2996"/>
         <source>La désinstallation de %1 a échoué</source>
         <translation>Uninstalling %1 failed</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2980"/>
         <location filename="../ConsoleHome.qml" line="2994"/>
+        <location filename="../ConsoleHome.qml" line="3008"/>
         <source>Impossible pendant le lancement d&apos;un jeu</source>
         <translation>Not possible while a game is launching</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2981"/>
         <location filename="../ConsoleHome.qml" line="2995"/>
+        <location filename="../ConsoleHome.qml" line="3009"/>
         <source>Steam est introuvable sur %1</source>
         <translation>Steam can&apos;t be found on %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2996"/>
+        <location filename="../ConsoleHome.qml" line="3010"/>
         <source>Le téléchargement de %1 a échoué</source>
         <translation>Downloading %1 failed</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3020"/>
+        <location filename="../ConsoleHome.qml" line="3034"/>
         <source>Mise à jour requise</source>
         <translation>Update required</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3022"/>
+        <location filename="../ConsoleHome.qml" line="3036"/>
         <source>Ce jeu doit être mis à jour (%1) avant d&apos;y jouer.</source>
         <translation>This game needs an update (%1) before you can play it.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3023"/>
+        <location filename="../ConsoleHome.qml" line="3037"/>
         <source>Ce jeu doit être mis à jour avant d&apos;y jouer.</source>
         <translation>This game needs an update before you can play it.</translation>
     </message>

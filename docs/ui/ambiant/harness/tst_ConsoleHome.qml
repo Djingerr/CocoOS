@@ -750,6 +750,8 @@ Item {
         // Le Companion est découvert mais pas appairé : son écran de code remplace
         // l'accueil et prend la manette, puis la rend à l'étagère une fois appairé.
         function test_9c_companionPairingTakesThePad() {
+            // Pas de mDNS (Tailscale…) : le Companion est cherché à l'adresse du PC Moonlight.
+            tryCompare(CompanionClient, "probedAddress", "192.168.1.20")
             CompanionClient.certFingerprint = "ab12"
             verify(screen.staged)
             keyClick(Qt.Key_Up)                             // 1re case : 0 → 1
@@ -758,9 +760,11 @@ Item {
             keyClick(Qt.Key_Return)
             compare(CompanionClient.confirmedCode, "190000")
             var pairing = find(home, "errorText")
-            CompanionClient.pairingFailed("PAIR_INVALID")    // code refusé : les cases se secouent
+            CompanionClient.pairingFailed("PAIR_INVALID", 0) // code refusé : les cases se secouent
             compare(pairing.errorText, "Code incorrect — réessayez.")
             tryVerify(function() { return find(pairing, "shakeProgress").shakeProgress < 1 }, 300)
+            CompanionClient.pairingFailed("PAIR_RATE_LIMITED", 290)    // 429 + Retry-After
+            compare(pairing.errorText, "Trop de tentatives. Réessayez dans 5 min.")
             CompanionClient.paired = true
             verify(!screen.staged)
             keyClick(Qt.Key_Right)
