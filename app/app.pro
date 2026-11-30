@@ -434,6 +434,10 @@ embedded {
     QT += websockets dbus
     SOURCES += gui/console/backend/companionclient.cpp
     HEADERS += gui/console/backend/companionclient.h
+    # Micro vers le PC pendant le flux (PulseAudio / PipeWire) : pulseaudio-libs-devel sur Fedora.
+    PKGCONFIG += libpulse-simple
+    SOURCES += gui/console/backend/micstreamer.cpp
+    HEADERS += gui/console/backend/micstreamer.h
     SOURCES += gui/console/backend/systemstatus.cpp gui/console/backend/qrcodegen/qrcodegen.cpp
     HEADERS += gui/console/backend/systemstatus.h gui/console/backend/qrcodegen/qrcodegen.hpp
     SOURCES += gui/console/backend/inputstatus.cpp

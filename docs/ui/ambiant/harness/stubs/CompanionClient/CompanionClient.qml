@@ -80,4 +80,7 @@ QtObject {
     function pauseDownload(gameId) { downloadCalls = downloadCalls.concat(["pause:" + gameId]) }
     function cancelDownload(gameId) { downloadCalls = downloadCalls.concat(["cancel:" + gameId]) }
     function uninstall(gameId) { uninstallCalls = uninstallCalls.concat([gameId]) }
+    function startMic() {}
+    function stopMic() {}
+    function micSources() { return [{ name: "alsa_input.usb-fifine", label: "fifine SC3 Stéréo analogique" }] }
 }

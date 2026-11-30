@@ -107,6 +107,7 @@ FocusScope {
         property bool advancedSettings: false
         property string recentSearches: "[]"   // recherches récentes, la dernière en tête (JSON)
         property string volumeHud: "left"      // indicateur du volume : left, center, right
+        property string micSource: ""          // micro envoyé au PC pendant le flux ; vide = celui du système
         property string preferredHost: ""      // PC choisi (ChoixPC) ; vide : le premier trouvé
     }
 
@@ -1345,12 +1346,14 @@ FocusScope {
         session.displayLaunchError.connect(function(text) { failure = text })
         session.connectionStarted.connect(function() {
             home.streamStarted = true
+            CompanionClient.startMic(consoleConfig.micSource)   // micro de la console → PC, tout le flux
             launchScreen.complete()
             Sounds.play("ready")
             keepHomeUnderStream(session)
             launchScreen.close(false)
         })
         session.sessionFinished.connect(function() {
+            CompanionClient.stopMic()
             if (failure !== "" && !home.streamStarted && launchScreen.active) {
                 streamSegueErrorDialog.text = ""
                 home.launchFailed(failure)
@@ -2319,6 +2322,12 @@ FocusScope {
         screenRows.push({ key: "sounds", label: qsTr("Sons de l'interface"), toggle: true, options: labels(c.sounds),
                           index: consoleConfig.sounds ? 1 : 0, group: "sound", section: qsTr("Son"),
                           footnote: qsTr("Les sons de l'interface ne s'entendent jamais par-dessus le jeu, sauf le volume, les captures et les alertes.") })
+        // Micro envoyé au PC pendant le jeu : « Système » suit le micro par défaut de Linux.
+        micChoices = [{ name: "", label: qsTr("Micro du système") }].concat(CompanionClient.micSources())
+        screenRows.push({ key: "mic", label: qsTr("Entrée"), options: micChoices.map(function(m) { return m.label }),
+                          index: Math.max(0, micChoices.findIndex(function(m) { return m.name === consoleConfig.micSource })),
+                          group: "mic", section: qsTr("Micro"),
+                          footnote: qsTr("Votre voix est envoyée au PC pendant le jeu.") })
         pages.push({ key: "screen", label: qsTr("Écran et son"), tile: { color: Theme.setTileScreen, icon: "sun" },
                      group: "device", rows: screenRows })
 
@@ -2381,7 +2390,13 @@ FocusScope {
         function onNetworksChanged() { home.refreshSettings() }
         function onStateChanged() { home.refreshSettings() }
     }
+    property var micChoices: []
     function applySetting(key, value) {
+        if (key === "mic") {
+            consoleConfig.micSource = micChoices[value].name
+            refreshSettings()
+            return
+        }
         if (key === "gameAccent" || key === "accent") {
             if (key === "gameAccent") consoleConfig.gameAccent = value === 1
             else consoleConfig.accent = Theme.accentChoices[value]
