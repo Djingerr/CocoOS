@@ -129,6 +129,9 @@ void CompanionClient::persist()
 
 void CompanionClient::startDiscovery()
 {
+    // Adresse déjà connue (appairage, ou PC Moonlight via connectToHost) : sans attendre mDNS,
+    // qui ne traverse pas un VPN (Tailscale).
+    fetchInfo();
     if (m_browser) {
         return; // déjà en cours
     }
@@ -240,6 +243,11 @@ void CompanionClient::startPairing(const QString& deviceName)
     QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         reply->deleteLater();
+        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 429) {
+            // Trop d'essais (protocol.md §2) : on affiche le délai, sans réessayer.
+            emit pairingFailed(QStringLiteral("PAIR_RATE_LIMITED"), reply->rawHeader("Retry-After").toInt());
+            return;
+        }
         if (reply->error() != QNetworkReply::NoError) {
             emit errorOccurred(QStringLiteral("pair/start: ") + reply->errorString());
             return;

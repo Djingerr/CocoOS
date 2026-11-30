@@ -2935,6 +2935,19 @@ FocusScope {
         onPlayRequested: homeScreen.launchRequested(homeScreen.currentIndex)
     }
 
+    // Companion introuvable par mDNS (PC derrière Tailscale…) : on le cherche à l'adresse du PC
+    // Moonlight, port 47920. Appairé, startDiscovery() retente l'adresse de l'appairage.
+    Timer {
+        interval: 5000; repeat: true; triggeredOnStart: true
+        running: home.activeHostOnline
+                 && !(CompanionClient.paired ? CompanionClient.eventsConnected : CompanionClient.certFingerprint !== "")
+        onTriggered: {
+            var address = SystemStatus.hostAddress(ComputerManager, home.activeHostName)
+            if (CompanionClient.paired || address === "") CompanionClient.startDiscovery()
+            else CompanionClient.connectToHost(address)
+        }
+    }
+
     // --- Saisie du code d'appairage Companion (6 chiffres, host → console) ---
     CompanionPairing {
         id: companionPairing
@@ -2956,10 +2969,11 @@ FocusScope {
     Connections {
         target: CompanionClient
 
-        function onPairingFailed(code) {
+        function onPairingFailed(code, retryAfterSec) {
             companionPairing.busy = false
-            companionPairing.errorText = (code === "PAIR_EXPIRED")
-                ? qsTr("Code expiré — relancez la liaison depuis le PC.")
+            companionPairing.errorText = code === "PAIR_EXPIRED" ? qsTr("Code expiré — relancez la liaison depuis le PC.")
+                : code === "PAIR_RATE_LIMITED" ? qsTr("Trop de tentatives. Réessayez dans %1 min.")
+                                                 .arg(Math.max(1, Math.ceil(retryAfterSec / 60)))
                 : qsTr("Code incorrect — réessayez.")
             setupFlow.pair.busy = false
             setupFlow.pair.errorText = companionPairing.errorText
