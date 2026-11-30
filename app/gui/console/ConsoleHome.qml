@@ -1908,7 +1908,8 @@ FocusScope {
         onCollectionRequested: function(direction) { home.switchCollection(direction) }
         playLabel: tile && Library.isUtility(tile.name) ? qsTr("Ouvrir")
                  : !pending || info && info.isInstalled ? ""
-                 : home.downloads[tile.gameId] ? qsTr("Téléchargement") : qsTr("Télécharger")
+                 : !home.downloads[tile.gameId] ? qsTr("Télécharger")
+                 : home.downloads[tile.gameId].state === "DONE" ? "" : qsTr("Téléchargement")
         updateNote: pending ? home.pendingNote(tile.gameId, info)
                   : info && home.uninstalls[info.id] ? qsTr("Désinstallation en cours") : ""
         favorite: tile ? home.favoriteNames().indexOf(tile.name) >= 0 : false
