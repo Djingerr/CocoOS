@@ -434,8 +434,12 @@ embedded {
     QT += websockets dbus
     SOURCES += gui/console/backend/companionclient.cpp
     HEADERS += gui/console/backend/companionclient.h
-    SOURCES += gui/console/backend/systemstatus.cpp
-    HEADERS += gui/console/backend/systemstatus.h
+    # Micro vers le PC pendant le flux (PulseAudio / PipeWire) : pulseaudio-libs-devel sur Fedora.
+    PKGCONFIG += libpulse-simple
+    SOURCES += gui/console/backend/micstreamer.cpp
+    HEADERS += gui/console/backend/micstreamer.h
+    SOURCES += gui/console/backend/systemstatus.cpp gui/console/backend/qrcodegen/qrcodegen.cpp
+    HEADERS += gui/console/backend/systemstatus.h gui/console/backend/qrcodegen/qrcodegen.hpp
     SOURCES += gui/console/backend/inputstatus.cpp
     HEADERS += gui/console/backend/inputstatus.h
     SOURCES += gui/console/backend/wifisetup.cpp
@@ -445,6 +449,11 @@ embedded {
     # Menu en jeu (bouton Home), dessine sur l'overlay de Moonlight.
     SOURCES += gui/console/backend/streammenu.cpp gui/console/backend/streampainter.cpp
     HEADERS += gui/console/backend/streammenu.h gui/console/backend/streampainter.h
+    SOURCES += gui/console/backend/haptics.cpp
+    HEADERS += gui/console/backend/haptics.h
+    # Sons de la console (57 Mo) et motifs de vibration : hors de qml.qrc, que le build
+    # vanilla embarque aussi.
+    RESOURCES += gui/console/console.qrc
 }
 glslow {
     message(GL slow build)

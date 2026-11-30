@@ -1,4 +1,7 @@
 #include "inputstatus.h"
+
+#include <QKeyEvent>
+#include <QWindow>
 #include "streammenu.h"
 
 #include "SDL_compat.h"
@@ -6,7 +9,6 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QEvent>
-#include <QSettings>
 
 namespace {
 
@@ -18,9 +20,9 @@ const int TRIGGER_PRESS = 16000;          // gâchette (0 à 32767) : enfoncée 
 }
 
 void InputStatus::prepareStreamMenu(const QString& game, const QStringList& powerActions,
-                                    const QString& buttonLayout, QObject* system)
+                                    const QString& buttonLayout, QObject* system, const QVariantMap& info)
 {
-    StreamMenu::prepare(game, powerActions, buttonLayout, system);
+    StreamMenu::prepare(game, powerActions, buttonLayout, system, info);
 }
 
 QString InputStatus::takeStreamExit()
@@ -28,11 +30,9 @@ QString InputStatus::takeStreamExit()
     return StreamMenu::takeExit();
 }
 
-void InputStatus::feedback(const QString& sound)
+void InputStatus::feedback(const QString& sound, double level)
 {
-    if (QSettings().value(QStringLiteral("ConsoleUi/rumble"), true).toBool()) {
-        StreamMenu::rumble(sound);
-    }
+    StreamMenu::rumble(sound, level);
 }
 
 InputStatus::InputStatus(QObject* parent)
@@ -79,6 +79,17 @@ int InputStatus::batteryForPowerLevel(int sdlPowerLevel)
 
 bool InputStatus::eventFilter(QObject* watched, QEvent* event)
 {
+    // La touche power, une fois (à la fenêtre, avant les éléments), et gardée pour nous.
+    if ((event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) && qobject_cast<QWindow*>(watched)) {
+        const QKeyEvent* key = static_cast<const QKeyEvent*>(event);
+        if (key->key() == Qt::Key_PowerOff || key->key() == Qt::Key_PowerDown
+                || key->key() == Qt::Key_Sleep || key->key() == Qt::Key_Suspend) {
+            if (!key->isAutoRepeat()) {
+                emit powerKey(event->type() == QEvent::KeyPress);
+            }
+            return true;
+        }
+    }
     switch (event->type()) {
     case QEvent::KeyPress:
     case QEvent::MouseButtonPress:
@@ -102,9 +113,24 @@ void InputStatus::noteActivity()
     }
 }
 
+bool InputStatus::startHeld() const
+{
+    if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
+        return false;
+    }
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        SDL_GameController* gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
+        if (gc != nullptr && SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_START)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void InputStatus::pollButtons()
 {
     bool home = false, left = false, right = false, leftTrigger = false, rightTrigger = false;
+    bool leftStick = false, rightStick = false;
     if (SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
         for (int i = 0; i < SDL_NumJoysticks(); i++) {
             SDL_GameController* gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
@@ -114,6 +140,8 @@ void InputStatus::pollButtons()
                 right |= SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) != 0;
                 leftTrigger |= SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > TRIGGER_PRESS;
                 rightTrigger |= SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > TRIGGER_PRESS;
+                leftStick |= SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_LEFTSTICK) != 0;
+                rightStick |= SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_RIGHTSTICK) != 0;
             }
         }
     }
@@ -138,6 +166,16 @@ void InputStatus::pollButtons()
         noteActivity();
         emit triggerPressed(1);
     }
+    if (leftStick && !m_leftStickDown) {
+        noteActivity();
+        emit stickPressed(-1);
+    }
+    if (rightStick && !m_rightStickDown) {
+        noteActivity();
+        emit stickPressed(1);
+    }
+    m_leftStickDown = leftStick;
+    m_rightStickDown = rightStick;
     m_leftTriggerDown = leftTrigger;
     m_rightTriggerDown = rightTrigger;
     m_homeDown = home;
@@ -147,25 +185,29 @@ void InputStatus::pollButtons()
 
 void InputStatus::refreshControllers()
 {
-    QString layout;
-    int battery = -1;
-    int count = 0;
+    QVariantList controllers;
     if (SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
         for (int i = 0; i < SDL_NumJoysticks(); i++) {
             if (!SDL_IsGameController(i)) {
                 continue;
             }
-            if (count++ > 0) {
-                continue;       // famille et batterie : celles de la première
-            }
-            layout = layoutForType(SDL_GameControllerTypeForIndex(i));
             SDL_Joystick* joystick = SDL_JoystickFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
-            if (joystick != nullptr) {
-                battery = batteryForPowerLevel(SDL_JoystickCurrentPowerLevel(joystick));
-            }
+            const char* name = SDL_GameControllerNameForIndex(i);
+            controllers.append(QVariantMap {
+                { QStringLiteral("name"), QString::fromUtf8(name != nullptr ? name : "") },
+                { QStringLiteral("family"), layoutForType(SDL_GameControllerTypeForIndex(i)) },
+                { QStringLiteral("battery"), joystick != nullptr
+                      ? batteryForPowerLevel(SDL_JoystickCurrentPowerLevel(joystick)) : -1 },
+            });
         }
     }
-    if (layout != m_layout || battery != m_controllerBattery || count != m_controllerCount) {
+    // Famille et batterie : celles de la première.
+    const QVariantMap first = controllers.isEmpty() ? QVariantMap() : controllers.first().toMap();
+    const QString layout = first.value(QStringLiteral("family")).toString();
+    const int battery = first.value(QStringLiteral("battery"), -1).toInt();
+    const int count = controllers.size();
+    if (controllers != m_controllers) {
+        m_controllers = controllers;
         m_layout = layout;
         m_controllerBattery = battery;
         m_controllerCount = count;

@@ -1,4 +1,6 @@
 #include "systemstatus.h"
+#include "qrcodegen/qrcodegen.hpp"
+#include <QDBusUnixFileDescriptor>
 
 #include "backend/computermanager.h"
 
@@ -13,6 +15,8 @@
 #include <QDBusReply>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QStorageInfo>
+#include <QSysInfo>
 #include <QTcpSocket>
 
 namespace {
@@ -65,6 +69,7 @@ void SystemStatus::start()
     QDBusConnection::systemBus().connect(LOGIN_SERVICE, LOGIN_PATH, LOGIN_MANAGER, QStringLiteral("PrepareForSleep"),
                                          this, SLOT(onPrepareForSleep(bool)));
     m_powerActions = readPowerActions();
+    holdPowerKey();
     refresh();
     emit changed();
 
@@ -92,6 +97,23 @@ QStringList SystemStatus::readPowerActions()
         }
     }
     return actions;
+}
+
+// La touche power (et veille) revient à la console : appui court, la veille ; long, le menu
+// d'alimentation (PowerMenu). logind ne s'en occupe plus tant que l'application tourne
+// (verrou « block » tenu par m_powerKeyLock, rendu à sa fermeture).
+void SystemStatus::holdPowerKey()
+{
+    QDBusInterface manager(LOGIN_SERVICE, LOGIN_PATH, LOGIN_MANAGER, QDBusConnection::systemBus());
+    const QDBusReply<QDBusUnixFileDescriptor> reply =
+        manager.call(QStringLiteral("Inhibit"), QStringLiteral("handle-power-key:handle-suspend-key"),
+                     QStringLiteral("CocoOS"), QStringLiteral("La console gère la touche power"), QStringLiteral("block"));
+    if (reply.isValid()) {
+        m_powerKeyLock = reply.value();
+    }
+    else {
+        qInfo("SystemStatus: touche power laissée à logind (%s)", qPrintable(reply.error().message()));
+    }
 }
 
 void SystemStatus::power(const QString& action)
@@ -301,11 +323,24 @@ QVariantMap SystemStatus::readWifi()
         return {
             { QStringLiteral("ssid"), QString::fromUtf8(apIface.property("Ssid").toByteArray()) },
             { QStringLiteral("strength"), strength.toInt() },
+            { QStringLiteral("frequency"), apIface.property("Frequency").toUInt() },
+            { QStringLiteral("bitrate"), wireless.property("Bitrate").toUInt() / 1000 },
             { QStringLiteral("secured"), (apIface.property("Flags").toUInt() & NM_AP_FLAGS_PRIVACY) ||
                                          apIface.property("WpaFlags").toUInt() || apIface.property("RsnFlags").toUInt() },
         };
     }
     return {};
+}
+
+QString SystemStatus::deviceName() const
+{
+    return QSysInfo::machineHostName();
+}
+
+qint64 SystemStatus::freeStorage() const
+{
+    QStorageInfo root = QStorageInfo::root();
+    return root.isValid() ? root.bytesAvailable() : -1;
 }
 
 void SystemStatus::probeHost(QObject* computerManager, const QString& hostName)
@@ -325,6 +360,36 @@ void SystemStatus::stopProbing()
 {
     m_probeTimer.stop();
     m_probeManager = nullptr;
+}
+
+QString SystemStatus::hostAddress(QObject* computerManager, const QString& hostName) const
+{
+    ComputerManager* manager = qobject_cast<ComputerManager*>(computerManager);
+    if (manager == nullptr) {
+        return QString();
+    }
+    for (NvComputer* computer : manager->getComputers()) {
+        QReadLocker lock(&computer->lock);
+        if (computer->name == hostName) {
+            return computer->activeAddress.address();
+        }
+    }
+    return QString();
+}
+
+QStringList SystemStatus::qrRows(const QString& text) const
+{
+    const qrcodegen::QrCode qr = qrcodegen::QrCode::encodeText(text.toUtf8().constData(),
+                                                               qrcodegen::QrCode::Ecc::MEDIUM);
+    QStringList rows;
+    for (int y = 0; y < qr.getSize(); y++) {
+        QString row;
+        for (int x = 0; x < qr.getSize(); x++) {
+            row += qr.getModule(x, y) ? QLatin1Char('1') : QLatin1Char('0');
+        }
+        rows.append(row);
+    }
+    return rows;
 }
 
 void SystemStatus::probe()

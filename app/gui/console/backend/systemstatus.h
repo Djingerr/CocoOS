@@ -17,6 +17,7 @@
 
 #include <QElapsedTimer>
 #include <QList>
+#include <QDBusUnixFileDescriptor>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -38,8 +39,11 @@ class SystemStatus : public QObject
     // vide, ou pleine en charge), watts (puissance qui sort ou entre), status (celui du
     // noyau : "Charging", "Discharging", "Full", "Not charging") }.
     Q_PROPERTY(QVariantMap batteryDetails READ batteryDetails NOTIFY changed)
-    // Réseau Wi-Fi associé : { ssid, strength (0 à 100), secured } ; vide sans Wi-Fi.
+    // Réseau Wi-Fi associé : { ssid, strength (0 à 100), secured, frequency (MHz),
+    // bitrate (débit du lien, Mb/s ; 0 s'il est inconnu) } ; vide sans Wi-Fi.
     Q_PROPERTY(QVariantMap wifi READ wifi NOTIFY changed)
+    // Nom de la console (celui de la machine), pour les Réglages.
+    Q_PROPERTY(QString deviceName READ deviceName CONSTANT)
     // Actions d'alimentation que logind autorise sans mot de passe, parmi
     // "suspend", "reboot", "poweroff" (lues une fois, par start()).
     Q_PROPERTY(QStringList powerActions READ powerActions NOTIFY changed)
@@ -62,6 +66,9 @@ public:
     int signalStrength() const { return m_signalStrength; }
     QVariantMap batteryDetails() const { return m_batteryDetails; }
     QVariantMap wifi() const { return m_wifi; }
+    QString deviceName() const;
+    // Place libre sur le disque du système, en octets (-1 si inconnue) : lue à la demande.
+    Q_INVOKABLE qint64 freeStorage() const;
     QStringList powerActions() const { return m_powerActions; }
     int latencyMs() const { return m_latencyMs; }
     int jitterMs() const { return m_jitterMs; }
@@ -77,6 +84,10 @@ public:
     // stopProbing(). Les mesures repartent de zéro.
     Q_INVOKABLE void probeHost(QObject* computerManager, const QString& hostName);
     Q_INVOKABLE void stopProbing();
+    // Adresse (sans port) du PC `hostName` connu de `computerManager` ; vide s'il n'en a pas.
+    Q_INVOKABLE QString hostAddress(QObject* computerManager, const QString& hostName) const;
+    // Code QR de `text` : une chaîne de « 0 » / « 1 » par ligne de modules (correction M).
+    Q_INVOKABLE QStringList qrRows(const QString& text) const;
 
     // Latence (médiane) et gigue (écart moyen entre mesures successives) d'une série
     // de temps d'aller-retour, en ms.
@@ -107,6 +118,8 @@ private:
     static QStringList readPowerActions();
     static QString backlightDir();
     void readVolume();
+    void holdPowerKey();
+    QDBusUnixFileDescriptor m_powerKeyLock;
 
     QTimer m_timer;
     int m_batteryPercent = -1;

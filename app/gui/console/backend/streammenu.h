@@ -20,6 +20,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 
 #include <cstdint>
 
@@ -29,17 +30,20 @@ struct AVFrame;
 namespace StreamMenu {
 
 // Fil de Qt, avant le flux.
-// `system` : SystemStatus (volume et luminosité réglables depuis le menu ; nul : sans).
+// `system` : SystemStatus (volume, luminosité et batterie ; nul : sans). `info` : l'en-tête du
+// centre de contrôle (cover : la jaquette, URL file:// ; host : le PC ; latency : ms ;
+// startedAt : début de la partie, ms depuis l'époque).
 void prepare(const QString& game, const QStringList& powerActions, const QString& buttonLayout,
-             QObject* system = nullptr);
+             QObject* system = nullptr, const QVariantMap& info = QVariantMap());
 // "home", "quit", "suspend", "reboot" ou "poweroff" ; vide si le flux s'est fini
 // autrement. Ne le dit qu'une fois.
 QString takeExit();
 
-// Vibration des manettes branchées pour un son de l'interface : "edge" (butée), "deny"
-// (refus), "confirm" (appui maintenu au bout), "launch" (un jeu part) ; les autres sons ne
-// vibrent pas. N'importe quel fil (SDL est sûr ici) ; réglage ConsoleUi/rumble.
-void rumble(const QString& sound);
+// Vibration des manettes branchées pour un son du pack : son motif de haptics.json
+// (Haptics::forSound), à l'intensité `level` (réglage ConsoleUi/haptics : 0 coupées,
+// 0,6 légères, 1 fortes) ; un son sans motif ne vibre pas, un nouveau motif coupe le
+// précédent. N'importe quel fil : les pas sont joués par un minuteur SDL.
+void rumble(const QString& sound, double level);
 
 // Fil des événements SDL du flux (gamepad.cpp, keyboard.cpp, mouse.cpp).
 bool isOpen();
@@ -51,6 +55,8 @@ void onAxis(uint8_t axis, int16_t value);
 // `button` à 0 : un simple déplacement.
 void onPointer(int x, int y, int button, bool pressed);
 void toggleStats();
+// Touches de volume de la console (keyboard.cpp) : ±5 %, la capsule en haut (MotionHud).
+void volumeKey(int direction);
 // Capture d'écran de l'image du jeu (bouton Partager de la manette, ligne du menu), dans
 // Images/CocoOS ; un avis (ou la ligne du menu) dit si elle est enregistrée.
 void screenshot();

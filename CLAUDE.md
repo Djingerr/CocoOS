@@ -128,8 +128,8 @@ comme pour un expert. Conséquences concrètes pour tout ce qu'on code :
     sur la console) sont des `MessageScreen` posés à la place du héros (`HomeScreen.stage`) ;
     la liaison Companion passe en priorité. Les dialogs (`ConsoleDialog`) sont un panneau
     latéral comme les options.
-  - **Sons** : `Sounds.qml` (+ `SoundBank.qml`, QtMultimedia) joue les 9 sons du prototype,
-    régénérables par `harness/make-sounds.py`.
+  - **Sons** : `Sounds.qml` (+ `SoundBank.qml`, QtMultimedia) joue les sons de l'interface :
+    depuis la refonte CocoOS, le pack `docs/ui/cocoos/sounds/` (les anciens noms restent valides par alias).
   - **Batterie et Wi-Fi** : backend C++ `backend/systemstatus.{h,cpp}` (sysfs + NetworkManager
     par D-Bus), build `embedded` seulement. Éclair pendant la charge, orange sous 20 %.
   `GameCarousel`, `ConsoleSettings`, `LaunchOverlay`, `PairingOverlay` et `Spinner` sont
@@ -468,7 +468,7 @@ comme pour un expert. Conséquences concrètes pour tout ce qu'on code :
   bouton s'élargit ; un appui maintenu plein montre une coche tracée et un libellé de fin
   (« Extinction », « PC oublié »…) avant l'action, et se fait aussi à la souris (clic tenu) ; le
   curseur de débit se règle à la souris (clic, glisser, accroche aux crans, butée élastique). **Sons**
-  nouveaux, synthétisés comme les autres (`make-sounds.py`) : `toggle-on` / `toggle-off`, `hold`
+  nouveaux, synthétisés alors (remplacés depuis par le pack CocoOS, mêmes noms par alias) : `toggle-on` / `toggle-off`, `hold`
   (coupé si on lâche) puis `confirm`, `deny` (refus), `notify` (île), `detent` (cran du curseur),
   `segment` (profil). ⚠️ Aucun son n'a encore été écouté ; rien vu à la manette.
 - ✅ **Profils de flux (2026-10-23, demande de Marco ; phase 1 du chantier §12)** : en tête de
@@ -541,6 +541,62 @@ comme pour un expert. Conséquences concrètes pour tout ce qu'on code :
   `parity.sh` ; `--network 5g`, `--pad playstation`, `--size 2560x1600`). Journal : « [console-ui] Veille après N s d'inactivité (état) ». ⚠️ Pas vu à la
   manette ni sur l'écran de la carte ; performance (flou d'entrée, `IdleTheme.entryBlur`) à mesurer sur
   l'Orange Pi (phase 6 du brief).
+- 🚧 **Refonte CocoOS (depuis le 2026-10-28, branche `feat/cocoos-ui`)** — cible : `docs/ui/cocoos/`
+  (`CLAUDE_BRIEF.md` d'abord, puis `SPEC.md`, `DESIGN_SYSTEM.md`, `tokens.json` ; 59 planches dans
+  `reference/`, le PNG fait foi). L'interface passe d'« Ambiant » à CocoOS écran par écran, en
+  10 phases à porte ; suivi, décisions de Marco et questions ouvertes dans `next_steps.md`.
+  Phase 0 (reconnaissance) ✅. Phase 1 (fondations) ✅ : jetons CocoOS dans `Theme.qml` (verres,
+  rayons, styles de texte, durées, courbes ; `ink*` et `poor` à leurs nouvelles valeurs), pack de
+  68 sons dans `console.qrc` (embarqué par le build `embedded` seulement, alias des anciens noms),
+  vibrations par motifs (`backend/haptics`, réglage Off / Légères / Fortes), harnais
+  `docs/ui/cocoos/harness/`. Décisions : veille après 5 min ; quitter le jeu reste à l'appui
+  maintenu ; menu d'alimentation : A suffit ; pas de changement de qualité en cours de partie.
+  Phase 2 (accueil) : carrousel 3D `CoverFlow` (remplace `GameShelf`), fond flouté
+  (`Backdrop.frag`), barre haute CocoOS et onglets `CategoryTabs` (Tout / Favoris / Récents / Apps,
+  les utilitaires d'Apollo dans Apps), bloc titre centré (`HeroBlock`), aide `HomeHelp`, état
+  `EmptyFavorites`, saut de lettre RT / LT (> 30 jeux). Jaquette Playnite d'abord. Harnais :
+  écart 3,2 / 255 avec AccueilCarrousel ; séquences filmées par `filmstrip.sh`. ⚠️ Porte : à
+  valider à l'œil et à la manette par Marco (next_steps.md).
+  Phase 3 (fiche et favoris) : fiche éditoriale (`GamePage` refaite) dont la jaquette est celle du
+  carrousel qui glisse à gauche et s'incline (`CoverFlow.detail`) ; X : favori sur place (pastille
+  cœur, anneau, bannière), « Tout » n'est plus trié favoris en tête.
+  Phase 4 (options, réglages, clavier, recherche) : liste groupée commune (`SettingsList`), feuille
+  d'options de verre (onglets Stream / Console, l'accueil recule derrière), Réglages plein écran
+  (`settings/SettingsScreen`, Tous les réglages ; la liste des réseaux Wi-Fi y est passée),
+  clavier CocoOS (`OnScreenKeyboard` + `KeyboardPanel` : accents à l'appui maintenu, Y espace,
+  Start valide, R3 affiche), recherche à ≡ (`SearchScreen`, `Search.js`). Start et Y donnent la
+  même touche Qt : `InputStatus.startHeld()` lit Start dans SDL. ⚠️ Porte : à valider à la
+  manette (next_steps.md, questions 25 à 28 ; réponses du 2026-10-29 : version « CocoOS alpha »,
+  réglages manquants après la phase 10).
+  Phase 5 (lancer, quitter, erreurs, PC) : la jaquette grandit jusqu'au plein écran, anneau et
+  états (`LaunchScreen`, `LaunchFrame`, `LoaderRing`) ; au retour, l'image du jeu se réduit en
+  jaquette (`StreamCurtain`) ; échec « PC-Salon ne répond pas » (Réessayer, Réveiller le PC,
+  Annuler), y compris les échecs du flux de Moonlight (le dialog Material de `StreamSegue` est
+  vidé) ; PC hors ligne (`OfflineState`, carrousel grisé) ; réveil dans la pastille du PC (En
+  veille, Réveil de …, est en ligne) ; choix du PC (`HostPicker`, `ConsoleUi/preferredHost`).
+  ⚠️ Porte : un vrai lancement contre le PC (next_steps.md, questions 29 à 32 : oui pour les quatre).
+  Phase 6 (par-dessus le jeu, QPainter) : le menu en jeu devient le centre de contrôle (grille de
+  tuiles, curseurs verticaux, carte d'alimentation), statistiques détaillées ou compactes,
+  bannière en haut (batterie, manette, réseau), carte « Manette déconnectée », capture en
+  vignette, indicateur du volume (touches de volume, aussi à l'accueil : `VolumeHud.qml`).
+  ⚠️ Porte : à essayer dans un vrai flux (next_steps.md, questions 33 à 38).
+  Phase 7 (système) : touche power prise à logind (court : veille, long : `PowerMenu`), veille et
+  réveil animés, extinction et redémarrage (`ShutdownScreen`), sortie de l'écran de veille en
+  éventail, nouvelle sortie du démarrage (`BootUnfold` : le O se déplie en jaquette), mise à jour
+  (`UpdateScreen`), recharge et mode salon (`ChargingScreen`, `TvScreen`, interface seule).
+  ⚠️ Porte : à essayer à la manette (next_steps.md, questions 39 à 43).
+  Phase 8 (première configuration) : `setup/SetupFlow` remplace les écrans « Bienvenue » et
+  « Connexion à Internet » : Bonjour, Langue, Wi-Fi (réseau masqué compris), PC (vus sur le réseau,
+  ajout par adresse IP), code (Apollo, ou d'abord celui du HostCompanion), Bibliothèque
+  (jaquettes qui arrivent, préférences), « Tout est prêt », l'accueil en éventail. « Ajouter un
+  PC » (ChoixPC) l'ouvre sur le choix du PC ; Réglages › Général › « Réinitialiser la console »
+  y ramène. Code QR de l'installation (`backend/qrcodegen/`, Nayuki, MIT) ; こんにちは dans une
+  police embarquée (`fonts/NotoSansJP-Hello.otf`, 5 caractères). ⚠️ Porte : le parcours à la
+  manette sur une conf vierge, contre le vrai PC (next_steps.md, questions 44 à 52).
+  Phase 9 (finitions) : l'accent suit la jaquette sélectionnée (`Accent.js`, `Theme.accent` lié
+  par `ConsoleHome`, 900 ms ; Réglages › Général › Apparence), « Réduire les animations » en
+  fondus sur place (`Theme.move`, fondu enchaîné du carrousel), passe de cohérence des jetons.
+  ⚠️ Porte : 60 i/s sur l'Orange Pi, et la liste « écarts restants » (next_steps.md, Q53, Q54).
 - 📋 **Chantier : optimisation du flux** (profils Manuel / Auto ✅ en phase 1, anti-gigue adaptatif,
   télémétrie, FSR 1.0) — décidé le 2026-10-01, cf §12 et `docs/stream/STREAM-OPTIMISATION.md`.
   Côté console uniquement (Apollo reste non modifié).
@@ -596,7 +652,8 @@ On veut pouvoir **suivre les commits du repo officiel de moonlight** sans douleu
   scope `embedded`. Liste : `app.pro`, `qml.qrc`, `main.cpp` (enregistrement des singletons,
   rôle PipeWire des sons), `streaming/input/gamepad.cpp` (Home ouvre le menu en jeu, boutons
   et stick routés vers lui, combinaison des statistiques, Partager = capture d'écran), `streaming/input/keyboard.cpp` +
-  `input.{h,cpp}` (Ctrl+Alt+Maj+Tab ouvre le menu en jeu, touches routées vers lui),
+  `input.{h,cpp}` (Ctrl+Alt+Maj+Tab ouvre le menu en jeu, touches routées vers lui, touches de
+  volume gardées pour la console),
   `streaming/input/mouse.cpp` (souris libérée et routée vers le menu en jeu),
   `streaming/session.cpp` (chaque `SDL_QUIT` passe d'abord par le rideau, `interceptQuit`), `streaming/video/overlaymanager.{h,cpp}`
   (`setOverlaySurface` : une image toute faite sur l'overlay de débogage, dont le texte
@@ -648,9 +705,43 @@ Fichiers (dans `app/gui/console/`) :
   étagère et panneau d'options ; règle l'entrée (quand `entryAllowed` : sortie de l'animation
   de démarrage), la dérive du fond, l'effacement au lancement. `stage` reçoit les écrans de message (`staged` efface héros et étagère et leur
   donne la manette)
-- `OptionsSheet.qml` — panneau « Options » (bouton Y) en onglets (Flux, Console), sans état propre
-- `LaunchScreen.qml` — écran de lancement d'un jeu (remplace l'ancien `LaunchOverlay`)
-- `Sounds.qml`, `SoundBank.qml`, `sounds/` — sons de l'interface (singleton `Sounds.play("move")`)
+- `OptionsSheet.qml` — feuille « Options » (bouton Y) : verre collé à droite (flou de l'accueil),
+  onglets Stream / Console en contrôle segmenté, une `SettingsList` par onglet ; sans état propre
+- `SettingsList.qml` — liste groupée CocoOS (options, réglages, configuration) : cartes sous leur
+  intitulé, interrupteurs, choix segmentés, curseurs, carte du profil, appui maintenu, coche,
+  pastille d'état, pastilles de couleur ; trois gabarits
+  (`Theme.listSheet`, `listSettings`, `listMenu`)
+- `settings/SettingsScreen.qml` — Réglages plein écran : menu des rubriques, page à droite
+  (lignes construites par `ConsoleHome.refreshSettings`)
+- `KeyboardPanel.qml` — le clavier de verre (touches, tache de focus, bulle des accents, saisie),
+  utilisé par `OnScreenKeyboard` (mot de passe) et `SearchScreen` (gabarit compact)
+- `SearchScreen.qml` + `Search.js` — recherche dans la bibliothèque (≡ à l'accueil) : titres,
+  studios, genres ; suggestions, recherches récentes (`ConsoleUi/recentSearches`)
+- `Glow.qml` — lueur (ellipse en dégradé radial) des écrans plein écran
+- `LaunchScreen.qml` — lancement d'un jeu (MotionLancement : la jaquette grandit, anneau et états)
+  et son échec (MotionEchec : « … ne répond pas », A Réessayer / Y Réveiller le PC / B Annuler)
+- `LaunchFrame.qml` — cadre partagé du lancement et du retour : jaquette ↔ plein écran, image du
+  jeu assombrie, floutée, qui dérive
+- `LoaderRing.qml` — anneau de chargement (piste, arc qui tourne, remplissage) ; aussi en petit
+  dans la pastille du PC et le bouton Jouer
+- `PillButton.qml` — bouton en pilule (A clair, Y / B de verre) des écrans d'échec et hors ligne
+- `OfflineState.qml` — état « PC hors ligne » de l'accueil (EtatHorsLigne)
+- `HostPicker.qml` — choix du PC (ChoixPC), sous la pastille du PC
+- `VolumeHud.qml` — indicateur du volume (MotionHud), aux touches de volume ; le même dans le jeu
+  (`streampainter`)
+- `PowerMenu.qml` — menu d'alimentation (MenuAlimentation) et pastille « Maintenir le bouton »
+- `ShutdownScreen.qml` — extinction et redémarrage animés (MotionExtinction), puis logind
+- `BootUnfold.qml` — sortie du démarrage : le O de BootSplash se déplie en jaquette (Demarrage)
+- `RingLogo.qml`, `UpdateScreen.qml` — « CocoOS » dont le O est l'anneau ; écran de mise à jour
+- `ChargingScreen.qml`, `TvScreen.qml` — recharge console éteinte, mode salon (interface seule)
+- `setup/` — première configuration (SPEC 5.9) : `SetupFlow` (les étapes, le décor, l'en-tête
+  « PREMIÈRE CONFIGURATION · n SUR 3 » ; Langue, Wi-Fi et PC sont des `SettingsList`),
+  `SetupHello` (Bonjour), `SetupPair` (code Apollo ou HostCompanion, MotionAppairage),
+  `SetupLibrary` (jaquettes, progression, préférences), `SetupFinish` (MotionSetupFin) ; branchée
+  dans `ConsoleHome` (`setupFlow`, `chooseSetupHost`, `resetConsole`)
+- `Sounds.qml`, `SoundBank.qml`, `sounds/` — sons de l'interface (singleton `Sounds.play("nav_move")`,
+  pack CocoOS de 68 sons dans `console.qrc`, embarqué par le build `embedded` seulement ; table
+  d'alias des anciens noms ; `Sounds.ambiance("amb_veille")` pour une boucle)
 - `PadRepeat.qml` — répétition des flèches à l'appui prolongé (étagère, options)
 - `Pressable.qml` — élément qui s'écrase tant que `down` (A enfoncé) et revient avec le ressort
   « rebond » ; l'action part au relâché, chez l'appelant ; grandit au survol (`hovered`)
@@ -669,27 +760,36 @@ Fichiers (dans `app/gui/console/`) :
   (`centered`) et rebond laissé à l'appelant (`bounces: false`) pour un bouton
 - `Theme.qml` (+ `qmldir`) — singleton des jetons de design : couleurs, tailles, durées, ressort
 - `fonts/` — Sora embarquée (OFL, instances statiques de Google Fonts, 400 à 700), chargée par
-  `Theme.qml` (`Theme.fontsReady`) ; seule famille de l'interface (pas de mono)
-- `BackdropLayer.qml` — fond en fondu croisé (deux calques) + voile + dérive lente
-- `HeroBlock.qml` — méta, titre, sous-titre, boutons Jouer / Options ; partie en cours, Reprendre /
-  Quitter la partie à la manette (haut depuis l'étagère)
-- `GameShelf.qml` — l'étagère de vignettes en carrousel : anneau fixe, piste qui défile, focus,
-  répétition manette
+  `Theme.qml` (`Theme.fontsReady`) ; seule famille de l'interface (pas de mono). Plus
+  `NotoSansJP-Hello.otf` : les cinq caractères de こんにちは (Bonjour), rien d'autre
+- `BackdropLayer.qml` — fond CocoOS : l'art du jeu flouté une fois en petit, puis un passage de
+  `shaders/Backdrop.frag` (dérive lente, vignettage, grain) ; deux calques en fondu croisé
+- `HeroBlock.qml` — bloc titre centré sous le carrousel : titre (deux lignes équilibrées, puis
+  36 px), méta studio · année · genre + PEGI, A Jouer / Y Options ; partie en cours, Reprendre /
+  Quitter la partie à la manette (haut depuis le carrousel)
+- `CoverFlow.qml` — carrousel 3D (perspective par `Matrix4x4`, jaquettes et reflets par
+  `shaders/Cover.frag`, ombres pré-rendues) : `position` animée et interruptible, butée, saut de
+  lettre, jaquette composée, squelettes de chargement
+- `CategoryTabs.qml`, `HomeHelp.qml`, `EmptyFavorites.qml` — onglets de catégories de la barre
+  haute, aide en bas de l'accueil, état « Aucun favori »
 - `SwapBox.qml`, `Appear.qml`, `ButtonGlyph.qml` — remplacement de texte en glissant (et en se
   floutant, `blur`, rendu GPU seulement), apparition en fondu-glissé, glyphe de bouton
 - `Format.js` — mise en forme des données Companion (source, dernière session, temps de jeu)
+- `Accent.js` — l'accent d'un jeu : la couleur de sa jaquette ramenée dans une plage lisible
 - `Library.js` — l'étagère : utilitaires écartés, ordre (favoris, récents, nom), synchronisation
   du `ListModel` sans recréer les vignettes
 - `Toast.qml` — message bref au-dessus de l'étagère (`homeScreen.toast(texte)`)
-- `StreamCurtain.qml` — rideau CocoOS (logo de démarrage, ligne d'état) entre un jeu et
-  l'accueil : posé au début du flux, levé au retour (cf §2)
+- `StreamCurtain.qml` — rideau CocoOS entre un jeu et l'accueil : noir pendant le flux, puis
+  l'image du jeu floutée (anneau et « Fermeture de … » si l'on attend) qui se réduit en jaquette
+  au retour (MotionQuitter) ; posé au début du flux, levé au retour (cf §2)
 - `idle/` — écran de veille (`docs/design/idle/`) : `IdleOverlay` (la veille au-dessus de l'accueil ; la
   touche qui réveille n'atteint pas l'accueil), `IdleScreen` (état → écran, fondu enchaîné, échelle de la
   grille 1280 × 720, sortie), `IdleStatus` (données ; `IdleStatusMock` + `mock/`), `IdleTheme` (jetons),
   `IdleFormat.js` (textes), `screens/` (09 à 12), `components/` (fond flou, jaquette inclinée, textes posés
   comme Chromium : `IdleText`…), `shaders/` (`build-shaders.sh`), `preview/` (aperçu, captures, parité),
   `tests/`
-- `OnScreenKeyboard.qml` — clavier à l'écran, à la manette (mot de passe Wi-Fi)
+- `OnScreenKeyboard.qml` — saisie d'un mot de passe Wi-Fi, plein écran (ClavierWifi) : champ
+  masqué, `KeyboardPanel`
 - `BootSplash.qml` — animation de démarrage « le O » (`docs/boot-animation/BOOT_ANIMATION.md`,
   le prototype fait foi), pilotée par un temps `t` avancé par `FrameAnimation` ; A accélère ×4.
   Sortie : le logo vole jusqu'au `Logotype` de la barre haute (`statusBarLogo`, `mapToItem`) ;
@@ -710,18 +810,21 @@ Fichiers (dans `app/gui/console/`) :
   `harness/make-shadows.py` si une taille change (les tests vérifient leurs dimensions)
 - `languages/qml_en.ts` (+ `.qm` compilé, embarqué) — traduction anglaise de tous les textes
   console, QML et C++ (cf §11 pour la mettre à jour)
-- `StatusBar.qml` — barre haute : logotype, pastille de l'hôte + horloge / Wi-Fi / batterie (éclair en
-  charge, orange sous `Theme.batteryLow`) / réglages ; la pastille s'ouvre en île de notification
+- `StatusBar.qml` — barre haute : logotype, pastille de l'hôte (à droite, point accent qui respire)
+  + horloge / Wi-Fi / batterie (éclair en charge, orange sous `Theme.batteryLow`) / réglages
+  (engrenage masqué en CocoOS, `settingsShown`) ; la pastille s'ouvre en île de notification
   (`notify`, `dismiss`) sur les événements système qu'elle détecte elle-même. Wi-Fi, batterie et
   réglages se choisissent (focus `HomeScreen.statusFocused`, souris) et ouvrent leur fiche
   (`SysCard`) ; A → `activated(key)`
 - `FocusRing.qml` — anneau de focus d'un bouton (héros, icônes de la barre haute)
 - `ControllerLegend.qml` — légende des boutons (glyphe + libellé), panneaux et écrans de message
-- `GamePage.qml` — fiche du jeu sélectionné (bas du pad sur l'étagère), posée dans `stage` comme
-  un écran de message, sur le fond du jeu : logo ou titre, faits (`Format.facts` : genres, année,
-  PEGI, + taille), studios (`Format.credits`), description (`Format.plainText` : HTML Playnite →
-  texte) qui défile par lignes entières, puis « Désinstaller » (jeux Steam, Companion :
-  `POST /v1/games/{id}/uninstall`, confirmé). Haut une fois en haut, ou B, la referme
+- `GamePage.qml` — fiche éditoriale du jeu (bas du pad sur le carrousel), posée dans
+  `HomeScreen.detailStage` : à droite éditeur, titre, méta + pastilles, description qui défile
+  par lignes, chiffres, faits, A Jouer / X Favori / Y Options (+ « Désinstaller » des jeux
+  Steam, hors maquette), en cascade ; « ↑ Bibliothèque » et l'aide. La jaquette est celle du
+  carrousel (`CoverFlow.detail`). Haut une fois en haut, ou B, la referme
+- `Heart.qml`, `FavoriteBanner.qml` — cœur des favoris ; bannière « Ajouté / Retiré des favoris »
+  (`HomeScreen.favoriteFeedback`)
 - `MessageScreen.qml` — écran de message à la place du héros : titre, texte, code en grandes
   cases, ligne d'état, piste d'attente. Sert à la recherche du PC, au chargement et à la
   liaison Moonlight (code à saisir sur le PC), instanciés dans `ConsoleHome`
@@ -732,6 +835,8 @@ Fichiers (dans `app/gui/console/`) :
   `embedded` uniquement. Découverte mDNS, appairage 6 chiffres, bibliothèque (copie disque),
   images de fond 16:9 en cache disque (`games()[i].background`, URL `file://` : l'`Image` QML
   ne sait pas poser le Bearer), WebSocket events (cf §2). Nécessite `QT += websockets`.
+- `backend/qrcodegen/` — générateur de codes QR (Nayuki, MIT, tel quel), utilisé par
+  `SystemStatus.qrRows` (page d'installation de la première configuration).
 - `backend/systemstatus.{h,cpp}` — batterie, charge et autonomie (`/sys/class/power_supply`), signal
   et détails du réseau Wi-Fi (NetworkManager par D-Bus) pour la barre haute et ses fiches ; veille / redémarrage /
   extinction par systemd-logind (D-Bus, `powerActions` + `power()`). Build `embedded`
@@ -748,6 +853,17 @@ Fichiers (dans `app/gui/console/`) :
 - `backend/streammenu.{h,cpp}` — menu en jeu et statistiques du flux (état, manette, chiffres,
   capture et flou de l'image, animations, sons par SDL), sur l'overlay de Moonlight. Build
   `embedded` uniquement.
+- `backend/micstreamer.{h,cpp}` — micro de la console vers le PC pendant le flux (PCM 48 kHz mono
+  sur le WebSocket `/v1/mic` du HostCompanion, qui le joue dans VB-Cable), thread à part,
+  `CompanionClient.startMic(source)` / `stopMic()` depuis `ConsoleHome`. Entrée choisie dans
+  Réglages › Écran et son › Micro (`ConsoleUi/micSource`, vide = micro du système ; liste par
+  `CompanionClient.micSources()`, sans les « monitor »). Build `embedded` ;
+  `libpulse-simple` (`pulseaudio-libs-devel` sur Fedora).
+- `backend/haptics.{h,cpp}` — motifs de vibration CocoOS (`haptics.json`, copie de
+  `docs/ui/cocoos/motion/haptics.json` embarquée par `console.qrc`) découpés en pas de 10 ms ;
+  joués par `StreamMenu::rumble(son, intensité)` (minuteur SDL), à l'accueil comme en jeu.
+  Réglage `ConsoleUi/haptics` : 0 (Off), 0,6 (Légères, par défaut), 1 (Fortes). Sans SDL :
+  vérifié seul par `docs/ui/cocoos/harness/tst_haptics.cpp`.
 - `backend/streampainter.{h,cpp}` — leur dessin en QPainter, jetons de `Theme.qml` recopiés ;
   sans SDL ni Moonlight (le harnais le dessine seul : `streammenu-shot.cpp`).
 
@@ -1002,7 +1118,6 @@ qml-qt6 Harness.qml -- view=PagesDemo page=code        # search|loading|pin|pin-
 ./shot.sh /tmp/b.png view=HomeDemo do=options,down at=2500 delay=3700   # idem, après des actions
 ./shot.sh /tmp/c.png view=ConsoleHomeDemo do=right,pin noart=Hades\ II at=2600 delay=6500   # vrai ConsoleHome
 ./ref-capture.py                                       # régénère ../ref/ et art/ depuis le prototype
-./make-sounds.py                                       # régénère app/gui/console/sounds/*.wav (dont boot-*)
 ./make-shadows.py                                      # régénère app/gui/console/shadows/*.png (ombres portées)
 # menu en jeu (C++, hors appli) : compiler streammenu-shot.cpp (commande en tête du fichier), puis
 # (streammenu-rows.cpp, compilé de même : vérifie la ligne sous la souris contre le dessin, « ok »)
@@ -1022,9 +1137,59 @@ XDG_CONFIG_HOME=$(mktemp -d) QT_QPA_PLATFORM=offscreen qmltestrunner-qt6 -import
 - `ref-capture.py` pilote **Brave** par le protocole DevTools (module Python `websockets`) :
   son option `--screenshot` ne rend jamais la main. Le mode plein écran du prototype (touche
   `F`) donne un écran noir, la capture ne l'utilise pas.
+- `tst_ConsoleHome` d'une traite demande 4 à 5 Go de libre (sinon tué par le noyau, sans
+  « Totals ») ; à défaut, le passer en morceaux (`ConsoleHome::test_…` en arguments).
+- `tst_ConsoleHome` : pendant les tests qui lancent un jeu ou recréent `ConsoleHome` (9d, 9n,
+  9o), la mémoire du **processus de test** grimpe d'environ 400 Mo/s (3,3 Go au pic de 9d) puis
+  retombe à la fin du test. Propre à `qmltestrunner` : le même lancement dans `qml-qt6`
+  (`ConsoleHomeDemo do=launch`), en rendu logiciel ou GPU, reste stable (≈ 250 / 300 Mo), comme
+  l'appli. Sur une machine chargée, systemd-oomd peut tuer la suite (code 137, pas de
+  « Totals ») : la relancer seule.
+- Un `Behavior` dont la pause (`PauseAnimation { duration: x ? d : 0 }`) dépend de la même
+  condition que la valeur animée lit une pause périmée : les délais partent à l'envers. Pour
+  une cascade, relancer des animations à la main (`onXChanged`) ou passer par `Appear` (délai
+  constant, transition d'état).
 - `tst_GameShelf::test_springMatchesPrototype` mesure le temps réel. Ses échecs « à froid » (écart
   0,0828) venaient d'une mesure lancée juste après la reconstruction des vignettes par `init()`
   (étagère déjà sur 0, quand le test précédent y finit) : il attend désormais 500 ms (20 sur 20).
+
+### Harnais CocoOS (`docs/ui/cocoos/harness/`)
+
+Il réutilise celui d'Ambiant (fenêtre, `shot.sh`, faux modules de `stubs/`) : le `Harness.qml`
+d'Ambiant accepte `base=` (dossier de la vue). Ce dossier n'apporte que les données et les vues
+CocoOS.
+
+```bash
+cd docs/ui/cocoos/harness
+./shot.sh /tmp/a.png view=LibraryDemo                  # capture GPU d'une vue de ce dossier
+python3 ../tools/compare.py ../reference/png/AccueilCarrousel.png /tmp/a.png /tmp/diff.png
+./make-art.py                                           # jaquettes et fonds abstraits de art/ (d'après ../mock/)
+QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen qmltestrunner-qt6 -input tst_Sounds.qml   # idem tst_Mock
+g++ -std=c++17 -fPIC -I../../../../app/gui/console/backend tst_haptics.cpp \
+    ../../../../app/gui/console/backend/haptics.cpp $(pkg-config --cflags --libs Qt6Core) -o /tmp/tst_haptics && /tmp/tst_haptics
+```
+
+- `Mock.js` met `../mock/library.mock.json` au format `GameInfo` du Companion ; un champ absent du
+  mock reste absent (cas limites) ; `Mock.expand(jeux, 214)` pour la grande bibliothèque.
+- Les vues lisent `../mock/` en local : `QML_XHR_ALLOW_FILE_READ=1` (posé par `shot.sh`).
+- `app/gui/console/haptics.json` est une copie de `motion/haptics.json` : `tst_haptics` vérifie
+  qu'ils ne divergent pas.
+
+Séquences animées (phase 2) : `./filmstrip.sh /tmp/nav.png 10200 view=HomeDemo
+order=ha,ce,hk,mc,fh,sv,er,zl,p2 start=1500 script=1600:right,3160:right,4520:fastright,…` donne la
+grille 4 × 3 de `../reference/filmstrip/` ; `loading=1` rejoue `MotionJaquettes`.
+
+### Build vanilla hors source (vérifier qu'il reste intact)
+
+Pour ne pas écraser le build `embedded` du dépôt, compiler le vanilla dans un dossier à part.
+L'espace de « CONSOLE DIY » fait perdre à qmake la dépendance des objets à leurs `.moc` de
+source (`boxartmanager.moc: No such file or directory`) : les générer d'abord.
+
+```bash
+mkdir /tmp/vanilla && cd /tmp/vanilla && qmake6 "<dépôt>/moonlight-qt.pro"
+make -j$(nproc)    # échoue sur les .moc : puis
+(cd app && make -f Makefile.Release compiler_moc_source_make_all) && make -j$(nproc)
+```
 
 ### Dépendances d'exécution de l'UI console
 

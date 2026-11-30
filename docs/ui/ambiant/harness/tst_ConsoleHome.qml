@@ -26,6 +26,8 @@ Item {
         property int pushes: 0
         function push(item) { pushes++ }
     }
+    // …et y affiche les erreurs de lancement de StreamSegue (vidé par ConsoleHome).
+    QtObject { id: streamSegueErrorDialog; property string text: "" }
 
     ConsoleHome { id: home; anchors.fill: parent; focus: true }
 
@@ -33,10 +35,12 @@ Item {
         name: "ConsoleHome"
         when: windowShown
 
-        // Premier élément, sous `from`, qui porte la propriété `property`.
+        // Premier élément, sous `from`, qui porte la propriété `property` (hors de la première
+        // configuration, qui a ses propres listes, codes… : setup()).
         function find(from, property) {
             for (var i = 0; i < from.children.length; i++) {
                 var c = from.children[i]
+                if (c.firstStep !== undefined && property !== "firstStep") continue
                 if (c[property] !== undefined) return c
                 var deeper = find(c, property)
                 if (deeper) return deeper
@@ -45,10 +49,10 @@ Item {
         }
         readonly property var screen: find(home, "ready")
         // L'écran de lancement vit dans la fenêtre, au-dessus de ConsoleHome.
-        readonly property var launchScreen: find(home.Window.window.contentItem, "progressShown")
+        readonly property var launchScreen: find(home.Window.window.contentItem, "errorTitle")
         readonly property var updateDialog: find(home.Window.window.contentItem, "answered")
         readonly property var sleepScreen: find(home.Window.window.contentItem, "asleep")
-        readonly property var curtain: find(home.Window.window.contentItem, "covering")
+        readonly property var curtain: find(home.Window.window.contentItem, "revealedAt")
         // Les panneaux latéraux de ConsoleHome (confirmation, menu Home), par leur titre.
         function dialog(title) {
             var found = null
@@ -120,7 +124,7 @@ Item {
             p.autoAdjustBitrate = true; p.bitrateKbps = 30000    // profil du premier démarrage
             home.refreshOptions()
             var shown = function(key) { var r = fluxRow(key); return r.options[r.index] }
-            var hidden = function(key) { return sheet.isHidden(sheet.rows.indexOf(fluxRow(key))) }
+            var hidden = function(key) { return sheet.list.isHidden(sheet.rows.indexOf(fluxRow(key))) }
 
             keyClick(Qt.Key_Hangup)                 // bouton Y
             verify(sheet.opened)
@@ -131,7 +135,7 @@ Item {
             keyClick(Qt.Key_Down)                   // « Réglages avancés »…
             compare(sheet.rows[sheet.current].key, "advanced")
             keyClick(Qt.Key_Down)                   // …puis « Oublier ce PC » : les lignes repliées sont sautées
-            compare(sheet.current, sheet.rows.length)
+            compare(sheet.rows[sheet.current].key, "forget")
             keyClick(Qt.Key_Up)
             keyClick(Qt.Key_Return)                 // A : les réglages avancés
             compare(shown("advanced"), "Activé")
@@ -229,12 +233,11 @@ Item {
             compare(stackView.pushes, before)       // le flux attend l'ouverture de l'écran de lancement
             tryCompare(launchScreen, "active", true, 1000)
             verify(screen.launching)
-            verify(launchScreen.fromThumb)              // l'écran part de la vignette du jeu…
-            compare(launchScreen.origin, screen.activeThumbRect)
+            compare(launchScreen.origin, screen.activeThumbRect)   // l'écran part de la jaquette du jeu…
             verify(launchScreen.thumbnail.toString().endsWith("art/minecraft.jpg"))
+            compare(launchScreen.title, "Minecraft")
             tryCompare(launchScreen, "grow", 1, 2000)   // …et finit en plein écran
-            compare(launchScreen.steps.length, 2)
-            compare(launchScreen.steps[0], "Lancement de Minecraft")
+            compare(launchScreen.steps, ["Lancement de Minecraft…", "Connexion au flux vidéo…"])
             keyClick(Qt.Key_Right)                  // la manette n'agit plus sur l'accueil
             compare(screen.currentIndex, 0)
 
@@ -244,20 +247,75 @@ Item {
             var session = home.appModel.lastSession
             session.stageStarting("RTSP handshake")
             verify(!launchScreen.frozen)
-            verify(launchScreen.stepProgress > 0)
 
             compare(InputStatus.streamMenu, ["Minecraft", SystemStatus.powerActions, "xbox"])   // le menu en jeu
             session.connectionStarted()             // le flux est à l'écran
             verify(!launchScreen.active)
             verify(curtain.covering)                // le rideau CocoOS couvre l'accueil, caché
-            verify(curtain.revealed)                // logo à l'écran, sous la fenêtre du flux
-            verify(!screen.entryAllowed)
-            session.sessionFinished(0)              // fin du jeu : l'accueil revient
-            verify(!screen.launching)
+            verify(curtain.revealed)                // l'image du jeu, sous la fenêtre du flux
+            compare(curtain.origin, screen.activeThumbRect)   // elle y retournera
+            verify(screen.launching)
+            session.sessionFinished(0)              // fin du jeu
+            verify(screen.launching)                // (sous le rideau)
             verify(!screen.pressed)
             home.returnedHome()                     // (StreamSegue dépilé)
-            tryCompare(curtain, "covering", false, 3000)   // fin sans action du menu en jeu : il se lève
-            verify(screen.entryAllowed)
+            tryCompare(curtain, "covering", false, 3000)   // fin sans action du menu en jeu : il se lève…
+            verify(!screen.launching)               // …et l'accueil revient (MotionQuitter)
+            tryCompare(curtain, "active", false, 3000)
+        }
+
+        // Le flux ne démarre pas : l'écran de lancement le dit, à la place du dialog d'origine,
+        // et A relance le même jeu (MotionEchec).
+        function test_5c_streamFailureAndRetry() {
+            var before = stackView.pushes
+            ignoreWarning(/.*/)
+            keyClick(Qt.Key_Return)
+            tryCompare(stackView, "pushes", before + 1, 3000)
+            var session = home.appModel.lastSession
+            session.stageFailed("RTSP handshake", 10060, "")
+            streamSegueErrorDialog.text = "Starting RTSP handshake failed: Error 10060"   // (StreamSegue)
+            session.sessionFinished(0)
+            verify(launchScreen.active)
+            compare(launchScreen.errorTitle, "Le lancement a échoué")
+            compare(launchScreen.error, "La connexion au flux a échoué (RTSP handshake, erreur 10060).")
+            compare(streamSegueErrorDialog.text, "")    // pas de dialog « bureau »
+            verify(!launchScreen.canWake)               // le PC répond : rien à réveiller
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // A : Réessayer
+            compare(launchScreen.error, "")
+            tryCompare(stackView, "pushes", before + 2, 3000)
+            home.appModel.lastSession.stageFailed("RTSP handshake", 10060, "")
+            home.appModel.lastSession.sessionFinished(0)
+            verify(launchScreen.error !== "")
+            keyClick(Qt.Key_Escape)                     // B : Annuler
+            verify(!screen.launching)
+            tryCompare(launchScreen, "active", false, 3000)
+        }
+
+        // PC pas encore trouvé (état inconnu), sans réveil possible : « Connexion à … », « Nouvelle
+        // tentative… », puis « … ne répond pas » ; s'il revient pendant l'attente, le lancement reprend.
+        function test_5d_unreachablePc() {
+            var pc = home.computerModel, before = stackView.pushes
+            pc.setProperty(0, "wakeable", false)
+            pc.setProperty(0, "statusUnknown", true)
+            pc.setProperty(0, "online", false)
+            ignoreWarning(/.*/)
+            keyClick(Qt.Key_Return)
+            tryCompare(launchScreen, "active", true, 1000)
+            compare(launchScreen.steps, ["Connexion à Djinger…", "Nouvelle tentative…"])
+            tryCompare(launchScreen, "step", 1, Theme.reachRetry + 500)
+            tryCompare(launchScreen, "errorTitle", "Djinger ne répond pas", Theme.reachRetry + 500)
+            verify(!launchScreen.canWake)
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // Réessayer…
+            compare(launchScreen.error, "")
+            compare(launchScreen.step, 0)
+            pc.setProperty(0, "statusUnknown", false)
+            pc.setProperty(0, "online", true)                    // …et le PC répond
+            tryCompare(stackView, "pushes", before + 1, 3000)
+            home.appModel.lastSession.sessionFinished(0)
+            tryCompare(launchScreen, "active", false, 3000)
+            pc.setProperty(0, "wakeable", true)
+            pc.setProperty(0, "online", false)
+            pc.setProperty(0, "online", true)
         }
 
         // Fin du flux : la fenêtre de l'accueil réapparaît noire, avec le logo.
@@ -271,7 +329,148 @@ Item {
             compare(curtain.status, "")
             curtain.dismiss()
             tryCompare(curtain, "covering", false, 3000)   // après son temps minimal
+            tryCompare(curtain, "active", false, 3000)
             win.requestActivate()
+        }
+
+        // PC hors ligne (EtatHorsLigne) : sans réveil possible, l'accueil le dit et A refuse ; en
+        // veille, A lance le jeu ; après un réveil manqué, A le réveille depuis l'accueil
+        // (MotionReveilPC : « Réveil de … », puis « … est en ligne »).
+        function test_5e_offlineAndWake() {
+            var pc = home.computerModel, wakes = pc.wakes
+            pc.setProperty(0, "wakeable", false)
+            pc.setProperty(0, "online", false)
+            tryCompare(screen, "hostOffline", true, 1000)
+            compare(screen.hostState, "offline")
+            keyClick(Qt.Key_Return)                     // A : rien à réveiller
+            wait(300)
+            verify(!launchScreen.active)
+            compare(pc.wakes, wakes)
+
+            pc.setProperty(0, "wakeable", true)
+            pc.setProperty(0, "online", true)
+            pc.setProperty(0, "online", false)
+            compare(screen.hostState, "asleep")         // réveillable : en veille, le carrousel reste
+            verify(!screen.hostOffline)
+            home.wakeFailed = true                      // (un réveil d'office est resté sans réponse)
+            verify(screen.hostOffline)
+            keyClick(Qt.Key_Return)                     // A : Réveiller le PC
+            compare(pc.wakes, wakes + 1)
+            compare(screen.hostState, "waking")
+            verify(screen.waking)                       // « Réveil du PC… » sur le bouton Jouer
+            verify(!screen.hostOffline)
+            verify(!launchScreen.active)
+            pc.setProperty(0, "online", true)
+            compare(screen.hostState, "online")         // « Djinger est en ligne »…
+            tryCompare(screen, "hostState", "", Theme.hostOnlineShow + 500)   // …puis la pastille habituelle
+            verify(!screen.waking)
+        }
+
+        // Choix du PC (ChoixPC) : la pastille du PC (haut, puis A), les PC appairés ; A bascule
+        // sur un PC endormi (retenu dans la conf) et le réveille.
+        function test_5f_hostPicker() {
+            var pc = home.computerModel, wakes = pc.wakes
+            pc.append({ name: "Bureau", online: false, paired: true, statusUnknown: false, wakeable: true })
+            var picker = null
+            keyClick(Qt.Key_Up)                         // la barre haute…
+            var bar = screen.statusBar
+            while (bar.selected !== "host") keyClick(Qt.Key_Left)   // …jusqu'à la pastille du PC
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
+            picker = find(home.Window.window.contentItem, "hosts")
+            verify(picker.opened)
+            verify(bar.hostRing && screen.menuShown)
+            compare(picker.hosts.length, 2)
+            compare([picker.hosts[0].name, picker.hosts[0].state, picker.hosts[0].current], ["Djinger", "connected", true])
+            compare([picker.hosts[1].name, picker.hosts[1].state, picker.hosts[1].detail], ["Bureau", "asleep", "En veille"])
+            compare(picker.current, 0)
+            keyClick(Qt.Key_Down)
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // A : Basculer sur Bureau
+            verify(!picker.opened)
+            verify(!bar.hostRing)
+            compare(home.activeHostName, "Bureau")
+            compare(home.preferredHost, "Bureau")
+            compare(pc.wakes, wakes + 1)                // endormi : on le réveille
+            compare(screen.hostState, "waking")
+            verify(bar.activeFocus)                     // la manette revient à la pastille…
+            keyClick(Qt.Key_Down)                       // …bas : au carrousel
+            bar.selected = "battery"                    // (la barre retient sa dernière icône)
+
+            home.waking = false
+            home.preferredHost = ""
+            pc.remove(1)
+            home.pickActiveComputer()
+            compare(home.activeHostName, "Djinger")
+            tryCompare(screen, "count", 10)
+        }
+
+        // Touches de volume (MotionHud) : ±5 %, la capsule paraît en haut ; en butée, le volume ne
+        // bouge plus ; sa place se règle dans Réglages › Écran et son.
+        function test_5g_volumeKeys() {
+            var hud = find(home, "bumpRight")
+            SystemStatus.volume = 72
+            home.volumeKey(1)
+            compare(SystemStatus.volume, 75)
+            verify(hud.shown && hud.expanded)
+            compare(hud.position, "left")
+            home.volumeKey(-1)
+            home.volumeKey(-1)
+            compare(SystemStatus.volume, 65)
+            SystemStatus.volume = 100
+            home.volumeKey(1)
+            compare(SystemStatus.volume, 100)           // en butée
+            tryCompare(hud, "bump", 0, 1500)
+            home.applySetting("volumeHud", 2)           // à droite
+            compare(hud.position, "right")
+            tryCompare(hud, "shown", false, Theme.hudHold + Theme.hudLinger + 800)
+            home.applySetting("volumeHud", 0)
+            SystemStatus.volume = 75
+        }
+
+        // Batterie très faible (5 %, sur batterie) : l'île le dit (veille dans 2 min) ; branchée, plus rien.
+        function test_5h_criticalBattery() {
+            SystemStatus.batteryPercent = 4
+            verify(home.batteryCritical)
+            tryVerify(function() { return screen.notification && screen.notification.title === "Batterie très faible · 4 %" }, 1000)
+            compare(screen.notification.text, "Mise en veille dans 2 min")
+            SystemStatus.charging = true
+            verify(!home.batteryCritical)
+            SystemStatus.charging = false
+            SystemStatus.batteryPercent = 82
+            screen.dismissNotification()
+        }
+
+        // Veille (MotionVeille) : l'accueil s'efface, la veille du système suit ; au réveil, il
+        // revient (style « réveil »). Sans veille du système, une touche le réveille.
+        function test_5i_sleepAndWake() {
+            SystemStatus.lastPower = ""
+            home.powerAction("suspend")
+            verify(screen.napping)
+            tryVerify(function() { return home.sleeping && screen.launching }, 1000)
+            tryCompare(SystemStatus, "lastPower", "suspend", Theme.sleepAfter + 500)
+            SystemStatus.resumed()
+            verify(!screen.napping && !screen.launching)
+            compare(screen.returnStyle, "wake")
+            keyClick(Qt.Key_Right)                        // la manette est à l'accueil
+            compare(screen.currentIndex, 1)
+            // (la veille n'a pas eu lieu : une touche réveille, une fois l'animation passée)
+            home.powerAction("suspend")
+            wait(Theme.sleepAfter + 100)
+            InputStatus.activity()
+            verify(!screen.napping)
+        }
+
+        // Écran de veille : l'accueil est caché dessous ; à la sortie, il revient en éventail
+        // (MotionReveil, returnStyle « idle »).
+        function test_5j_idleExitFansTheCovers() {
+            sleepScreen.sleep()
+            verify(sleepScreen.asleep)
+            verify(screen.launching)
+            compare(screen.returnStyle, "idle")
+            keyClick(Qt.Key_Down)                         // une touche : la sortie
+            verify(!sleepScreen.asleep)
+            verify(!screen.launching)
+            keyClick(Qt.Key_Right)
+            compare(screen.currentIndex, 1)
         }
 
         function test_6_companionLaunchWithUpdate() {
@@ -292,10 +491,10 @@ Item {
             keyClick(Qt.Key_Right); keyClick(Qt.Key_Return)               // « Mettre à jour »
             compare(CompanionClient.updateAnswers[CompanionClient.updateAnswers.length - 1], true)
             compare(launchScreen.steps.length, 4)
-            compare(launchScreen.steps[1], "Mise à jour de 2,4 Go sur le PC")
+            compare(launchScreen.steps[1], "Mise à jour de 2,4 Go sur le PC…")
             compare(launchScreen.step, 1)
             CompanionClient.updateProgress("s", 50, 1, 2)
-            compare(launchScreen.stepProgress, 0.5)
+            compare(launchScreen.progress, 0.5)         // l'anneau se remplit
             CompanionClient.launchStateChanged("s", "game-0", "ARMING")
             compare(launchScreen.step, 2)
 
@@ -330,6 +529,7 @@ Item {
             keyClick(Qt.Key_Return)
             tryCompare(launchScreen, "active", true, 1000)
             CompanionClient.launchFailed("s", "GAME_NOT_INSTALLED", "Le jeu n'est pas installé sur le PC.")
+            compare(launchScreen.errorTitle, "Le lancement a échoué")
             compare(launchScreen.error, "Le jeu n'est pas installé sur le PC.")
             var cancels = CompanionClient.cancels
             keyClick(Qt.Key_Escape)                 // B ferme l'écran d'erreur, sans rien annuler côté PC
@@ -348,20 +548,15 @@ Item {
         }
 
         // Un logo dans la bibliothèque du Companion : il remplace le titre en texte.
-        function test_9a_companionLogoReplacesTheTitle() {
+        // Accueil CocoOS : le titre reste en texte sous le carrousel, même quand le Companion a
+        // un logo (le logo est passé à HomeScreen pour la fiche).
+        function test_9a_titleStaysTextWithACompanionLogo() {
             CompanionClient.logos = { "game-1": Qt.resolvedUrl("art/logo-elden.png").toString() }
             CompanionClient.libraryChanged()
-            compare(screen.logo.toString(), "")            // Minecraft : pas de logo
             keyClick(Qt.Key_Right)                          // Elden Ring
             verify(screen.logo.toString().endsWith("art/logo-elden.png"))
-            var lines = find(screen, "showLogo")
-            tryVerify(function() {
-                for (var i = 0; i < lines.parent.children.length; i++) {
-                    var c = lines.parent.children[i]
-                    if (c.showLogo && c.value.title === "Elden Ring") return true
-                }
-                return false
-            }, 2000)
+            compare(find(screen, "showLogo"), null)
+            compare(screen.title, "Elden Ring")
             CompanionClient.logos = {}
             CompanionClient.libraryChanged()
         }
@@ -369,9 +564,9 @@ Item {
         function test_9b_soundsSetting() {
             keyClick(Qt.Key_Hangup)
             keyClick(Qt.Key_PageDown)                       // onglet Console (R1)
-            for (var i = 0; i < 4; i++) keyClick(Qt.Key_Down)
-            var row = screen.optionRows[4]
-            var sons = function() { return screen.optionRows[4].index }
+            for (var i = 0; i < 3; i++) keyClick(Qt.Key_Down)
+            var row = screen.optionRows[3]
+            var sons = function() { return screen.optionRows[3].index }
             compare(row.label, "Sons")
             verify(row.toggle)                              // un interrupteur
             compare(row.options[row.index], "Activés")
@@ -401,14 +596,14 @@ Item {
         function test_9b_languageSetting() {
             keyClick(Qt.Key_Hangup)
             keyClick(Qt.Key_PageDown)                       // onglet Console (R1)
-            for (var i = 0; i < 6; i++) keyClick(Qt.Key_Down)
+            for (var i = 0; i < 5; i++) keyClick(Qt.Key_Down)
             var retranslations = StreamingPreferences.retranslations
-            compare(screen.optionRows[6].label, "Langue")
-            compare(screen.optionRows[6].options[screen.optionRows[6].index], "Français")
+            compare(screen.optionRows[5].label, "Langue")
+            compare(screen.optionRows[5].options[screen.optionRows[5].index], "Français")
             keyClick(Qt.Key_Right)
             compare(StreamingPreferences.language, StreamingPreferences.LANG_EN)
             compare(StreamingPreferences.retranslations, retranslations + 1)
-            compare(screen.optionRows[6].options[screen.optionRows[6].index], "English")
+            compare(screen.optionRows[5].options[screen.optionRows[5].index], "English")
             compare(home.humanSize(1.5 * 1024 * 1024 * 1024), "1.5 Go")   // virgule → point
             keyClick(Qt.Key_Left)
             compare(StreamingPreferences.language, StreamingPreferences.LANG_FR)
@@ -421,15 +616,15 @@ Item {
         function test_9b_rumbleFollowsSounds() {
             InputStatus.feedbacks = []
             keyClick(Qt.Key_Left)                           // tout à gauche : une butée
-            verify(InputStatus.feedbacks.indexOf("edge") >= 0)
+            verify(InputStatus.feedbacks.indexOf("nav_edge") >= 0)   // nom du pack CocoOS
         }
 
         // « Réduire les animations » : plus de ressort ni de flou des textes, tout de suite.
         function test_9b_reduceMotion() {
             keyClick(Qt.Key_Hangup)
             keyClick(Qt.Key_PageDown)                       // onglet Console (R1)
-            for (var i = 0; i < 5; i++) keyClick(Qt.Key_Down)
-            compare(screen.optionRows[5].label, "Réduire les animations")
+            for (var i = 0; i < 4; i++) keyClick(Qt.Key_Down)
+            compare(screen.optionRows[4].label, "Réduire les animations")
             verify(!Theme.reducedMotion)
             verify(Theme.springSnappy.duration > Theme.reducedSpring.duration)
             keyClick(Qt.Key_Return)                         // A bascule, au relâché
@@ -442,14 +637,17 @@ Item {
             keyClick(Qt.Key_Escape)
         }
 
-        // Onglet Console : luminosité, volume, veille de l'écran, boutons. L1 / R1
+        // Onglet Console (OptionsFeuille) : « Écran et son » (luminosité, volume), puis
+        // « Console » (veille, sons, animations, langue) et « Tous les réglages ». L1 / R1
         // (InputStatus) changent d'onglet.
         function test_9c_consoleSettings() {
             keyClick(Qt.Key_Hangup)
             InputStatus.bumperPressed(1)
             compare(screen.optionRows.map(function(r) { return r.label }),
-                    ["Luminosité", "Volume", "Mise en veille après", "Boutons", "Sons", "Réduire les animations",
-                     "Langue", "Wi-Fi"])
+                    ["Luminosité", "Volume", "Veille après", "Sons", "Réduire les animations", "Langue",
+                     "Tous les réglages"])
+            compare(screen.optionRows.map(function(r) { return r.group }),
+                    ["screen", "screen", "console", "console", "console", "console", "console"])
             verify(screen.optionRows[0].slider && screen.optionRows[1].slider)   // des curseurs
             keyClick(Qt.Key_Right)                          // luminosité 60 → 61 %
             compare(SystemStatus.brightness, 61)
@@ -458,18 +656,102 @@ Item {
             compare(SystemStatus.volume, 74)
             keyClick(Qt.Key_Down); keyClick(Qt.Key_Right)   // veille : 5 → 10 min
             compare(screen.optionRows[2].options[screen.optionRows[2].index], "10 min")
-            keyClick(Qt.Key_Down); keyClick(Qt.Key_Right); keyClick(Qt.Key_Right)   // Boutons : PlayStation
-            compare(Theme.buttonLayout, "playstation")
-            keyClick(Qt.Key_Left); keyClick(Qt.Key_Left)    // Auto : sans manette, Xbox
-            compare(Theme.buttonLayout, "xbox")
-            InputStatus.bumperPressed(-1)                   // retour à l'onglet Flux
+            InputStatus.bumperPressed(-1)                   // retour à l'onglet Stream
             compare(screen.optionRows[0].label, "Profil")
             keyClick(Qt.Key_Escape)
+        }
+
+        // « Tous les réglages » : les Réglages plein écran, menu à gauche, page à droite. La page
+        // suit la rubrique ; → (ou LB / RB) y entre, B revient au menu puis referme. Ce qui y est
+        // réglé est écrit dans la conf, relue telle quelle au démarrage suivant.
+        function test_9c_allSettings() {
+            var settings = find(home, "contentFocused")
+            keyClick(Qt.Key_Hangup)
+            InputStatus.bumperPressed(1)
+            for (var i = 0; i < 6; i++) keyClick(Qt.Key_Down)
+            compare(screen.optionRows[screen.options.current].key, "settings")
+            keyClick(Qt.Key_Return)
+            verify(settings.opened && !screen.options.opened)
+            verify(screen.panelOpen)
+            compare(settings.pages.map(function(p) { return p.key }),
+                    ["wifi", "pads", "pc", "screen", "battery", "sleep", "general", "accessibility"])
+            compare(settings.pages[settings.page].label, "Wi-Fi")
+            compare(settings.rows[0].label, "Maison")       // le réseau connecté, en carte
+            verify(settings.rows[0].info)
+            keyClick(Qt.Key_Down)                           // Bluetooth et manettes : sa page suit
+            compare(settings.rows.map(function(r) { return r.label }), ["Glyphes à l'écran", "Vibrations"])
+            keyClick(Qt.Key_Right)                          // → : dans la page
+            verify(settings.contentFocused)
+            keyClick(Qt.Key_Right); keyClick(Qt.Key_Right)  // Glyphes : Xbox, puis PlayStation
+            compare(Theme.buttonLayout, "playstation")
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Left)    // Vibrations : Légères → Off
+            compare(settings.rows[1].options[settings.rows[1].index], "Off")
+            keyClick(Qt.Key_Escape)                         // B : au menu
+            verify(!settings.contentFocused && settings.opened)
+            for (i = 0; i < 4; i++) keyClick(Qt.Key_Down)   // Mise en veille
+            compare(settings.pages[settings.page].key, "sleep")
+            keyClick(Qt.Key_PageDown)                       // RB : dans la page
+            keyClick(Qt.Key_Right)                          // 5 → 10 min
+            compare(settings.pages[settings.page].value, "10 min")
+            keyClick(Qt.Key_PageUp)                         // LB : au menu
+            keyClick(Qt.Key_Escape)                         // B : refermé, l'accueil reprend la main
+            verify(!settings.opened && !screen.panelOpen)
+
+            // La conf, relue comme au démarrage suivant (Settings l'écrit un peu après).
+            wait(Theme.confWriteDelay)
+            var conf = Qt.createQmlObject('import QtCore; Settings { category: "ConsoleUi"; property string buttonLayout; '
+                                          + 'property real haptics; property int idleSeconds }', home)
+            compare([conf.buttonLayout, conf.haptics, conf.idleSeconds], ["playstation", 0, 600])
+            conf.destroy()
+            home.applyOption("buttons", 0)                  // (remis : Auto, légères, 5 min)
+            home.applyOption("rumble", 1)
+            home.applyOption("sleep", 3)
+            keyClick(Qt.Key_Right)
+            compare(screen.currentIndex, 1)
+
+            // Micro envoyé au PC : « Micro du système », puis les micros branchés (faux module).
+            home.refreshSettings()
+            var page = settings.pages.find(function(p) { return p.key === "screen" })
+            var mic = page.rows.find(function(r) { return r.key === "mic" })
+            compare(mic.options, ["Micro du système", "fifine SC3 Stéréo analogique"])
+            compare(mic.index, 0)
+            home.applySetting("mic", 1)
+            page = settings.pages.find(function(p) { return p.key === "screen" })
+            compare(page.rows.find(function(r) { return r.key === "mic" }).index, 1)
+            home.applySetting("mic", 0)                     // (remis : micro du système)
+        }
+
+        // ≡ (Start, même touche que Y) : la recherche ; Y garde les options. Un résultat choisi :
+        // l'accueil le montre (catégorie Tout), la recherche est retenue.
+        function test_9c_searchFromStart() {
+            var search = find(home, "found")
+            keyClick(Qt.Key_Hangup)                         // Y : les options
+            verify(screen.options.opened && !search.opened)
+            keyClick(Qt.Key_Escape)
+            InputStatus.start = true
+            keyClick(Qt.Key_Hangup)                         // ≡ : la recherche
+            InputStatus.start = false
+            verify(search.opened && !screen.options.opened)
+            verify(screen.panelOpen)
+            search.panel.setText("eld")
+            compare(search.found.map(function(r) { return r.name }), ["Elden Ring"])
+            InputStatus.start = true
+            keyClick(Qt.Key_Hangup)                         // ≡ au clavier : les résultats
+            InputStatus.start = false
+            compare(search.zone, "results")
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // A : ce jeu
+            verify(!search.opened)
+            compare(screen.title, "Elden Ring")
+            compare(search.recent[0], "eld")
+            keyClick(Qt.Key_Left)                           // la manette est revenue au carrousel
+            verify(screen.title !== "Elden Ring")
         }
 
         // Le Companion est découvert mais pas appairé : son écran de code remplace
         // l'accueil et prend la manette, puis la rend à l'étagère une fois appairé.
         function test_9c_companionPairingTakesThePad() {
+            // Pas de mDNS (Tailscale…) : le Companion est cherché à l'adresse du PC Moonlight.
+            tryCompare(CompanionClient, "probedAddress", "192.168.1.20")
             CompanionClient.certFingerprint = "ab12"
             verify(screen.staged)
             keyClick(Qt.Key_Up)                             // 1re case : 0 → 1
@@ -478,9 +760,11 @@ Item {
             keyClick(Qt.Key_Return)
             compare(CompanionClient.confirmedCode, "190000")
             var pairing = find(home, "errorText")
-            CompanionClient.pairingFailed("PAIR_INVALID")    // code refusé : les cases se secouent
+            CompanionClient.pairingFailed("PAIR_INVALID", 0) // code refusé : les cases se secouent
             compare(pairing.errorText, "Code incorrect — réessayez.")
             tryVerify(function() { return find(pairing, "shakeProgress").shakeProgress < 1 }, 300)
+            CompanionClient.pairingFailed("PAIR_RATE_LIMITED", 290)    // 429 + Retry-After
+            compare(pairing.errorText, "Trop de tentatives. Réessayez dans 5 min.")
             CompanionClient.paired = true
             verify(!screen.staged)
             keyClick(Qt.Key_Right)
@@ -517,14 +801,14 @@ Item {
             keyClick(Qt.Key_Return)
             compare(pc.wakes, wakes + 1)
             tryCompare(launchScreen, "active", true, 1000)
-            compare(launchScreen.steps[0], "Réveil de Djinger")
+            compare(launchScreen.steps[0], "Réveil de Djinger…")
             compare(launchScreen.step, 0)
             wait(1200)
             compare(stackView.pushes, before)       // rien tant que le PC dort
             pc.setProperty(0, "online", true)
             tryCompare(launchScreen, "step", 2, 2000)   // réveil fait, lancement fait : ouverture du flux
             compare(launchScreen.steps.length, 3)
-            compare(launchScreen.steps[1], "Lancement de " + name)
+            compare(launchScreen.steps[1], "Lancement de " + name + "…")
             tryCompare(stackView, "pushes", before + 1, 2000)
             home.appModel.lastSession.sessionFinished(0)
         }
@@ -549,55 +833,79 @@ Item {
             home.rebuildAppModel()
         }
 
-        // Bouton Home : le menu, puis « Éteindre », qui demande confirmation.
-        function test_9i_homeButtonMenuPowersOff() {
+        // Bouton Home sans partie en cours : le menu d'alimentation (MenuAlimentation) ; ◀ ▶
+        // choisissent, A suffit (au relâché), Home le referme.
+        function test_9i_homeButtonOpensThePowerMenu() {
+            var power = find(home, "holdDone")
             SystemStatus.lastPower = ""
             InputStatus.homePressed()
-            var menu = dialog("Menu")
-            verify(menu)
-            compare(menu.labels, ["Mettre en veille", "Redémarrer", "Éteindre"])
-            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)
-            verify(!menu.opened)
-            var confirm = dialog("Éteindre la console ?")
-            verify(confirm)
-            compare(SystemStatus.lastPower, "")           // rien sans confirmation
-            keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)
-            compare(SystemStatus.lastPower, "")           // un appui bref ne confirme pas : A se maintient
-            holdA()
-            compare(SystemStatus.lastPower, "poweroff")
-            InputStatus.homePressed(); verify(dialog("Menu"))
-            InputStatus.homePressed(); verify(!dialog("Menu"))   // Home referme le menu
+            verify(power.opened)
+            compare(power.actions, ["suspend", "reboot", "poweroff"])
+            compare(power.current, 0)
+            keyClick(Qt.Key_Right); keyClick(Qt.Key_Right)
+            compare(power.current, 2)
+            keyClick(Qt.Key_Right)                        // au bout
+            compare(power.current, 2)
+            keyRelease(Qt.Key_Return)                     // un relâché sans appui : rien
+            compare(SystemStatus.lastPower, "")
+            keyPress(Qt.Key_Return)
+            compare(SystemStatus.lastPower, "")           // rien à l'appui
+            keyRelease(Qt.Key_Return)
+            verify(!power.opened)
+            // L'extinction s'anime (MotionExtinction), puis logind ; sans effet, l'accueil revient.
+            verify(screen.launching && screen.leaveStyle === "collapse")
+            compare(SystemStatus.lastPower, "")
+            tryCompare(SystemStatus, "lastPower", "poweroff", 8000)
+            home.cancelShutdown()
+            verify(!screen.launching)
+            InputStatus.homePressed(); verify(power.opened)
+            InputStatus.homePressed(); verify(!power.opened)    // Home le referme
             keyClick(Qt.Key_Right)
-            compare(screen.currentIndex, 1)               // la manette est revenue à l'étagère
+            compare(screen.currentIndex, 1)               // la manette est revenue au carrousel
         }
 
         // Ctrl + Maj + Alt + Tab : le bouton Home au clavier (Qt dit Backtab avec Maj).
         function test_9i_keyboardHomeShortcut() {
+            var power = find(home, "holdDone")
             var all = Qt.ControlModifier | Qt.AltModifier | Qt.ShiftModifier
-            keyClick(Qt.Key_Tab, all); verify(dialog("Menu"))
-            keyClick(Qt.Key_Backtab, all); verify(!dialog("Menu"))
-            keyClick(Qt.Key_Backtab, all); verify(dialog("Menu"))
-            keyClick(Qt.Key_Tab, all); verify(!dialog("Menu"))
+            keyClick(Qt.Key_Tab, all); verify(power.opened)
+            keyClick(Qt.Key_Backtab, all); verify(!power.opened)
+            keyClick(Qt.Key_Backtab, all); verify(power.opened)
+            keyClick(Qt.Key_Escape); verify(!power.opened)   // B l'annule
         }
 
-        // Les panneaux valident au relâché de A, et seulement après un appui fait chez
-        // eux : le relâché qui a ouvert la confirmation ne la valide pas.
-        function test_9i_panelsActOnRelease() {
-            SystemStatus.lastPower = ""
+        // Une partie en cours : le menu Home garde Reprendre / Quitter, et « Alimentation » mène
+        // au menu d'alimentation.
+        function test_9i_homeMenuDuringAGame() {
+            var apps = home.appModel, power = find(home, "holdDone")
+            apps.runningName = "Hades II"
             InputStatus.homePressed()
             var menu = dialog("Menu")
-            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down)
-            keyPress(Qt.Key_Return)
-            verify(menu.opened && menu.pressing)          // rien à l'appui
-            keyRelease(Qt.Key_Return)
-            var confirm = dialog("Éteindre la console ?")
-            verify(confirm && !confirm.pressing)
-            keyClick(Qt.Key_Down)
-            keyRelease(Qt.Key_Return)                     // relâché sans appui : rien
-            verify(confirm.opened)
+            verify(menu)
+            compare(menu.labels, ["Reprendre Hades II", "Quitter Hades II", "Alimentation"])
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)
+            tryVerify(function() { return power.opened && power.activeFocus }, 1000)
+            keyClick(Qt.Key_Escape)                       // (elle a bien la manette)
+            verify(!power.opened)
+            apps.runningName = ""
+        }
+
+        // Touche power : appui court, la veille ; long (1,2 s), la pastille se remplit, puis le menu.
+        function test_9i_powerKey() {
+            var power = find(home, "holdDone")
+            SystemStatus.lastPower = ""
+            InputStatus.powerKey(true)
+            verify(power.holding)
+            InputStatus.powerKey(false)
+            tryCompare(SystemStatus, "lastPower", "suspend", Theme.sleepAfter + 500)   // après l'animation
+            SystemStatus.resumed()
+            SystemStatus.lastPower = ""
+            InputStatus.powerKey(true)
+            tryVerify(function() { return power.opened }, Theme.powerHold + 500)
+            InputStatus.powerKey(false)                   // relâchée après : le menu reste
+            verify(power.opened)
             compare(SystemStatus.lastPower, "")
             keyClick(Qt.Key_Escape)
-            verify(!dialog("Éteindre la console ?"))
         }
 
         // Quitté par le menu en jeu : « Quitter » ferme le jeu sur le PC, « Retour à
@@ -640,12 +948,12 @@ Item {
             compare(apps.quits, quits + 1)
             verify(curtain.revealed && curtain.waiting)
             compare(curtain.status, "Fermeture de Hades II…")
-            verify(!screen.entryAllowed)
+            verify(screen.launching)                // l'accueil reste caché
             InputStatus.homePressed()               // la manette reste au rideau
             verify(!dialog("Menu"))
             ComputerManager.quitAppCompleted(null)
             tryCompare(curtain, "covering", false, 3000)   // après son temps minimal
-            verify(screen.entryAllowed)                    // l'accueil rentre
+            verify(!screen.launching)                      // l'accueil revient
             tryCompare(curtain, "visible", false, 3000)
             apps.runningName = ""
             home.homeGuardUntil = 0
@@ -713,7 +1021,6 @@ Item {
             var before = stackView.pushes
             keyClick(Qt.Key_Return)
             tryCompare(launchScreen, "active", true, 1000)
-            verify(launchScreen.steps[launchScreen.steps.length - 1].indexOf("p90") > 0)
             tryCompare(stackView, "pushes", before + 1, 3000)
             compare(p.fps, 90)                              // le temps de la session…
             home.appModel.lastSession.sessionFinished(0)
@@ -747,28 +1054,30 @@ Item {
         // Fin de l'animation de démarrage : l'accueil n'entre qu'à E + 250, et le logo
         // vole jusqu'à celui de la barre haute, au pixel près (BOOT_ANIMATION.md §11.6).
         Component { id: freshHome; ConsoleHome { anchors.fill: parent } }
-        function test_9o_bootLogoLandsOnTheTopBarLogo() {
+        // Démarrage (Demarrage) : l'accueil est là, caché, pendant l'animation du O ; à sa sortie,
+        // BootUnfold prend le relais (le O se déplie en jaquette), puis l'accueil revient en
+        // éventail (returnStyle « boot »).
+        function test_9o_bootUnfoldsIntoTheCover() {
             var h = createTemporaryObject(freshHome, window)
+            h.setupDone = true                              // (configuration faite, même lancé seul)
             var sp = h.splash
+            sp.speed = 0.0001                               // (le temps ne court pas tout seul…)
             var screen2 = find(h, "ready")
-            tryVerify(function() { return sp.running && sp.readyAt >= 0 }, 3000)
-            sp.running = false                              // le temps avance à la main
-            var E = sp.exitAt
-            sp.advance(E + 200 - sp.t)
-            verify(!screen2.entryAllowed)
-            verify(!screen2.statusLogoShown)                // le vrai logo attend le relais
-            sp.advance(100)                                 // E + 300
-            verify(screen2.entryAllowed)
-            sp.advance(E + Boot.T.exitDur - 0.01 - sp.t)    // fin du vol
-            var flying = find(sp, "letters"), bar = screen2.statusLogo
-            var a = flying.mapToItem(null, 0, 0), b = flying.mapToItem(null, flying.width, flying.height)
-            var c = bar.mapToItem(null, 0, 0), d = bar.mapToItem(null, bar.width, bar.height)
-            ;[[a.x, c.x], [a.y, c.y], [b.x, d.x], [b.y, d.y]].forEach(function(p) {
-                verify(Math.abs(p[0] - p[1]) <= 1, "écart au relais : " + p[0] + " / " + p[1])
-            })
-            sp.advance(1)
-            verify(!sp.visible)
-            verify(screen2.statusLogoShown)                 // même image : le vrai logo prend le relais
+            tryVerify(function() { return sp.running && sp.readyAt >= 0 }, 10000)
+            // …il avance à la main, depuis l'instant où le système est prêt.
+            sp.running = false
+            sp.speed = 1
+            sp.t = sp.readyAt
+            sp.advance(sp.exitAt - 1 - sp.t)
+            verify(h.bootHidden && screen2.launching)       // caché sous l'animation
+            verify(!sp.done)
+            sp.running = true                               // (BootUnfold ne joue que s'il tourne)
+            sp.advance(2)                                   // la sortie : le relais
+            verify(sp.done)
+            verify(h.bootHidden)                            // le O glisse d'abord au centre…
+            tryVerify(function() { return !h.bootHidden }, Theme.bootUnfoldMove + 1000)   // …puis se déplie
+            compare(screen2.returnStyle, "boot")
+            verify(!screen2.launching)
         }
 
         // Sortie de veille : l'accueil rentre, le logo de la barre haute respire puis
@@ -791,75 +1100,174 @@ Item {
             compare(screen.currentIndex, 1)
         }
 
-        // Premier démarrage hors ligne : bienvenue, choix du réseau, mot de passe au
-        // clavier à l'écran ; l'accueil arrive une fois la console en ligne.
-        function test_9l_firstRunAsksForTheNetwork() {
-            WifiSetup.online = false
-            home.welcomed = false
+        // Première configuration, sur une conf vierge (SPEC 5.9) : Bonjour, Langue, Wi-Fi (mot
+        // de passe au clavier à l'écran), PC, code, Bibliothèque, « Tout est prêt », l'accueil.
+        function test_9l_firstRunSetup() {
+            var setup = find(home, "firstStep")
             home.setupDone = false
-            verify(screen.staged)
-            keyClick(Qt.Key_Return)                         // « Commencer »
-            verify(home.welcomed && !home.setupDone)
-            keyClick(Qt.Key_Return)                         // « Choisir un réseau »
-            var sheet = null
-            var walk = function(from) {
-                for (var i = 0; i < from.children.length && !sheet; i++) {
-                    var c = from.children[i]
-                    if (c.tabs !== undefined && c.title === "Wi-Fi") sheet = c
-                    else walk(c)
-                }
-            }
-            walk(home)
-            verify(sheet && sheet.opened)
-            compare(sheet.rows.map(function(r) { return r.label }), ["Maison", "Voisins", "Café"])
-            verify(sheet.rows[0].checked && !sheet.rows[1].checked)  // le réseau connecté est coché…
-            keyClick(Qt.Key_Return)                         // …et le choisir à nouveau est refusé…
-            verify(sheet.opened)
-            compare(WifiSetup.lastConnect, null)
-            verify(sheet.hintShown)                         // …avec pourquoi, sous la liste
-            compare(sheet.hint, "La console est déjà connectée à ce réseau.")
-            keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)  // « Voisins » : protégé, inconnu
-            verify(!sheet.opened)
+            tryVerify(function() { return setup.shown && setup.activeFocus })
+            compare(setup.step, "hello")
+            verify(screen.launching)                        // l'accueil attend dessous
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
+            compare(setup.step, "language")
+            tryVerify(function() { return setup.activeFocus })
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // Français
+            compare(StreamingPreferences.language, StreamingPreferences.LANG_FR)
+            compare(setup.step, "wifi")
+            tryVerify(function() { return setup.activeFocus })
+            keyClick(Qt.Key_Down)
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // « Voisins » : protégé → le clavier
+            var keyboard = find(home, "masked")
+            verify(keyboard.opened && keyboard.masked)
+            compare(keyboard.minLength, 8)
             keyClick(Qt.Key_S); keyClick(Qt.Key_E); keyClick(Qt.Key_C); keyClick(Qt.Key_R)
             keyClick(Qt.Key_E); keyClick(Qt.Key_T); keyClick(Qt.Key_1); keyClick(Qt.Key_2)
             keyClick(Qt.Key_Return)
             compare(WifiSetup.lastConnect.ssid, "Voisins")
             compare(WifiSetup.lastConnect.password, "secret12")
-            WifiSetup.online = true                         // connecté : la suite du démarrage
-            verify(home.setupDone)
-            verify(!screen.staged)
-            keyClick(Qt.Key_Right)                          // la manette est revenue à l'étagère
+            WifiSetup.connectFinished(false, "Connexion impossible.", false)
+            compare(setup.notice, "Connexion impossible.")   // l'échec, sous la liste
+            WifiSetup.connectFinished(true, "", false)
+            compare(setup.step, "pc")
+            tryVerify(function() { return home.setupHosts.length === 1 })
+            compare(home.setupHosts[0].name, "Djinger")
+            compare(home.setupHosts[0].pill.text, "Sans jaquettes")   // pas de HostCompanion
+            tryVerify(function() { return setup.activeFocus })
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // A : Associer
+            compare(setup.step, "pair")
+            verify(setup.pair.done)                         // déjà appairé : la coche
+            tryVerify(function() { return setup.activeFocus })
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // Continuer
+            compare(setup.step, "library")
+            verify(setup.library.total > 0)
+            compare(setup.library.covers.length, 10)
+            tryVerify(function() { return setup.activeFocus })
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down)    // Jeux non installés : masqués
+            keyClick(Qt.Key_Left)
+            tryVerify(function() { return setup.library.rows[2].index === 0 })
+            InputStatus.start = true                        // Start (≡) : Commencer
+            keyPress(Qt.Key_Hangup); keyRelease(Qt.Key_Hangup)
+            InputStatus.start = false
+            tryVerify(function() { return home.setupDone }, 6000)   // « Tout est prêt », puis l'accueil
+            verify(!setup.shown)
+            tryVerify(function() { return !screen.launching })
+            compare(screen.returnStyle, "boot")
+            tryVerify(function() { return !setup.visible }, 2000)
+            keyClick(Qt.Key_Right)                          // la manette est revenue à l'accueil
             compare(screen.currentIndex, 1)
+            home.applySetupPref("uninstalled", 1)
+        }
+
+        // « Ajouter un PC » (ChoixPC) : le choix du PC de la configuration ; B y referme.
+        function test_9la_addAPcFromThePicker() {
+            home.openHostPicker()
+            var picker = find(home.Window.window.contentItem, "hosts")
+            verify(picker.opened)
+            while (picker.current < picker.hosts.length) keyClick(Qt.Key_Down)
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // « Ajouter un PC »
+            var setup = find(home, "firstStep")
+            verify(!picker.opened && setup.shown)
+            compare(setup.step, "pc")
+            tryVerify(function() { return setup.activeFocus })
+            keyClick(Qt.Key_Down)                           // « Ajouter avec une adresse IP »
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
+            var keyboard = find(home, "masked")
+            verify(keyboard.opened && !keyboard.masked)
+            keyClick(Qt.Key_1); keyClick(Qt.Key_0)
+            keyClick(Qt.Key_Return)
+            compare(ComputerManager.added[ComputerManager.added.length - 1], "10")
+            ComputerManager.computerAddCompleted(false, false)
+            compare(setup.notice, "Aucun PC ne répond à cette adresse.")
+            tryVerify(function() { return setup.activeFocus })
+            keyClick(Qt.Key_Down)                           // « Installer Apollo et HostCompanion »
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
+            compare(setup.step, "install")
+            verify(setup.installQr.length > 20)             // le code QR de l'adresse
+            keyClick(Qt.Key_Escape)                         // B : le choix du PC
+            compare(setup.step, "pc")
+            tryVerify(function() { return setup.activeFocus })
+            keyClick(Qt.Key_Escape)                         // B : retour à l'accueil
+            verify(!setup.shown && !home.addingHost)
+            tryVerify(function() { return !screen.launching })
+        }
+
+        // Réglages › Général › « Réinitialiser la console » (appui maintenu) : PC et préférences
+        // oubliés, retour à la première configuration.
+        function test_9lb_resetConsoleReturnsToSetup() {
+            home.refreshSettings()
+            var general = home.settingsPages.find(function(p) { return p.key === "general" })
+            verify(general.rows.some(function(r) { return r.key === "reset" && r.hold }))
+            var forgets = CompanionClient.forgets
+            home.toggleFavorite()
+            home.applySetting("reset", 0)
+            compare(CompanionClient.forgets, forgets + 1)
+            verify(!home.setupDone)
+            compare(home.favoriteNames().length, 0)
+            var setup = find(home, "firstStep")
+            tryVerify(function() { return setup.shown && setup.step === "hello" && setup.activeFocus })
+            verify(screen.launching)
+            // (le PC de démo revient, pour la suite)
+            home.computerModel.initialize(ComputerManager)
+            home.setupDone = true
+            tryVerify(function() { return !setup.shown })
+        }
+
+        // Accent du jeu (MotionAccent) : l'accent suit la jaquette sélectionnée, rendue lisible ;
+        // désactivé (Réglages › Général), l'accent choisi.
+        function test_9lc_accentFollowsTheGame() {
+            function same(a, b) { return Qt.colorEqual(a, b) }
+            tryVerify(function() { return home.gameAccent.a > 0 && same(Theme.accent, home.gameAccent) }, 3000)
+            var first = String(home.gameAccent)             // (une copie : la propriété reste liée)
+            keyClick(Qt.Key_Right)
+            verify(!same(home.gameAccent, first))           // une autre jaquette, une autre couleur
+            tryVerify(function() { return same(Theme.accent, home.gameAccent) }, 3000)   // en 900 ms
+            home.applySetting("gameAccent", 0)
+            tryVerify(function() { return same(Theme.accent, "#F2802A") }, 3000)
+            home.applySetting("accent", 2)                  // bleu
+            tryVerify(function() { return same(Theme.accent, "#6E9BFF") }, 3000)
+            home.applySetting("accent", 0)
+            home.applySetting("gameAccent", 1)
+            keyClick(Qt.Key_Left)
         }
 
         // X épingle le jeu en tête de l'étagère (la sélection le suit), puis le détache.
-        function test_9e_xPinsTheGameInFront() {
+        // X : favori (MotionFavori) ; le jeu reste à sa place dans le carrousel, la bannière le dit.
+        function test_9e_xMarksAFavoriteInPlace() {
             keyClick(Qt.Key_Right); keyClick(Qt.Key_Right)
             var name = screen.title
+            var index = screen.currentIndex
             verify(!screen.favorite)
             keyClick(Qt.Key_Menu)                           // bouton X
-            compare(screen.currentIndex, 0)
+            compare(screen.currentIndex, index)
             compare(screen.title, name)
             verify(screen.favorite)
-            verify(find(screen, "shown").shown !== undefined)
-            keyClick(Qt.Key_Right); keyClick(Qt.Key_Left)   // il reste en tête
-            compare(screen.title, name)
+            verify(screen.favoriteBanner.shown && screen.favoriteBanner.added)
             keyClick(Qt.Key_Menu)
             verify(!screen.favorite)
-            compare(screen.title, name)
-            verify(screen.currentIndex > 0)                 // revenu à sa place
+            verify(!screen.favoriteBanner.added)
+            compare(screen.currentIndex, index)
         }
 
-        // Collections : R1 sur l'étagère passe aux favoris (le jeu épinglé seul), L1 revient à
-        // tout ; détacher le dernier favori fait disparaître la collection.
+        // Catégories CocoOS : Tout et Favoris toujours (Favoris vide montre son état), Apps
+        // pour les utilitaires d'Apollo ; LB / RB passent de l'une à l'autre.
         function test_9e_collections() {
-            compare(home.collections.indexOf("favorites"), -1)  // aucun favori : pas d'onglet
+            compare(home.collections.slice(0, 2), ["all", "favorites"])
+            compare(home.collections[home.collections.length - 1], "apps")
+            InputStatus.bumperPressed(1)
+            compare(home.collection, "favorites")
+            verify(screen.favoritesEmpty)
+            for (var i = 0; i < 4 && home.collection !== "apps"; i++) InputStatus.bumperPressed(1)
+            compare(home.collection, "apps")
+            compare(screen.title, "Desktop")
+            compare(screen.playLabel, "Ouvrir")             // une app : « A Ouvrir »
+            for (i = 0; i < 4 && home.collection !== "all"; i++) InputStatus.bumperPressed(-1)
+            compare(home.collection, "all")
             keyClick(Qt.Key_Right)
             var name = screen.title
             keyClick(Qt.Key_Menu)                           // X : épinglé
-            verify(home.collections.indexOf("favorites") > 0)
             InputStatus.bumperPressed(1)
             compare(home.collection, "favorites")
+            verify(!screen.favoritesEmpty)
             compare(screen.count, 1)
             compare(screen.title, name)
             InputStatus.bumperPressed(-1)
@@ -867,11 +1275,13 @@ Item {
             compare(screen.count, 10)
             compare(screen.title, name)                     // la sélection suit le jeu
             InputStatus.bumperPressed(1)
-            keyClick(Qt.Key_Menu)                           // détaché : plus de favori
-            compare(home.collection, "all")
-            compare(home.collections.indexOf("favorites"), -1)
-            InputStatus.triggerPressed(1)                   // R2 : dix plus loin, le dernier
-            compare(screen.currentIndex, 9)
+            keyClick(Qt.Key_Menu)                           // détaché : Favoris redevient vide
+            compare(home.collection, "favorites")
+            verify(screen.favoritesEmpty)
+            InputStatus.bumperPressed(-1)
+            var index = screen.currentIndex
+            InputStatus.triggerPressed(1)                   // R2 : 10 jeux, pas de saut de lettre
+            compare(screen.currentIndex, index)
         }
 
         // Les utilitaires d'Apollo (ici « Desktop ») ne sont pas sur l'étagère.
@@ -922,6 +1332,12 @@ Item {
             CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
             tryCompare(screen, "playLabel", "Télécharger")
 
+            // Fini sur le PC, avant que sa bibliothèque ne le sache : plus « Téléchargement ».
+            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4)
+            tryCompare(screen, "updateNote", "Installé — prêt dans un instant")
+            compare(screen.playLabel, "")
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
+
             // Installé : la vignette reste le temps que l'app arrive dans la liste du PC.
             CompanionClient.extraGames = [{ id: "dl-1", name: "Celeste", isInstalled: true, downloadable: false, cover: "" }]
             CompanionClient.libraryChanged()
@@ -932,7 +1348,7 @@ Item {
             tryCompare(screen, "count", 10)
         }
 
-        // Bas sur un jeu : sa fiche sur le même fond (héros et étagère s'effacent) ; B, ou haut
+        // Bas sur un jeu : sa fiche sur le même fond (la jaquette glisse à gauche) ; B, ou haut
         // une fois en haut, la referme. Tout en bas, « Désinstaller » → confirmation → le PC.
         function test_9r_gamePageAndUninstall() {
             CompanionClient.paired = true
@@ -943,14 +1359,14 @@ Item {
             compare(screen.title, "Elden Ring")
             keyClick(Qt.Key_Down)
             tryCompare(page, "shown", true)
-            verify(screen.staged)
+            verify(screen.detailOpen)                       // la fiche CocoOS : la jaquette part à gauche
             compare(page.facts, "Action · RPG · 2022 · PEGI 16 · 49,7 Go")
             compare(page.credits, "FromSoftware · Bandai Namco")
             compare(page.description.indexOf("Lève-toi, Sans-éclat"), 0)
             verify(page.canUninstall)
             keyClick(Qt.Key_Escape)                         // B
             tryCompare(page, "shown", false)
-            verify(!screen.staged)
+            verify(!screen.detailOpen)
             compare(screen.title, "Elden Ring")
 
             keyClick(Qt.Key_Down)
@@ -996,10 +1412,10 @@ Item {
             p.width = 1920; p.height = 1080; p.fps = 30
             p.autoAdjustBitrate = false; p.bitrateKbps = 30000
             home.refreshOptions()
-            compare(sheet.numberParts("40 %").n, 40)
-            compare(sheet.numberParts("40 %").suffix, " %")
-            compare(sheet.numberParts("120").n, 120)
-            compare(sheet.numberParts("Natif 2560×1600"), null)
+            compare(sheet.list.numberParts("40 %").n, 40)
+            compare(sheet.list.numberParts("40 %").suffix, " %")
+            compare(sheet.list.numberParts("120").n, 120)
+            compare(sheet.list.numberParts("Natif 2560×1600"), null)
 
             var values = []
             var record = function(key, value) { if (key === "rate") values.push([Date.now(), value]) }
@@ -1017,21 +1433,21 @@ Item {
             var at40 = values.findIndex(function(v) { return v[1] === 40 })
             verify(at40 > 0, "arrêt sur 40 : " + values.map(function(v) { return v[1] }))
             verify(values[at40 + 1][0] - values[at40][0] >= Theme.sliderStopHold - 30, "arrêté sur 40")
-            verify(sheet.pulseStop === 40 || sheet.pulseStop === 80, "un cran franchi pulse")
+            verify(sheet.list.pulseStop === 40 || sheet.list.pulseStop === 80, "un cran franchi pulse")
 
             // À la souris : la poignée suit le pointeur, accrochée à un cran proche ; au-delà
             // du bout, la butée s'étire, et revient au relâché.
             var slider = function() { return screen.optionRows[sheet.current] }
             var track = 384, at = function(mbps) { return track * (mbps - 5) / 145 }
-            sheet.dragTo(slider(), at(39), track)
+            sheet.list.dragTo(slider(), at(39), track)
             compare(p.bitrateKbps, 40000)                   // 39 : accroché au cran 40
-            sheet.dragTo(slider(), at(66), track)
+            sheet.list.dragTo(slider(), at(66), track)
             compare(p.bitrateKbps, 66000)
-            sheet.dragTo(slider(), track + Theme.sliderDragSpan, track)
+            sheet.list.dragTo(slider(), track + Theme.sliderDragSpan, track)
             compare(p.bitrateKbps, 150000)
-            compare(sheet.rubberX, Theme.sliderDragRubber / 2)
-            sheet.dragEnd()
-            tryCompare(sheet, "rubberX", 0, 1500)
+            compare(sheet.list.rubberX, Theme.sliderDragRubber / 2)
+            sheet.list.dragEnd()
+            tryCompare(sheet.list, "rubberX", 0, 1500)
             var area = null                                 // et un vrai clic, au milieu de la piste
             var walk = function(from) {
                 for (var i = 0; i < from.children.length && !area; i++) {
@@ -1048,30 +1464,30 @@ Item {
             p.bitrateKbps = 150000; home.refreshOptions()
             keyClick(Qt.Key_Right)                          // au bout : la butée
             compare(p.bitrateKbps, 150000)
-            tryVerify(function() { return sheet.rubberX > 0 }, 300)
-            tryCompare(sheet, "rubberX", 0, 1500)
+            tryVerify(function() { return sheet.list.rubberX > 0 }, 300)
+            tryCompare(sheet.list, "rubberX", 0, 1500)
             goTo("fps")                                     // images par seconde, déjà à 30
             keyClick(Qt.Key_Left)
             compare(p.fps, 30)
-            tryVerify(function() { return sheet.rubberX < 0 }, 300)
-            tryCompare(sheet, "rubberX", 0, 1500)
+            tryVerify(function() { return sheet.list.rubberX < 0 }, 300)
+            tryCompare(sheet.list, "rubberX", 0, 1500)
             keyClick(Qt.Key_Escape)
         }
 
-        // Changer une valeur ne fait pas bouger le soulignement des onglets (la liste des
-        // réglages est reconstruite à chaque changement, pas les onglets).
+        // Changer une valeur ne fait pas bouger la pastille des onglets (les lignes sont
+        // reconstruites à chaque changement, pas les onglets).
         function test_9u_tabUnderlineStaysWhenAValueChanges() {
             keyClick(Qt.Key_Hangup)
             keyClick(Qt.Key_PageDown)                       // onglet Console
-            var underline = find(screen.options, "targetLeft")
-            wait(800)                                       // posé sur « Console »
-            var left = underline.leftEdge, moved = 0
+            var pill = screen.options.tabPill
+            wait(800)                                       // posée sur « Console »
+            var left = pill.x, moved = 0
             verify(left > 0)
-            var watch = function() { moved = Math.max(moved, Math.abs(underline.leftEdge - left)) }
-            underline.leftEdgeChanged.connect(watch)
-            keyClick(Qt.Key_Down); keyClick(Qt.Key_Left)    // volume : -10 %
+            var watch = function() { moved = Math.max(moved, Math.abs(pill.x - left)) }
+            pill.xChanged.connect(watch)
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Left)    // volume : -1 %
             wait(600)
-            underline.leftEdgeChanged.disconnect(watch)
+            pill.xChanged.disconnect(watch)
             compare(moved, 0)
             keyClick(Qt.Key_Right)
             keyClick(Qt.Key_Escape)
@@ -1091,7 +1507,7 @@ Item {
             compare(shown("streamProfile"), "Équilibré")
             var chosen = Profiles.launchSettings("balanced", home.profileContext())
             compare(row("streamProfile").stats[0].value, chosen.height + "p")
-            compare(row("streamProfile").stats[3].value, "équilibre")
+            compare(row("streamProfile").stats[3].value, "Équilibre")
             verify(row("res").auto && row("fps").auto && row("rate").auto)
             verify(row("rateAuto").hidden)                  // le profil choisit le débit
 
@@ -1104,10 +1520,10 @@ Item {
 
             SystemStatus.latencyMs = 90                     // réseau mauvais
             home.refreshOptions()
-            compare(row("streamProfile").note, "Réseau faible : deux crans plus bas")
+            compare(row("streamProfile").footnote, "Réseau faible : le profil descend automatiquement de deux crans.")
             SystemStatus.latencyMs = 9
             home.refreshOptions()
-            compare(row("streamProfile").note, "")
+            compare(row("streamProfile").footnote, "")
 
             home.applyOption("advanced", 1)
             keyClick(Qt.Key_Hangup)                         // toucher la définition : Manuel
@@ -1161,12 +1577,12 @@ Item {
             var row = function() { return fluxRow("streamProfile") }
             var shown = function() { return row().options[row().index] }
             home.applyOption("advanced", 0)
-            home.applyOption("streamProfile", 3)            // Économie, la dernière case visible
+            home.applyOption("streamProfile", 3)            // Éco, la dernière case visible
             compare(row().hiddenOptions, [4])
             keyClick(Qt.Key_Hangup)
             goTo("streamProfile")
             keyClick(Qt.Key_Right)                          // pas de Manuel au bout : la butée
-            compare(shown(), "Économie")
+            compare(shown(), "Éco")
             home.applyOption("advanced", 1)
             compare(row().hiddenOptions, [])
             keyClick(Qt.Key_Right)
@@ -1211,32 +1627,27 @@ Item {
 
         // Barre haute : haut depuis l'étagère (ou le héros) donne la manette à ses icônes
         // (Wi-Fi, batterie, réglages) ; l'icône choisie ouvre sa fiche, A agit : réglages →
-        // options sur l'onglet Console, Wi-Fi → liste des réseaux ; bas ou B la rendent.
+        // options sur l'onglet Console, Wi-Fi → Réglages › Wi-Fi ; bas ou B la rendent.
+        // La barre CocoOS n'a pas d'engrenage : haut depuis le carrousel donne la batterie.
         function test_9y_statusBarIcons() {
             var bar = screen.statusBar
             keyClick(Qt.Key_Up)
             verify(bar.activeFocus)
-            compare(bar.selected, "settings")
-            compare(bar.cardKey, "settings")
+            compare(bar.keys.indexOf("settings"), -1)
+            compare(bar.selected, "battery")
             keyClick(Qt.Key_Right)                          // déjà au bout
-            compare(bar.selected, "settings")
-            keyClick(Qt.Key_Return)
-            verify(screen.options.opened)
-            compare(screen.options.tab, 1)                  // Console
-            keyClick(Qt.Key_Escape)
-            tryVerify(function() { return bar.activeFocus }) // la manette revient à la barre
-            keyClick(Qt.Key_Left)
             compare(bar.cardKey, "battery")
             keyClick(Qt.Key_Return)                         // la batterie n'a rien à faire
             verify(!screen.options.opened && !screen.panelOpen)
             keyClick(Qt.Key_Left)
             compare(bar.cardKey, "wifi")
             var scans = WifiSetup.scans
-            keyClick(Qt.Key_Return)                         // la liste des réseaux
+            keyClick(Qt.Key_Return)                         // Réglages › Wi-Fi
             compare(WifiSetup.scans, scans + 1)
             verify(screen.panelOpen)
             compare(bar.cardKey, "")                        // fiches masquées sous un panneau
-            keyClick(Qt.Key_Escape)
+            keyClick(Qt.Key_Escape)                         // B : au menu des réglages…
+            keyClick(Qt.Key_Escape)                         // …puis refermés
             tryVerify(function() { return !screen.panelOpen && bar.activeFocus })
             keyClick(Qt.Key_Escape)                         // B rend la manette à l'étagère
             verify(screen.shelf.activeFocus)

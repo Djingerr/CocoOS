@@ -29,6 +29,7 @@
         <file>gui/console/qmldir</file>
         <file>gui/console/Theme.qml</file>
         <file>gui/console/Format.js</file>
+        <file>gui/console/Accent.js</file>
         <file>gui/console/Library.js</file>
         <file>gui/console/Toast.qml</file>
         <file>gui/console/StreamCurtain.qml</file>
@@ -36,14 +37,43 @@
         <file>gui/console/BootSplash.qml</file>
         <file>gui/console/icons/pin.svg</file>
         <file>gui/console/icons/settings.svg</file>
-        <file>gui/console/shadows/thumb.png</file>
+        <file>gui/console/icons/shift.svg</file>
+        <file>gui/console/icons/shift-dark.svg</file>
+        <file>gui/console/icons/delete.svg</file>
+        <file>gui/console/icons/delete-dark.svg</file>
+        <file>gui/console/icons/globe.svg</file>
+        <file>gui/console/icons/search.svg</file>
+        <file>gui/console/icons/clock.svg</file>
+        <file>gui/console/icons/clear.svg</file>
+        <file>gui/console/icons/accessibility.svg</file>
+        <file>gui/console/icons/battery.svg</file>
+        <file>gui/console/icons/chevron.svg</file>
+        <file>gui/console/icons/check.svg</file>
+        <file>gui/console/icons/qr.svg</file>
+        <file>gui/console/icons/console.svg</file>
+        <file>gui/console/icons/dot.svg</file>
+        <file>gui/console/icons/gamepad.svg</file>
+        <file>gui/console/icons/general.svg</file>
+        <file>gui/console/icons/lock.svg</file>
+        <file>gui/console/icons/monitor.svg</file>
+        <file>gui/console/icons/moon.svg</file>
+        <file>gui/console/icons/speaker-low.svg</file>
+        <file>gui/console/icons/speaker.svg</file>
+        <file>gui/console/icons/sun.svg</file>
+        <file>gui/console/icons/wifi.svg</file>
+        <file>gui/console/icons/wifi-weak.svg</file>
         <file>gui/console/shadows/island.png</file>
         <file>gui/console/Appear.qml</file>
         <file>gui/console/SwapBox.qml</file>
         <file>gui/console/ButtonGlyph.qml</file>
         <file>gui/console/BackdropLayer.qml</file>
+        <file>gui/console/CoverFlow.qml</file>
+        <file>gui/console/CategoryTabs.qml</file>
+        <file>gui/console/HomeHelp.qml</file>
+        <file>gui/console/EmptyFavorites.qml</file>
+        <file>gui/console/Heart.qml</file>
+        <file>gui/console/FavoriteBanner.qml</file>
         <file>gui/console/HeroBlock.qml</file>
-        <file>gui/console/GameShelf.qml</file>
         <file>gui/console/HomeScreen.qml</file>
         <file>gui/console/PadRepeat.qml</file>
         <file>gui/console/CheckMark.qml</file>
@@ -101,32 +131,55 @@
         <file>gui/console/Spring.js</file>
         <file>gui/console/StreamProfiles.js</file>
         <file>gui/console/OptionsSheet.qml</file>
+        <file>gui/console/SettingsList.qml</file>
+        <file>gui/console/Glow.qml</file>
+        <file>gui/console/KeyboardPanel.qml</file>
+        <file>gui/console/SearchScreen.qml</file>
+        <file>gui/console/Search.js</file>
+        <file>gui/console/settings/SettingsScreen.qml</file>
+        <file>gui/console/setup/SetupFlow.qml</file>
+        <file>gui/console/setup/SetupHello.qml</file>
+        <file>gui/console/setup/SetupPair.qml</file>
+        <file>gui/console/setup/SetupLibrary.qml</file>
+        <file>gui/console/setup/SetupFinish.qml</file>
         <file>gui/console/LaunchScreen.qml</file>
+        <file>gui/console/LaunchFrame.qml</file>
+        <file>gui/console/LoaderRing.qml</file>
+        <file>gui/console/PillButton.qml</file>
+        <file>gui/console/OfflineState.qml</file>
+        <file>gui/console/HostPicker.qml</file>
+        <file>gui/console/VolumeHud.qml</file>
+        <file>gui/console/PowerMenu.qml</file>
+        <file>gui/console/ShutdownScreen.qml</file>
+        <file>gui/console/BootUnfold.qml</file>
+        <file>gui/console/RingLogo.qml</file>
+        <file>gui/console/UpdateScreen.qml</file>
+        <file>gui/console/ChargingScreen.qml</file>
+        <file>gui/console/TvScreen.qml</file>
+        <file>gui/console/icons/bolt.svg</file>
+        <file>gui/console/icons/pc-offline.svg</file>
+        <file>gui/console/icons/plus.svg</file>
+        <file>gui/console/icons/game-play.svg</file>
+        <file>gui/console/icons/game-camera.svg</file>
+        <file>gui/console/icons/game-stats.svg</file>
+        <file>gui/console/icons/game-home.svg</file>
+        <file>gui/console/icons/game-quit.svg</file>
+        <file>gui/console/icons/game-moon.svg</file>
+        <file>gui/console/icons/game-power.svg</file>
+        <file>gui/console/icons/game-sun.svg</file>
+        <file>gui/console/icons/game-speaker.svg</file>
+        <file>gui/console/icons/power-moon.svg</file>
+        <file>gui/console/icons/power-reboot.svg</file>
+        <file>gui/console/icons/power-off.svg</file>
+        <file>gui/console/icons/game-pad.svg</file>
+        <file>gui/console/icons/game-wifi.svg</file>
         <file>gui/console/Sounds.qml</file>
         <file>gui/console/SoundBank.qml</file>
-        <file>gui/console/sounds/move.wav</file>
-        <file>gui/console/sounds/edge.wav</file>
-        <file>gui/console/sounds/select.wav</file>
-        <file>gui/console/sounds/back.wav</file>
-        <file>gui/console/sounds/open.wav</file>
-        <file>gui/console/sounds/close.wav</file>
-        <file>gui/console/sounds/tick.wav</file>
-        <file>gui/console/sounds/launch.wav</file>
-        <file>gui/console/sounds/ready.wav</file>
-        <file>gui/console/sounds/boot-close.wav</file>
-        <file>gui/console/sounds/boot-open.wav</file>
-        <file>gui/console/sounds/toggle-on.wav</file>
-        <file>gui/console/sounds/toggle-off.wav</file>
-        <file>gui/console/sounds/hold.wav</file>
-        <file>gui/console/sounds/confirm.wav</file>
-        <file>gui/console/sounds/deny.wav</file>
-        <file>gui/console/sounds/notify.wav</file>
-        <file>gui/console/sounds/detent.wav</file>
-        <file>gui/console/sounds/segment.wav</file>
         <file>gui/console/fonts/Sora-Regular.ttf</file>
         <file>gui/console/fonts/Sora-Medium.ttf</file>
         <file>gui/console/fonts/Sora-SemiBold.ttf</file>
         <file>gui/console/fonts/Sora-Bold.ttf</file>
+        <file>gui/console/fonts/NotoSansJP-Hello.otf</file>
         <file>gui/console/Logotype.qml</file>
         <file>gui/console/BootTimeline.js</file>
         <file>gui/console/shaders/ConicMask.frag.qsb</file>

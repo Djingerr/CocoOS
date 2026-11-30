@@ -14,8 +14,12 @@ import WifiSetup 1.0
 import AmbientColor 1.0
 
 import "idle"
+import "settings"
+import "setup"
 import "Format.js" as Format
 import "Library.js" as Library
+import "Search.js" as Search
+import "Accent.js" as Accent
 import "StreamProfiles.js" as StreamProfiles
 import "BootTimeline.js" as Boot
 
@@ -64,12 +68,13 @@ FocusScope {
     // Lancement direct (mode "direct launch" du host) : une seule fois par session.
     property bool directLaunchDone: false
 
-    // Premier démarrage : bienvenue, puis réseau si la console n'est pas en ligne ;
-    // ensuite seulement la recherche du PC et les liaisons.
+    // Première configuration (setup/SetupFlow) tant que `setupDone` est faux ; ensuite seulement
+    // la recherche du PC et les liaisons. `addingHost` : « Ajouter un PC » (ChoixPC) la rouvre sur
+    // le choix du PC. `setupHost` : le PC choisi pendant la configuration, appairé ou non.
     property alias setupDone: consoleConfig.setupDone
-    property bool welcomed: false
-    readonly property bool needsNetwork: WifiSetup.available && !WifiSetup.online
-    onNeedsNetworkChanged: if (welcomed && !needsNetwork) setupDone = true
+    property alias preferredHost: consoleConfig.preferredHost   // PC choisi (ChoixPC)
+    property bool addingHost: false
+    property string setupHost: ""
 
     Settings {
         id: consoleConfig
@@ -79,7 +84,9 @@ FocusScope {
         property bool streamProfileInitialized: false
         property bool sounds: true          // réglage « Sons » du panneau d'options
         property bool reduceMotion: false   // « Réduire les animations » (Theme.reducedMotion)
-        property bool rumble: true          // « Vibrations » : la manette vibre (InputStatus.feedback)
+        // « Vibrations » : intensité des motifs de la manette (InputStatus.feedback, haptics.json) :
+        // 0 coupées, 0,6 légères, 1 fortes. L'ancienne clé booléenne `rumble` est ignorée.
+        property real haptics: 0.6
         property string lastGame: ""        // dernier jeu lancé : l'accueil s'ouvre dessus
         property string favorites: "[]"     // jeux épinglés (X), le dernier épinglé en tête (JSON)
         property string recentGames: "{}"   // date de la dernière partie lancée d'ici, par jeu (JSON, ms)
@@ -87,7 +94,10 @@ FocusScope {
         // minutes et à 5 par défaut : tout le monde repart des 120 s de l'écran de veille.)
         property int idleSeconds: Theme.idleSeconds
         property string buttonLayout: "auto"   // glyphes : auto (la manette branchée), xbox, playstation, nintendo
-        property bool setupDone: false      // premier démarrage fait (bienvenue, réseau)
+        property bool setupDone: false      // première configuration faite (setup/SetupFlow)
+        property string accent: "#F2802A"   // couleur d'accent choisie (SetupBibliotheque, Réglages › Général)
+        property bool gameAccent: true      // « Accent du jeu » : l'accent suit la jaquette sélectionnée
+        property bool showUninstalled: true // jeux non installés (téléchargeables) en fin d'étagère
         property string gameProfiles: "{}"  // réglages de flux propres à un jeu, par nom (JSON)
         // Profil de flux des réglages communs (StreamProfiles.js) ; « manual » : les réglages
         // tels quels. Un jeu à réglages à part garde le sien dans gameProfiles.
@@ -95,6 +105,10 @@ FocusScope {
         // « Réglages avancés » (onglet Flux) : les réglages du flux un à un, les chiffres des
         // profils, les réglages à part d'un jeu. Éteint, l'essentiel seulement.
         property bool advancedSettings: false
+        property string recentSearches: "[]"   // recherches récentes, la dernière en tête (JSON)
+        property string volumeHud: "left"      // indicateur du volume : left, center, right
+        property string micSource: ""          // micro envoyé au PC pendant le flux ; vide = celui du système
+        property string preferredHost: ""      // PC choisi (ChoixPC) ; vide : le premier trouvé
     }
 
     Component.onCompleted: {
@@ -187,7 +201,13 @@ FocusScope {
     // le jeu (géré par l'étagère) ; ici, il est consommé pour la même raison.
     // B (Échap) est consommé : rien derrière l'accueil.
     Keys.onMenuPressed: { /* X hors de l'étagère : rien */ }
-    Keys.onHangupPressed: homeScreen.options.open()
+    // Start (≡) arrive avec la même touche que Y : la recherche, plutôt que les options.
+    // PC hors ligne : ≡ ouvre les réglages du réseau, Y le choix d'un autre PC.
+    Keys.onHangupPressed: {
+        var start = InputStatus.startHeld()
+        if (homeScreen.hostOffline) start ? openWifi() : openHostPicker()
+        else start ? openSearch() : homeScreen.options.open()
+    }
     // Au clavier, la touche Origine (Home) tient lieu du bouton Home de la manette.
     Keys.onPressed: function(event) {
         if (event.key === Qt.Key_Home || event.key === Qt.Key_HomePage) {
@@ -196,6 +216,24 @@ FocusScope {
         }
     }
     Keys.onEscapePressed: homeScreen.dismissNotification()     // accueil : sinon rien à fermer
+    // Touches de volume de la console (dans le jeu : keyboard.cpp) : ±5 %, et la capsule (MotionHud).
+    Shortcut { sequence: "Volume Up"; autoRepeat: true; onActivated: home.volumeKey(1) }
+    Shortcut { sequence: "Volume Down"; autoRepeat: true; onActivated: home.volumeKey(-1) }
+    function volumeKey(direction) {
+        if (SystemStatus.volume < 0) return
+        var value = SystemStatus.volume
+        var floor = Math.floor(value / 5) * 5
+        var next = Math.max(0, Math.min(100, direction > 0 ? floor + 5 : (value === floor ? floor - 5 : floor)))
+        volumeHud.level = next / 100
+        volumeHud.press(direction, next === value)
+        if (next === value) {
+            Sounds.play("volume_limit")
+            return
+        }
+        SystemStatus.setVolume(next)
+        Sounds.play("volume_tick")
+        rearmSleep()
+    }
     // Ctrl + Maj + Alt + Tab : le bouton Home au clavier, d'où que soit le focus (aussi en
     // jeu : keyboard.cpp). Avec Maj, Qt reçoit Tab comme Backtab.
     Shortcut {
@@ -237,22 +275,27 @@ FocusScope {
 
     // --- Étagère : les apps du PC sans les utilitaires, favoris puis jeux récents ---
     // Ses index ne sont PAS ceux d'AppModel : chaque élément porte son `appIndex`.
-    ListModel { id: shelfModel }        // name, appIndex, boxart, favorite, gameId, pending, progress
+    ListModel { id: shelfModel }        // name, appIndex, boxart, cover, publisher, favorite, gameId, pending, progress
     property int shelfRevision: 0       // change à chaque réordonnancement (liaisons)
     // Collection de l'étagère affichée (Library.collection) et celles qu'on peut choisir.
     property string collection: "all"
+    // Aucun jeu à montrer (pas seulement une catégorie vide, comme Favoris) : PC à trouver,
+    // bibliothèque à charger.
+    readonly property bool libraryEmpty: shelfModel.count === 0 && collection === "all"
     property var collections: ["all"]
-    readonly property var collectionNames: ({ all: qsTr("Tous"), favorites: qsTr("Favoris"), recent: qsTr("Récents") })
+    readonly property var collectionNames: ({ all: qsTr("Tout"), favorites: qsTr("Favoris"),
+                                              recent: qsTr("Récents"), apps: qsTr("Apps") })
 
-    // L1 / R1 sur l'étagère : la collection voisine ; la piste arrive de ce côté.
+    // LB / RB sur le carrousel : la catégorie voisine ; le carrousel arrive de ce côté.
     function switchCollection(dir) {
         var next = collections.indexOf(collection) + dir
         if (next < 0 || next >= collections.length) {
             Sounds.play("edge")
             return
         }
+        homeScreen.categoryStart(dir)
         collection = collections[next]
-        Sounds.play("move")
+        Sounds.play(dir > 0 ? "category_next" : "category_prev")
         rebuildShelf(true)
         homeScreen.shelf.slideIn(dir)
     }
@@ -288,7 +331,7 @@ FocusScope {
         }
         var favorites = favoriteNames()
         var recent = Library.parse(consoleConfig.recentGames, {})
-        var ordered = Library.order(apps, favorites, function(name) { return home.lastPlayedTime(name, recent) })
+        var ordered = Library.order(apps, function(name) { return home.lastPlayedTime(name, recent) })
 
         // Le jeu affiché le reste : la sélection le suit à sa nouvelle place. Au
         // chargement, avant l'entrée de l'accueil, c'est le dernier jeu lancé.
@@ -296,13 +339,18 @@ FocusScope {
                        ? shelfModel.get(homeScreen.currentIndex).name : consoleConfig.lastGame
         // Puis, en fin d'étagère, les jeux du PC pas encore installés (téléchargeables) — PC en
         // ligne seulement : hors ligne, l'accueil doit rester sur l'écran de recherche / réveil.
-        var pending = activeHostOnline
+        var pending = activeHostOnline && consoleConfig.showUninstalled
             ? Library.pendingTiles(companionList, apps.map(function(a) { return a.name }), downloads) : []
+        // Jaquette : celle de Playnite (Companion, 600 × 848, le format du carrousel) d'abord,
+        // celle d'Apollo (600 × 800) à défaut.
+        var info = function(name) { return companionGames[name.toLowerCase()] || null }
         var all = ordered.map(function(a) {
-            return { name: a.name, appIndex: a.appIndex, boxart: a.boxart,
+            var i = info(a.name)
+            return { name: a.name, appIndex: a.appIndex, boxart: a.boxart, cover: i && i.cover ? i.cover : "",
+                     publisher: i ? Format.publisher(i) : "",
                      favorite: favorites.indexOf(a.name) >= 0, gameId: "", pending: false, progress: -1 }
         }).concat(pending.map(function(g) {
-            return { name: g.name, appIndex: -1, boxart: g.cover || "",
+            return { name: g.name, appIndex: -1, boxart: "", cover: g.cover || "", publisher: Format.publisher(g),
                      favorite: favorites.indexOf(g.name) >= 0, gameId: g.id, pending: true,
                      progress: home.downloadFraction(g.id) }
         }))
@@ -313,6 +361,7 @@ FocusScope {
             collection = "all"
             switching = true
         }
+        allTiles = all
         var items = Library.collection(all, collection, played)
         Library.sync(shelfModel, items)
         shelfRevision++
@@ -324,6 +373,30 @@ FocusScope {
         maybeDirectLaunch()
     }
 
+    property var allTiles: []           // tous les jeux de l'étagère, toutes catégories (recherche)
+
+    // --- Recherche (≡ à l'accueil) : titres, éditeurs et genres de toute la bibliothèque ---
+    function openSearch() {
+        findScreen.games = allTiles.map(function(t) {
+            var i = companionGames[t.name.toLowerCase()] || {}
+            return { name: t.name, developers: i.developers || [], publishers: i.publishers || [],
+                     genres: i.genres || [], releaseDate: i.releaseDate || "",
+                     cover: t.cover || t.boxart || "", background: i.background || "" }
+        })
+        findScreen.open()
+    }
+    // Un résultat choisi : la recherche est retenue, l'accueil montre le jeu (catégorie Tout).
+    function searchChosen(index, query) {
+        consoleConfig.recentSearches = JSON.stringify(Search.remember(Library.parse(consoleConfig.recentSearches, []), query))
+        var name = findScreen.games[index].name
+        if (collection !== "all") {
+            collection = "all"
+            rebuildShelf(true)
+        }
+        for (var i = 0; i < shelfModel.count; i++)
+            if (shelfModel.get(i).name === name) homeScreen.currentIndex = i
+    }
+
     function shelfIndexOf(appIndex) {
         for (var i = 0; i < shelfModel.count; i++)
             if (shelfModel.get(i).appIndex === appIndex) return i
@@ -331,17 +404,14 @@ FocusScope {
     }
 
     // X : épingle le jeu en tête de l'étagère, ou le détache.
+    // X : ajoute le jeu aux favoris, ou l'en retire (bannière de MotionFavori).
     function toggleFavorite() {
         var tile = currentTile()
         if (!tile) return
-        var name = tile.name
-        var favorites = Library.toggled(favoriteNames(), name)
-        var pinned = favorites.indexOf(name) >= 0
+        var favorites = Library.toggled(favoriteNames(), tile.name)
         consoleConfig.favorites = JSON.stringify(favorites)
         rebuildShelf()
-        Sounds.play(pinned ? "select" : "back")
-        homeScreen.toast(pinned ? qsTr("%1 est épinglé en tête de liste").arg(name)
-                                : qsTr("%1 n'est plus épinglé").arg(name))
+        homeScreen.favoriteFeedback(favorites.indexOf(tile.name) >= 0)
     }
 
     // Un jeu vient d'être lancé : il passe en tête des jeux récents.
@@ -373,6 +443,7 @@ FocusScope {
 
     function pairingNeeded() {
         return !pairingInFlight
+            && (!setupFlow.shown || setupFlow.step === "pair")     // configuration : le PC choisi seulement
             && activeComputerIndex >= 0
             && activeHostOnline
             && !activeHostPaired
@@ -441,6 +512,24 @@ FocusScope {
         // Premier candidat online+paired, sinon premier online, sinon 0, sinon -1.
         var fallback = hostScanner.count > 0 ? 0 : -1
         var firstOnline = -1
+        // Le PC choisi pendant la configuration, appairé ou non.
+        for (var c = 0; c < hostScanner.count && setupHost !== ""; c++) {
+            var chosen = hostScanner.objectAt(c)
+            if (chosen && chosen.hostName === setupHost) {
+                if (activeComputerIndex !== c) activeComputerIndex = c
+                updateActiveHostView(chosen)
+                return
+            }
+        }
+        // Le PC choisi (ChoixPC), même hors ligne : l'accueil dit alors qu'il l'est.
+        for (var p = 0; p < hostScanner.count && consoleConfig.preferredHost !== ""; p++) {
+            var pref = hostScanner.objectAt(p)
+            if (pref && pref.hostName === consoleConfig.preferredHost && pref.isPaired) {
+                if (activeComputerIndex !== p) activeComputerIndex = p
+                updateActiveHostView(pref)
+                return
+            }
+        }
         for (var i = 0; i < hostScanner.count; i++) {
             var it = hostScanner.objectAt(i)
             if (!it) continue
@@ -515,6 +604,9 @@ FocusScope {
         var games = CompanionClient.games()
         for (var i = 0; i < games.length; i++)
             byName[(games[i].name || "").toLowerCase()] = games[i]
+        // La bibliothèque arrive alors que l'accueil est déjà là (MotionJaquettes) : son signal.
+        if (games.length > 0 && companionList.length === 0 && homeScreen.entered)
+            Sounds.play("library_ready")
         companionList = games
         companionGames = byName
         Qt.callLater(rebuildShelf)          // l'ordre suit aussi les parties jouées sur le PC
@@ -650,16 +742,16 @@ FocusScope {
     }
     Connections {
         target: SystemStatus
-        function onResumed() { home.playWake() }
+        function onResumed() { homeScreen.napping ? home.wakeConsole() : home.playWake() }
     }
 
     // --- Animation de démarrage : l'accueil sait-il quoi montrer ? ---
-    // Prêt : des jeux sur l'étagère, ou un écran de message qui n'attend plus le
-    // réseau (bienvenue, choix du Wi-Fi, codes de liaison, PC hors ligne confirmé,
+    // Prêt : des jeux sur l'étagère, ou un écran qui n'attend plus le réseau (première
+    // configuration, codes de liaison, PC hors ligne confirmé,
     // aucun PC connu passé un délai de découverte). Sinon, le O fait le chargeur.
     property bool discoveryGrace: false
     Timer { interval: Theme.bootDiscoveryGrace; running: true; onTriggered: home.discoveryGrace = true }
-    readonly property bool bootReady: shelfModel.count > 0 || welcomeScreen.shown || networkScreen.shown
+    readonly property bool bootReady: !libraryEmpty || setupFlow.shown
         || companionPairing.shown || pinScreen.shown
         || (searchScreen.shown && ((activeComputerIndex >= 0 && !activeHostOnline && !activeHostStatusUnknown)
                                    || (hostScanner.count === 0 && discoveryGrace)))
@@ -700,19 +792,28 @@ FocusScope {
     // Vibrations : la manette suit certains sons (butée, refus, confirmation, lancement).
     Connections {
         target: Sounds
-        function onPlayed(name) { InputStatus.feedback(name) }
+        function onPlayed(name) { InputStatus.feedback(name, consoleConfig.haptics) }
     }
 
     Connections {
         target: InputStatus
         function onActivity() { home.rearmSleep() }
         function onHomePressed() { home.homeButton() }
+        // LB / RB, LT / RT, R3 : lus dans SDL (la navigation upstream ne les traduit pas).
         function onBumperPressed(direction) {
-            if (homeScreen.options.opened) homeScreen.options.switchTab(direction)
+            if (keyboard.opened) keyboard.moveCursor(direction)
+            else if (findScreen.opened) findScreen.panel.moveCursor(direction)
+            else if (settingsScreen.opened) settingsScreen.focusContent(!settingsScreen.contentFocused)
+            else if (homeScreen.options.opened) homeScreen.options.switchTab(direction)
             else if (homeScreen.shelf.activeFocus) home.switchCollection(direction)
         }
         function onTriggerPressed(direction) {
-            if (homeScreen.shelf.activeFocus) homeScreen.shelf.jump(direction)
+            if (keyboard.opened) { if (direction < 0) keyboard.shift() }
+            else if (findScreen.opened) { if (direction < 0) findScreen.panel.shift() }
+            else if (homeScreen.shelf.activeFocus) homeScreen.shelf.jump(direction)
+        }
+        function onStickPressed(side) {
+            if (keyboard.opened && side > 0) keyboard.toggleReveal()
         }
     }
     // À l'ouverture, le panneau suit le jeu sélectionné (ligne de ses réglages à part).
@@ -786,6 +887,10 @@ FocusScope {
             homeMenu.close()
             return
         }
+        if (powerMenu.opened) {
+            powerMenu.close(false)
+            return
+        }
         homeScreen.options.close()
         confirmDialog.close()
         openHomeMenu()
@@ -798,14 +903,124 @@ FocusScope {
             actions.push({ label: qsTr("Reprendre %1").arg(running), key: "resume" })
             actions.push({ label: qsTr("Quitter %1").arg(running), key: "quit" })
         }
-        var power = SystemStatus.powerActions
-        if (power.indexOf("suspend") >= 0) actions.push({ label: qsTr("Mettre en veille"), key: "suspend" })
-        if (power.indexOf("reboot") >= 0) actions.push({ label: qsTr("Redémarrer"), key: "reboot" })
-        if (power.indexOf("poweroff") >= 0) actions.push({ label: qsTr("Éteindre"), key: "poweroff" })
-        if (actions.length === 0) return
+        // L'alimentation : le menu de MenuAlimentation (directement, sans partie en cours).
+        var power = SystemStatus.powerActions.length > 0
+        if (running === "") {
+            if (power) powerMenu.open()
+            return
+        }
+        if (power) actions.push({ label: qsTr("Alimentation"), key: "power" })
         homeMenu.message = running !== "" ? qsTr("%1 est en cours sur %2.").arg(running).arg(activeHostName) : ""
         homeMenu.actions = actions
         homeMenu.open()
+    }
+
+    // --- Touche power (MotionAlimentation, MotionVeille) : appui court, la veille ; long, le menu ---
+    Connections {
+        target: InputStatus
+        function onPowerKey(pressed) {
+            if (pressed) {
+                if (homeScreen.napping) home.wakeConsole()
+                else if (sleepScreen.asleep) sleepScreen.wake()
+                else if (!powerMenu.opened && home.onTop && !streamCurtain.covering) powerMenu.startHold()
+                return
+            }
+            if (powerMenu.holding && !powerMenu.releaseHold())
+                home.powerAction("suspend")
+        }
+    }
+    // Une action d'alimentation (menu, touche power) ; la veille et l'extinction s'animent.
+    function powerAction(key) {
+        if (SystemStatus.powerActions.indexOf(key) < 0) return
+        console.info("[console-ui] Alimentation : " + key)
+        if (key === "suspend") sleepConsole()
+        else shutDown(key)
+    }
+
+    // --- Extinction et redémarrage (MotionExtinction) : l'animation, puis logind ---
+    property bool bootHidden: true       // jusqu'au dépliement du O (BootUnfold)
+    property string shutdownAction: ""
+    function shutDown(key) {
+        if (shutdownScreen.active) return
+        shutdownAction = key
+        homeScreen.leaveStyle = "collapse"
+        var tile = shelfModel.count > 0 ? shelfModel.get(Math.min(homeScreen.currentIndex, shelfModel.count - 1)) : null
+        shutdownScreen.origin = homeScreen.activeThumbRect
+        shutdownScreen.cover = tile ? (tile.cover || tile.boxart || "") : ""
+        shutdownScreen.status = key === "reboot" ? qsTr("Redémarrage…") : ""
+        shutdownScreen.start()
+    }
+
+    function cancelShutdown() {
+        if (!shutdownScreen.active) return
+        console.info("[console-ui] Alimentation : " + shutdownAction + " sans effet, retour à l'accueil")
+        homeScreen.returnStyle = "wake"
+        homeScreen.leaveStyle = "spread"
+        shutdownScreen.active = false
+        homeScreen.forceActiveFocus()
+    }
+
+    // --- Mise en veille et réveil (MotionVeille) ---
+    // L'accueil s'efface, le point s'éteint, puis la veille du système ; au réveil (logind, ou
+    // une touche si la veille n'a pas eu lieu), l'accueil revient en cascade.
+    property bool sleeping: false        // l'accueil est caché (comme sous un jeu)
+    property double sleepAt: 0
+    function sleepConsole() {
+        if (homeScreen.napping) return
+        Sounds.play("sleep")
+        sleepAt = Date.now()
+        homeScreen.napping = true
+        sleepHide.restart()
+        sleepGo.restart()
+    }
+    function wakeConsole() {
+        if (!homeScreen.napping) return
+        sleepHide.stop()
+        sleepGo.stop()
+        Sounds.play("wake")
+        homeScreen.returnStyle = "wake"
+        homeScreen.napping = false
+        sleeping = false
+        homeScreen.forceActiveFocus()
+        rearmSleep()
+    }
+    Timer { id: sleepHide; interval: Theme.sleepFade; onTriggered: home.sleeping = true }
+    Timer { id: sleepGo; interval: Theme.sleepAfter; onTriggered: SystemStatus.power("suspend") }
+    Connections {
+        target: InputStatus
+        enabled: homeScreen.napping
+        // (la veille n'a pas eu lieu : une touche, après le temps de l'animation, réveille)
+        function onActivity() { if (Date.now() - home.sleepAt > Theme.sleepAfter) home.wakeConsole() }
+    }
+    readonly property string powerHeader: {
+        var d = SystemStatus.batteryDetails || {}
+        if (SystemStatus.batteryPercent < 0) return ""
+        var minutes = d.minutes
+        if (SystemStatus.charging || !(minutes > 0))
+            return qsTr("Batterie %1 %").arg(SystemStatus.batteryPercent)
+        var life = minutes < 60 ? qsTr("%1 min").arg(minutes)
+                 : qsTr("%1 h %2").arg(Math.floor(minutes / 60)).arg(("0" + minutes % 60).slice(-2))
+        return qsTr("Batterie %1 % · environ %2").arg(SystemStatus.batteryPercent).arg(life)
+    }
+
+    // Batterie très faible (5 %, hors charge) : l'île le dit, puis la veille au bout de 2 min si la
+    // console n'est toujours pas branchée (dans le jeu, streammenu fait de même).
+    readonly property bool batteryCritical: SystemStatus.batteryPercent >= 0 && !SystemStatus.charging
+                                            && SystemStatus.batteryPercent <= Theme.batteryCritical
+    onBatteryCriticalChanged: {
+        if (!batteryCritical) return criticalSleep.stop()
+        homeScreen.notify({ icon: "battery", accent: true,
+                            title: qsTr("Batterie très faible · %1 %").arg(SystemStatus.batteryPercent),
+                            text: qsTr("Mise en veille dans 2 min") })
+        criticalSleep.restart()
+    }
+    Timer {
+        id: criticalSleep
+        interval: Theme.batteryCriticalSleep
+        onTriggered: if (home.batteryCritical && SystemStatus.powerActions.indexOf("suspend") >= 0) {
+            console.info("[console-ui] Batterie très faible : mise en veille")
+            SystemStatus.power("suspend")
+        }
     }
 
     function homeMenuChosen(key) {
@@ -817,6 +1032,8 @@ FocusScope {
             confirmDialog.ask(qsTr("Quitter %1 ?").arg(running),
                               qsTr("Toute progression non sauvegardée sera perdue."),
                               qsTr("Quitter"), function() { home.quitRunningGame() }, qsTr("Fermeture du jeu"))
+        } else if (key === "power") {
+            Qt.callLater(powerMenu.open)    // (après la fermeture du menu Home, qui rend la manette à l'accueil)
         } else if (key === "suspend") {
             SystemStatus.power("suspend")
         } else if (key === "reboot") {
@@ -849,10 +1066,39 @@ FocusScope {
     property bool waking: false          // réveil envoyé, on attend que le PC réponde
     property bool wakeFailed: false      // il n'a pas répondu à temps
     property bool autoWakeDone: false
+    property bool hostJustWoke: false    // « … est en ligne » dans la pastille
+    Timer { id: justWoke; interval: Theme.hostOnlineShow; onTriggered: home.hostJustWoke = false }
 
-    function wakeHost() {
+    // La pastille du PC (StatusBar.hostState) et l'état « PC hors ligne » de l'accueil : connu,
+    // appairé, hors ligne, et ni réveillable ni en train de se réveiller (EtatHorsLigne). En
+    // veille : réveillable, le carrousel reste tel quel et A le réveille en lançant le jeu.
+    readonly property bool hostKnownOffline: activeHostName !== "" && activeHostPaired && !activeHostOnline
+                                             && !activeHostStatusUnknown
+    readonly property string hostState: activeHostOnline ? (hostJustWoke ? "online" : "")
+        : waking ? "waking"
+        : !hostKnownOffline ? ""
+        : activeHostWakeable && !wakeFailed ? "asleep" : "offline"
+    readonly property bool hostOffline: hostState === "offline" && !libraryEmpty
+
+    // EtatHorsLigne : A réveille le PC (ou, sans réveil possible, refuse).
+    function wakeFromOffline() {
+        if (!activeHostWakeable) {
+            homeScreen.offline.refuse()
+            Sounds.play("deny")
+            return
+        }
+        Sounds.play("select")
+        wakeHost(true)
+    }
+
+    // `byUser` : demandé (et non d'office au démarrage) : sons du réveil (MotionReveilPC).
+    function wakeHost(byUser) {
         if (activeComputerIndex < 0 || !activeHostWakeable || activeHostOnline) return
         console.info("[console-ui] Réveil de \"" + activeHostName + "\"")
+        if (byUser) {
+            Sounds.play("host_wake_send")
+            if (!launchScreen.active) Sounds.play("connecting_loop")
+        }
         computerModel.wakeComputer(activeComputerIndex)
         waking = true
         wakeFailed = false
@@ -875,15 +1121,24 @@ FocusScope {
         onTriggered: {
             home.waking = false
             home.wakeFailed = true
+            if (!launchScreen.active) Sounds.stop("connecting_loop")
             if (home.launchWaking)
-                launchScreen.error = qsTr("%1 ne répond pas. Vérifiez qu'il est branché et que le réveil à distance (Wake-on-LAN) est activé.")
-                                     .arg(home.activeHostName)
+                home.launchFailed("")
         }
     }
     onActiveHostOnlineChanged: {
         maybeStartPairing()
         Qt.callLater(rebuildShelf)          // les jeux à télécharger suivent l'état du PC
         if (!activeHostOnline) return
+        // Il vient de se réveiller : « PC-Salon est en ligne », un instant (MotionReveilPC).
+        if (waking) {
+            hostJustWoke = true
+            justWoke.restart()
+            if (!launchScreen.active) {
+                Sounds.stop("connecting_loop")
+                Sounds.play("host_online")
+            }
+        }
         waking = false
         wakeFailed = false
         wakeTimeout.stop()
@@ -917,6 +1172,7 @@ FocusScope {
     property bool launchOpened: false    // LaunchScreen couvre l'écran
     property bool streamStarted: false   // le flux a démarré : au retour, son de retour
     property bool launchWaking: false    // le PC dormait : le lancement attend son réveil
+    property int lastLaunchIndex: -1     // dernier jeu lancé (Réessayer après un échec)
 
     function findAppIndexByName(name) {
         for (var i = 0; i < appViewer.count; i++) {
@@ -943,30 +1199,33 @@ FocusScope {
         // PC éteint : on le réveille d'abord, l'écran de lancement en première étape.
         if (!activeHostOnline && activeHostWakeable) {
             launchIndex = index
+            lastLaunchIndex = index
             launchWaking = true
             launchResume = false
             launchReady = false
             launchOpened = false
             launchScreen.image = homeScreen.backdrop
             setLaunchOrigin(index)
-            launchScreen.steps = [qsTr("Réveil de %1").arg(activeHostName), qsTr("Lancement de %1").arg(item.name)]
+            launchScreen.steps = wakeSteps(item.name)
             launchScreen.step = 0
-            launchScreen.stepProgress = Theme.wakeStepProgress   // durée inconnue : la barre attend à mi-chemin
+            launchScreen.progress = -1
             launchScreen.cancellable = true
-            launchScreen.hint = ""
             wakeHost()
-            Sounds.play("select")
+            Sounds.play("launch")
             homeScreen.pressed = true
             launchPress.start()
             return
         }
 
-        // PC injoignable et impossible à réveiller : pas de session vers une
-        // adresse vide (« Host not found (Error 3) »).
+        // PC injoignable et impossible à réveiller : pas de session vers une adresse vide
+        // (« Host not found (Error 3) ») ; on l'attend un instant, puis l'échec (MotionEchec).
         if (!activeHostOnline) {
-            homeScreen.refusePlay()
-            Sounds.play("deny")
-            homeScreen.toast(qsTr("%1 est hors ligne").arg(activeHostName))
+            launchScreen.image = homeScreen.backdrop
+            setLaunchOrigin(index)
+            reachHost(index)
+            Sounds.play("launch")
+            homeScreen.pressed = true
+            launchPress.start()
             return
         }
 
@@ -981,15 +1240,20 @@ FocusScope {
             return
         }
 
-        beginLaunch(index, false)
-        Sounds.play("select")
+        beginLaunch(index, false, false)
+        Sounds.play("launch")
         homeScreen.pressed = true
         launchPress.start()
     }
 
-    // Étapes et départ du lancement. `afterWake` : l'écran est déjà ouvert sur
-    // l'étape du réveil, qui est faite.
-    function beginLaunch(index, afterWake) {
+    // « Réveil de PC-Salon… », « Lancement de Minecraft… » (MotionLancement).
+    function wakeSteps(game) {
+        return [qsTr("Réveil de %1…").arg(activeHostName), qsTr("Lancement de %1…").arg(game)]
+    }
+
+    // États et départ du lancement. `afterWake` : l'écran est déjà ouvert sur l'état du
+    // réveil, qui est fait ; `kept` : il est déjà ouvert (Réessayer, après un échec).
+    function beginLaunch(index, afterWake, kept) {
         var item = appViewer.objectAt(index)
         if (!item) return
         // Chemin Companion = LE différenciateur : POST /v1/launch → (maj si besoin)
@@ -1000,23 +1264,23 @@ FocusScope {
         var runningId = appModel.getRunningAppId()
 
         launchIndex = index
+        lastLaunchIndex = index
         launchResume = runningId === item.appid
         launchReady = gameId === ""
-        if (!afterWake) {
+        if (!afterWake && !kept) {
             launchOpened = false
             launchScreen.image = homeScreen.backdrop
             setLaunchOrigin(index)
         }
         launchScreen.steps = (afterWake ? [launchScreen.steps[0]] : [])
-            .concat(gameId !== "" ? [qsTr("Préparation de %1").arg(activeHostName)] : [])
+            .concat(gameId !== "" ? [qsTr("Préparation de %1…").arg(activeHostName)] : [])
             .concat([
-                launchResume ? qsTr("Reprise de %1").arg(item.name) : qsTr("Lancement de %1").arg(item.name),
-                qsTr("Ouverture du flux %1").arg(streamSummary(item.name))
+                launchResume ? qsTr("Reprise de %1…").arg(item.name) : qsTr("Lancement de %1…").arg(item.name),
+                qsTr("Connexion au flux vidéo…")
             ])
         launchScreen.step = afterWake ? 1 : 0
-        launchScreen.stepProgress = 1
+        launchScreen.progress = -1
         launchScreen.cancellable = gameId !== ""
-        launchScreen.hint = ""
         if (gameId !== "")
             CompanionClient.launch(gameId)
         maybeStartStream()
@@ -1028,7 +1292,9 @@ FocusScope {
         var selected = shelfModel.count > 0 ? shelfModel.get(Math.min(homeScreen.currentIndex, shelfModel.count - 1)) : null
         var fromShelf = selected !== null && selected.appIndex === appIndex
         launchScreen.origin = fromShelf ? homeScreen.activeThumbRect : Qt.rect(0, 0, 0, 0)
-        launchScreen.thumbnail = fromShelf ? selected.boxart : ""
+        launchScreen.thumbnail = fromShelf ? (selected.cover || selected.boxart) : ""
+        var item = appViewer.objectAt(appIndex)
+        launchScreen.title = item ? item.name : ""
     }
 
     function resumeLaunchAfterWake() {
@@ -1036,26 +1302,17 @@ FocusScope {
         launchWaking = false
         var index = launchIndex
         launchIndex = -1
-        beginLaunch(index, true)
+        beginLaunch(index, true, false)
     }
 
     Timer {
         id: launchPress
         interval: Theme.launchPress
         onTriggered: {
-            homeScreen.launching = true
+            homeScreen.leaveStyle = "spread"
+            homeScreen.returnStyle = "game"
             launchScreen.open()
         }
-    }
-
-    // « 1080p60 », « 1080p60 HEVC HDR » : le flux tel qu'il est réglé.
-    function streamSummary(game) {
-        var p = StreamingPreferences
-        var s = effectiveSettings(game && gameProfiles()[game] ? game : "")
-        var codec = s.videoCodecConfig === p.VCC_FORCE_H264 ? " H.264"
-                  : s.videoCodecConfig === p.VCC_FORCE_AV1 ? " AV1"
-                  : s.videoCodecConfig === p.VCC_AUTO ? "" : " HEVC"
-        return s.height + "p" + s.fps + codec + (s.enableHdr ? " HDR" : "")
     }
 
     // Démarre la session Moonlight (page StreamSegue d'origine, cachée sous
@@ -1072,27 +1329,38 @@ FocusScope {
         if (item)
             markPlayed(item.name)
 
-        // Dernière étape : la barre avance au rythme de la connexion. C'est le
-        // moment de rappeler comment on reviendra (la page d'origine de Moonlight,
-        // cachée dessous, affiche ce conseil ici).
+        // Dernier état : « Connexion au flux vidéo… ».
         launchScreen.cancellable = false
-        launchScreen.hint = qsTr("Start + Select + L1 + R1 : revenir à l'accueil")
-        launchScreen.stepProgress = 0
+        launchScreen.progress = -1
         launchScreen.step = launchScreen.steps.length - 1
         // Moonlight fige l'interface pendant qu'il prépare son décodeur : l'écran
         // de lancement reste immobile jusqu'à la première étape de connexion.
         launchScreen.frozen = true
-        session.stageStarting.connect(function() {
-            launchScreen.frozen = false
-            launchScreen.stepProgress = Math.min(1, launchScreen.stepProgress + 1 / Theme.launchStreamStages)
+        // Un échec avant le flux : l'écran de lancement le dit (MotionEchec), à la place du
+        // dialog d'erreur de la page d'origine (élément « bureau »), dont on vide le texte.
+        var failure = ""
+        session.stageStarting.connect(function() { launchScreen.frozen = false })
+        session.stageFailed.connect(function(stage, errorCode) {
+            failure = qsTr("La connexion au flux a échoué (%1, erreur %2).").arg(stage).arg(errorCode)
         })
+        session.displayLaunchError.connect(function(text) { failure = text })
         session.connectionStarted.connect(function() {
             home.streamStarted = true
-            keepHomeUnderStream(session)
+            CompanionClient.startMic(consoleConfig.micSource)   // micro de la console → PC, tout le flux
+            launchScreen.complete()
             Sounds.play("ready")
+            keepHomeUnderStream(session)
             launchScreen.close(false)
         })
-        session.sessionFinished.connect(function() { home.endLaunch() })
+        session.sessionFinished.connect(function() {
+            CompanionClient.stopMic()
+            if (failure !== "" && !home.streamStarted && launchScreen.active) {
+                streamSegueErrorDialog.text = ""
+                home.launchFailed(failure)
+            } else {
+                home.endLaunch()
+            }
+        })
 
         var component = Qt.createComponent("qrc:/gui/StreamSegue.qml")
         stackView.push(component.createObject(stackView, {
@@ -1105,7 +1373,7 @@ FocusScope {
     // Le flux démarre. La page d'origine (StreamSegue) cachait la fenêtre dès la connexion,
     // avant que celle du flux n'existe : on voyait le bureau entre les deux. Notre
     // gestionnaire passe avant le sien (branché plus tôt) et le débranche : la fenêtre reste,
-    // rideau et logo à l'écran, sous celle du flux, tout le temps du flux (au retour, rien
+    // le rideau noir, sous celle du flux, tout le temps du flux (au retour, rien
     // à réafficher : le flux se ferme sur elle).
     function keepHomeUnderStream(session) {
         var segue = stackView.currentItem
@@ -1113,13 +1381,28 @@ FocusScope {
         if (kept)
             session.connectionStarted.disconnect(segue.connectionStarted)
         console.info("[console-ui] Lancement : fenêtre de l'accueil " + (kept ? "gardée sous le flux" : "cachée par StreamSegue"))
+        streamCurtain.image = launchScreen.image
+        streamCurtain.thumbnail = launchScreen.thumbnail
+        streamCurtain.origin = launchScreen.origin
+        streamCurtain.title = launchScreen.title
         streamCurtain.cover()
         streamCurtain.reveal("")
     }
 
     // Le menu en jeu (bouton Home pendant le flux) : son titre, ses actions, ses glyphes.
+    // L'en-tête du centre de contrôle : jaquette, PC, latence, début de la partie (lancée d'ici).
     function prepareStreamMenu(game) {
-        InputStatus.prepareStreamMenu(game, SystemStatus.powerActions, Theme.buttonLayout, SystemStatus)
+        var tile = null
+        for (var i = 0; i < allTiles.length && game !== ""; i++)
+            if (allTiles[i].name === game) tile = allTiles[i]
+        var recent = Library.parse(consoleConfig.recentGames, {})
+        InputStatus.prepareStreamMenu(game, SystemStatus.powerActions, Theme.buttonLayout, SystemStatus, {
+            cover: tile ? String(tile.cover || tile.boxart || "") : "",
+            host: activeHostName,
+            accent: String(Theme.accent),
+            latency: SystemStatus.latencyMs,
+            startedAt: launchResume && recent[game] ? recent[game] : Date.now()   // (une reprise : depuis son lancement)
+        })
     }
 
     // Retour à l'accueil : fin du jeu, échec, annulation.
@@ -1127,11 +1410,85 @@ FocusScope {
         restoreCommonSettings()
         launchPress.stop()
         companionWait.stop()
+        reachTimer.stop()
         launchWaking = false
         launchIndex = -1
         launchScreen.close(true)
-        homeScreen.launching = false
         homeScreen.pressed = false
+    }
+
+    // Échec du lancement (MotionEchec). PC injoignable : « PC-Salon ne répond pas », sinon
+    // « Le lancement a échoué » et la raison.
+    property int failedIndex: -1         // le jeu à relancer (Réessayer)
+    function launchFailed(reason) {
+        failedIndex = lastLaunchIndex
+        launchPress.stop()
+        companionWait.stop()
+        launchWaking = false
+        launchIndex = -1
+        restoreCommonSettings()
+        if (!launchScreen.active) launchScreen.open()
+        launchScreen.cancellable = false
+        launchScreen.canWake = !activeHostOnline && activeHostWakeable
+        if (!activeHostOnline) {
+            launchScreen.errorTitle = qsTr("%1 ne répond pas").arg(activeHostName)
+            launchScreen.error = qsTr("Vérifiez que le PC est allumé et relié au même réseau,\nou réveillez-le à distance.")
+        } else {
+            launchScreen.errorTitle = qsTr("Le lancement a échoué")
+            launchScreen.error = reason
+        }
+    }
+    // PC hors ligne, sans réveil possible : « Connexion à PC-Salon… », « Nouvelle tentative… »,
+    // puis l'échec s'il ne répond toujours pas ; s'il répond, le lancement reprend.
+    function reachHost(index) {
+        launchIndex = index
+        lastLaunchIndex = index
+        launchWaking = true
+        launchReady = false
+        launchResume = false
+        launchScreen.steps = [qsTr("Connexion à %1…").arg(activeHostName), qsTr("Nouvelle tentative…")]
+        launchScreen.step = 0
+        launchScreen.progress = -1
+        launchScreen.cancellable = true
+        reachTimer.tries = 0
+        reachTimer.restart()
+    }
+    Timer {
+        id: reachTimer
+        interval: Theme.reachRetry
+        repeat: true
+        property int tries: 0
+        onTriggered: {
+            if (!home.launchWaking || home.activeHostOnline) return stop()
+            if (++tries === 1) {
+                launchScreen.step = 1
+            } else {
+                stop()
+                home.launchFailed("")
+            }
+        }
+    }
+
+    // A Réessayer : le même jeu, sans refermer l'écran (le PC est réveillé d'abord s'il dort).
+    function retryLaunch() {
+        var index = failedIndex
+        launchScreen.error = ""
+        if (index < 0 || !appModel) return endLaunch()
+        launchOpened = true
+        if (!activeHostOnline && activeHostWakeable) {
+            launchIndex = index
+            lastLaunchIndex = index
+            launchWaking = true
+            launchReady = false
+            launchScreen.steps = wakeSteps(launchScreen.title)
+            launchScreen.step = 0
+            launchScreen.cancellable = true
+            wakeHost()
+        } else if (!activeHostOnline) {
+            reachHost(index)
+        } else {
+            beginLaunch(index, false, true)
+        }
     }
 
     // Ferme le jeu en cours puis enchaîne sur le nouveau, via le QuitSegue
@@ -1233,13 +1590,16 @@ FocusScope {
                         { label: "PlayStation", value: "playstation" }, { label: "Nintendo", value: "nintendo" } ]
         var sounds = [ { label: qsTr("Coupés"), value: false }, { label: qsTr("Activés"), value: true } ]
         var motion = [ { label: qsTr("Non"), value: false }, { label: qsTr("Oui"), value: true } ]
-        var rumble = [ { label: qsTr("Coupées"), value: false }, { label: qsTr("Activées"), value: true } ]
+        var rumble = [ { label: qsTr("Off"), value: 0 }, { label: qsTr("Légères"), value: 0.6 },
+                       { label: qsTr("Fortes"), value: 1 } ]
         // Chaque langue dans sa langue.
         var language = [ { label: "Français", value: p.LANG_FR }, { label: "English", value: p.LANG_EN } ]
 
         optionChoices = { res: res, fps: fps.map(function(f) { return { label: "" + f, value: f } }),
                           rateAuto: hdr, advanced: hdr, codec: codec, hdr: hdr,
-                          sleep: sleep, buttons: buttons, sounds: sounds, rumble: rumble, motion: motion, language: language }
+                          sleep: sleep, buttons: buttons, sounds: sounds, rumble: rumble, motion: motion, language: language,
+                          volumeHud: [ { label: qsTr("À gauche"), value: "left" }, { label: qsTr("Au centre"), value: "center" },
+                                       { label: qsTr("À droite"), value: "right" } ] }
         // `toggle` : deux options [désactivé, activé], affichées en interrupteur.
         var row = function(key, label, index, toggle) {
             return { key: key, label: label, index: index, toggle: toggle === true,
@@ -1249,24 +1609,25 @@ FocusScope {
         // Luminosité et volume : des curseurs (comme le débit), en %.
         var percentSlider = function(key, label, value, min) {
             return { key: key, label: label, slider: true, value: value, min: min, max: 100,
-                     stops: percentStops, format: qsTr("%1 %") }
+                     stops: percentStops, format: qsTr("%1 %"), group: "screen", section: qsTr("Écran et son") }
         }
         if (SystemStatus.brightness >= 0)
             consoleRows.push(percentSlider("brightness", qsTr("Luminosité"), SystemStatus.brightness, brightnessMin))
         if (SystemStatus.volume >= 0)
             consoleRows.push(percentSlider("volume", qsTr("Volume"), SystemStatus.volume, 0))
-        consoleRows.push(row("sleep", qsTr("Mise en veille après"),
+        consoleRows.push(row("sleep", qsTr("Veille après"),
                              Math.max(0, sleep.findIndex(function(c) { return c.value === consoleConfig.idleSeconds }))))
-        consoleRows.push(row("buttons", qsTr("Boutons"),
-                             Math.max(0, buttons.findIndex(function(c) { return c.value === consoleConfig.buttonLayout }))))
         consoleRows.push(row("sounds", qsTr("Sons"), consoleConfig.sounds ? 1 : 0, true))
-        if (InputStatus.controllerCount > 0)
-            consoleRows.push(row("rumble", qsTr("Vibrations"), consoleConfig.rumble ? 1 : 0, true))
         consoleRows.push(row("motion", qsTr("Réduire les animations"), consoleConfig.reduceMotion ? 1 : 0, true))
         consoleRows.push(row("language", qsTr("Langue"), english ? 1 : 0))
-        if (WifiSetup.available)
-            consoleRows.push({ key: "wifi", label: qsTr("Wi-Fi"), action: true,
-                               value: WifiSetup.currentNetwork !== "" ? WifiSetup.currentNetwork : qsTr("Non connecté") })
+        consoleRows.push({ key: "settings", label: qsTr("Tous les réglages"), action: true })
+
+        // (le reste de l'onglet : une carte « Console »)
+        consoleRows.forEach(function(r) {
+            if (r.group) return
+            r.group = "console"
+            r.section = qsTr("Console")
+        })
 
         optionChoices.profile = [ { label: qsTr("Réglages communs"), value: false },
                                   { label: qsTr("Réglages à part"), value: true } ]
@@ -1275,11 +1636,11 @@ FocusScope {
                                      : []
         // Profil de flux : le sélecteur, et sous lui ce que le profil demandera.
         var profileNames = { competitive: qsTr("Compétitif"), balanced: qsTr("Équilibré"), quality: qsTr("Qualité"),
-                             saver: qsTr("Économie"), manual: qsTr("Manuel") }
+                             saver: qsTr("Éco"), manual: qsTr("Manuel") }
         var gigabytes = StreamProfiles.gigabytesPerHour(e.bitrateKbps)
         var gigabytesText = gigabytes.toLocaleString(Qt.locale(english ? "en_US" : "fr_FR"), "f", 1)
-        var priority = { competitive: qsTr("latence"), balanced: qsTr("équilibre"), quality: qsTr("image"),
-                         saver: qsTr("≈ %1 Go/h").arg(gigabytesText), manual: qsTr("vos réglages") }
+        var priority = { competitive: qsTr("Latence"), balanced: qsTr("Équilibre"), quality: qsTr("Image"),
+                         saver: qsTr("≈ %1 Go/h").arg(gigabytesText), manual: qsTr("Vos réglages") }
         // Sans les réglages avancés : une phrase simple à la place des chiffres.
         var description = {
             competitive: qsTr("Le plus réactif : toutes les images de l'écran, pour les jeux rapides."),
@@ -1290,30 +1651,35 @@ FocusScope {
         var drop = chosen && s.profile !== "saver" ? StreamProfiles.networkDrop(context.quality) : 0
         var streamProfileRow = {
             key: "streamProfile", label: qsTr("Profil"), segments: true,
+            group: "profile", section: qsTr("Profil de stream"),
             options: StreamProfiles.KEYS.map(function(k) { return profileNames[k] }),
             index: Math.max(0, StreamProfiles.KEYS.indexOf(s.profile)),
             // Manuel n'a de sens qu'avec les réglages avancés (ceux d'un jeu d'avant les profils
             // le gardent tant qu'on n'en choisit pas un autre).
             hiddenOptions: consoleConfig.advancedSettings || s.profile === "manual"
                            ? [] : [StreamProfiles.KEYS.indexOf("manual")],
-            note: drop === 1 ? qsTr("Réseau moyen : un cran plus bas")
-                : drop === 2 ? qsTr("Réseau faible : deux crans plus bas") : "",
+            footnote: drop === 1 ? qsTr("Réseau moyen : le profil descend automatiquement d'un cran.")
+                    : drop === 2 ? qsTr("Réseau faible : le profil descend automatiquement de deux crans.") : "",
             description: description[s.profile] || "",
-            stats: [ { label: qsTr("Définition"), value: e.height + "p" },
+            stats: [ { label: qsTr("Résolution"), value: e.height + "p" },
                      { label: qsTr("Images/s"), value: "" + e.fps },
                      { label: qsTr("Débit"), value: qsTr("%1 Mb/s").arg(mbps) },
                      { label: qsTr("Priorité"), value: priority[s.profile] || "" } ] }
         // Les lignes restent toutes là (aucune ne prend la place d'une autre) : `advanced`, elles
         // n'apparaissent qu'avec les réglages avancés ; `hidden`, elles restent repliées.
         // `auto` : grisées, choisies par le profil (les toucher passe en Manuel).
-        var advanced = function(r) { r.advanced = true; return r }
+        var advanced = function(r) { r.advanced = true; r.group = "advanced"; return r }
         var byProfile = function(r) { r.auto = chosen !== null; return advanced(r) }
         var rateAuto = advanced(row("rateAuto", qsTr("Débit automatique"), optionAutoBitrate ? 1 : 0, true))
         rateAuto.hidden = chosen !== null
+        // Oublier ce PC (son appairage Moonlight et Companion) : A maintenu.
+        var forgetRow = activeHostName !== ""
+            ? [ { key: "forget", label: qsTr("Oublier ce PC"), hold: true, doneLabel: qsTr("PC oublié"), group: "pc" } ] : []
         optionTabs = [
-            { label: qsTr("Flux"), rows: [
+            { label: qsTr("Stream"), rows: [
                 streamProfileRow,
                 { key: "advanced", label: qsTr("Réglages avancés"), toggle: true, revealsAdvanced: true,
+                  group: "advanced", section: qsTr("Avancé"),
                   index: consoleConfig.advancedSettings ? 1 : 0, options: optionChoices.advanced.map(function(c) { return c.label }) }
             ].concat(profileRow.map(advanced), [
                 byProfile(row("res", qsTr("Résolution"), res.findIndex(same(e.width, e.height)))),
@@ -1325,7 +1691,7 @@ FocusScope {
                 // (un ancien réglage « HEVC HDR » est montré comme HEVC)
                 advanced(row("codec", qsTr("Codec"), codecIndex >= 0 ? codecIndex : 2)),
                 advanced(row("hdr", qsTr("HDR"), s.enableHdr ? 1 : 0, true))
-            ]) },
+            ], forgetRow) },
             { label: qsTr("Console"), rows: consoleRows }
         ]
     }
@@ -1345,12 +1711,15 @@ FocusScope {
                 current.profile = StreamProfiles.DEFAULT
                 writeSettings(shown, current)
             }
+        } else if (key === "volumeHud") {
+            consoleConfig.volumeHud = choice.value
+            volumeHud.press(0, false)       // (pour la voir à sa place)
         } else if (key === "sounds") {
             consoleConfig.sounds = choice.value
             Sounds.enabled = choice.value
         } else if (key === "rumble") {
-            consoleConfig.rumble = choice.value
-            if (choice.value) InputStatus.feedback("confirm")   // pour la sentir
+            consoleConfig.haptics = choice.value
+            InputStatus.feedback("select", choice.value)   // pour la sentir
         } else if (key === "motion") {
             consoleConfig.reduceMotion = choice.value
             Theme.reducedMotion = choice.value
@@ -1519,16 +1888,28 @@ FocusScope {
         readonly property var info: tile ? (home.companionGames[tile.name.toLowerCase()] || null) : null
 
         model: shelfModel
-        ready: shelfModel.count > 0
+        // Une catégorie vide (Favoris) n'empêche pas l'accueil d'entrer : la bibliothèque est là.
+        ready: !home.libraryEmpty
+        favoritesEmpty: home.collection === "favorites" && shelfModel.count === 0
+        onRecentRequested: if (home.collections.indexOf("recent") >= 0)
+                               home.switchCollection(home.collections.indexOf("recent") - home.collections.indexOf(home.collection))
         title: tile ? tile.name : ""
         logo: info && info.logo ? info.logo : ""
+        // Sous le titre : « Éditeur · Année · Genre » ; dans Récents, la dernière partie et le
+        // temps de jeu (MotionCategories). Un champ absent disparaît avec son séparateur.
+        meta: !info ? [] : home.collection === "recent"
+              ? [Format.lastPlayed(info.lastPlayed, new Date()), Format.playtime(info.playtimeSeconds)].filter(Boolean)
+              : Format.meta(info)
+        pegi: info ? Format.pegi(info.ageRatings) : ""
         running: app ? app.running : false
         runningGame: home.runningGame
         collectionLabels: home.collections.map(function(c) { return home.collectionNames[c] })
         collectionIndex: home.collections.indexOf(home.collection)
         onCollectionRequested: function(direction) { home.switchCollection(direction) }
-        playLabel: !pending || info && info.isInstalled ? ""
-                 : home.downloads[tile.gameId] ? qsTr("Téléchargement") : qsTr("Télécharger")
+        playLabel: tile && Library.isUtility(tile.name) ? qsTr("Ouvrir")
+                 : !pending || info && info.isInstalled ? ""
+                 : !home.downloads[tile.gameId] ? qsTr("Télécharger")
+                 : home.downloads[tile.gameId].state === "DONE" ? "" : qsTr("Téléchargement")
         updateNote: pending ? home.pendingNote(tile.gameId, info)
                   : info && home.uninstalls[info.id] ? qsTr("Désinstallation en cours") : ""
         favorite: tile ? home.favoriteNames().indexOf(tile.name) >= 0 : false
@@ -1550,6 +1931,10 @@ FocusScope {
         ambientTint: backdropColor.valid
         hostName: home.activeHostName !== "" ? home.activeHostName : qsTr("Recherche…")
         connected: home.activeHostOnline && home.activeHostPaired
+        hostState: home.hostState
+        hostOffline: home.hostOffline
+        menuShown: hostPicker.opened || powerMenu.opened
+        waking: home.waking && !launchScreen.active
         // Batterie et Wi-Fi de la console (-1 : pas de donnée, indicateur masqué), et
         // réseau vers le PC, sondé tant que l'accueil est à l'écran.
         latencyMs: connected ? SystemStatus.latencyMs : -1
@@ -1560,25 +1945,41 @@ FocusScope {
         batteryDetails: SystemStatus.batteryDetails
         wifi: SystemStatus.wifi
         wifiChangeable: WifiSetup.available
-        onSystemRequested: function(key) { if (key === "wifi") home.openWifi() }
+        onSystemRequested: function(key) {
+            if (key === "wifi") home.openWifi()
+            else if (key === "host") home.openHostPicker()
+        }
         controllerBattery: InputStatus.controllerBattery
         controllerCount: InputStatus.controllerCount
         controllerFamily: InputStatus.layout
         notificationsAllowed: !sleepScreen.asleep && !streamCurtain.covering
 
         optionTabs: home.optionTabs
-        optionsHost: home.activeHostName
+        // « PC-Salon · connecté · 4 ms » sous le titre de la feuille d'options.
+        optionsSubtitle: home.activeHostName === "" ? ""
+            : [home.activeHostName, connected ? qsTr("connecté") : qsTr("hors ligne")]
+                .concat(connected && SystemStatus.latencyMs >= 0 ? [qsTr("%1 ms").arg(SystemStatus.latencyMs)] : [])
+                .join(" · ")
 
         // L'accueil entre quand l'animation de démarrage en est à sa sortie ; le logo de
         // la barre haute n'apparaît qu'une fois celui du démarrage arrivé à sa place.
-        entryAllowed: bootSplash.entryOpen && !streamCurtain.covering
+        // Démarrage (Demarrage) : l'accueil est là dès le départ, caché (`bootHidden`) ; BootUnfold
+        // le fait revenir en éventail. La sortie de veille du système garde l'entrée d'Ambiant.
+        entryAllowed: bootSplash.mode === "wake" ? bootSplash.entryOpen : true
+        // Un jeu prend l'écran, ou en revient : l'accueil s'efface puis revient (MotionQuitter).
+        // (sous l'écran de veille aussi : il revient en éventail à sa sortie, MotionReveil)
+        launching: launchScreen.covering || streamCurtain.covering || home.sleeping || shutdownScreen.active
+                   || sleepScreen.asleep || home.bootHidden || setupFlow.shown
         statusLogoShown: !bootSplash.visible || bootSplash.mode === "wake"
 
         staged: searchScreen.shown || pinScreen.shown || companionPairing.shown
-                || welcomeScreen.shown || networkScreen.shown || gamePage.shown
-        panelOpen: confirmDialog.opened || homeMenu.opened || wifiSheet.opened || downloadMenu.opened
+        detailOpen: gamePage.shown
+        panelOpen: confirmDialog.opened || homeMenu.opened || settingsScreen.opened || findScreen.opened
+                   || hostPicker.opened || powerMenu.opened
+                   || downloadMenu.opened
 
         onLaunchRequested: function(index) {
+            if (home.hostOffline) return home.wakeFromOffline()
             var tile = shelfModel.get(index)
             var info = home.companionGames[tile.name.toLowerCase()]
             if (tile.appIndex < 0)
@@ -1597,17 +1998,14 @@ FocusScope {
         onQuitRequested: home.quitRunningGame()
         onOptionChanged: function(key, index) { home.applyOption(key, index) }
         onOptionAction: function(key) {
-            if (key === "wifi") {
+            if (key === "settings") {
                 options.close()
-                home.openWifi()
+                home.openSettings("")
             }
         }
-        // Oublier ce PC : son appairage Moonlight ET celui du Companion.
         onForgetRequested: {
             options.close()
-            CompanionClient.forgetHost()
-            if (home.activeComputerIndex >= 0)
-                home.computerModel.deleteComputer(home.activeComputerIndex)
+            home.forgetHost()
         }
     }
 
@@ -1620,7 +2018,7 @@ FocusScope {
     MessageScreen {
         id: searchScreen
         parent: homeScreen.stage
-        shown: home.setupDone && shelfModel.count === 0 && !pinScreen.shown && !companionPairing.shown
+        shown: home.setupDone && home.libraryEmpty && !pinScreen.shown && !companionPairing.shown
         // Un PC connu et réveillable, mais hors ligne : A le réveille.
         readonly property bool canWake: !home.activeHostOnline && home.activeHostWakeable && !home.waking
         focus: shown && canWake
@@ -1660,49 +2058,422 @@ FocusScope {
         onHintTriggered: function(glyph) { if (glyph === "Y") homeScreen.options.open() }
     }
 
-    // --- Premier démarrage ---
-    MessageScreen {
-        id: welcomeScreen
-        parent: homeScreen.stage
-        shown: !home.setupDone && !home.welcomed
-        focus: shown
-        title: qsTr("Bienvenue")
-        text: qsTr("Quelques secondes de réglages, puis vos jeux.")
-        hints: [ { glyph: "A", label: qsTr("Commencer") } ]
-        onActivated: home.welcome()
+    // --- Accent (MotionAccent) : celui du jeu sélectionné, sinon l'accent choisi ---
+    // La couleur de sa jaquette, rendue lisible (Accent.js) ; pendant la configuration, l'accent
+    // choisi (il s'y règle).
+    readonly property url accentSource: {
+        homeScreen.currentIndex; shelfModel.count
+        var tile = currentTile()
+        return tile ? (tile.cover || tile.boxart || "") : ""
     }
-    MessageScreen {
-        id: networkScreen
-        parent: homeScreen.stage
-        shown: !home.setupDone && home.welcomed && home.needsNetwork
-        focus: shown
-        title: qsTr("Connexion à Internet")
-        text: qsTr("Choisissez le réseau Wi-Fi de la maison : la console y retrouvera votre PC.")
-        status: WifiSetup.connecting ? qsTr("Connexion…") : ""
-        busy: WifiSetup.connecting
-        hints: [ { glyph: "A", label: qsTr("Choisir un réseau") } ]
-        onActivated: home.openWifi()
+    readonly property color gameAccent: {
+        AmbientColor.revision
+        return Accent.readable(AmbientColor.colorFor(accentSource), Qt.color("transparent"))
     }
-    function welcome() {
-        Sounds.play("select")
-        welcomed = true
-        if (!needsNetwork)
-            setupDone = true
+    Binding {
+        target: Theme; property: "accent"
+        value: consoleConfig.gameAccent && !setupFlow.shown && home.gameAccent.a > 0 ? home.gameAccent
+                                                                                     : consoleConfig.accent
     }
 
-    // --- Wi-Fi : la liste des réseaux (un panneau d'options), puis le mot de passe ---
+    // --- Première configuration (setup/SetupFlow) ---
+    // Les PC vus sur le réseau, pour SetupPC : nom, ce qu'il fait tourner, son état.
+    property var setupHosts: []
+    function refreshSetupHosts() {
+        var list = []
+        for (var i = 0; i < hostScanner.count; i++) {
+            var it = hostScanner.objectAt(i)
+            if (!it) continue
+            var address = SystemStatus.hostAddress(ComputerManager, it.hostName)
+            var companion = companionOf(it.hostName, address)
+            var detail = !it.isOnline ? qsTr("Hors ligne")
+                       : companion ? [qsTr("Apollo · HostCompanion · Playnite")].concat(address !== "" ? [address] : []).join(" · ")
+                       : qsTr("Apollo seulement · installez HostCompanion pour la bibliothèque")
+            list.push({ index: i, name: it.hostName, detail: detail,
+                        pill: !it.isOnline ? undefined : companion ? { text: qsTr("Prêt"), accent: true } : { text: qsTr("Sans jaquettes") } })
+        }
+        setupHosts = list
+    }
+    // Le HostCompanion découvert est-il sur ce PC ? (même adresse, ou même nom)
+    function companionOf(name, address) {
+        if (CompanionClient.certFingerprint === "" && !CompanionClient.paired) return false
+        return address !== "" && CompanionClient.hostAddress === address
+            || CompanionClient.hostName.toLowerCase() === name.toLowerCase()
+    }
+    // ponytail: relevé toutes les secondes sur l'écran du choix du PC (les rôles du modèle ne
+    // sont pas observables d'ici) ; à brancher sur les changements si ça pèse.
+    Timer {
+        interval: 1000; repeat: true; triggeredOnStart: true
+        running: setupFlow.shown && setupFlow.step === "pc"
+        onTriggered: home.refreshSetupHosts()
+    }
+    Timer {
+        interval: Theme.wifiRescan; repeat: true
+        running: setupFlow.shown && setupFlow.step === "wifi"
+        onTriggered: WifiSetup.scan()
+    }
+
+    // Un PC choisi : il devient celui de la console, puis son code (Companion d'abord, s'il y en
+    // a un à appairer : il transmettra le code Moonlight à Apollo tout seul).
+    function chooseSetupHost(row) {
+        var host = setupHosts[row]
+        if (!host) return
+        var it = hostScanner.objectAt(host.index)
+        if (it && !it.isOnline) {
+            if (it.isWakeable) wakeHost(true)
+            setupFlow.notice = qsTr("%1 est hors ligne. Allumez-le, puis réessayez.").arg(host.name)
+            Sounds.play("deny")
+            return
+        }
+        setupHost = host.name
+        consoleConfig.preferredHost = host.name
+        pickActiveComputer()
+        var companionPairing = companionOf(host.name, SystemStatus.hostAddress(ComputerManager, host.name)) && !CompanionClient.paired
+        setupFlow.pair.mode = companionPairing ? "companion" : "moonlight"
+        setupFlow.pair.hostName = host.name
+        setupFlow.go("pair")
+        if (companionPairing) CompanionClient.startPairing(qsTr("Console"))
+        else if (setupPaired) setupFlow.pair.done = true        // déjà associé : la coche, tout de suite
+    }
+    function cancelSetupPairing() {
+        setupHost = ""
+        pairingArmTimer.stop()
+        pickActiveComputer()
+    }
+    // Associé : Moonlight appairé, et le Companion s'il y en a un.
+    readonly property bool setupPaired: setupHost !== "" && activeHostName === setupHost && activeHostPaired
+        && (setupFlow.pair.mode !== "companion" || CompanionClient.paired)
+    onSetupPairedChanged: if (setupPaired && setupFlow.step === "pair") {
+        Sounds.play("pairing_success")
+        setupFlow.pair.done = true
+    }
+    // Le Companion appairé : reste le code Moonlight, qu'il soumet lui-même à Apollo.
+    Connections {
+        target: CompanionClient
+        enabled: setupFlow.step === "pair"
+        function onPairingSucceeded() {
+            setupFlow.pair.busy = false
+            setupFlow.pair.mode = "moonlight"
+            home.maybeStartPairing()
+        }
+    }
+    function addHostAt(address) {
+        setupFlow.notice = ""
+        ComputerManager.addNewHostManually(address.trim())
+    }
+    Connections {
+        target: ComputerManager
+        enabled: setupFlow.shown
+        function onComputerAddCompleted(success, detectedPortBlocking) {
+            if (success) {
+                Sounds.play("select")
+                home.refreshSetupHosts()
+            } else {
+                Sounds.play("deny")
+                setupFlow.notice = detectedPortBlocking
+                    ? qsTr("Le PC répond, mais ses ports sont bloqués : vérifiez son pare-feu.")
+                    : qsTr("Aucun PC ne répond à cette adresse.")
+            }
+        }
+    }
+
+    // Bibliothèque : jaquettes reçues sur jeux à montrer (Companion), sinon les apps d'Apollo.
+    readonly property var setupLibrary: {
+        var games = companionList.filter(function(g) { return g.isInstalled || g.downloadable })
+        if (games.length > 0)
+            return { total: games.length, done: games.filter(function(g) { return g.cover || !g.coverPath }).length, playnite: true }
+        return { total: allTiles.length, done: allTiles.length, playnite: false }
+    }
+    readonly property var setupSleepChoices: [30, 60, 120, 300, 600, 1800, 0]
+    function sleepLabel(seconds) {
+        return seconds === 0 ? qsTr("Jamais")
+             : seconds < 60 ? qsTr("Après %1 s").arg(seconds) : qsTr("Après %1 min").arg(seconds / 60)
+    }
+    function applySetupPref(key, index) {
+        if (key === "accent") {
+            consoleConfig.accent = Theme.accentChoices[index]
+        } else if (key === "sounds") {
+            consoleConfig.sounds = index === 1
+            Sounds.enabled = consoleConfig.sounds
+        } else if (key === "uninstalled") {
+            consoleConfig.showUninstalled = index === 1
+            rebuildShelf()
+        } else if (key === "sleep") {
+            consoleConfig.idleSeconds = setupSleepChoices[index]
+            rearmSleep()
+        }
+    }
+
+    // « Ajouter un PC » (ChoixPC) : la configuration, sur le choix du PC.
+    function openAddHost() {
+        addingHost = true
+        setupFlow.firstStep = "pc"
+        setupFlow.go("pc")
+    }
+    // La configuration s'en va : l'accueil revient en éventail (MotionSetupFin).
+    function endSetup() {
+        homeScreen.returnStyle = "boot"
+        homeScreen.leaveStyle = "spread"
+        setupDone = true
+        addingHost = false
+        setupHost = ""
+        pickActiveComputer()
+    }
+    // Réinitialiser la console : PC (Moonlight et Companion) et préférences oubliés, puis la
+    // première configuration. (Les réseaux Wi-Fi restent connus du système.)
+    function resetConsole() {
+        console.info("[console-ui] Réinitialisation de la console")
+        CompanionClient.forgetHost()
+        for (var i = hostScanner.count - 1; i >= 0; i--)
+            computerModel.deleteComputer(i)
+        consoleConfig.preferredHost = ""
+        consoleConfig.favorites = "[]"
+        consoleConfig.recentGames = "{}"
+        consoleConfig.lastGame = ""
+        consoleConfig.gameProfiles = "{}"
+        consoleConfig.recentSearches = "[]"
+        consoleConfig.accent = Theme.accentChoices[0]
+        consoleConfig.gameAccent = true
+        consoleConfig.showUninstalled = true
+        setupFlow.firstStep = "hello"
+        setupFlow.go("hello")
+        setupDone = false
+    }
+
+    // Oublier ce PC : son appairage Moonlight ET celui du Companion.
+    function forgetHost() {
+        CompanionClient.forgetHost()
+        if (home.activeComputerIndex >= 0)
+            home.computerModel.deleteComputer(home.activeComputerIndex)
+    }
+
+    // --- Réglages plein écran (« Tous les réglages » des options) ---
+    property var settingsPages: []
+    function openSettings(key) {
+        refreshSettings()
+        settingsScreen.open(key)
+    }
+    // Les rubriques et leurs lignes, lues dans la conf console, le système et les manettes.
+    // Une rubrique sans réglage qui existe n'apparaît pas (Réseau mobile, Bibliothèque,
+    // Notifications, Confidentialité : cf. next_steps.md).
+    function refreshSettings() {
+        if (!optionChoices.sleep) refreshOptions()
+        var c = optionChoices, pages = []
+        var indexOf = function(list, value) { return Math.max(0, list.findIndex(function(o) { return o.value === value })) }
+        var labels = function(list) { return list.map(function(o) { return o.label }) }
+
+        if (WifiSetup.available) {
+            var rows = [], w = SystemStatus.wifi || {}
+            if (WifiSetup.currentNetwork !== "") {
+                var band = w.frequency > 5900 ? qsTr("6 GHz") : w.frequency > 4900 ? qsTr("5 GHz")
+                         : w.frequency > 0 ? qsTr("2,4 GHz") : ""
+                var quality = w.strength >= 70 ? qsTr("signal excellent") : w.strength >= 40 ? qsTr("signal bon")
+                            : w.strength !== undefined ? qsTr("signal faible") : ""
+                rows.push({ key: "wifi:current", info: true, label: WifiSetup.currentNetwork, group: "current",
+                            tile: { color: Theme.setTileWifi, icon: "wifi" },
+                            sub: [qsTr("Connecté"), band, quality].filter(Boolean).join(" · "),
+                            stats: [ w.strength !== undefined ? { label: qsTr("Signal"), value: qsTr("%1 %").arg(w.strength) } : null,
+                                     w.bitrate > 0 ? { label: qsTr("Lien"), value: qsTr("%1 Mb/s").arg(w.bitrate) } : null,
+                                     SystemStatus.latencyMs >= 0 ? { label: qsTr("Vers le PC"), value: qsTr("%1 ms").arg(SystemStatus.latencyMs) } : null
+                                   ].filter(Boolean) })
+            }
+            WifiSetup.networks.filter(function(n) { return !n.active }).forEach(function(n) {
+                rows.push({ key: "wifi:" + n.ssid, label: n.ssid, action: true, chevron: false, lock: n.secured,
+                            bars: n.bars, group: "others", section: qsTr("Autres réseaux"), sectionBusy: WifiSetup.scanning })
+            })
+            pages.push({ key: "wifi", label: qsTr("Wi-Fi"), tile: { color: Theme.setTileWifi, icon: "wifi" },
+                         value: WifiSetup.currentNetwork, group: "network", rows: rows })
+        }
+
+        var pads = InputStatus.controllers.map(function(pad, i) {
+            return { key: "pad:" + i, label: pad.name || qsTr("Manette"), sub: qsTr("Joueur %1").arg(i + 1),
+                     tile: { color: Theme.listTileDark, icon: "gamepad" }, group: "pads", section: qsTr("Connectées"),
+                     battery: pad.battery >= 0 ? Math.round(pad.battery / 3 * 100) : undefined }
+        })
+        pages.push({ key: "pads", label: qsTr("Bluetooth et manettes"), tile: { color: Theme.setTilePads, icon: "gamepad" },
+                     value: pads.length > 0 ? "" + pads.length : "", group: "network",
+                     rows: pads.concat([
+                         { key: "buttons", label: qsTr("Glyphes à l'écran"), choice: true, options: labels(c.buttons),
+                           index: indexOf(c.buttons, consoleConfig.buttonLayout), group: "controls", section: qsTr("Commandes") },
+                         { key: "rumble", label: qsTr("Vibrations"), choice: true, options: labels(c.rumble),
+                           index: indexOf(c.rumble, consoleConfig.haptics), group: "controls" } ]) })
+
+        if (activeHostName !== "")
+            pages.push({ key: "pc", label: qsTr("PC et streaming"), tile: { color: Theme.accent, icon: "monitor" },
+                         value: activeHostName, group: "pc",
+                         rows: [ { key: "pc:host", label: activeHostName, group: "pc",
+                                   sub: activeHostOnline ? [qsTr("Connecté")].concat(SystemStatus.latencyMs >= 0
+                                                          ? [qsTr("%1 ms").arg(SystemStatus.latencyMs)] : []).join(" · ")
+                                                       : qsTr("Hors ligne"),
+                                   tile: { color: Theme.accent, icon: "monitor" } },
+                                 { key: "forget", label: qsTr("Oublier ce PC"), hold: true, doneLabel: qsTr("PC oublié"), group: "pc" } ] })
+
+        var screenRows = []
+        if (SystemStatus.brightness >= 0)
+            screenRows.push({ key: "brightness", label: qsTr("Luminosité"), slider: true, icons: ["dot", "sun"],
+                              value: SystemStatus.brightness, min: brightnessMin, max: 100, stops: percentStops,
+                              format: qsTr("%1 %"), group: "screen", section: qsTr("Écran") })
+        if (SystemStatus.volume >= 0)
+            screenRows.push({ key: "volume", label: qsTr("Volume"), slider: true, icons: ["speaker-low", "speaker"],
+                              value: SystemStatus.volume, min: 0, max: 100, stops: percentStops,
+                              format: qsTr("%1 %"), group: "sound", section: qsTr("Son") })
+        if (SystemStatus.volume >= 0)
+            screenRows.push({ key: "volumeHud", label: qsTr("Indicateur du volume"), choice: true, options: labels(c.volumeHud),
+                              index: indexOf(c.volumeHud, consoleConfig.volumeHud), group: "sound" })
+        screenRows.push({ key: "sounds", label: qsTr("Sons de l'interface"), toggle: true, options: labels(c.sounds),
+                          index: consoleConfig.sounds ? 1 : 0, group: "sound", section: qsTr("Son"),
+                          footnote: qsTr("Les sons de l'interface ne s'entendent jamais par-dessus le jeu, sauf le volume, les captures et les alertes.") })
+        // Micro envoyé au PC pendant le jeu : « Système » suit le micro par défaut de Linux.
+        micChoices = [{ name: "", label: qsTr("Micro du système") }].concat(CompanionClient.micSources())
+        screenRows.push({ key: "mic", label: qsTr("Entrée"), options: micChoices.map(function(m) { return m.label }),
+                          index: Math.max(0, micChoices.findIndex(function(m) { return m.name === consoleConfig.micSource })),
+                          group: "mic", section: qsTr("Micro"),
+                          footnote: qsTr("Votre voix est envoyée au PC pendant le jeu.") })
+        pages.push({ key: "screen", label: qsTr("Écran et son"), tile: { color: Theme.setTileScreen, icon: "sun" },
+                     group: "device", rows: screenRows })
+
+        if (SystemStatus.batteryPercent >= 0) {
+            var d = SystemStatus.batteryDetails || {}, charging = SystemStatus.charging
+            pages.push({ key: "battery", label: qsTr("Batterie"), tile: { color: Theme.setTileBattery, icon: "battery" },
+                         value: qsTr("%1 %").arg(SystemStatus.batteryPercent), group: "device",
+                         rows: [ { key: "battery:state", label: qsTr("État"), group: "battery",
+                                   value: charging ? qsTr("En charge") : d.status === "Full" ? qsTr("Chargée")
+                                        : d.status === "Not charging" ? qsTr("Branchée, sans charger") : qsTr("Sur batterie") },
+                                 { key: "battery:time", label: charging ? qsTr("Pleine dans") : qsTr("Autonomie restante"),
+                                   value: Format.duration(d.minutes), group: "battery", hidden: !(d.minutes >= 0) },
+                                 { key: "battery:power", label: charging ? qsTr("Puissance de charge") : qsTr("Consommation"),
+                                   value: d.watts > 0 ? qsTr("%1 W").arg(Format.decimal(d.watts)) : "",
+                                   group: "battery", hidden: !(d.watts > 0) } ] })
+        }
+
+        var sleepIndex = indexOf(c.sleep, consoleConfig.idleSeconds)
+        pages.push({ key: "sleep", label: qsTr("Mise en veille"), tile: { color: Theme.setTileSleep, icon: "moon" },
+                     value: c.sleep[sleepIndex].label, group: "device",
+                     rows: [ { key: "sleep", label: qsTr("Veille après"), options: labels(c.sleep), index: sleepIndex, group: "sleep" } ] })
+
+        pages.push({ key: "general", label: qsTr("Général"), tile: { color: Theme.setTileGeneral, icon: "general" },
+                     group: "system",
+                     rows: [ { key: "gameAccent", label: qsTr("Accent du jeu"), sub: qsTr("La couleur suit la jaquette sélectionnée"),
+                               toggle: true, options: [qsTr("Désactivé"), qsTr("Activé")], index: consoleConfig.gameAccent ? 1 : 0,
+                               group: "look", section: qsTr("Apparence") },
+                             { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentChoices,
+                               options: [qsTr("Orange"), qsTr("Blanc"), qsTr("Bleu"), qsTr("Vert"), qsTr("Rose")],
+                               index: Math.max(0, Theme.accentChoices.indexOf(consoleConfig.accent)), group: "look",
+                               footnote: qsTr("Utilisée quand l’accent du jeu est désactivé, ou pour une jaquette sans couleur franche.") },
+                             { key: "about:name", label: qsTr("Nom"), value: SystemStatus.deviceName, group: "about",
+                               section: qsTr("À propos") },
+                             { key: "about:version", label: qsTr("Version"), group: "about",
+                               value: qsTr("CocoOS Alpha · moonlight-qt %1").arg(Qt.application.version) },
+                             { key: "reset", label: qsTr("Réinitialiser la console"), hold: true,
+                               doneLabel: qsTr("Réinitialisation"), group: "reset",
+                               footnote: qsTr("Oublie les PC et les préférences, puis relance la première configuration.") } ] })
+        pages.push({ key: "accessibility", label: qsTr("Accessibilité"), tile: { color: Theme.setTileScreen, icon: "accessibility" },
+                     group: "system",
+                     rows: [ { key: "motion", label: qsTr("Réduire les animations"), toggle: true, options: labels(c.motion),
+                               index: consoleConfig.reduceMotion ? 1 : 0, group: "motion" } ] })
+        settingsPages = pages
+    }
+    // Les réglages suivent ce qui change dessous tant qu'ils sont ouverts.
+    Connections {
+        target: SystemStatus
+        enabled: settingsScreen.opened
+        function onChanged() { home.refreshSettings() }
+        function onNetworkChanged() { home.refreshSettings() }
+    }
+    Connections {
+        target: InputStatus
+        enabled: settingsScreen.opened
+        function onControllersChanged() { home.refreshSettings() }
+    }
+    Connections {
+        target: WifiSetup
+        enabled: settingsScreen.opened
+        function onNetworksChanged() { home.refreshSettings() }
+        function onStateChanged() { home.refreshSettings() }
+    }
+    property var micChoices: []
+    function applySetting(key, value) {
+        if (key === "mic") {
+            consoleConfig.micSource = micChoices[value].name
+            refreshSettings()
+            return
+        }
+        if (key === "gameAccent" || key === "accent") {
+            if (key === "gameAccent") consoleConfig.gameAccent = value === 1
+            else consoleConfig.accent = Theme.accentChoices[value]
+            refreshSettings()
+            return
+        }
+        if (key === "reset") {
+            settingsScreen.close()
+            resetConsole()
+            return
+        }
+        if (key === "forget") {
+            settingsScreen.close()
+            forgetHost()
+            return
+        }
+        applyOption(key, value)
+        refreshSettings()
+    }
+    function settingAction(key) {
+        if (key.indexOf("wifi:") === 0) chooseNetwork(key.slice(5))
+    }
+
+    // --- Wi-Fi : la page Wi-Fi des réglages, puis le mot de passe ---
     property string wifiTarget: ""      // réseau en cours de connexion
 
-    readonly property var wifiRows: WifiSetup.networks.map(function(n) {
-        // Le réseau connecté : coché, et le choisir à nouveau est refusé (avec pourquoi).
-        return { key: n.ssid, label: n.ssid, bars: n.bars, action: true, checked: n.active, locked: n.active,
-                 hint: n.active ? qsTr("La console est déjà connectée à ce réseau.") : "",
-                 value: n.active ? qsTr("Connecté") : n.known ? qsTr("Enregistré") : n.secured ? "" : qsTr("Ouvert") }
-    })
+    // L'état « PC hors ligne » à la souris.
+    Connections {
+        target: homeScreen.offline
+        function onWakeRequested() { home.wakeFromOffline() }
+        function onPickRequested() { home.openHostPicker() }
+        function onNetworkRequested() { home.openWifi() }
+    }
+
+    // --- Choix du PC (ChoixPC) : la pastille du PC, ou Y à l'état « PC hors ligne » ---
+    // Les PC appairés : connecté (coché), en ligne, en veille (réveillable), introuvable.
+    function pickerHosts() {
+        var list = []
+        for (var i = 0; i < hostScanner.count; i++) {
+            var it = hostScanner.objectAt(i)
+            if (!it || !it.isPaired) continue
+            var current = i === activeComputerIndex
+            var games = current && allTiles.length > 0
+                      ? (allTiles.length === 1 ? qsTr("1 jeu") : qsTr("%1 jeux").arg(allTiles.length)) : ""
+            var state = it.isOnline ? (current ? "connected" : "online")
+                      : it.isWakeable ? "asleep" : "missing"
+            var detail = state === "connected" ? [qsTr("Connecté")].concat(SystemStatus.latencyMs >= 0 ? [qsTr("%1 ms").arg(SystemStatus.latencyMs)] : [])
+                       : state === "online" ? [qsTr("En ligne")]
+                       : state === "asleep" ? [qsTr("En veille")] : [qsTr("Introuvable sur ce réseau")]
+            if (games !== "" && state !== "missing") detail.push(games)
+            list.push({ index: i, name: it.hostName, state: state, detail: detail.join(" · "), current: current })
+        }
+        return list
+    }
+    function openHostPicker() {
+        var hosts = pickerHosts()
+        hostPicker.hosts = hosts
+        hostPicker.open(Math.max(0, hosts.findIndex(function(h) { return h.current })))
+        homeScreen.statusBar.hostRing = true
+    }
+    // A Basculer : ce PC devient celui de l'accueil (retenu dans la conf) ; endormi, on le réveille.
+    function chooseHost(row) {
+        var host = hostPicker.hosts[row]
+        hostPicker.close()
+        if (!host) return
+        if (host.index !== activeComputerIndex) {
+            consoleConfig.preferredHost = host.name
+            pickActiveComputer()
+        }
+        if (!activeHostOnline && activeHostWakeable) wakeHost(true)
+    }
 
     function openWifi() {
         WifiSetup.scan()
-        wifiSheet.open()
+        openSettings("wifi")
+        settingsScreen.focusContent(true)
     }
 
     function chooseNetwork(ssid) {
@@ -1710,33 +2481,56 @@ FocusScope {
         if (!network || network.active) return
         wifiTarget = ssid
         if (network.secured && !network.known) {
-            keyboard.prompt = qsTr("Mot de passe de %1").arg(ssid)
-            keyboard.open("")
-            wifiSheet.close()           // (B sur le clavier vide y ramène)
+            openKeyboard("password", qsTr("Mot de passe de « %1 »").arg(ssid))   // (par-dessus les réglages : B sur le clavier vide y ramène)
         } else {
             connectWifi("")
         }
     }
 
     function connectWifi(password) {
-        wifiSheet.close()
-        homeScreen.toast(qsTr("Connexion à %1…").arg(wifiTarget))
+        settingsScreen.close()
+        if (setupFlow.shown) setupFlow.notice = ""
+        else homeScreen.toast(qsTr("Connexion à %1…").arg(wifiTarget))
         WifiSetup.connectTo(wifiTarget, password)
+    }
+    // Le clavier à l'écran, pour : "password" (Wi-Fi), "ssid" (réseau masqué), "address" (IP d'un PC).
+    property string keyboardFor: "password"
+    function openKeyboard(purpose, prompt) {
+        keyboardFor = purpose
+        keyboard.prompt = prompt
+        keyboard.masked = purpose === "password"
+        keyboard.minLength = purpose === "password" ? 8 : 1      // WPA : 8 caractères au moins
+        keyboard.context = setupFlow.shown ? qsTr("PREMIÈRE CONFIGURATION") : ""
+        keyboard.open("")
+    }
+    // Réseau masqué : son nom, puis son mot de passe (vide : réseau ouvert).
+    function askWifiPassword(ssid) {
+        wifiTarget = ssid
+        openKeyboard("password", qsTr("Mot de passe de « %1 »").arg(ssid))
+        keyboard.minLength = 0
+    }
+    function refocus() {
+        if (setupFlow.shown) setupFlow.focusStep()
+        else homeScreen.forceActiveFocus()
     }
 
     Connections {
         target: WifiSetup
         function onConnectFinished(ok, error, badPassword) {
+            if (setupFlow.shown) {
+                if (ok) setupFlow.go("pc")
+                else if (badPassword) home.openKeyboard("password", qsTr("Mot de passe de « %1 »").arg(home.wifiTarget))
+                else setupFlow.notice = error
+                return
+            }
             if (ok) {
                 homeScreen.toast(qsTr("Connecté à %1").arg(home.wifiTarget))
                 return
             }
             homeScreen.toast(error)
             // Mauvais mot de passe : on le redemande aussitôt.
-            if (badPassword) {
-                keyboard.prompt = qsTr("Mot de passe de %1").arg(home.wifiTarget)
-                keyboard.open("")
-            }
+            if (badPassword)
+                home.openKeyboard("password", qsTr("Mot de passe de « %1 »").arg(home.wifiTarget))
         }
     }
 
@@ -1761,26 +2555,154 @@ FocusScope {
         onClosed: homeScreen.forceActiveFocus()
     }
 
-    // Panneau des réseaux : sur le canevas, comme le panneau d'options.
+    // Réglages plein écran : sur le canevas, comme le panneau d'options.
     Item {
         width: home.width / Theme.scale
         height: Theme.canvasHeight
         scale: Theme.scale
         transformOrigin: Item.TopLeft
 
-        OptionsSheet {
-            id: wifiSheet
+        // Première configuration : par-dessus l'accueil (qui attend dessous, `launching`).
+        SetupFlow {
+            id: setupFlow
             anchors.fill: parent
-            title: qsTr("Wi-Fi")
-            subtitle: WifiSetup.currentNetwork !== "" ? qsTr("Connecté à %1").arg(WifiSetup.currentNetwork)
-                    : WifiSetup.scanning ? qsTr("Recherche des réseaux…") : qsTr("Non connecté")
-            connected: WifiSetup.online
-            tabs: [ { label: qsTr("Wi-Fi"), rows: home.wifiRows } ]
-            onActionRequested: function(key) { home.chooseNetwork(key) }
+            shown: !home.setupDone || home.addingHost
+            padReady: InputStatus.controllerCount > 0
+            startDown: function() { return InputStatus.startHeld() }
+            languages: [ { label: "Français" }, { label: "English" } ]   // chaque langue dans sa langue
+            languageIndex: home.english ? 1 : 0
+            regionText: qsTr("Région France · clavier AZERTY · format 24 h")
+            // (en ligne par câble : l'étape Wi-Fi est sautée)
+            wifiAvailable: WifiSetup.available && !(WifiSetup.online && WifiSetup.currentNetwork === "")
+            networks: WifiSetup.networks
+            wifiScanning: WifiSetup.scanning
+            hosts: home.setupHosts
+            // ponytail: la page des versions de HostCompanion, en attendant l'installeur 1-clic
+            // (étape 8 de la feuille de route) ; à remplacer par son adresse.
+            installUrl: "https://github.com/Djingerr/HostCompanion/releases"
+            installQr: SystemStatus.qrRows(installUrl)
+            hostScanning: true
+            lanName: WifiSetup.currentNetwork.toUpperCase()
+            pair.code: home.pairingPin
+            libraryReady: home.setupLibrary.total > 0 && home.setupLibrary.done >= home.setupLibrary.total
+            libraryText: {
+                var n = home.setupLibrary.total, pc = home.activeHostName
+                if (n === 0) return qsTr("Recherche de vos jeux sur %1…").arg(pc)
+                var games = n === 1 ? qsTr("1 jeu trouvé") : qsTr("%1 jeux trouvés").arg(n)
+                return (home.setupLibrary.playnite ? qsTr("%1 dans Playnite sur %2.") : qsTr("%1 sur %2.")).arg(games).arg(pc)
+                       + " " + qsTr("Réglez quelques préférences pendant le chargement.")
+            }
+            library.covers: home.allTiles.slice(0, Theme.libTiles).map(function(t) { return t.cover || t.boxart || "" })
+                                         .filter(function(u) { return u !== "" })
+            library.done: home.setupLibrary.done
+            library.total: home.setupLibrary.total
+            library.rows: [
+                { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentChoices,
+                  options: [qsTr("Orange"), qsTr("Blanc"), qsTr("Bleu"), qsTr("Vert"), qsTr("Rose")],
+                  index: Math.max(0, Theme.accentChoices.indexOf(consoleConfig.accent)), group: "prefs", section: qsTr("Préférences") },
+                { key: "sounds", label: qsTr("Sons de l’interface"), toggle: true, options: [qsTr("Coupés"), qsTr("Activés")],
+                  index: consoleConfig.sounds ? 1 : 0, group: "prefs" },
+                { key: "uninstalled", label: qsTr("Jeux non installés"), sub: qsTr("Les afficher dans la bibliothèque"),
+                  toggle: true, options: [qsTr("Masqués"), qsTr("Affichés")], index: consoleConfig.showUninstalled ? 1 : 0, group: "prefs" },
+                { key: "sleep", label: qsTr("Mise en veille"), options: home.setupSleepChoices.map(home.sleepLabel),
+                  index: Math.max(0, home.setupSleepChoices.indexOf(consoleConfig.idleSeconds)), group: "prefs" } ]
+            onLanguageChosen: function(index) {
+                var p = StreamingPreferences
+                p.language = index === 1 ? p.LANG_EN : p.LANG_FR
+                p.save()
+                p.retranslate()
+            }
+            onNetworkChosen: function(ssid) {
+                var network = WifiSetup.networks.find(function(n) { return n.ssid === ssid })
+                if (network && network.active) go("pc")
+                else home.chooseNetwork(ssid)
+            }
+            onOtherNetwork: home.openKeyboard("ssid", qsTr("Nom du réseau"))
+            onRescanNetworks: WifiSetup.scan()
+            onHostChosen: function(index) { home.chooseSetupHost(index) }
+            onAddHost: home.openKeyboard("address", qsTr("Adresse IP du PC"))
+            onRescanHosts: {
+                CompanionClient.startDiscovery()
+                ComputerManager.startPolling()
+                home.refreshSetupHosts()
+            }
+            onPairCancelled: home.cancelSetupPairing()
+            pair.onSubmitted: function(code) { CompanionClient.confirmPairing(code) }
+            onPrefChanged: function(key, index) { home.applySetupPref(key, index) }
+            onCloseRequested: { home.addingHost = false; home.cancelSetupPairing() }
+            onHomeReturn: home.endSetup()
+            onFinished: homeScreen.forceActiveFocus()
+            onShownChanged: shown ? Qt.callLater(focusStep) : homeScreen.forceActiveFocus()
+        }
+
+        SettingsScreen {
+            id: settingsScreen
+            anchors.fill: parent
+            pages: home.settingsPages
+            deviceName: SystemStatus.deviceName
+            deviceInfo: {
+                var free = opened ? SystemStatus.freeStorage() : -1
+                return ["CocoOS"].concat(SystemStatus.batteryPercent >= 0 ? [qsTr("%1 %").arg(SystemStatus.batteryPercent)] : [],
+                                         free >= 0 ? [qsTr("%1 libres").arg(home.humanSize(free))] : []).join(" · ")
+            }
+            timeText: homeScreen.timeText
+            signalStrength: SystemStatus.signalStrength
+            batteryPercent: SystemStatus.batteryPercent
+            onChanged: function(key, value) { home.applySetting(key, value) }
+            onActionRequested: function(key) { home.settingAction(key) }
+            onHoldCompleted: function(key) { home.applySetting(key, 0) }
             onClosed: if (!keyboard.opened) homeScreen.forceActiveFocus()
         }
-        // Tant que le panneau est ouvert, la liste se met à jour.
-        Timer { interval: Theme.wifiRescan; repeat: true; running: wifiSheet.opened; onTriggered: WifiSetup.scan() }
+        SearchScreen {
+            id: findScreen
+            anchors.fill: parent
+            recent: Library.parse(consoleConfig.recentSearches, [])
+            hostName: home.activeHostName
+            connected: homeScreen.connected
+            latencyMs: homeScreen.latencyMs
+            jitterMs: homeScreen.jitterMs
+            timeText: homeScreen.timeText
+            signalStrength: SystemStatus.signalStrength
+            batteryPercent: SystemStatus.batteryPercent
+            charging: SystemStatus.charging
+            qwerty: home.english
+            startDown: function() { return InputStatus.startHeld() }
+            onChosen: function(index, query) { home.searchChosen(index, query) }
+            onClosed: homeScreen.forceActiveFocus()
+        }
+        PowerMenu {
+            id: powerMenu
+            anchors.fill: parent
+            z: 9
+            actions: ["suspend", "reboot", "poweroff"].filter(function(k) { return SystemStatus.powerActions.indexOf(k) >= 0 })
+            header: home.powerHeader
+            onChosen: function(key) { home.powerAction(key) }
+            onClosed: homeScreen.forceActiveFocus()
+        }
+        VolumeHud {
+            id: volumeHud
+            z: 10
+            position: consoleConfig.volumeHud
+            level: SystemStatus.volume / 100
+        }
+        HostPicker {
+            id: hostPicker
+            anchors.fill: parent
+            onChosen: function(row) { home.chooseHost(row) }
+            // « Ajouter un PC » : le choix du PC de la première configuration (SetupPC).
+            onAddRequested: { close(); home.openAddHost() }
+            onClosed: {
+                homeScreen.statusBar.hostRing = false
+                homeScreen.forceActiveFocus()
+            }
+        }
+        // Tant que la page Wi-Fi est ouverte, la liste se met à jour.
+        Timer {
+            interval: Theme.wifiRescan; repeat: true
+            running: settingsScreen.opened && settingsScreen.pages[settingsScreen.page] !== undefined
+                     && settingsScreen.pages[settingsScreen.page].key === "wifi"
+            onTriggered: WifiSetup.scan()
+        }
     }
 
     OnScreenKeyboard {
@@ -1788,11 +2710,15 @@ FocusScope {
         anchors.fill: parent
         qwerty: home.english
         minLength: 8                    // WPA : 8 caractères au moins
+        startDown: function() { return InputStatus.startHeld() }
         onAccepted: function(text) {
-            home.connectWifi(text)
-            homeScreen.forceActiveFocus()   // le clavier fermé ne doit plus rien avaler
+            home.refocus()                  // le clavier fermé ne doit plus rien avaler
+            if (home.keyboardFor === "ssid") home.askWifiPassword(text)
+            else if (home.keyboardFor === "address") home.addHostAt(text)
+            else home.connectWifi(text)
         }
-        onCancelled: home.openWifi()
+        onCancelled: settingsScreen.opened ? settingsScreen.forceActiveFocus()
+                   : setupFlow.shown ? setupFlow.focusStep() : home.openWifi()
     }
 
     // --- Menu Home : reprendre ou quitter le jeu en cours, veille, redémarrage, extinction ---
@@ -1839,6 +2765,43 @@ FocusScope {
                 home.endLaunch()
                 homeScreen.forceActiveFocus()
             }
+            onRetryRequested: home.retryLaunch()
+            // Y Réveiller le PC : retour à l'accueil, où la pastille du PC suit le réveil.
+            onWakeRequested: {
+                home.endLaunch()
+                homeScreen.forceActiveFocus()
+                home.wakeHost(true)
+            }
+        }
+
+        // Sortie du démarrage : relais de BootSplash.
+        BootUnfold {
+            id: bootUnfold
+            anchors.fill: parent
+            z: 2
+            onUnfolding: {
+                homeScreen.returnStyle = "boot"
+                homeScreen.leaveStyle = "spread"
+                home.bootHidden = false
+            }
+        }
+
+        // Extinction et redémarrage : par-dessus l'accueil.
+        ShutdownScreen {
+            id: shutdownScreen
+            anchors.fill: parent
+            z: 4
+            onFinished: {
+                console.info("[console-ui] Alimentation : " + home.shutdownAction)
+                SystemStatus.power(home.shutdownAction)
+                shutdownFallback.restart()
+            }
+        }
+        // logind a refusé (droits, inhibiteur) : on ne reste pas devant un écran noir.
+        Timer {
+            id: shutdownFallback
+            interval: Theme.shutdownFallback
+            onTriggered: home.cancelShutdown()
         }
 
         // Animation de démarrage, le temps que l'accueil se mette en place.
@@ -1854,14 +2817,26 @@ FocusScope {
             systemReady: home.bootReady && t >= fakeDelay
             stepText: home.bootStep
             statusBarLogo: homeScreen.statusLogo
-            onSoundCue: function(name) { Sounds.play("boot-" + name) }
+            unfold: true
+            onExitStarted: {
+                if (mode !== "cold") return
+                if (!running) {                 // (fin immédiate : tests, rien à montrer)
+                    home.bootHidden = false
+                    return
+                }
+                var tile = shelfModel.count > 0 ? shelfModel.get(Math.min(homeScreen.currentIndex, shelfModel.count - 1)) : null
+                bootUnfold.origin = tile && !homeScreen.staged ? homeScreen.activeThumbRect : Qt.rect(0, 0, 0, 0)
+                bootUnfold.cover = tile ? (tile.cover || tile.boxart || "") : ""
+                bootUnfold.start(restLogo)
+            }
+            onSoundCue: function(name) { Sounds.play(mode === "wake" ? "wake" : "boot-" + name) }
             onFinished: {
                 console.info("[console-ui] Démarrage (" + mode + ") : " + Math.round(t) + " ms"
                              + (mode === "cold" && readyAt > Boot.loaderShowAt ? ", avec chargeur (prêt à "
                                 + Math.round(readyAt) + " ms)" : "")
                              + ", image la plus longue " + longestFrame.toFixed(1) + " ms")
                 if (mode === "cold")
-                    homeScreen.forceActiveFocus()
+                    home.refocus()
                 // Leurs premiers relevés (D-Bus, synchrones) attendaient la fin de la
                 // séquence : rien ne doit bloquer le fil GUI pendant l'animation.
                 SystemStatus.start()
@@ -1884,6 +2859,7 @@ FocusScope {
             anchors.fill: parent
             z: 1
             status: home.idleStatus
+            onAsleepChanged: if (asleep) homeScreen.returnStyle = "idle"
             onWoke: function(resuming) {
                 var item = home.focusBeforeSleep
                 home.focusBeforeSleep = null
@@ -1893,7 +2869,7 @@ FocusScope {
                 // A sur « Appuyez sur A pour reprendre » : le flux du jeu en cours repart.
                 var index = resuming && home.runningGame !== "" ? home.findAppIndexByName(home.runningGame) : -1
                 if (index >= 0) home.launchApp(index)
-                else home.playWake()
+                else Sounds.play("idle_exit")       // l'accueil revient en éventail (returnStyle "idle")
             }
         }
 
@@ -1913,10 +2889,10 @@ FocusScope {
                 CompanionClient.respondUpdate(true)
                 // Une étape de plus, juste après la préparation.
                 var steps = launchScreen.steps.slice()
-                steps.splice(1, 0, size !== "" ? qsTr("Mise à jour de %1 sur le PC").arg(size)
-                                               : qsTr("Mise à jour sur le PC"))
+                steps.splice(1, 0, size !== "" ? qsTr("Mise à jour de %1 sur le PC…").arg(size)
+                                               : qsTr("Mise à jour sur le PC…"))
                 launchScreen.steps = steps
-                launchScreen.stepProgress = 0
+                launchScreen.progress = 0
                 launchScreen.step = 1
             }
             onClosed: {
@@ -1932,20 +2908,45 @@ FocusScope {
     }
 
     // --- Fiche du jeu sélectionné (bas du pad) : à la place du héros, sur le fond du jeu ---
+    // Fiche éditoriale du jeu (FicheEditoriale) : les champs du Companion qu'il connaît ; un
+    // champ absent disparaît. Note critique et modes de jeu : pas dans l'API (next_steps.md, Q11).
     GamePage {
         id: gamePage
-        parent: homeScreen.stage
+        parent: homeScreen.detailStage
         readonly property var info: homeScreen.info
         title: homeScreen.title
         logo: homeScreen.logo
+        label: info ? Format.publisher(info) : ""
+        meta: info ? Format.ficheMeta(info) : ""
+        tags: info && Format.pegi(info.ageRatings) !== "" ? [Format.pegi(info.ageRatings)] : []
+        description: info ? Format.plainText(info.description) : ""
+        stats: info ? Format.ficheStats(info, home.humanSize(info.installSizeBytes)) : []
+        details: info ? Format.ficheDetails(info, Qt.locale(home.english ? "en_US" : "fr_FR"), new Date()) : []
+        favorite: homeScreen.favorite
         facts: info ? Format.facts(info)
                           .concat(info.installSizeBytes > 0 ? [home.humanSize(info.installSizeBytes)] : [])
                           .join(" · ") : ""
         credits: info ? Format.credits(info) : ""
-        description: info ? Format.plainText(info.description) : ""
         canUninstall: info ? info.uninstallable === true : false
         uninstalling: info ? home.uninstalls[info.id] === "UNINSTALLING" : false
+        banner: homeScreen.favoriteBanner
         onUninstallRequested: home.confirmUninstall(info)
+        onFavoriteRequested: home.toggleFavorite()
+        onOptionsRequested: homeScreen.options.open()
+        onPlayRequested: homeScreen.launchRequested(homeScreen.currentIndex)
+    }
+
+    // Companion introuvable par mDNS (PC derrière Tailscale…) : on le cherche à l'adresse du PC
+    // Moonlight, port 47920. Appairé, startDiscovery() retente l'adresse de l'appairage.
+    Timer {
+        interval: 5000; repeat: true; triggeredOnStart: true
+        running: home.activeHostOnline
+                 && !(CompanionClient.paired ? CompanionClient.eventsConnected : CompanionClient.certFingerprint !== "")
+        onTriggered: {
+            var address = SystemStatus.hostAddress(ComputerManager, home.activeHostName)
+            if (CompanionClient.paired || address === "") CompanionClient.startDiscovery()
+            else CompanionClient.connectToHost(address)
+        }
     }
 
     // --- Saisie du code d'appairage Companion (6 chiffres, host → console) ---
@@ -1969,11 +2970,14 @@ FocusScope {
     Connections {
         target: CompanionClient
 
-        function onPairingFailed(code) {
+        function onPairingFailed(code, retryAfterSec) {
             companionPairing.busy = false
-            companionPairing.errorText = (code === "PAIR_EXPIRED")
-                ? qsTr("Code expiré — relancez la liaison depuis le PC.")
+            companionPairing.errorText = code === "PAIR_EXPIRED" ? qsTr("Code expiré — relancez la liaison depuis le PC.")
+                : code === "PAIR_RATE_LIMITED" ? qsTr("Trop de tentatives. Réessayez dans %1 min.")
+                                                 .arg(Math.max(1, Math.ceil(retryAfterSec / 60)))
                 : qsTr("Code incorrect — réessayez.")
+            setupFlow.pair.busy = false
+            setupFlow.pair.errorText = companionPairing.errorText
         }
         function onLibraryChanged() { home.refreshCompanionGames() }
 
@@ -2021,7 +3025,7 @@ FocusScope {
             if (state === "CHECKING") {
                 launchScreen.step = 0
             } else if (state === "UP_TO_DATE" || state === "ARMING") {
-                launchScreen.stepProgress = 1
+                launchScreen.progress = -1
                 launchScreen.step = launchScreen.steps.length - 2   // « Lancement de … »
             }
         }
@@ -2037,7 +3041,7 @@ FocusScope {
         }
         function onUpdateProgress(sessionId, pct, bytesDone, bytesTotal) {
             if (home.launchIndex >= 0)
-                launchScreen.stepProgress = bytesTotal > 0 ? bytesDone / bytesTotal : 0
+                launchScreen.progress = bytesTotal > 0 ? bytesDone / bytesTotal : 0
         }
         // L'app Apollo du jeu est prête (virtual display armé) : on peut démarrer
         // la session Moonlight dessus (mapping par nom, §4).
@@ -2051,13 +3055,7 @@ FocusScope {
         }
         function onLaunchFailed(sessionId, code, message) {
             if (home.launchIndex < 0) return
-            launchPress.stop()
-            if (!launchScreen.active) {
-                homeScreen.launching = true
-                launchScreen.open()
-            }
-            launchScreen.progressShown = true
-            launchScreen.error = (message && message !== "") ? message : code
+            home.launchFailed((message && message !== "") ? message : code)
         }
     }
 }
