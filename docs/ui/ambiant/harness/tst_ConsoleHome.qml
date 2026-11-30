@@ -619,7 +619,8 @@ Item {
             verify(InputStatus.feedbacks.indexOf("nav_edge") >= 0)   // nom du pack CocoOS
         }
 
-        // « Réduire les animations » : plus de ressort ni de flou des textes, tout de suite.
+        // « Réduire les animations » : plus de ressort, tout de suite. (Le flou des textes en
+        // transition est retiré partout depuis le 2026-11-04, à la demande de Coco.)
         function test_9b_reduceMotion() {
             keyClick(Qt.Key_Hangup)
             keyClick(Qt.Key_PageDown)                       // onglet Console (R1)
@@ -633,7 +634,8 @@ Item {
             compare(Theme.swapBlur, 0)
             keyClick(Qt.Key_Return)
             verify(!Theme.reducedMotion)
-            verify(Theme.swapBlur > 0)
+            compare(Theme.swapBlur, 0)
+            compare(Theme.homeTitleBlur, 0)
             keyClick(Qt.Key_Escape)
         }
 
@@ -674,7 +676,7 @@ Item {
             verify(settings.opened && !screen.options.opened)
             verify(screen.panelOpen)
             compare(settings.pages.map(function(p) { return p.key }),
-                    ["wifi", "pads", "pc", "screen", "battery", "sleep", "general", "accessibility"])
+                    ["wifi", "pads", "pc", "screen", "mic", "battery", "sleep", "general", "accessibility"])
             compare(settings.pages[settings.page].label, "Wi-Fi")
             compare(settings.rows[0].label, "Maison")       // le réseau connecté, en carte
             verify(settings.rows[0].info)
@@ -688,7 +690,7 @@ Item {
             compare(settings.rows[1].options[settings.rows[1].index], "Off")
             keyClick(Qt.Key_Escape)                         // B : au menu
             verify(!settings.contentFocused && settings.opened)
-            for (i = 0; i < 4; i++) keyClick(Qt.Key_Down)   // Mise en veille
+            for (i = 0; i < 5; i++) keyClick(Qt.Key_Down)   // Mise en veille, après Micro
             compare(settings.pages[settings.page].key, "sleep")
             keyClick(Qt.Key_PageDown)                       // RB : dans la page
             keyClick(Qt.Key_Right)                          // 5 → 10 min
@@ -708,17 +710,6 @@ Item {
             home.applyOption("sleep", 3)
             keyClick(Qt.Key_Right)
             compare(screen.currentIndex, 1)
-
-            // Micro envoyé au PC : « Micro du système », puis les micros branchés (faux module).
-            home.refreshSettings()
-            var page = settings.pages.find(function(p) { return p.key === "screen" })
-            var mic = page.rows.find(function(r) { return r.key === "mic" })
-            compare(mic.options, ["Micro du système", "fifine SC3 Stéréo analogique"])
-            compare(mic.index, 0)
-            home.applySetting("mic", 1)
-            page = settings.pages.find(function(p) { return p.key === "screen" })
-            compare(page.rows.find(function(r) { return r.key === "mic" }).index, 1)
-            home.applySetting("mic", 0)                     // (remis : micro du système)
         }
 
         // ≡ (Start, même touche que Y) : la recherche ; Y garde les options. Un résultat choisi :
@@ -1156,6 +1147,125 @@ Item {
             keyClick(Qt.Key_Right)                          // la manette est revenue à l'accueil
             compare(screen.currentIndex, 1)
             home.applySetupPref("uninstalled", 1)
+        }
+
+        function test_9ly_micPreviewWithoutHost() {
+            var mic = CompanionClient.mic
+            mic.supported = false
+            var realGain = mic.gain, realSending = mic.sending
+            var realSource = mic.source, realObserved = mic.observed
+            home.openSettings("mic")
+            var settings = find(home, "contentFocused")
+            compare(settings.pages[settings.page].key, "mic")
+            compare(settings.pages[settings.page].value, "Aperçu")
+            compare(settings.rows[0].key, "mic:preview")
+            verify(home.settingsMic !== mic)
+            home.applySetting("mic:gain", 85)
+            home.applySetting("mic:source", 2)
+            home.applySetting("mic:listen", 1)
+            compare(mic.gain, realGain)
+            compare(mic.source, realSource)
+            compare(mic.sending, realSending)
+            compare(mic.observed, realObserved)
+            verify(!mic.monitoring)
+            // Source : un choix (SPEC §8), sur l'état simulé.
+            home.settingAction("mic:source")
+            keyClick(Qt.Key_Up)
+            keyClick(Qt.Key_Return)
+            compare(home.settingsMic.source, 1)
+            compare(mic.source, realSource)
+            verify(settings.activeFocus)
+            mic.supported = true // découverte tardive : l'aperçu reste fictif pendant cette ouverture
+            verify(home.micSimulation)
+            verify(!home.micPageShown)
+            home.settingAction("mic:preview")
+            var preview = find(home, "scenes")
+            verify(preview.opened && preview.activeFocus)
+            compare(InputStatus.previewState.scene, 0)
+            InputStatus.bumperPressed(1)
+            compare(InputStatus.previewState.scene, 1)
+            keyClick(Qt.Key_Right)
+            compare(preview.gain, 0.75)
+            compare(mic.gain, realGain)
+            var sleeper = find(home.Window.window.contentItem, "asleep")
+            home.focusBeforeSleep = preview // comme le minuteur réel d'inactivité
+            sleeper.sleep()
+            verify(sleeper.asleep)
+            home.homeButton()
+            verify(!sleeper.asleep) // Home réveille avant de fermer l'aperçu
+            tryVerify(function() { return preview.activeFocus && !sleeper.visible }, 3000)
+            keyClick(Qt.Key_Escape) // panneau → centre
+            compare(preview.scene, 0)
+            keyClick(Qt.Key_Escape) // puis retour aux Réglages
+            verify(!preview.opened && settings.activeFocus)
+            settings.close()
+            verify(!home.settingsMic.monitoring)
+            compare(mic.observed, realObserved)
+            mic.supported = false
+        }
+
+        // Micro (docs/design/micro) : E1 avant le premier flux, une fois ; l'icône et l'île de l'accueil.
+        function test_9lz_micAtHome() {
+            var mic = CompanionClient.mic
+            mic.supported = true
+            mic.introShown = false
+            mic.muted = false
+            home.micSeenMuted = false
+            var launches = home.launchIndex
+            home.launchApp(0)
+            compare(home.micIntroIndex, 0)
+            compare(home.launchIndex, launches)     // le jeu attend la réponse
+            keyClick(Qt.Key_Escape)
+            verify(!mic.introShown)
+            compare(home.micIntroIndex, -1)
+
+            // Y acquitte E1, mais ouvre les Réglages au lieu de lancer un flux.
+            home.launchApp(0)
+            keyClick(Qt.Key_Hangup)
+            verify(mic.introShown)
+            var settings = find(home, "contentFocused")
+            verify(settings.opened)
+            compare(settings.pages[settings.page].key, "mic")
+            tryVerify(function() { return home.micPageShown })
+            verify(mic.observed)
+            compare(mic.monitorContext, 2)
+            verify(mic.setMonitoring(true))
+            home.sleeping = true
+            verify(!mic.monitoring && !mic.observed)
+            compare(mic.monitorContext, 0)
+            home.sleeping = false
+            tryVerify(function() { return home.micPageShown })
+            verify(!mic.monitoring) // une réouverture ne relance jamais M'écouter
+            settings.close()
+            verify(!mic.observed)
+
+            var bar = find(home, "micMuted")
+            var status = find(home, "islandContentShown")
+            status.notificationsAllowed = true
+            verify(!bar.micMuted)
+            mic.toggleMuted()
+            verify(bar.micMuted)
+            compare(status.notification.title, "Micro coupé")
+            mic.toggleMuted()
+            verify(!bar.micMuted)
+            // E4 puis E5, par l'île de l'accueil.
+            mic.hostReceiving = 2
+            mic.changed()
+            tryVerify(function() { return status.notification.title.indexOf("ne reçoit pas le micro") > 0 }, 2000)
+            mic.hostReceiving = 1
+            mic.changed()
+            tryVerify(function() { return status.notification.title === "Micro rétabli" }, 2000) // l'île change de contenu
+            home.refreshSettings()
+            compare(home.settingsPages.filter(function(p) { return p.key === "mic" }).length, 1)
+            mic.supported = false
+            home.refreshSettings()
+            // Sans PC qui reçoit le micro, la touche micro du système s'anime quand même, sans nommer de PC.
+            mic.toggleMuted()
+            verify(bar.micMuted)
+            tryVerify(function() { return status.notification.title === "Micro coupé" && !status.notification.text }, 2000)
+            mic.toggleMuted()
+            verify(!bar.micMuted)
+            tryVerify(function() { return status.notification.title === "Micro activé" && !status.notification.text }, 2000)
         }
 
         // « Ajouter un PC » (ChoixPC) : le choix du PC de la configuration ; B y referme.
@@ -1628,14 +1738,24 @@ Item {
         // Barre haute : haut depuis l'étagère (ou le héros) donne la manette à ses icônes
         // (Wi-Fi, batterie, réglages) ; l'icône choisie ouvre sa fiche, A agit : réglages →
         // options sur l'onglet Console, Wi-Fi → Réglages › Wi-Fi ; bas ou B la rendent.
-        // La barre CocoOS n'a pas d'engrenage : haut depuis le carrousel donne la batterie.
+        // L'engrenage (ajout demandé par Coco) est la dernière icône ; A y ouvre les Réglages plein écran.
         function test_9y_statusBarIcons() {
             var bar = screen.statusBar
+            var settings = find(home, "contentFocused")
             keyClick(Qt.Key_Up)
             verify(bar.activeFocus)
-            compare(bar.keys.indexOf("settings"), -1)
-            compare(bar.selected, "battery")
-            keyClick(Qt.Key_Right)                          // déjà au bout
+            compare(bar.keys[bar.keys.length - 1], "settings")
+            // (la barre retient l'icône choisie la dernière fois : aller au bout)
+            for (var i = 0; i < bar.keys.length; i++) keyClick(Qt.Key_Right)
+            compare(bar.selected, "settings")
+            compare(bar.cardKey, "settings")
+            keyClick(Qt.Key_Return)
+            tryVerify(function() { return settings.opened })
+            settings.close()
+            tryVerify(function() { return !screen.panelOpen })
+            if (!bar.activeFocus) keyClick(Qt.Key_Up)
+            verify(bar.activeFocus)
+            keyClick(Qt.Key_Left)
             compare(bar.cardKey, "battery")
             keyClick(Qt.Key_Return)                         // la batterie n'a rien à faire
             verify(!screen.options.opened && !screen.panelOpen)
@@ -1652,6 +1772,26 @@ Item {
             keyClick(Qt.Key_Escape)                         // B rend la manette à l'étagère
             verify(screen.shelf.activeFocus)
             compare(bar.cardKey, "")
+        }
+
+        // L'île de la barre haute s'élargit par-dessus les catégories (retour de Coco, 2026-11-04).
+        function test_9y_islandAboveTabs() {
+            var bar = screen.statusBar
+            var tabs = find(screen, "labels")
+            verify(tabs)
+            compare(tabs.parent, bar.parent)
+            verify(bar.z > tabs.z)
+        }
+
+        // « ≡ Rechercher » de l'aide de l'accueil : cliqué, il ouvre la recherche (comme Start).
+        function test_9y_helpOpensSearch() {
+            var help = find(home, "searchRequested")
+            verify(help)
+            var search = find(home, "games")
+            help.searchRequested()
+            tryVerify(function() { return search.opened })
+            search.close()
+            tryVerify(function() { return !screen.panelOpen })
         }
 
         // En dernier : l'hôte du faux modèle est supprimé.

@@ -1,5 +1,6 @@
 #include "streammenu.h"
 #include "streampainter.h"
+#include "miccontroller.h"
 #include "haptics.h"
 
 #include "streaming/session.h"
@@ -50,7 +51,7 @@ const char* ENDED = "ended";
 const char* SOUNDS_SETTING = "ConsoleUi/sounds";
 
 // Durées du centre de contrôle (MotionMenuJeu), en ms.
-const int ENTRY_TOTAL = 8 * 35 + 560;   // la dernière tuile a fini d'entrer (streampainter)
+const int ENTRY_TOTAL = 9 * 35 + 560;   // la dernière tuile a fini d'entrer (streampainter)
 const int CLOSE_MOVE = 260;         // fermeture : tuiles et en-tête s'effacent en rétrécissant
 const int SHEET_DIM_FADE = 320;     // fond, linéaire
 const int TILE_FOCUS_FADE = 300;    // anneau et contour de la tuile en focus
@@ -102,6 +103,40 @@ const qreal HOLD_CURVE = 1.4;
 const int HOLD_SWAP = 300;
 const int HOLD_FINISH = 613;        // Theme.springBouncy.duration (le rebond de HoldFill)
 const int FRAME_MS = 16;            // une image toutes les 16 ms pendant une animation
+// Micro (docs/design/micro/tokens.json) : appui maintenu, tuile → panneau, redessin du niveau.
+const int MIC_LEVEL_MS = 33;        // 30 Hz, tant qu'un niveau est à l'écran
+const int MIC_HOLD = 500;
+const int MIC_PRESS = 160;
+const int MIC_SLASH = 280;
+const int MIC_ROUND = 260;
+const int MIC_CHIP = 420;
+const int MIC_MORPH = 540;
+const int MIC_FILL = 300;
+const int MIC_CONTENT_DELAY = 260;
+const int MIC_CONTENT = 260;
+const int MIC_RISE = 420;
+const int MIC_BEHIND = 520;
+const int MIC_CLOSE_CONTENT = 160;
+const int MIC_SWITCH = 300;
+const int MIC_GAIN_SLIDE = 180;
+const int MIC_ROW_FADE = 200;
+const Uint32 MIC_TOAST_DELAY = 300;
+const Uint32 MIC_TOAST_HOLD = 1700;
+const Uint32 MIC_TOAST_FADE = 220;
+const int MIC_WATCH_MS = 100;       // le micro surveillé pendant le jeu (Qt est suspendu)
+const int MIC_ISLAND_MOVE = 560;
+const int MIC_ISLAND_CONTENT_DELAY = 160;
+const int MIC_ISLAND_CONTENT = 240;
+const int MIC_ISLAND_SLASH_DELAY = 260;
+const int MIC_ISLAND_SLASH = 300;
+const int MIC_ISLAND_POP = 140;
+const int MIC_ISLAND_BOUNCE = 360;      // Theme.islandBounceDuration
+const int MIC_BADGE_IN = 420;
+const int MIC_BADGE_OUT = 240;
+const int MIC_BADGE_DELAY = 150;
+const Uint32 MIC_ISLAND_HOLD = 2100;   // île B ; les alertes : Theme.islandHold
+const Uint32 MIC_ALERT_HOLD = 2800;
+const Uint32 MIC_REMINDER_HOLD = 2000;
 
 // Croix ou stick tenus : une marche, puis la répétition de l'accueil (PadRepeat,
 // Theme.repeat*) : un délai, puis un intervalle qui se resserre jusqu'à un plancher.
@@ -130,7 +165,8 @@ const double SOUND_VOLUME = 0.8;  // Theme.soundVolume
 const char* const SOUND_NAMES[] = { "ingame_menu_open", "ingame_menu_close", "focus_tick", "nav_edge", "select",
                                     "hold_fill", "hold_done", "volume_tick", "volume_limit", "brightness_tick",
                                     "slider_limit", "battery_critical", "controller_disconnected", "controller_connected",
-                                    "capture", "network_unstable", "deny" };
+                                    "capture", "network_unstable", "deny", "sheet_open", "sheet_close",
+                                    "toggle_on", "toggle_off", "slider_tick", "notification", "mic_on", "mic_off" };
 
 // Une valeur qui va de `from` à `to` en `duration` ms à partir de `start`.
 struct Anim {
@@ -243,6 +279,27 @@ bool s_poorNoticed = false;
 bool s_batteryNoticed = false;
 Anim s_hold, s_holdDone;                // appui maintenu sur Quitter le jeu, puis sa coche
 bool s_holding = false;                 // A (ou le clic) tenu sur la tuile à maintenir
+bool s_micHolding = false;              // A tenu sur la tuile du micro : réglages, ou coupure si lâché avant
+Anim s_micHold, s_micPress, s_micSlash, s_micRound, s_micChip;
+bool s_micPanel = false;                // panneau ouvert
+Anim s_micMorph, s_micFill, s_micContent, s_micRise, s_micBehind, s_micGain;
+Anim s_micRowFocus[StreamPainter::MicRows], s_micSwitchMain, s_micSwitchListen, s_micSwitchBadge;
+int s_micRow = StreamPainter::MicRowVolume;
+bool s_micBehindWanted = false;         // le prochain tour dessine le fond flouté du panneau
+QImage s_micBehindImage;
+quint64 s_micPanelGeneration = 0;       // invalide un fond calculé pendant une fermeture/réouverture
+bool s_micSeenMuted = false;            // dernier état affiché : une touche du système le change aussi
+bool s_micStoppedListening = false;     // « Activé · retour arrêté », jusqu'au prochain changement
+Uint32 s_micToastAt = 0;                // la pilule « M'écouter s'est arrêté » paraît à cet instant
+SDL_TimerID s_micWatch = 0;             // surveille le micro pendant le jeu
+StreamPainter::MicIsland s_micIsland;   // l'île en cours ; une seule à la fois, la plus récente
+Anim s_islandOpen, s_islandContent, s_islandSlash, s_islandPop, s_islandBounce, s_micBadge, s_micBadgeOut;
+Uint32 s_islandCloseAt = 0;             // elle se referme à cet instant ; 0 : déjà en train
+Uint32 s_micReminderAt = 0;             // « Micro toujours coupé » paraît à cet instant
+bool s_micReminderDue = false;          // une reprise du jeu n'a pas encore eu son rappel
+bool s_micSeenHeadset = false;
+int s_micSeenReceiving = 0;             // MicController::HostReceiving
+bool s_micWasFailed = false;
 Uint32 s_holdDoneAt = 0;                // plein à cet instant ; 0 : pas encore
 bool s_wasAnimating = false;            // la dernière image dessinée était en mouvement
 SDL_TimerID s_timer = 0;
@@ -292,13 +349,13 @@ QString duration(qint64 ms)
 }
 
 // Les tuiles, dans l'ordre de la grille (StreamPainter) ; leurs voisines à la croix.
-enum { RESUME, BRIGHTNESS, VOLUME, SHOT, STATS, HOME, QUIT, SLEEP, POWER, TILES };
+enum { RESUME, BRIGHTNESS, VOLUME, MIC, SHOT, STATS, HOME, QUIT, SLEEP, POWER, TILES };
 // Vers le haut, le bas, la gauche, la droite ; -1 : bord. Sur un curseur, haut et bas le règlent.
 const int NEIGHBOURS[4][TILES] = {
-    { -1, -1, -1, RESUME, RESUME, SHOT, STATS, BRIGHTNESS, VOLUME },
-    { SHOT, -1, -1, HOME, QUIT, -1, -1, -1, -1 },
-    { -1, RESUME, BRIGHTNESS, -1, SHOT, -1, HOME, QUIT, SLEEP },
-    { BRIGHTNESS, VOLUME, -1, STATS, BRIGHTNESS, QUIT, SLEEP, POWER, -1 },
+    { -1, -1, -1, RESUME, RESUME, SHOT, MIC, STATS, BRIGHTNESS, VOLUME },
+    { MIC, -1, -1, HOME, STATS, QUIT, -1, -1, -1, -1 },
+    { -1, RESUME, BRIGHTNESS, -1, MIC, MIC, -1, HOME, QUIT, SLEEP },
+    { BRIGHTNESS, VOLUME, -1, SHOT, BRIGHTNESS, BRIGHTNESS, QUIT, SLEEP, POWER, -1 },
 };
 
 bool hasPower()
@@ -309,6 +366,7 @@ bool hasPower()
 bool enabled(int tile)
 {
     switch (tile) {
+    case MIC: return MicController::instance()->available() && MicController::instance()->sending();
     case BRIGHTNESS: return s_brightness >= 0;
     case VOLUME: return s_volume >= 0;
     case SLEEP: return s_power.contains(QLatin1String("suspend"));
@@ -340,6 +398,22 @@ QStringList powerKeys()
     return keys;
 }
 
+QString micSub()
+{
+    MicController* mic = MicController::instance();
+    if (!mic->sending()) {
+        return Text::tr("Désactivé");
+    }
+    if (!mic->available()) {
+        return Text::tr("Indisponible");
+    }
+    if (mic->muted()) {
+        return Text::tr("Coupé");
+    }
+    return s_micStoppedListening ? Text::tr("Activé · retour arrêté")
+                                 : Text::tr("Activé · %1").arg(s_host.isEmpty() ? Text::tr("le PC") : s_host);
+}
+
 StreamPainter::Control control()
 {
     StreamPainter::Control control;
@@ -358,6 +432,7 @@ StreamPainter::Control control()
           s_brightness >= 0 ? s_brightness / 100.0 : 0 },
         { QStringLiteral("volume"), Text::tr("Volume"), s_volume >= 0 ? percent(s_volume) : QString(),
           s_volume >= 0 ? s_volume / 100.0 : 0 },
+        { QStringLiteral("mic"), Text::tr("Micro"), micSub() },
         { QStringLiteral("shot"), Text::tr("Capture"), s_shotSub.isEmpty() ? Text::tr("Sur la console") : s_shotSub },
         { QStringLiteral("stats"), Text::tr("Statistiques"), statsValue(s_stats) },
         { QStringLiteral("home"), Text::tr("Accueil"), QString() },
@@ -426,6 +501,44 @@ StreamPainter::Frame frame(Uint32 now)
     frame.hold = qPow(s_hold.at(now), HOLD_CURVE);
     frame.holdDone = s_holdDone.at(now);
     frame.doneLabel = Text::tr("Fermeture du jeu");
+
+    MicController* mic = MicController::instance();
+    StreamPainter::Mic& view = frame.mic;
+    view.muted = mic->muted();
+    view.host = s_host.isEmpty() ? Text::tr("le PC") : s_host;
+    view.sub = micSub();
+    view.action = mic->hostReceiving() == MicController::ReceivingFailed ? Text::tr("Réessayer")
+                : view.muted ? Text::tr("Activer le micro") : Text::tr("Couper le micro");
+    view.slash = s_micSlash.at(now);
+    view.mutedMix = s_micRound.at(now);
+    view.press = s_micPress.at(now);
+    view.hold = s_micHold.at(now);
+    view.chip = s_micChip.at(now);
+    view.barsPhase = now;
+    view.levelDb = view.muted ? MicLevel::FLOOR_DB : mic->levelDb();
+    view.peakDb = mic->peakDb();
+    view.levelState = mic->levelState();
+    view.morph = s_micMorph.at(now);
+    view.fill = s_micFill.at(now);
+    view.content = s_micContent.at(now);
+    view.rise = s_micRise.at(now);
+    view.behind = s_micBehind.at(now);
+    view.behindImage = s_micBehindImage;
+    view.gain = s_micGain.at(now);
+    view.row = s_micRow;
+    for (const Anim& row : s_micRowFocus) {
+        view.rowFocus.append(row.at(now));
+    }
+    view.switchMain = s_micSwitchMain.at(now);
+    view.switchListen = s_micSwitchListen.at(now);
+    view.switchBadge = s_micSwitchBadge.at(now);
+    view.headset = mic->headset();
+    view.listening = mic->monitoring();
+    if (s_micToastAt != 0 && (Sint32)(now - s_micToastAt) >= 0) {
+        const Uint32 shown = now - s_micToastAt;
+        view.toast = shown >= MIC_TOAST_HOLD ? 0
+                   : qMin(1.0, qMin(shown, MIC_TOAST_HOLD - shown) / double(MIC_TOAST_FADE));
+    }
     return frame;
 }
 
@@ -435,7 +548,11 @@ bool animating(Uint32 now)
                               &s_hold, &s_holdDone, &s_volumeAnim, &s_brightnessAnim, &s_powerMix,
                               &s_bannerIn, &s_bannerOut, &s_pauseShow, &s_pauseBack, &s_pauseBackdrop,
                               &s_flash, &s_shotFly, &s_shotLabel, &s_shotOut,
-                              &s_hudShow, &s_hudExpand, &s_hudBump }) {
+                              &s_hudShow, &s_hudExpand, &s_hudBump,
+                              &s_micHold, &s_micPress, &s_micSlash, &s_micRound, &s_micChip, &s_micMorph, &s_micFill,
+                              &s_micContent, &s_micRise, &s_micBehind, &s_micGain, &s_micSwitchMain, &s_micSwitchListen,
+                              &s_micSwitchBadge, &s_micRowFocus[0], &s_micRowFocus[1], &s_micRowFocus[2], &s_micRowFocus[3],
+                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_islandBounce, &s_micBadge, &s_micBadgeOut }) {
         if (anim->running(now)) {
             return true;
         }
@@ -447,6 +564,12 @@ bool animating(Uint32 now)
             }
         }
     }
+    if (s_micToastAt != 0 && (Sint32)(now - s_micToastAt - MIC_TOAST_HOLD) < 0) {
+        return true;
+    }
+    if (s_micReminderAt != 0 && (Sint32)(now - s_micReminderAt - MIC_REMINDER_HOLD) < 0) {
+        return true;
+    }
     return s_paused && s_pauseBack.at(now) < 1;   // la roue d'attente tourne
 }
 
@@ -457,7 +580,11 @@ void freeze(Uint32 now)
                         &s_hold, &s_holdDone, &s_volumeAnim, &s_brightnessAnim, &s_powerMix,
                         &s_bannerIn, &s_bannerOut, &s_pauseShow, &s_pauseBack, &s_pauseBackdrop,
                         &s_flash, &s_shotFly, &s_shotLabel, &s_shotOut,
-                        &s_hudShow, &s_hudExpand, &s_hudBump }) {
+                        &s_hudShow, &s_hudExpand, &s_hudBump,
+                              &s_micHold, &s_micPress, &s_micSlash, &s_micRound, &s_micChip, &s_micMorph, &s_micFill,
+                              &s_micContent, &s_micRise, &s_micBehind, &s_micGain, &s_micSwitchMain, &s_micSwitchListen,
+                              &s_micSwitchBadge, &s_micRowFocus[0], &s_micRowFocus[1], &s_micRowFocus[2], &s_micRowFocus[3],
+                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_islandBounce, &s_micBadge, &s_micBadgeOut }) {
         anim->set(anim->at(now));
     }
     for (QVector<Anim>* list : { &s_highlight, &s_powerHighlight }) {
@@ -610,6 +737,15 @@ SDL_Surface* menuSurface(const StreamPainter::Frame& frame, QSize screen)
 void repeatStep(Uint32 now);
 void holdStep(Uint32 now);
 void resetHold();
+void micStep(Uint32 now);
+void micLeave();
+
+// Le niveau est à l'écran : la tuile du micro, ou son panneau. Le minuteur reste en marche.
+bool micWatched()
+{
+    return (s_open && s_leaving.isEmpty() && enabled(MIC))
+        || (!s_open && s_micIsland.bars && s_islandCloseAt != 0);
+}
 
 // Minuteur SDL (son propre fil) : tout le dessin se fait ici, ni dans le fil de la
 // manette ni dans celui du décodeur, et hors du verrou (seules la photo de l'état et
@@ -621,13 +757,18 @@ Uint32 tick(Uint32, void*)
     bool menuShown;
     StreamPainter::Frame view;
     StreamPainter::Overlay overlay;
+    bool wantBehind = false;
+    quint64 panelGeneration = 0;
+    Session* renderedSession = nullptr;
     {
         QMutexLocker locker(&s_lock);
         if (Session::get() == nullptr || Session::get() != s_session) {
+            micLeave();     // le flux est fini : M'écouter ne lui survit jamais
             s_timer = 0;
             return 0;
         }
         now = SDL_GetTicks();
+        micStep(now);
         if (s_repeatKey != 0 && (Sint32)(now - s_repeatAt) >= 0) {
             repeatStep(now);
         }
@@ -639,9 +780,16 @@ Uint32 tick(Uint32, void*)
             if (s_repeatKey != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
                 return FRAME_MS;
             }
+            if (micWatched()) {
+                return MIC_LEVEL_MS;
+            }
             s_timer = 0;
             return 0;
         }
+        wantBehind = s_micBehindWanted;
+        panelGeneration = s_micPanelGeneration;
+        renderedSession = s_session;
+        s_micBehindWanted = false;
         s_wasAnimating = moving;   // une dernière image aux valeurs finales
         s_dirty = false;
         if (!s_screen.isValid()) {
@@ -683,18 +831,41 @@ Uint32 tick(Uint32, void*)
         overlay.hudBump = s_hudBump.at(now);
         overlay.hudBumpRight = s_hudBumpRight;
         overlay.hudPosition = s_hudPosition;
+        overlay.micIsland = s_micIsland;
+        overlay.islandOpen = s_islandOpen.at(now);
+        overlay.islandContent = s_islandContent.at(now);
+        overlay.islandSlash = s_islandSlash.at(now);
+        overlay.islandPop = s_islandPop.at(now);
+        overlay.islandBounce = s_islandBounce.at(now);
+        overlay.micBadge = s_micBadge.at(now);
+        overlay.micBadgeOut = s_micBadgeOut.at(now);
+        overlay.levelDb = MicController::instance()->levelDb();
+        overlay.barsPhase = now;
+        overlay.reminderText = Text::tr("Micro toujours coupé");
+        if (s_micReminderAt != 0 && (Sint32)(now - s_micReminderAt) >= 0) {
+            const Uint32 shown = now - s_micReminderAt;
+            overlay.micReminder = shown >= MIC_REMINDER_HOLD ? 0
+                                : qMin(1.0, qMin(shown, MIC_REMINDER_HOLD - shown) / double(MIC_TOAST_FADE));
+        }
     }
 
     // Le menu (ouvert ou en train de se fermer), sinon ce qui est par-dessus le jeu, sinon rien.
+    // Une seule fois, hors du verrou. Ne jamais réaffecter l'instance partagée hors du verrou.
+    const QImage behind = wantBehind ? StreamPainter::paintMicBehind(view, screen) : QImage();
+    if (wantBehind) view.mic.behindImage = behind;
     SDL_Surface* surface = menuShown ? menuSurface(view, screen)
                                      : toSurface(StreamPainter::paintOverlay(overlay, screen));
 
     QMutexLocker locker(&s_lock);
     Session* session = Session::get();
-    if (session == nullptr || session != s_session) {
+    if (session == nullptr || session != s_session || session != renderedSession) {
+        micLeave();
         SDL_FreeSurface(surface);
         s_timer = 0;
         return 0;
+    }
+    if (wantBehind && s_micPanel && panelGeneration == s_micPanelGeneration) {
+        s_micBehindImage = behind;
     }
     session->getOverlayManager().setOverlaySurface(Overlay::OverlayDebug, surface);
 
@@ -708,6 +879,9 @@ Uint32 tick(Uint32, void*)
 
     if (animating(now) || s_dirty || s_repeatKey != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
         return FRAME_MS;
+    }
+    if (micWatched()) {
+        return MIC_LEVEL_MS;
     }
     s_timer = 0;
     if (!s_open && s_exit.isEmpty() && s_leaving.isEmpty()) {   // menu refermé (pas quitté : son son finit) :
@@ -726,6 +900,418 @@ void requestRender()
     }
 }
 
+// --- Micro : tuile et panneau (docs/design/micro/SPEC.md §5, §6). s_lock tenu. ---
+
+// L'état du micro change (la tuile, le panneau ou une touche du système) : la barre oblique se
+// trace, le rond change de couleur, la puce de l'en-tête arrive.
+void micShowMuted(bool muted, Uint32 now)
+{
+    s_micSeenMuted = muted;
+    s_micStoppedListening = false;
+    s_micSlash.go(muted ? 1 : 0, MIC_SLASH, now, QEasingCurve::OutCubic);
+    s_micRound.go(muted ? 1 : 0, MIC_ROUND, now);
+    s_micChip.go(muted ? 1 : 0, MIC_CHIP, now, QEasingCurve::OutCubic);
+    s_micSwitchMain.go(muted ? 0 : 1, MIC_SWITCH, now, QEasingCurve::OutBack);
+    if (muted) {
+        s_micSwitchListen.go(0, MIC_SWITCH, now, QEasingCurve::OutBack);
+    }
+    s_dirty = true;
+}
+
+void micOpen()
+{
+    ++s_micPanelGeneration;
+    MicController* mic = MicController::instance();
+    const bool muted = mic->muted();
+    s_micSeenMuted = muted;
+    s_islandOpen.set(0);
+    s_islandCloseAt = 0;
+    s_micBadge.set(0);
+    s_micBadgeOut.set(0);
+    s_micReminderAt = 0;
+    s_micStoppedListening = false;
+    s_micToastAt = 0;
+    s_micHolding = false;
+    s_micPanel = false;
+    s_micHold.set(0);
+    s_micPress.set(0);
+    s_micSlash.set(muted ? 1 : 0);
+    s_micRound.set(muted ? 1 : 0);
+    s_micChip.set(muted ? 1 : 0);
+    s_micMorph.set(0);
+    s_micFill.set(0);
+    s_micContent.set(0);
+    s_micRise.set(0);
+    s_micBehind.set(0);
+    s_micBehindImage = QImage();
+    s_micGain.set(mic->gain());
+    if (enabled(MIC)) {
+        mic->setObserved(true);
+    }
+}
+
+// Quitter le menu, le flux ou la console : plus de panneau, plus de capture pour le niveau.
+void micLeave()
+{
+    ++s_micPanelGeneration;
+    MicController* mic = MicController::instance();
+    mic->setMonitorContext(MicController::NoContext);
+    mic->setObserved(false);
+    s_micPanel = false;
+    s_micHolding = false;
+    s_micHold.set(0);
+    s_micPress.set(0);
+    s_micMorph.set(0);
+    s_micFill.set(0);
+    s_micContent.set(0);
+    s_micRise.set(0);
+    s_micBehind.set(0);
+    s_micToastAt = 0;
+}
+
+void micToggle(Uint32 now)
+{
+    MicController* mic = MicController::instance();
+    mic->toggleMuted();
+    play(mic->muted() ? "mic_off" : "mic_on");
+    micShowMuted(mic->muted(), now);
+}
+
+void micPanelOpen(Uint32 now)
+{
+    ++s_micPanelGeneration;
+    MicController* mic = MicController::instance();
+    s_micHolding = false;
+    s_micPanel = true;
+    s_micHold.set(0);
+    s_micPress.go(0, MIC_PRESS, now, QEasingCurve::OutCubic);
+    s_micMorph.go(1, MIC_MORPH, now);
+    s_micFill.go(1, MIC_FILL, now);
+    s_micContent.go(1, MIC_CONTENT, now, QEasingCurve::Linear, MIC_CONTENT_DELAY);
+    s_micRise.go(1, MIC_RISE, now, QEasingCurve::OutCubic, MIC_CONTENT_DELAY);
+    s_micBehind.go(1, MIC_BEHIND, now, QEasingCurve::OutCubic);
+    s_micBehindWanted = true;
+    s_micRow = StreamPainter::MicRowVolume;
+    for (int i = 0; i < StreamPainter::MicRows; i++) {
+        s_micRowFocus[i].set(i == s_micRow ? 1 : 0);
+    }
+    s_micGain.set(mic->gain());
+    s_micSwitchMain.set(mic->muted() ? 0 : 1);
+    s_micSwitchListen.set(0);       // M'écouter repart toujours éteint
+    s_micSwitchBadge.set(mic->badge() ? 1 : 0);
+    mic->setMonitorContext(MicController::PanelContext);
+    play("sheet_open");
+    s_dirty = true;
+}
+
+void micPanelClose(Uint32 now)
+{
+    ++s_micPanelGeneration;
+    MicController* mic = MicController::instance();
+    const bool wasListening = mic->monitoring();
+    mic->setMonitorContext(MicController::NoContext);
+    s_micPanel = false;
+    s_micMorph.go(0, MIC_MORPH, now);
+    s_micFill.go(0, MIC_FILL, now);
+    s_micContent.go(0, MIC_CLOSE_CONTENT, now);
+    s_micRise.set(0);
+    s_micBehind.go(0, MIC_BEHIND, now, QEasingCurve::OutCubic);
+    s_micBehindImage = QImage();
+    if (wasListening) {
+        s_micStoppedListening = true;
+        s_micToastAt = now + MIC_TOAST_DELAY;
+    }
+    play("sheet_close");
+    s_dirty = true;
+}
+
+void micRowFocus(int next, Uint32 now)
+{
+    s_micRowFocus[s_micRow].go(0, MIC_ROW_FADE, now);
+    s_micRowFocus[next].go(1, MIC_ROW_FADE, now);
+    s_micRow = next;
+    play("focus_tick");
+    s_dirty = true;
+}
+
+void micSetGain(double gain, Uint32 now)
+{
+    MicController* mic = MicController::instance();
+    const double before = mic->gain();
+    mic->setGain(gain);
+    if (mic->gain() == before) {
+        play("nav_edge");
+        return;
+    }
+    s_micGain.go(mic->gain(), MIC_GAIN_SLIDE, now, QEasingCurve::OutCubic);
+    play("slider_tick");
+    s_dirty = true;
+}
+
+// A sur une ligne du panneau.
+void micRowActivate(Uint32 now)
+{
+    MicController* mic = MicController::instance();
+    switch (s_micRow) {
+    case StreamPainter::MicRowHeader:
+        micToggle(now);
+        break;
+    case StreamPainter::MicRowListen: {
+        const bool wanted = !mic->monitoring();
+        mic->setMonitorContext(MicController::PanelContext);    // (revenu après une perte de focus)
+        if (mic->setMonitoring(wanted) != wanted) {
+            play("deny");       // micro coupé : le backend refuse
+            return;
+        }
+        s_micSwitchListen.go(wanted ? 1 : 0, MIC_SWITCH, now, QEasingCurve::OutBack);
+        play(wanted ? "toggle_on" : "toggle_off");
+        break;
+    }
+    case StreamPainter::MicRowBadge:
+        mic->setBadge(!mic->badge());
+        s_micSwitchBadge.go(mic->badge() ? 1 : 0, MIC_SWITCH, now, QEasingCurve::OutBack);
+        play(mic->badge() ? "toggle_on" : "toggle_off");
+        break;
+    default:
+        play("slider_limit");   // ◀ ▶ le règlent
+        break;
+    }
+    s_dirty = true;
+}
+
+// Une direction dans le panneau : les lignes, sans boucle ; ◀ ▶ sur le volume.
+bool micMove(int direction, Uint32 now)
+{
+    if (direction >= 2) {
+        if (s_micRow != StreamPainter::MicRowVolume) {
+            play("nav_edge");
+            return false;
+        }
+        micSetGain(MicController::instance()->gain() + (direction == 3 ? 0.05 : -0.05), now);
+        return true;
+    }
+    const int next = s_micRow + (direction == 0 ? -1 : 1);
+    if (next < 0 || next >= StreamPainter::MicRows) {
+        play("nav_edge");
+        return false;
+    }
+    micRowFocus(next, now);
+    return true;
+}
+
+void micHoldStart(Uint32 now)
+{
+    s_micHolding = true;
+    s_micHold.set(0);
+    s_micHold.go(1, MIC_HOLD, now);
+    s_micPress.go(1, MIC_PRESS, now, QEasingCurve::OutCubic);
+    play("hold_fill");
+    s_dirty = true;
+}
+
+// Lâché avant 500 ms : c'est un appui simple. La tuile revient, le micro bascule.
+void micHoldRelease(Uint32 now)
+{
+    s_micHolding = false;
+    s_micHold.set(0);
+    s_micPress.go(0, MIC_PRESS, now, QEasingCurve::OutCubic);
+    if (s_audio != 0) {
+        SDL_ClearQueuedAudio(s_audio);
+    }
+    MicController* mic = MicController::instance();
+    if (mic->hostReceiving() == MicController::ReceivingFailed) {
+        mic->retry();       // E4 : « Réessayez depuis le menu en jeu »
+        play("select");
+        return;
+    }
+    micToggle(now);
+}
+
+// Fil du minuteur, à chaque tour.
+void micStep(Uint32 now)
+{
+    MicController* mic = MicController::instance();
+    if (s_micHolding && s_micHold.at(now) >= 1) {
+        micPanelOpen(now);
+    }
+    if (s_micBehindWanted) {
+        return;
+    }
+    if (s_open && mic->muted() != s_micSeenMuted) {
+        micShowMuted(mic->muted(), now);    // une touche du système
+    }
+    if (mic->monitoring() && SDL_GetKeyboardFocus() == nullptr) {
+        mic->setMonitorContext(MicController::NoContext);   // l'application a perdu le focus
+    }
+    if (s_micPanel && !mic->monitoring() && s_micSwitchListen.to > 0) {
+        s_micSwitchListen.go(0, MIC_SWITCH, now, QEasingCurve::OutBack);
+    }
+    if (s_micPanel) {
+        s_dirty = true;     // le vu-mètre
+    }
+    else if (micWatched() && !mic->muted()) {
+        s_dirty = true;     // les barres de la tuile, de l'île
+    }
+}
+
+QString micHost()
+{
+    return s_host.isEmpty() ? Text::tr("le PC") : s_host;
+}
+
+// --- Micro par-dessus le jeu (SPEC §2, §3, §4) : tout passe par ce minuteur, Qt étant suspendu. ---
+
+// Une île paraît ; ouverte, elle change de contenu sans se refermer.
+void micShowIsland(const StreamPainter::MicIsland& island, Uint32 hold, Uint32 now)
+{
+    MicController* mic = MicController::instance();
+    const bool opened = s_islandOpen.at(now) >= 1;
+    s_micIsland = island;
+    if (!opened) {
+        s_islandOpen.go(1, MIC_ISLAND_MOVE, now);
+    }
+    else {
+        s_islandBounce.set(0);
+        s_islandBounce.go(1, MIC_ISLAND_BOUNCE, now, QEasingCurve::SineCurve);
+    }
+    s_islandContent.set(0);
+    s_islandContent.go(1, MIC_ISLAND_CONTENT, now, QEasingCurve::Linear, opened ? 0 : MIC_ISLAND_CONTENT_DELAY);
+    s_islandSlash.set(0);
+    if (island.icon == StreamPainter::MicIsland::MicMuted) {
+        s_islandSlash.go(1, MIC_ISLAND_SLASH, now, QEasingCurve::OutCubic, MIC_ISLAND_SLASH_DELAY);
+    }
+    s_islandPop.set(0);
+    if (island.accent) {
+        s_islandPop.go(1, MIC_ISLAND_POP, now, QEasingCurve::SineCurve, MIC_ISLAND_CONTENT_DELAY);
+    }
+    s_islandCloseAt = now + hold;
+    mic->setObserved(island.bars);
+    s_micReminderAt = 0;
+    requestRender();
+}
+
+void micShowMuteIsland(bool muted, Uint32 now)
+{
+    using Island = StreamPainter::MicIsland;
+    Island island;
+    island.wide = true;
+    island.icon = muted ? Island::MicMuted : Island::Mic;
+    island.accent = !muted;
+    island.bars = !muted;
+    island.title = muted ? Text::tr("Micro coupé") : Text::tr("Micro activé");
+    island.sub = muted ? Text::tr("%1 ne vous entend plus").arg(micHost()) : Text::tr("%1 vous entend").arg(micHost());
+    micShowIsland(island, MIC_ISLAND_HOLD, now);
+}
+
+// La pastille : tant que le micro est coupé, si le réglage le veut. Elle attend la fin de l'île.
+void micUpdateBadge(Uint32 now)
+{
+    MicController* mic = MicController::instance();
+    const bool wanted = mic->muted() && mic->badge() && !s_open && mic->available() && mic->sending();
+    const bool shown = s_micBadge.to > 0 && s_micBadgeOut.to < 1;
+    if (wanted && !shown && s_islandOpen.to <= 0 && !s_islandOpen.running(now)) {
+        s_micBadgeOut.set(0);
+        s_micBadge.set(0);
+        s_micBadge.go(1, MIC_BADGE_IN, now, QEasingCurve::Linear, MIC_BADGE_DELAY);
+        requestRender();
+    }
+    else if (!wanted && shown) {
+        s_micBadgeOut.go(1, MIC_BADGE_OUT, now);
+        requestRender();
+    }
+}
+
+// Tous les dixièmes de seconde pendant le jeu : la touche du système, la voix, le casque, le PC.
+Uint32 micWatchTick(Uint32, void*)
+{
+    QMutexLocker locker(&s_lock);
+    if (Session::get() == nullptr || Session::get() != s_session) {
+        s_micWatch = 0;
+        return 0;
+    }
+    using Island = StreamPainter::MicIsland;
+    MicController* mic = MicController::instance();
+    const Uint32 now = SDL_GetTicks();
+
+    if (s_islandCloseAt != 0 && (Sint32)(now - s_islandCloseAt) >= 0) {
+        s_islandCloseAt = 0;
+        s_islandContent.go(0, 120, now);
+        s_islandOpen.go(0, MIC_ISLAND_MOVE, now);
+        if (!s_open) {
+            mic->setObserved(false);
+        }
+        requestRender();
+    }
+    micUpdateBadge(now);
+
+    if (s_open) {
+        // Le menu montre déjà tout (SPEC §5.3) ; à sa fermeture, on repart de là.
+        s_micSeenHeadset = mic->headset();
+        s_micSeenReceiving = mic->hostReceiving();
+        mic->takeVoiceWhileMuted();
+        return MIC_WATCH_MS;
+    }
+    if (!s_leaving.isEmpty()) {
+        return MIC_WATCH_MS;
+    }
+
+    if (mic->muted() != s_micSeenMuted) {
+        s_micSeenMuted = mic->muted();
+        play(s_micSeenMuted ? "mic_off" : "mic_on");
+        micShowMuteIsland(s_micSeenMuted, now);
+        if (!s_micSeenMuted) {
+            micUpdateBadge(now);    // la pastille part quand l'île s'ouvre
+        }
+    }
+    if (mic->takeVoiceWhileMuted() && mic->muted()) {
+        Island island;
+        island.icon = Island::MicMuted;
+        island.title = Text::tr("Vous parlez ? Votre micro est coupé.");
+        island.sub = Text::tr("%1 ne vous entend pas.").arg(micHost());
+        island.chip = Text::tr("Activer");
+        play("notification");
+        micShowIsland(island, MIC_ALERT_HOLD, now);
+    }
+    if (mic->headset() != s_micSeenHeadset) {
+        s_micSeenHeadset = mic->headset();
+        Island island;
+        island.icon = Island::Headset;
+        island.title = s_micSeenHeadset ? Text::tr("Micro du casque") : Text::tr("Micro de la console");
+        island.sub = s_micSeenHeadset ? Text::tr("Casque branché · le son et le micro passent par le casque")
+                                      : Text::tr("Casque débranché · le micro intégré reprend");
+        micShowIsland(island, MIC_ALERT_HOLD, now);
+    }
+    if (mic->hostReceiving() != s_micSeenReceiving) {
+        s_micSeenReceiving = mic->hostReceiving();
+        if (s_micSeenReceiving == MicController::ReceivingFailed) {
+            s_micWasFailed = true;
+            Island island;
+            island.icon = Island::MicFailed;
+            island.title = Text::tr("%1 ne reçoit pas le micro").arg(micHost());
+            island.sub = Text::tr("Le jeu continue sans micro. Réessayez depuis le menu en jeu.");
+            micShowIsland(island, MIC_ALERT_HOLD, now);
+        }
+        else if (s_micSeenReceiving == MicController::ReceivingOk && s_micWasFailed) {
+            s_micWasFailed = false;
+            Island island;
+            island.accent = true;
+            island.bars = true;
+            island.title = Text::tr("Micro rétabli");
+            island.sub = Text::tr("%1 vous entend à nouveau").arg(micHost());
+            micShowIsland(island, MIC_ALERT_HOLD, now);
+        }
+    }
+    // Le jeu reprend, micro coupé : une fois par reprise, si aucune île n'occupe la place.
+    if (s_micReminderDue && s_fadedIn) {
+        s_micReminderDue = false;
+        if (mic->muted() && mic->available() && mic->sending() && s_islandOpen.to <= 0) {
+            s_micReminderAt = now;
+            requestRender();
+        }
+    }
+    return MIC_WATCH_MS;
+}
+
 // Le flux en cours ; un nouveau flux repart menu fermé. s_lock tenu.
 void attach()
 {
@@ -734,6 +1320,21 @@ void attach()
         s_session = session;
         s_open = false;
         s_veil.set(0);
+        MicController* mic = MicController::instance();
+        s_micSeenMuted = mic->muted();
+        s_micSeenHeadset = mic->headset();
+        s_micSeenReceiving = mic->hostReceiving();
+        s_micWasFailed = false;
+        s_micReminderDue = true;
+        s_micReminderAt = 0;
+        s_islandOpen.set(0);
+        s_islandCloseAt = 0;
+        s_micBadge.set(0);
+        s_micBadgeOut.set(0);
+        if (s_micWatch != 0) {
+            SDL_RemoveTimer(s_micWatch);
+        }
+        s_micWatch = session != nullptr ? SDL_AddTimer(MIC_WATCH_MS, micWatchTick, nullptr) : 0;
     }
 }
 
@@ -782,6 +1383,7 @@ void openMenu()
     s_swap.set(1);
     s_swapTile = -1;
     resetHighlights(RESUME);
+    micOpen();
     play("ingame_menu_open");
     requestRender();
 }
@@ -789,6 +1391,8 @@ void openMenu()
 void closeMenu(bool sound = true)
 {
     const Uint32 now = SDL_GetTicks();
+    micLeave();
+    s_micReminderDue = true;
     s_open = false;
     s_armed = false;
     s_repeatKey = 0;
@@ -809,6 +1413,7 @@ void closeMenu(bool sound = true)
 // fera la suite (ConsoleHome.returnedHome). Le menu ne répond plus entre-temps.
 void beginLeave(const QString& action)
 {
+    micLeave();
     s_leaving = action;
     s_repeatKey = 0;
     s_wantFrame = false;
@@ -821,6 +1426,11 @@ void beginLeave(const QString& action)
 void focusTile(int next)
 {
     resetHold();
+    if (s_micHolding) {
+        s_micHolding = false;
+        s_micHold.set(0);
+        s_micPress.go(0, MIC_PRESS, SDL_GetTicks(), QEasingCurve::OutCubic);
+    }
     const Uint32 now = SDL_GetTicks();
     s_highlight[s_focus].go(0, TILE_FOCUS_FADE, now);
     s_highlight[next].go(1, TILE_FOCUS_FADE, now);
@@ -923,6 +1533,9 @@ int setValue(int tile, int wanted, bool dragged);
 bool move(int direction, int* value)
 {
     *value = -1;
+    if (s_micPanel) {
+        return micMove(direction, SDL_GetTicks());
+    }
     if (s_powerOpen) {
         const int next = s_powerFocus + (direction == 2 ? -1 : direction == 3 ? 1 : 0);
         if (direction < 2 || next < 0 || next >= s_powerHighlight.size()) {
@@ -1196,7 +1809,10 @@ void applySettingLater(int tile, int value)
 
 void back()
 {
-    if (s_powerOpen) {
+    if (s_micPanel) {
+        micPanelClose(SDL_GetTicks());
+    }
+    else if (s_powerOpen) {
         openPower(false);
     }
     else {
@@ -1230,6 +1846,10 @@ void switchStats()
 
 void activate()
 {
+    if (s_micPanel) {
+        micRowActivate(SDL_GetTicks());
+        return;
+    }
     if (s_powerOpen) {
         const QString key = powerKeys().value(s_powerFocus);
         if (!key.isEmpty()) {
@@ -1637,6 +2257,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_closing.set(0);
     s_powerOpen = false;
     s_powerMix.set(0);
+    micLeave();
     s_stats = readStatsMode();
     s_latencyHistory.clear();
     s_statsView = StreamPainter::Stats();
@@ -1653,6 +2274,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
 QString StreamMenu::takeExit()
 {
     QMutexLocker locker(&s_lock);
+    micLeave();
     closeAudio();
     const QString exit = s_exit;
     s_exit.clear();
@@ -1694,7 +2316,11 @@ void StreamMenu::onButton(uint8_t button, bool pressed)
             if (direction >= 0 && direction + 1 == s_repeatKey) {
                 s_repeatKey = 0;
             }
-            if (button == SDL_CONTROLLER_BUTTON_A && s_holding) {
+            if (button == SDL_CONTROLLER_BUTTON_A && s_micHolding) {
+                micHoldRelease(SDL_GetTicks());
+                requestRender();
+            }
+            else if (button == SDL_CONTROLLER_BUTTON_A && s_holding) {
                 releaseHold();
             }
             else if (button == SDL_CONTROLLER_BUTTON_A && s_armed) {
@@ -1709,11 +2335,17 @@ void StreamMenu::onButton(uint8_t button, bool pressed)
         else if (button == SDL_CONTROLLER_BUTTON_A && holdTile()) {
             startHold();
         }
+        // (une tuile Micro devenue indisponible sous le focus reste inerte, comme si la manette la sautait)
+        else if (button == SDL_CONTROLLER_BUTTON_A && !s_micPanel && !s_powerOpen && s_focus == MIC && enabled(MIC)) {
+            micHoldStart(SDL_GetTicks());
+            requestRender();
+        }
         else if (button == SDL_CONTROLLER_BUTTON_A) {
             s_armed = true;
         }
         else if (button == SDL_CONTROLLER_BUTTON_B) {
             back();
+            requestRender();
         }
         if (!s_finishPending) {
             locker.unlock();
@@ -1786,7 +2418,31 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
         const qreal scale = width > 0 ? qreal(s_screen.width()) / width : 1;
         const QPointF at = QPointF(x, y) * scale;
 
-        if (s_powerOpen) {
+        if (s_micPanel) {
+            // Panneau : un clic choisit la ligne et l'active ; à côté ou clic droit : comme B.
+            qreal gain = -1;
+            const int row = StreamPainter::micRowAt(s_screen, at, false, &gain);
+            const Uint32 now = SDL_GetTicks();
+            if (row >= 0 && row != s_micRow) {
+                micRowFocus(row, now);
+            }
+            if (button == SDL_BUTTON_LEFT && pressed) {
+                if (row == -2) {
+                    back();
+                }
+                else if (row == StreamPainter::MicRowVolume) {
+                    micSetGain(gain, now);
+                }
+                else if (row >= 0) {
+                    micRowActivate(now);
+                }
+            }
+            else if (button == SDL_BUTTON_RIGHT && pressed) {
+                back();
+            }
+            requestRender();
+        }
+        else if (s_powerOpen) {
             // Carte d'alimentation : survol, clic ; à côté de la carte ou clic droit : comme B.
             const int item = StreamPainter::powerAt(powerCard(), s_screen, at);
             if (item >= 0 && item != s_powerFocus) {
@@ -1831,13 +2487,21 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
                 // (un clic sur un curseur ne fait que le régler)
             }
             else if (button == SDL_BUTTON_LEFT && pressed) {
-                s_armed = hit >= 0 && !holdTile();
+                s_armed = hit >= 0 && !holdTile() && s_focus != MIC;
                 if (hit >= 0 && holdTile()) {
                     startHold();   // le clic se maintient, comme A
+                }
+                else if (hit == MIC && s_focus == MIC && enabled(MIC)) {
+                    micHoldStart(SDL_GetTicks());
+                    requestRender();
                 }
                 else if (hit < 0) {
                     back();     // à côté des tuiles : comme B
                 }
+            }
+            else if (button == SDL_BUTTON_LEFT && s_micHolding) {
+                micHoldRelease(SDL_GetTicks());
+                requestRender();
             }
             else if (button == SDL_BUTTON_LEFT && s_holding) {
                 releaseHold();

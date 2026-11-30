@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Micro — Appui long</title>
+<style>
+@font-face{font-family:'Sora';font-weight:400;font-display:block;src:url(../../../../../app/gui/console/fonts/Sora-Regular.ttf) format('truetype');}
+@font-face{font-family:'Sora';font-weight:500;font-display:block;src:url(../../../../../app/gui/console/fonts/Sora-Medium.ttf) format('truetype');}
+@font-face{font-family:'Sora';font-weight:600;font-display:block;src:url(../../../../../app/gui/console/fonts/Sora-SemiBold.ttf) format('truetype');}
+@font-face{font-family:'Sora';font-weight:700;font-display:block;src:url(../../../../../app/gui/console/fonts/Sora-Bold.ttf) format('truetype');}
+</style>
+
+
+<style>
+body{margin:0;background:#000}
+a{color:#F5F5F7;text-decoration:none}a:hover{color:#FFFFFF}
+button{cursor:default}
+@keyframes cocoCloud{0%{transform:translateX(0)}100%{transform:translateX(-300px)}}
+@keyframes cocoPan{0%{transform:translateX(0)}100%{transform:translateX(-120px)}}
+</style>
+
+<style>*{transition:none!important}</style>
+</head>
+<body>
+<template id="tpl"><div style="--accent: {{accent}}; width: 1280px; height: 800px; background: #000; position: relative; overflow: hidden; font-family: 'Sora', sans-serif; color: #F5F5F7">
+
+<div aria-hidden="true" style="position: absolute; inset: -60px">
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, #7FB6DE 0%, #BFDDF0 46%, #6E9F55 47%, #4C7A39 70%, #3A2B1D 100%)"></div>
+<div style="position: absolute; left: 0; top: 140px; width: 1800px; height: 120px; animation: cocoCloud 16s linear infinite alternate">
+<div style="position: absolute; left: 240px; top: 10px; width: 180px; height: 40px; background: rgba(255,255,255,0.85)"></div>
+<div style="position: absolute; left: 700px; top: 50px; width: 240px; height: 44px; background: rgba(255,255,255,0.8)"></div>
+</div>
+<div style="position: absolute; left: 0; bottom: 0; width: 1600px; height: 60%; animation: cocoPan 12s ease-in-out infinite alternate">
+<div style="position: absolute; inset: 0; background: #3F6B2F; clip-path: polygon(0 40%, 12% 30%, 24% 42%, 38% 22%, 52% 38%, 66% 26%, 80% 40%, 100% 30%, 100% 100%, 0 100%)"></div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 56%; background: #5A4128; clip-path: polygon(0 30%, 20% 24%, 40% 34%, 60% 20%, 80% 32%, 100% 22%, 100% 100%, 0 100%)"></div>
+</div>
+</div>
+<div aria-hidden="true" style="position: absolute; left: 1252px; top: 16px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); opacity: {{gameOp}}; transition: opacity 400ms ease 300ms"></div>
+
+<div style="position: absolute; inset: 0; opacity: {{ccOp}}; transition: opacity 360ms cubic-bezier(.32,.72,0,1)">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(8,10,8,0.55); backdrop-filter: blur(36px) saturate(1.2); -webkit-backdrop-filter: blur(36px) saturate(1.2)"></div>
+
+<div style="position: absolute; inset: 0; transform: scale({{ccSc}}); filter: blur({{ccBlur}}px); opacity: {{ccDim}}; transition: transform 520ms cubic-bezier(.32,.72,0,1), filter 420ms ease, opacity 420ms ease">
+<div style="position: absolute; left: 264px; right: 264px; top: 72px; display: flex; justify-content: space-between; align-items: center">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Minecraft</span><span style="font-size: 13px; font-weight: 500; color: rgba(245,245,247,0.65)">En pause · 1 h 24 min</span></span>
+<span style="display: flex; align-items: center; gap: 16px; font-size: 13px; font-weight: 600">
+<span style="display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: 13px; background: rgba(255,255,255,0.12); opacity: {{chipOp}}; transform: translateX({{chipTx}}px); transition: opacity 220ms ease, transform 420ms cubic-bezier(.32,.72,0,1)"><svg width="13" height="13" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#F5F5F7"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#F5F5F7" stroke-width="1.9" fill="none" stroke-linecap="round"></path><path d="M3.5 3l13 14" stroke="#F5F5F7" stroke-width="2.1" stroke-linecap="round"></path></svg>Micro coupé</span>
+<span>PC-Salon · 21:47 · 82 %</span>
+</span>
+</div>
+<div style="position: absolute; left: 264px; top: 152px; width: 368px; height: 176px; box-sizing: border-box; padding: 22px; border-radius: 28px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; justify-content: space-between">
+<span style="width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 3.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2a.8.8 0 0 0-1.2.7z" fill="#F5F5F7"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 28px; font-weight: 600; letter-spacing: -0.03em">Reprendre</span><span style="font-size: 13px; font-weight: 500; color: rgba(245,245,247,0.62)">Retour au jeu</span></span>
+</div>
+<div style="position: absolute; left: 648px; top: 152px; width: 176px; height: 368px; border-radius: 28px; background: rgba(245,245,247,0.94); color: #1C1C1E">
+<span style="position: absolute; left: 0; right: 0; top: 18px; text-align: center; font-size: 13px; font-weight: 600">Luminosité</span>
+<span style="position: absolute; left: 0; right: 0; top: 38px; text-align: center; font-size: 12px; font-weight: 500; color: rgba(28,28,30,0.6)">100 %</span>
+<svg width="26" height="26" viewBox="0 0 20 20" aria-hidden="true" style="position: absolute; left: 75px; bottom: 24px"><circle cx="10" cy="10" r="3.6" fill="#1C1C1E"></circle><g stroke="#1C1C1E" stroke-width="1.6" stroke-linecap="round"><path d="M10 1.8v2M10 16.2v2M1.8 10h2M16.2 10h2M4.2 4.2l1.4 1.4M14.4 14.4l1.4 1.4M4.2 15.8l1.4-1.4M14.4 5.6l1.4-1.4"></path></g></svg>
+</div>
+<div style="position: absolute; left: 840px; top: 152px; width: 176px; height: 368px; border-radius: 28px; overflow: hidden; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.1)"><div style="position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: rgba(245,245,247,0.94)"></div><span style="position: absolute; left: 0; right: 0; top: 18px; text-align: center; font-size: 13px; font-weight: 600">Volume</span><span style="position: absolute; left: 0; right: 0; top: 38px; text-align: center; font-size: 12px; font-weight: 500; color: rgba(245,245,247,0.65)">30 %</span><svg width="26" height="26" viewBox="0 0 20 20" aria-hidden="true" style="position: absolute; left: 75px; bottom: 24px"><path d="M3 7.5h3l4-3.2v11.4l-4-3.2H3z" fill="#1C1C1E"></path><path d="M13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10" stroke="#1C1C1E" stroke-width="1.6" fill="none" stroke-linecap="round"></path></svg></div>
+<div style="position: absolute; left: 456px; top: 344px; width: 176px; height: 80px; box-sizing: border-box; padding: 0 14px; border-radius: 28px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 12px">
+<span style="width: 44px; height: 44px; flex: none; border-radius: 50%; background: rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="5" width="16" height="11.5" rx="2.5" fill="none" stroke="#F5F5F7" stroke-width="1.6"></rect><path d="M7 5l1.3-2h3.4L13 5" fill="none" stroke="#F5F5F7" stroke-width="1.6" stroke-linejoin="round"></path><circle cx="10" cy="10.7" r="3" fill="none" stroke="#F5F5F7" stroke-width="1.6"></circle></svg></span>
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">Capture</span><span style="font-size: 11px; font-weight: 500; color: rgba(245,245,247,0.6)">Sur le PC</span></span>
+</div>
+<div style="position: absolute; left: 456px; top: 440px; width: 176px; height: 80px; box-sizing: border-box; padding: 0 14px; border-radius: 28px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 12px">
+<span style="width: 44px; height: 44px; flex: none; border-radius: 50%; background: rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16V10M10 16V4M16 16v-7" stroke="#F5F5F7" stroke-width="2.2" stroke-linecap="round"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 600">Statistiques</span><span style="font-size: 11px; font-weight: 500; color: rgba(245,245,247,0.6)">Masquées</span></span>
+</div>
+<div style="position: absolute; left: 264px; top: 536px; width: 752px; height: 80px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<span style="border-radius: 28px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 14px; font-weight: 600"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 10 3.5l7 6V16a1 1 0 0 1-1 1h-3.5v-4.5h-5V17H4a1 1 0 0 1-1-1z" fill="none" stroke="#F5F5F7" stroke-width="1.6" stroke-linejoin="round"></path></svg>Accueil</span>
+<span style="border-radius: 28px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 14px; font-weight: 600"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="#F5F5F7" stroke-width="1.6"></circle><path d="M7.4 7.4l5.2 5.2M12.6 7.4l-5.2 5.2" stroke="#F5F5F7" stroke-width="1.6" stroke-linecap="round"></path></svg>Quitter le jeu</span>
+<span style="border-radius: 28px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 14px; font-weight: 600"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z" fill="#F5F5F7"></path></svg>Veille</span>
+<span style="border-radius: 28px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 14px; font-weight: 600"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v7" stroke="#F5F5F7" stroke-width="1.8" stroke-linecap="round"></path><path d="M6 5.2a6.5 6.5 0 1 0 8 0" fill="none" stroke="#F5F5F7" stroke-width="1.8" stroke-linecap="round"></path></svg>Alimentation</span>
+</div>
+</div>
+
+<div role="dialog" aria-label="Micro" style="position: absolute; left: {{box.x}}px; top: {{box.y}}px; width: {{box.w}}px; height: {{box.h}}px; border-radius: {{box.r}}px; overflow: hidden; background: {{box.bg}}; box-shadow: {{box.sh}}; backdrop-filter: blur(40px) saturate(1.6); -webkit-backdrop-filter: blur(40px) saturate(1.6); transform: scale({{box.sc}}); transition: left 540ms cubic-bezier(.3,1.12,.4,1), top 540ms cubic-bezier(.3,1.12,.4,1), width 540ms cubic-bezier(.3,1.12,.4,1), height 540ms cubic-bezier(.3,1.12,.4,1), border-radius 540ms ease, background 300ms ease, transform 160ms ease">
+
+<div style="position: absolute; left: 0; top: 0; width: 176px; height: 176px; box-sizing: border-box; padding: 20px; color: #000; display: flex; flex-direction: column; justify-content: space-between; opacity: {{tileOp}}; transition: opacity 180ms ease">
+<span style="width: 52px; height: 52px; border-radius: 50%; background: {{tileCircle}}; display: flex; align-items: center; justify-content: center; transition: background 260ms ease"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#FFFFFF"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#FFFFFF" stroke-width="1.7" fill="none" stroke-linecap="round"></path><path d="M3.5 3l13 14" pathLength="1" stroke-dasharray="1" stroke-width="1.8" stroke-linecap="round" fill="none" style="stroke: #FFFFFF; stroke-dashoffset: {{tileSlash}}; transition: stroke-dashoffset 280ms cubic-bezier(.32,.72,0,1)"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Micro</span><span style="font-size: 13px; font-weight: 500; color: rgba(0,0,0,0.55)">{{tileSub}}</span></span>
+</div>
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: {{holdW}}%; background: rgba(0,0,0,0.12); transition: {{holdTr}}"></div>
+
+<div style="position: absolute; left: 28px; top: 28px; width: 504px; display: flex; flex-direction: column; gap: 22px; opacity: {{panelOp}}; transform: translateY({{panelTy}}px); transition: opacity 260ms ease, transform 420ms cubic-bezier(.32,.72,0,1)">
+<div style="display: flex; align-items: center; gap: 16px">
+<span style="width: 52px; height: 52px; flex: none; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#FFFFFF"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#FFFFFF" stroke-width="1.7" fill="none" stroke-linecap="round"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Micro</span><span style="font-size: 13px; font-weight: 500; color: rgba(245,245,247,0.6)">Activé · PC-Salon vous entend</span></span>
+<span style="width: 51px; height: 31px; border-radius: 16px; background: var(--accent); position: relative; flex: none"><span style="position: absolute; left: 22px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF"></span></span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: rgba(245,245,247,0.5)">NIVEAU D'ENTRÉE</span>
+<span style="display: flex; align-items: baseline; gap: 10px"><span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: {{st.c}}; transition: color 200ms ease">{{dbText}}</span><span style="font-size: 13px; font-weight: 600; color: {{st.c}}; transition: color 200ms ease">{{st.l}}</span></span>
+</div>
+<div role="meter" aria-label="Niveau du micro" aria-valuemin="-60" aria-valuemax="0" aria-valuenow="{{db}}" style="position: relative; width: 504px; height: 28px; display: flex; gap: 3px">
+<sc-for list="{{segs}}" as="s" hint-placeholder-count="36">
+<span style="width: 11px; height: 28px; border-radius: 3px; background: {{s.c}}"></span>
+</sc-for>
+</div>
+<div style="position: relative; width: 504px; height: 26px">
+<span aria-hidden="true" style="position: absolute; left: 302px; width: 126px; top: 0; height: 6px; box-sizing: border-box; border: 1.5px solid rgba(245,245,247,0.5); border-top: none; border-radius: 0 0 4px 4px"></span>
+<span style="position: absolute; left: 302px; width: 126px; top: 10px; text-align: center; font-size: 11px; font-weight: 600; color: rgba(245,245,247,0.7)">zone idéale</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: rgba(245,245,247,0.5)">VOLUME DU MICRO</span>
+<span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">{{gain}} %</span>
+</div>
+<div style="height: 56px; padding: 0 18px; border-radius: 18px; background: rgba(255,255,255,0.1); box-shadow: {{focusVol}}; display: flex; align-items: center; gap: 14px; transition: box-shadow 200ms ease">
+<div role="slider" aria-label="Volume du micro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{gain}}" style="flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.14); position: relative"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: {{gain}}%; border-radius: 3px; background: #F5F5F7; transition: width 180ms ease"></div><div style="position: absolute; left: {{gain}}%; top: -9px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 8px rgba(0,0,0,0.4); transition: left 180ms ease"></div></div>
+</div>
+</div>
+
+<div style="border-radius: 20px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.06); overflow: hidden">
+<div style="min-height: 68px; padding: 12px 18px; box-sizing: border-box; display: flex; align-items: center; gap: 14px; box-shadow: {{focusRet}}; border-radius: 20px; transition: box-shadow 200ms ease">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 16px; font-weight: 500">M'écouter</span><span style="font-size: 12px; font-weight: 500; color: rgba(245,245,247,0.55)">S'arrête dès que vous quittez ce panneau</span></span>
+<span role="switch" aria-checked="{{retAria}}" aria-label="M'écouter" style="width: 51px; height: 31px; border-radius: 16px; background: {{retTrack}}; position: relative; flex: none; transition: background 220ms ease"><span style="position: absolute; left: {{retKnob}}px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 4px rgba(0,0,0,0.25); transition: left 300ms cubic-bezier(.3,1.4,.4,1)"></span></span>
+</div>
+<div style="height: 1px; margin-left: 18px; background: rgba(255,255,255,0.08)"></div>
+<div style="min-height: 68px; padding: 12px 18px; box-sizing: border-box; display: flex; align-items: center; gap: 14px">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 16px; font-weight: 500">Pastille en jeu</span><span style="font-size: 12px; font-weight: 500; color: rgba(245,245,247,0.55)">Dans le coin quand le micro est coupé</span></span>
+<span style="width: 51px; height: 31px; border-radius: 16px; background: var(--accent); position: relative; flex: none"><span style="position: absolute; left: 22px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF"></span></span>
+</div>
+</div>
+</div>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; top: 22px; display: flex; justify-content: center; pointer-events: none">
+<div role="status" style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 18px 0 8px; border-radius: 20px; background: rgba(28,28,30,0.8); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 10px 28px rgba(0,0,0,0.35); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6); font-size: 13px; font-weight: 600; white-space: nowrap; opacity: {{toastOp}}; transform: translateY({{toastTy}}px) scale({{toastSc}}); transition: opacity 220ms ease, transform 460ms cubic-bezier(.3,1.3,.4,1)">
+<span style="width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 12V10a6.5 6.5 0 0 1 13 0v2" fill="none" stroke="#F5F5F7" stroke-width="1.7" stroke-linecap="round"></path><rect x="2.5" y="11" width="3.5" height="5.5" rx="1.5" fill="#F5F5F7"></rect><rect x="14" y="11" width="3.5" height="5.5" rx="1.5" fill="#F5F5F7"></rect></svg></span>
+M'écouter s'est arrêté
+</div>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; top: 752px; display: flex; justify-content: center; align-items: center; gap: 24px; font-size: 13px; font-weight: 500; color: rgba(245,245,247,0.65)">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(245,245,247,0.45); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #F5F5F7; transform: scale({{bSc}}); transition: transform 110ms ease">B</span>{{bLabel}}</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="position: relative; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(245,245,247,0.45); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #F5F5F7; transform: scale({{aSc}}); transition: transform 110ms ease">A<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" style="position: absolute; left: -5px; top: -5px; transform: rotate(-90deg)"><circle cx="15" cy="15" r="13" fill="none" stroke-width="2" pathLength="1" stroke-dasharray="1" stroke-linecap="round" style="stroke: var(--accent); stroke-dashoffset: {{ringOff}}; opacity: {{ringOp}}; transition: {{ringTr}}"></circle></svg></span>{{aLabel}}</span>
+<span style="display: flex; align-items: center; gap: 8px; opacity: {{lrOp}}"><span style="height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; border: 1px solid rgba(245,245,247,0.45); display: flex; align-items: center; font-size: 10px; font-weight: 600; color: #F5F5F7; transform: scale({{lrSc}}); transition: transform 110ms ease">◀ ▶</span>Régler</span>
+</div>
+</div>
+</div></template>
+<div id="root"></div>
+<script>
+(function(){
+  const P = new URLSearchParams(location.search);
+  if (P.get('now')) { const fixed = Date.parse(P.get('now')); Date.now = () => fixed; }
+  window.DCLogic = class { constructor(props){ this.props = props; this.state = null; }
+    setState(s){ this.state = Object.assign({}, this.state, s); } forceUpdate(){} };
+})();
+</script>
+<script>const PROPS = {"accent": {"editor": "color", "default": "#F2802A", "options": ["#F2802A", "#F5F5F7", "#6E9BFF"]}, "$preview": {"width": 1280, "height": 800}};
+
+class Component extends DCLogic {
+  componentDidMount() {
+    this._start = Date.now();
+    this._tick = setInterval(() => this.setState({ t: (Date.now() - this._start) % 15100 }), 40);
+  }
+  componentWillUnmount() {
+    clearInterval(this._tick);
+  }
+  renderVals() {
+    const t = (this.state && this.state.t) || 0;
+    const O = 1600, M1 = 700, M2 = 1700;
+    const HOLD0 = 700 + O, OPEN = 1300 + O, CLOSE = 8600 + O, GAME = 11000 + O;
+    const muted = t >= M1 && t < M2;
+    const tap = (t >= M1 - 60 && t < M1 + 90) || (t >= M2 - 60 && t < M2 + 90);
+    const open = t >= OPEN && t < CLOSE;
+    const holding = t >= HOLD0 && t < OPEN;
+    const box = open
+      ? { x: 360, y: 128, w: 560, h: 524, r: 36, bg: 'rgba(44,44,46,0.86)', sh: '0 40px 100px rgba(0,0,0,0.55)', sc: 1 }
+      : { x: 264, y: 344, w: 176, h: 176, r: 28, bg: '#F5F5F7', sh: '0 20px 50px rgba(0,0,0,0.4), 0 0 0 4px rgba(245,245,247,0.25)', sc: holding || tap ? 0.96 : 1 };
+    const listenOn = t >= 2700 + O && t < CLOSE;
+    let base = -60;
+    if (t >= 3000 + O && t < 4400 + O) base = -14;
+    else if (t >= 4400 + O && t < 5400 + O) base = -6;
+    else if (t >= 5400 + O && t < 6800 + O) base = -1.5;
+    else if (t >= 6800 + O && t < 7500 + O) base = -5;
+    else if (t >= 7500 + O && t < CLOSE) base = -13;
+    const talking = base > -60;
+    const db = talking ? Math.min(0, base + 2.2 * Math.sin(t / 150) + 1.1 * Math.sin(t / 53)) : -60;
+    const st = !talking ? { c: 'rgba(245,245,247,0.45)', l: 'Silence' }
+      : db > -3 ? { c: '#FF453A', l: 'Trop fort · baissez le volume' }
+      : db > -9 ? { c: '#FFD60A', l: 'Fort' }
+      : db > -24 ? { c: '#30D158', l: 'Bon niveau' }
+      : { c: 'rgba(245,245,247,0.6)', l: 'Trop faible' };
+    const lit = Math.round(((db + 60) / 60) * 36);
+    const segs = [];
+    for (let i = 0; i < 36; i++) segs.push({ c: i < lit ? st.c : 'rgba(255,255,255,0.1)' });
+    const steps = [6400 + O, 6650 + O, 6900 + O, 7150 + O];
+    const stepCount = steps.filter((p) => t >= p).length;
+    const gain = t < 6400 + O ? 90 : 90 - 6 * stepCount;
+    const lrPress = steps.some((p) => t >= p && t < p + 110);
+    const focusRet = open && t >= 2200 + O && t < 5900 + O;
+    const focusVol = open && t >= 5900 + O;
+    const aPress = (t >= 2650 + O && t < 2760 + O) || tap;
+    const bPress = (t >= CLOSE - 100 && t < CLOSE + 20) || (t >= GAME - 100 && t < GAME + 20);
+    const ring = 'stroke-dashoffset ' + (holding ? '600ms linear' : '0ms') + ', opacity 160ms ease';
+    const toast = t >= CLOSE + 300 && t < CLOSE + 2000;
+    const inGame = t >= GAME;
+    return {
+      accent: this.props.accent ?? '#F2802A',
+      box: box,
+      tileOp: open ? 0 : 1,
+      tileSub: muted ? 'Coupé' : (t >= CLOSE && t < GAME ? 'Activé · retour arrêté' : 'Activé · PC-Salon'),
+      tileCircle: muted ? '#000000' : 'var(--accent)',
+      tileSlash: muted ? 0 : 1,
+      chipOp: muted ? 1 : 0,
+      chipTx: muted ? 0 : 12,
+      holdW: holding ? 100 : 0,
+      holdTr: holding ? 'width 600ms linear' : 'width 0ms',
+      panelOp: open && t >= OPEN + 260 ? 1 : 0,
+      panelTy: open && t >= OPEN + 260 ? 0 : 12,
+      ccSc: open ? 0.96 : 1,
+      ccBlur: open ? 8 : 0,
+      ccDim: open ? 0.35 : 1,
+      ccOp: inGame ? 0 : 1,
+      gameOp: inGame ? 1 : 0,
+      st: st,
+      db: Math.round(db),
+      dbText: talking ? (Math.round(db) === 0 ? '0 dB' : '−' + Math.abs(Math.round(db)) + ' dB') : '—',
+      segs: segs,
+      gain: gain,
+      focusVol: focusVol ? '0 0 0 3px rgba(245,245,247,0.5)' : '0 0 0 0 rgba(245,245,247,0)',
+      focusRet: focusRet ? 'inset 0 0 0 3px rgba(245,245,247,0.5)' : 'inset 0 0 0 0 rgba(245,245,247,0)',
+      retTrack: listenOn ? 'var(--accent)' : 'rgba(120,120,128,0.32)',
+      retKnob: listenOn ? 22 : 2,
+      retAria: listenOn ? 'true' : 'false',
+      toastOp: toast ? 1 : 0,
+      toastTy: toast ? 0 : -16,
+      toastSc: toast ? 1 : 0.9,
+      aSc: aPress || (holding && t < HOLD0 + 120) ? 0.86 : 1,
+      aLabel: open ? 'Activer / désactiver' : (holding ? 'Maintenir… réglages du micro' : (muted ? 'Activer le micro · maintenir : réglages' : 'Couper le micro · maintenir : réglages')),
+      ringOff: holding ? 0 : 1,
+      ringOp: holding ? 1 : 0,
+      ringTr: ring,
+      bSc: bPress ? 0.86 : 1,
+      bLabel: open ? 'Fermer' : 'Reprendre',
+      lrOp: open ? 1 : 0.35,
+      lrSc: lrPress ? 0.86 : 1
+    };
+  }
+}
+
+
+(function(){
+  const P = new URLSearchParams(location.search);
+  const props = {};
+  for (const [k, spec] of Object.entries(PROPS)) {
+    if (k.startsWith('$')) continue;
+    props[k] = P.has(k) ? P.get(k) : spec.default;
+  }
+  const comp = new Component(props);
+  comp.state = { t: Number(P.get('t') || 0) };
+  const vals = comp.renderVals();
+  const get = (scope, path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), scope);
+  const fill = (text, scope) => text.replace(/\{\{\s*([\w.$]+)\s*\}\}/g, (m, p) => {
+    const v = get(scope, p); return v == null ? '' : String(v); });
+  let tpl = document.getElementById('tpl').innerHTML;
+  tpl = tpl.replace(/<sc-for\s+list="\{\{\s*([\w.$]+)\s*\}\}"\s+as="(\w+)"[^>]*>([\s\S]*?)<\/sc-for>/g,
+    (m, list, as, inner) => (get(vals, list) || []).map(item => {
+      const scope = Object.assign({}, vals); scope[as] = item; return fill(inner, scope); }).join(''));
+  document.getElementById('root').innerHTML = fill(tpl, vals);
+  document.fonts.ready.then(() => { window.__ready = true; });
+})();
+</script>
+</body>
+</html>

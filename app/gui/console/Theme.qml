@@ -351,9 +351,14 @@ QtObject {
     readonly property real homeTitleLineHeight: 1.05
     readonly property int homeTitleWidth: 640        // colonne centrale (DESIGN_SYSTEM : 560 à 640)
     readonly property int homeTitleTravel: 12        // le nouveau titre monte (ou descend) de 12 px…
-    readonly property int homeTitleMove: 520         // …en 520 ms (curveMain), en fondu flou…
+    readonly property int homeTitleMove: 520         // …en 520 ms (curveMain), en fondu…
     readonly property int homeTitleFast: 200         // …ou 200 ms, flèche maintenue
-    readonly property real homeTitleBlur: 6
+    // Flou du titre en transition (6 px dans la maquette) : retiré à la demande de Coco (2026-11-04),
+    // le texte reste net pendant qu'il glisse.
+    readonly property real homeTitleBlur: 0
+    // Découpe du titre élargie au-dessus et au-dessous : course (12) + accents et jambages de Sora
+    // qui dépassent la hauteur de ligne (≈ 0,1 × la taille).
+    readonly property int homeTitleBleed: 24
     readonly property int homeMetaTop: 10
     readonly property int homeMetaGap: 10
     readonly property int homeMetaSize: 15           // Sora 500
@@ -568,6 +573,7 @@ QtObject {
     readonly property int islandPoorDelay: 10000     // réseau mauvais tant de temps : notifié
     // Horloge, Wi-Fi, batterie
     readonly property int clockSize: 15              // Sora 600, chiffres tabulaires
+    readonly property int statusClockGap: 24         // l'horloge, à droite du logo
     readonly property int sysGap: 18
     readonly property int wifiSize: 17
     readonly property size batterySize: Qt.size(25, 12)
@@ -707,7 +713,8 @@ QtObject {
     // Flou du texte qui entre ou sort (blur(3px) du prototype). Rendu par un calque par texte,
     // à passer à 0 si la carte cible ne tient pas ses 60 images par seconde. swapBlurSpread :
     // rayon de MultiEffect pour cet écart type CSS.
-    readonly property real swapBlur: reducedMotion ? 0 : 3
+    // Coco l'a fait retirer (2026-11-04) : le texte reste net en glissant.
+    readonly property real swapBlur: 0
     readonly property real swapBlurSpread: 2
 
     // --- Réapparition d'un bloc (Appear), au retour d'un lancement ---
@@ -774,6 +781,44 @@ QtObject {
         valueInk: ink2, sepInset: 18, sep: hairline,
         focusFill: focusRow, focusWeight: Font.DemiBold, valueFocusInk: false,
         sectionInset: 18, cardGap: 22, tile: 30, tileRadius: 8, gap: 12 })
+    // Réglages › Micro (captures R) : le filet des cartes compte dans leurs marges.
+    readonly property var listMicro: ({
+        row: 52, slider: 76, iconSlider: 56, twoLine: 64, info: 80, padH: 19, radius: 20,
+        fill: glassGroup, stroke: Qt.rgba(1, 1, 1, 0.06), label: 16, value: 14,
+        valueInk: ink2, sepInset: 19, sep: hairline,
+        focusFill: "transparent", focusRing: micFocusRing, focusWeight: Font.Medium, valueFocusInk: false,
+        sectionInset: 18, cardGap: 26, tile: 30, tileRadius: 8, gap: 12, rowShift: 1 })
+    readonly property int listFocusRingWidth: 3
+    // Carte centrée de ConsoleDialog (E1).
+    readonly property int dialogCardWidth: 460
+    readonly property int dialogCardRadius: 32
+    readonly property color dialogCardFill: Qt.rgba(44 / 255, 44 / 255, 46 / 255, 0.84)
+    readonly property color dialogCardEdge: Qt.rgba(1, 1, 1, 0.1)
+    readonly property real dialogCardScale: 0.96
+    readonly property int dialogCardPadTop: 32
+    readonly property int dialogCardPadSide: 28
+    readonly property int dialogCardPadBottom: 24
+    readonly property int dialogCardDisc: 72
+    readonly property int dialogCardIcon: 34
+    readonly property int dialogCardTitleTop: 20
+    readonly property int dialogCardTitleSize: 20
+    readonly property real dialogCardTitleSpacing: -0.4
+    readonly property int dialogCardMessageTop: 8
+    readonly property int dialogCardMessageSize: 14
+    readonly property real dialogCardMessageLine: 21.7
+    readonly property color dialogCardMessageInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.68)
+    readonly property int dialogCardChoicesTop: 24
+    readonly property int dialogCardChoiceGap: 10
+    readonly property int dialogCardChoice: 52
+    readonly property int dialogCardChoiceSize: 15
+    readonly property color dialogCardChoiceFill: Qt.rgba(1, 1, 1, 0.1)
+    readonly property int dialogCardRing: 4
+    readonly property color dialogCardRingFill: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.25)
+    readonly property int dialogCardGlyph: 22
+    readonly property int dialogCardGlyphFont: 11
+    readonly property int dialogCardGlyphGap: 10
+    readonly property color dialogCardGlyphOnLight: Qt.rgba(0, 0, 0, 0.4)
+    readonly property color dialogCardGlyphOnGlass: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)
     readonly property var listMenu: ({
         row: 44, slider: 76, iconSlider: 56, twoLine: 64, info: 80, padH: 14, radius: 16,
         fill: Qt.rgba(1, 1, 1, 0.06), stroke: "transparent", label: 15, value: 13,
@@ -797,6 +842,9 @@ QtObject {
     readonly property color listSubInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.55)
     readonly property size listValueBox: Qt.size(240, 20)
     readonly property int listSliderLabelTop: 14     // curseur à libellé : libellé et valeur en haut
+    readonly property int listInlineLabel: 168       // curseur en ligne (`inline`) : libellé · piste · valeur
+    readonly property int listInlineGap: 14
+    readonly property int listInlineValue: 44
     readonly property int listIconSlot: 20           // curseur à icônes : la place de chaque icône
     readonly property int listSpinner: 13            // roue d'une recherche, à côté d'un intitulé
     readonly property real listSpinnerStroke: 1.8
@@ -1044,6 +1092,49 @@ QtObject {
     readonly property color setTileWifi: "#2F7CF6"
     readonly property color setTilePads: "#5E5CE6"
     readonly property color setTileScreen: "#0A84FF"
+    readonly property color setTileMic: "#FF9F0A"
+    // Micro (docs/design/micro/tokens.json) : vu-mètre des Réglages.
+    readonly property int micScaleDb: 60
+    readonly property int micFloorDb: -90
+    readonly property int micSegments: 48
+    readonly property real micSegmentWidth: 11.8
+    readonly property int micSegmentGap: 3
+    readonly property int micSegmentHeight: 24
+    readonly property int micSegmentRadius: 3
+    readonly property color micSegmentOff: Qt.rgba(1, 1, 1, 0.1)
+    readonly property color micSilent: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)
+    readonly property color micFocusRing: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.5)
+    readonly property real micMutedOpacity: 0.45
+    readonly property int micPeakWidth: 2
+    readonly property int micPeakOverhang: 3
+    readonly property int micIconSize: 16
+    readonly property int micPreviewBarHeight: 88
+    readonly property int micPreviewMargin: 16
+    readonly property int micPreviewGap: 8
+    readonly property int micPreviewLabelSize: 12
+    readonly property int micPreviewButtonHeight: 36
+    readonly property int micPreviewHold: 500
+    readonly property color micPreviewSkyTop: "#7FB6DE"
+    readonly property color micPreviewSkyMiddle: "#BFDDF0"
+    readonly property color micPreviewGround: "#6E9F55"
+    readonly property color micPreviewGroundBottom: "#3A2B1D"
+    readonly property int micRowHeight: 112
+    readonly property int micRowTwoLine: 65          // deux étages, et le filet de la ligne suivante
+    readonly property int micRowSource: 54
+    readonly property int micRowListen: 70
+    readonly property int setMicPadH: 19
+    readonly property int setMicLabelTop: 17
+    readonly property int setMicLabelSize: 16
+    readonly property int setMicValueSize: 15
+    readonly property int setMicStateSize: 13
+    readonly property int setMicValueGap: 10
+    readonly property int setMicMeterTop: 48
+    readonly property int setMicZoneGap: 8
+    readonly property int setMicZoneHeight: 26
+    readonly property int setMicZoneHook: 6
+    readonly property int setMicZoneLabelGap: 3
+    readonly property int setMicZoneSize: 11
+    readonly property color setMicRowFill: "#151516"
     readonly property color setTileBattery: "#30D158"
     readonly property color setTileSleep: "#5856D6"
     readonly property color setTileGeneral: "#8E8E93"

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CocoOS
+Exec="/home/marco/Documents/Projets/CONSOLE DIY-worktrees/coco-micro-ui/app/moonlight"
+Path=/home/marco/Documents/Projets/CONSOLE DIY-worktrees/coco-micro-ui
+Icon=/home/marco/Documents/Projets/CONSOLE DIY/CocoOS/app/res/ic_videogame_asset_white_48px.svg
+Terminal=false
+Categories=Game;

@@ -30,6 +30,11 @@ Item {
     readonly property bool blurred: blur > 0 && GraphicsInfo.api !== GraphicsInfo.Unknown
                                     && GraphicsInfo.api !== GraphicsInfo.Software
 
+    // Marge verticale de la découpe, au-dessus et au-dessous de la boîte : les accents et les
+    // jambages d'un grand titre (É, y, g) dépassent sa hauteur de ligne, plus encore pendant le
+    // glissement. 0 : découpe au ras de la boîte.
+    property real bleed: 0
+
     property int front: 0
     // Les deux exemplaires, relevés à la création (les calques de flou s'ajoutent ensuite
     // parmi les enfants de `holder`).
@@ -37,9 +42,13 @@ Item {
     readonly property Item currentItem: items[front]
     property bool completed: false
 
-    clip: true
-
-    Item { id: holder; width: parent.width; height: parent.height }
+    Item {
+        id: clipper
+        clip: true
+        y: -root.bleed
+        width: root.width; height: root.height + 2 * root.bleed
+        Item { id: holder; y: root.bleed; width: root.width; height: root.height }
+    }
 
     Component.onCompleted: {
         items = [holder.children[0], holder.children[1]]
@@ -75,15 +84,24 @@ Item {
     Timer { id: wait; interval: root.delay; onTriggered: root.swap() }
 
     function swap() {
+        motion.stop()   // une transition en cours repart de là où elle en est
         if (!animated) {
+            // Sans animation : tout est posé, même au milieu d'une transition arrêtée.
             currentItem.value = value
+            place(currentItem, 1)
+            place(items[1 - front], 0)
             return
         }
-        motion.stop()   // une transition en cours repart de là où elle en est
         var outgoing = items[front]
         front = 1 - front
         var incoming = items[front]
         incoming.value = value
+        // Seul l'axe de cette transition s'anime : l'autre, laissé à mi-course par une
+        // transition interrompue (défilement vertical, puis changement de catégorie
+        // horizontal), reviendrait sinon décaler le texte, coupé par la boîte.
+        var still = axis === "x" ? "y" : "x"
+        incoming[still] = 0
+        outgoing[still] = 0
         enterMove.target = enterFade.target = incoming
         exitMove.target = exitFade.target = outgoing
         var size = axis === "x" ? "width" : "height"
@@ -101,6 +119,11 @@ Item {
         ease(exitMove, swift ? exitCurve : null, Theme.easeOut)
         ease(exitFade, swift ? exitCurve : null, Easing.Linear)
         motion.start()
+    }
+    function place(slot, opacity) {
+        slot.x = 0
+        slot.y = 0
+        slot.opacity = opacity
     }
     function ease(animation, curve, type) {
         animation.easing.type = curve ? Easing.BezierSpline : type

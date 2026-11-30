@@ -91,6 +91,7 @@ FocusScope {
     property alias jitterMs: status.jitterMs
     property alias signalStrength: status.signalStrength
     property alias batteryPercent: status.batteryPercent
+    property alias micMuted: status.micMuted
     property alias charging: status.charging
     property alias controllerBattery: status.controllerBattery
     property alias controllerCount: status.controllerCount
@@ -100,7 +101,8 @@ FocusScope {
     property alias wifi: status.wifi
     property alias batteryDetails: status.batteryDetails
     property alias wifiChangeable: status.wifiChangeable
-    signal systemRequested(string key)               // "wifi"
+    signal systemRequested(string key)               // "wifi", "host", "settings"
+    signal searchRequested()                         // « ≡ Rechercher » de l'aide, cliqué
     // Île de notification de la barre haute : permise une fois l'accueil entré (le logo de
     // démarrage a atterri), sans panneau ni lancement ; l'appelant y ajoute la veille.
     property bool notificationsAllowed: true
@@ -350,6 +352,9 @@ FocusScope {
 
                 StatusBar {
                     id: status
+                    // Au-dessus des catégories : l'île qui s'ouvre s'élargit par-dessus les onglets,
+                    // jamais dessous. (Ses zones de clic ne couvrent que la pastille et les icônes.)
+                    z: 1
                     anchors.fill: parent
                     focus: root.statusFocused && !root.staged && !sheet.opened
                     onLeaveRequested: {
@@ -357,12 +362,13 @@ FocusScope {
                         Sounds.play("move")
                     }
                     onActivated: function(key) {
-                        if (key === "settings") sheet.open(1)
-                        else root.systemRequested(key)
+                        root.systemRequested(key)
                     }
                     systemShown: !sheet.opened && !root.panelOpen
                     contentShown: root.entryAllowed
-                    notificationsAllowed: root.notificationsAllowed && root.settled && root.statusLogoShown
+                    // (sans jeux, rien n'entre : l'écran d'attente — recherche, chargement — est déjà posé)
+                    notificationsAllowed: root.notificationsAllowed && (root.settled || !root.ready && root.entryAllowed)
+                                          && root.statusLogoShown
                                           && !sheet.opened && !root.panelOpen && !root.launching && !root.detailOpen
                     logoFade: 1 - root.detail
                 }
@@ -504,6 +510,7 @@ FocusScope {
                 returnFade: root.ret.BarFade
                 returnMove: root.ret.BarMove
                 HomeHelp {
+                    onSearchRequested: root.searchRequested()
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Theme.canvasHeight - Theme.helpBottom - height
                     lit: shelf.heldDirection

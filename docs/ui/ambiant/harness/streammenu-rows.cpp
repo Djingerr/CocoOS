@@ -22,7 +22,7 @@ StreamPainter::Frame menu()
     StreamPainter::Frame frame;
     frame.veil = 0;
     frame.control.game = QStringLiteral("Minecraft");
-    for (const char* key : { "resume", "brightness", "volume", "shot", "stats", "home", "quit", "sleep", "power" }) {
+    for (const char* key : { "resume", "brightness", "volume", "mic", "shot", "stats", "home", "quit", "sleep", "power" }) {
         StreamPainter::Tile tile;
         tile.key = QLatin1String(key);
         tile.label = tile.key;
@@ -41,7 +41,9 @@ QRect focusBox(StreamPainter::Frame frame, QSize screen, int focus)
     frame.control.focus = -1;
     StreamPainter::paintFrame(frame, b);
     QRect box;
-    for (int y = 0; y < screen.height(); y++) {
+    // La légende change aussi au focus Micro : elle n'est pas l'anneau de la tuile.
+    const int gridBottom = screen.height() * 640 / 800;
+    for (int y = 0; y < gridBottom; y++) {
         for (int x = 0; x < screen.width(); x++) {
             if (a.pixel(x, y) != b.pixel(x, y)) {
                 box |= QRect(x, y, 1, 1);
@@ -97,6 +99,26 @@ int check(QSize screen)
         std::printf("%dx%d : le coin devrait être hors de la carte\n", screen.width(), screen.height());
         failures++;
     }
+    // Panneau Micro : les quatre lignes sous leur centre, avec et sans le pied d'accueil.
+    for (bool footer : { false, true }) {
+        const qreal top = footer ? 56 : 128;
+        const qreal centers[] = { top + 55, top + 279, top + 380, top + 470 };
+        for (int row = 0; row < StreamPainter::MicRows; row++) {
+            const QPointF point(width / 2 * k, centers[row] * k);
+            const int got = StreamPainter::micRowAt(screen, point, footer);
+            if (got != row) {
+                std::printf("%dx%d panneau Micro pied=%d ligne %d : micRowAt=%d\n",
+                            screen.width(), screen.height(), footer, row, got);
+                failures++;
+            }
+        }
+        qreal gain = -1;
+        StreamPainter::micRowAt(screen, QPointF((width / 2 - 205 + 404 * 0.7) * k, (top + 279) * k), footer, &gain);
+        if (qAbs(gain - 0.7) > 0.01 || StreamPainter::micRowAt(screen, QPointF(0, 0), footer) != -2) {
+            std::printf("%dx%d panneau Micro : curseur %.3f ou point extérieur incorrect\n", screen.width(), screen.height(), gain);
+            failures++;
+        }
+    }
     return failures;
 }
 
@@ -113,6 +135,15 @@ int main(int argc, char* argv[])
     int failures = 0;
     for (QSize screen : { QSize(1280, 720), QSize(1920, 1080), QSize(1280, 800) }) {
         failures += check(screen);
+    }
+    QImage previous;
+    for (int scene = 0; scene < 15; scene++) {
+        const QImage image = StreamPainter::paintMicPreview({ { "scene", scene } });
+        if (image.size() != QSize(1280, 800) || image == previous) {
+            std::printf("Aperçu Micro : rendu absent ou identique pour la vue %d\n", scene);
+            failures++;
+        }
+        previous = image;
     }
     std::printf(failures ? "%d écart(s)\n" : "ok\n", failures);
     return failures ? 1 : 0;

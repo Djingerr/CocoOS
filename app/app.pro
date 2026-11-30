@@ -434,10 +434,6 @@ embedded {
     QT += websockets dbus
     SOURCES += gui/console/backend/companionclient.cpp
     HEADERS += gui/console/backend/companionclient.h
-    # Micro vers le PC pendant le flux (PulseAudio / PipeWire) : pulseaudio-libs-devel sur Fedora.
-    PKGCONFIG += libpulse-simple
-    SOURCES += gui/console/backend/micstreamer.cpp
-    HEADERS += gui/console/backend/micstreamer.h
     SOURCES += gui/console/backend/systemstatus.cpp gui/console/backend/qrcodegen/qrcodegen.cpp
     HEADERS += gui/console/backend/systemstatus.h gui/console/backend/qrcodegen/qrcodegen.hpp
     SOURCES += gui/console/backend/inputstatus.cpp
@@ -446,6 +442,8 @@ embedded {
     HEADERS += gui/console/backend/wifisetup.h
     SOURCES += gui/console/backend/ambientcolor.cpp
     HEADERS += gui/console/backend/ambientcolor.h
+    SOURCES += gui/console/backend/micstreamer.cpp gui/console/backend/miccontroller.cpp gui/console/backend/micsystem.cpp
+    HEADERS += gui/console/backend/micstreamer.h gui/console/backend/miccontroller.h gui/console/backend/micsystem.h
     # Menu en jeu (bouton Home), dessine sur l'overlay de Moonlight.
     SOURCES += gui/console/backend/streammenu.cpp gui/console/backend/streampainter.cpp
     HEADERS += gui/console/backend/streammenu.h gui/console/backend/streampainter.h

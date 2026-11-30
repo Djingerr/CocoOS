@@ -107,11 +107,25 @@ FocusScope {
         property bool advancedSettings: false
         property string recentSearches: "[]"   // recherches récentes, la dernière en tête (JSON)
         property string volumeHud: "left"      // indicateur du volume : left, center, right
-        property string micSource: ""          // micro envoyé au PC pendant le flux ; vide = celui du système
         property string preferredHost: ""      // PC choisi (ChoixPC) ; vide : le premier trouvé
     }
 
     Component.onCompleted: {
+        micSeenMuted = !!mic && mic.muted
+        micSeenHeadset = !!mic && mic.headset
+        micSeenReceiving = mic ? mic.hostReceiving : 0
+        if (SystemStatus.env("COCOOS_MIC_PREVIEW") === "1") {
+            Qt.callLater(function() {
+                home.openSettings("mic"); home.settingAction("mic:preview")
+                micPreview.moveScene(Number(SystemStatus.env("COCOOS_MIC_PREVIEW_SCENE")) || 0)
+            })
+        }
+        // Développement : COCOOS_SHOT="ms:fichier.png,ms:fichier.png" capture la fenêtre du vrai binaire.
+        SystemStatus.env("COCOOS_SHOT").split(",").forEach(function(shot) {
+            var at = shot.indexOf(":")
+            if (at > 0) devShots.push({ ms: Number(shot.slice(0, at)), file: shot.slice(at + 1) })
+        })
+        if (devShots.length > 0) devShot.start()
         useIdleMock()
         hideUpstreamChrome()
         Sounds.enabled = consoleConfig.sounds
@@ -801,7 +815,8 @@ FocusScope {
         function onHomePressed() { home.homeButton() }
         // LB / RB, LT / RT, R3 : lus dans SDL (la navigation upstream ne les traduit pas).
         function onBumperPressed(direction) {
-            if (keyboard.opened) keyboard.moveCursor(direction)
+            if (micPreview.opened) micPreview.moveScene(direction)
+            else if (keyboard.opened) keyboard.moveCursor(direction)
             else if (findScreen.opened) findScreen.panel.moveCursor(direction)
             else if (settingsScreen.opened) settingsScreen.focusContent(!settingsScreen.contentFocused)
             else if (homeScreen.options.opened) homeScreen.options.switchTab(direction)
@@ -882,7 +897,8 @@ FocusScope {
             sleepScreen.wake()
             return
         }
-        if (!onTop || launchScreen.active || updateDialog.opened) return
+        if (micPreview.opened) { micPreview.close(); return }
+        if (!onTop || launchScreen.active || updateDialog.opened || micIntro.opened) return
         if (homeMenu.opened) {
             homeMenu.close()
             return
@@ -1190,9 +1206,121 @@ FocusScope {
         return (i >= 2 ? v.toLocaleString(Qt.locale(english ? "en_US" : "fr_FR"), "f", 1) : Math.round(v)) + " " + u[i]
     }
 
+    // --- Micro (docs/design/micro/SPEC.md) : à l'accueil, l'île et la barre d'état ---
+    readonly property var mic: CompanionClient.mic
+    readonly property bool micReady: !!mic && mic.supported && mic.sending
+    property bool micPreviewOnly: false
+    readonly property bool micSimulation: micPreviewOnly || !mic || !mic.supported
+    readonly property var settingsMic: micSimulation ? simulatedMic : mic
+    // Sans PC compatible : état de présentation uniquement. Jamais transmis au backend audio.
+    QtObject {
+        id: simulatedMic
+        property bool sending: true
+        property bool muted: false
+        property real gain: 0.7
+        property real levelDb: muted || gain <= 0 ? -90 : -11 + 20 * Math.log(gain) / Math.LN10
+        property real peakDb: levelDb + 3.2
+        property int levelState: levelDb < -60 ? 0 : levelDb < -24 ? 1 : levelDb < -9 ? 2 : levelDb < -3 ? 3 : 4
+        property bool monitoring: false
+        property int source: 0
+        property int hostReceiving: 0
+        property bool badge: true
+        property bool voiceAlert: true
+        function setMonitoring(on) { monitoring = on && !muted; return monitoring }
+    }
+    property var devShots: []
+    property double devShotStart: Date.now()
+    Timer {
+        id: devShot
+        interval: 50; repeat: true
+        onTriggered: {
+            while (home.devShots.length > 0 && Date.now() - home.devShotStart >= home.devShots[0].ms) {
+                var file = home.devShots.shift().file
+                home.grabToImage(function(result) {
+                    console.info("[console-ui] Capture " + file + " : " + result.saveToFile(file))
+                })
+            }
+            if (home.devShots.length === 0) stop()
+        }
+    }
+    // Copie du dernier état annoncé, pas une liaison vers la valeur courante.
+    property bool micSeenMuted: false
+    property bool micSeenHeadset: false
+    property int micSeenReceiving: 0
+    Connections {
+        target: home.mic
+        function onChanged() {
+            // La touche micro du système (KDE, PipeWire) coupe le micro même sans PC qui le reçoit :
+            // l'île le montre toujours ; elle ne nomme le PC que s'il reçoit vraiment le micro.
+            if (home.mic.muted !== home.micSeenMuted) {
+                console.info("[console-ui] Micro " + (home.mic.muted ? "coupé" : "activé"))
+                var host = home.activeHostName
+                var heard = home.micReady && host !== ""
+                homeScreen.notify(home.mic.muted
+                    ? { icon: "mic-off", sound: "mic_off", title: qsTr("Micro coupé"), text: heard ? qsTr("%1 ne vous entend plus").arg(host) : "" }
+                    : { icon: "mic", sound: "mic_on", accent: true, title: qsTr("Micro activé"), text: heard ? qsTr("%1 vous entend").arg(host) : "" })
+            }
+            if (home.micReady && home.mic.headset !== home.micSeenHeadset) {
+                homeScreen.notify(home.mic.headset
+                    ? { icon: "headset", title: qsTr("Micro du casque"), text: qsTr("Casque branché · le son et le micro passent par le casque") }
+                    : { icon: "headset", title: qsTr("Micro de la console"), text: qsTr("Casque débranché · le micro intégré reprend") })
+            }
+            // E4 et E5 : 2 ne reçoit pas, 1 reçoit (MicController::HostReceiving).
+            if (home.micReady && home.mic.hostReceiving !== home.micSeenReceiving) {
+                if (home.mic.hostReceiving === 2) {
+                    homeScreen.notify({ icon: "mic-off", title: qsTr("%1 ne reçoit pas le micro").arg(home.activeHostName),
+                                        text: qsTr("Le jeu continue sans micro. Réessayez depuis le menu en jeu.") })
+                } else if (home.mic.hostReceiving === 1 && home.micSeenReceiving === 2) {
+                    homeScreen.notify({ icon: "mic", accent: true, title: qsTr("Micro rétabli"),
+                                        text: qsTr("%1 vous entend à nouveau").arg(home.activeHostName) })
+                }
+            }
+            home.micSeenMuted = home.mic.muted
+            home.micSeenHeadset = home.mic.headset
+            home.micSeenReceiving = home.mic.hostReceiving
+            if (settingsScreen.opened) home.refreshSettings()
+        }
+    }
+    // M'écouter et le niveau : seulement sur la page Micro des Réglages (SPEC §6.4).
+    readonly property bool micSettingsShown: settingsScreen.opened && onTop && visible
+                                         && !sleepScreen.asleep && !sleeping && !homeScreen.napping
+                                         && !launchScreen.active && !streamCurtain.covering && !shutdownScreen.active
+                                         && !micPreview.opened
+                                         && Qt.application.state === Qt.ApplicationActive
+                                         && !!settingsPages[settingsScreen.page] && settingsPages[settingsScreen.page].key === "mic"
+    readonly property bool micPageShown: micSettingsShown && !micSimulation
+    onMicSettingsShownChanged: if (!micSettingsShown) simulatedMic.monitoring = false
+    onMicPageShownChanged: {
+        if (!mic) return
+        mic.setMonitorContext(micPageShown ? 2 : 0)
+        mic.setObserved(micPageShown)
+    }
+    readonly property var micSourceLabels: [qsTr("Automatique · casque si branché"), qsTr("Micro de la console"), qsTr("Micro du casque")]
+    function openMicSource() {
+        micSourceMenu.actions = micSourceLabels.map(function(label, index) { return { label: label, key: index } })
+        micSourceMenu.open()
+        micSourceMenu.focusedButton = settingsMic.source
+    }
+    // E1 : une seule fois, à l'accueil, juste avant le premier flux qui envoie le micro.
+    property int micIntroIndex: -1
+    function micIntroChosen(key) {
+        var index = micIntroIndex
+        micIntroIndex = -1
+        mic.introShown = true
+        if (key === "settings") openSettings("mic")
+        else if (index >= 0) launchApp(index)
+    }
+
     function launchApp(index) {
         if (!appModel) return
         if (launchIndex >= 0 || launchScreen.active) return   // un lancement est déjà en cours
+        if (micReady && !mic.introShown) {
+            micIntroIndex = index
+            micIntro.message = qsTr("%1 entend le micro de la console : chat vocal, jeux, appels. Coupez-le à tout moment avec le bouton micro.").arg(activeHostName)
+            micIntro.actions = [ { label: qsTr("Compris"), key: "ok" }, { label: qsTr("Réglages du micro"), key: "settings" } ]
+            micIntro.open()
+            return
+        }
         var item = appViewer.objectAt(index)
         if (!item) return
 
@@ -1346,14 +1474,12 @@ FocusScope {
         session.displayLaunchError.connect(function(text) { failure = text })
         session.connectionStarted.connect(function() {
             home.streamStarted = true
-            CompanionClient.startMic(consoleConfig.micSource)   // micro de la console → PC, tout le flux
             launchScreen.complete()
             Sounds.play("ready")
             keepHomeUnderStream(session)
             launchScreen.close(false)
         })
         session.sessionFinished.connect(function() {
-            CompanionClient.stopMic()
             if (failure !== "" && !home.streamStarted && launchScreen.active) {
                 streamSegueErrorDialog.text = ""
                 home.launchFailed(failure)
@@ -1941,6 +2067,7 @@ FocusScope {
         jitterMs: connected ? SystemStatus.jitterMs : -1
         signalStrength: SystemStatus.signalStrength
         batteryPercent: SystemStatus.batteryPercent
+        micMuted: !!home.mic && home.mic.muted
         charging: SystemStatus.charging
         batteryDetails: SystemStatus.batteryDetails
         wifi: SystemStatus.wifi
@@ -1948,7 +2075,9 @@ FocusScope {
         onSystemRequested: function(key) {
             if (key === "wifi") home.openWifi()
             else if (key === "host") home.openHostPicker()
+            else if (key === "settings") home.openSettings()
         }
+        onSearchRequested: home.openSearch()
         controllerBattery: InputStatus.controllerBattery
         controllerCount: InputStatus.controllerCount
         controllerFamily: InputStatus.layout
@@ -1976,7 +2105,7 @@ FocusScope {
         detailOpen: gamePage.shown
         panelOpen: confirmDialog.opened || homeMenu.opened || settingsScreen.opened || findScreen.opened
                    || hostPicker.opened || powerMenu.opened
-                   || downloadMenu.opened
+                   || downloadMenu.opened || micIntro.opened || micPreview.opened || micSourceMenu.opened
 
         onLaunchRequested: function(index) {
             if (home.hostOffline) return home.wakeFromOffline()
@@ -2250,6 +2379,8 @@ FocusScope {
     // --- Réglages plein écran (« Tous les réglages » des options) ---
     property var settingsPages: []
     function openSettings(key) {
+        // Un hôte découvert pendant la revue visuelle ne doit pas démarrer une capture réelle.
+        micPreviewOnly = !mic || !mic.supported
         refreshSettings()
         settingsScreen.open(key)
     }
@@ -2323,14 +2454,38 @@ FocusScope {
         screenRows.push({ key: "sounds", label: qsTr("Sons de l'interface"), toggle: true, options: labels(c.sounds),
                           index: consoleConfig.sounds ? 1 : 0, group: "sound", section: qsTr("Son"),
                           footnote: qsTr("Les sons de l'interface ne s'entendent jamais par-dessus le jeu, sauf le volume, les captures et les alertes.") })
-        // Micro envoyé au PC pendant le jeu : « Système » suit le micro par défaut de Linux.
-        micChoices = [{ name: "", label: qsTr("Micro du système") }].concat(CompanionClient.micSources())
-        screenRows.push({ key: "mic", label: qsTr("Entrée"), options: micChoices.map(function(m) { return m.label }),
-                          index: Math.max(0, micChoices.findIndex(function(m) { return m.name === consoleConfig.micSource })),
-                          group: "mic", section: qsTr("Micro"),
-                          footnote: qsTr("Votre voix est envoyée au PC pendant le jeu.") })
         pages.push({ key: "screen", label: qsTr("Écran et son"), tile: { color: Theme.setTileScreen, icon: "sun" },
                      group: "device", rows: screenRows })
+
+        if (settingsMic) {
+            var m = settingsMic
+            var onOff = [qsTr("Désactivé"), qsTr("Activé")]
+            pages.push({ key: "mic", label: qsTr("Micro"), tile: { color: Theme.setTileMic, icon: "mic" }, group: "device", metrics: Theme.listMicro,
+                         value: micSimulation ? qsTr("Aperçu") : !m.sending ? qsTr("Désactivé") : m.muted ? qsTr("Coupé") : qsTr("Activé"),
+                         rows: [ { key: "mic:send", label: qsTr("Envoyer le micro au PC"), height: Theme.micRowTwoLine, toggle: true, options: onOff,
+                                   index: m.sending ? 1 : 0, group: "micSend", section: qsTr("Micro de la console"),
+                                   sub: micSimulation ? qsTr("Aperçu uniquement — aucun son envoyé")
+                                        : m.hostReceiving === 2 ? qsTr("%1 ne reçoit pas le micro").arg(activeHostName)
+                                                                : qsTr("%1 · micro virtuel prêt").arg(activeHostName) },
+                                 { key: "mic:source", label: qsTr("Source"), height: Theme.micRowSource, group: "micSend", action: true,
+                                   value: micSourceLabels[m.source] },
+                                 { key: "mic:level", label: micSimulation ? qsTr("Niveau d'entrée (simulé)") : qsTr("Niveau d'entrée"), meter: m, height: Theme.micRowHeight,
+                                   group: "micLevel", section: qsTr("Niveau") },
+                                 { key: "mic:gain", label: qsTr("Volume du micro"), slider: true, inline: true, height: Theme.micRowTwoLine, value: Math.round(m.gain * 100),
+                                   min: 0, max: 100, step: 5, stops: percentStops, format: qsTr("%1 %"), group: "micLevel" },
+                                 { key: "mic:listen", label: qsTr("M'écouter"), height: Theme.micRowListen, toggle: true, options: onOff, index: m.monitoring ? 1 : 0,
+                                   group: "micLevel", sub: qsTr("Disponible ici et dans le panneau du micro. Jamais en jeu : s'arrête dès que vous quittez cette page.") },
+                                 { key: "mic:badge", label: qsTr("Pastille en jeu"), height: Theme.micRowTwoLine, toggle: true, options: onOff, index: m.badge ? 1 : 0,
+                                   group: "micAlerts", section: qsTr("Témoins et alertes"), sub: qsTr("Dans le coin de l'écran quand le micro est coupé") },
+                                 { key: "mic:voice", label: qsTr("Prévenir si je parle micro coupé"), height: Theme.micRowTwoLine, toggle: true, options: onOff,
+                                   index: m.voiceAlert ? 1 : 0, group: "micAlerts", sub: qsTr("« Vous parlez ? Votre micro est coupé. »") },
+                                 { key: "mic:preview", label: qsTr("Aperçu de l'interface micro"), action: true,
+                                   group: "micPreview", sub: qsTr("Panneau, coupure, témoins et alertes — sans lancer de jeu") } ] })
+            if (micSimulation) {
+                var micRows = pages[pages.length - 1].rows
+                micRows.unshift(micRows.pop()) // accès visible immédiatement en mode aperçu
+            }
+        }
 
         if (SystemStatus.batteryPercent >= 0) {
             var d = SystemStatus.batteryDetails || {}, charging = SystemStatus.charging
@@ -2391,10 +2546,15 @@ FocusScope {
         function onNetworksChanged() { home.refreshSettings() }
         function onStateChanged() { home.refreshSettings() }
     }
-    property var micChoices: []
     function applySetting(key, value) {
-        if (key === "mic") {
-            consoleConfig.micSource = micChoices[value].name
+        if (key.indexOf("mic:") === 0) {
+            var m = settingsMic
+            if (key === "mic:send") m.sending = value === 1
+            else if (key === "mic:source") m.source = value
+            else if (key === "mic:gain") m.gain = value / 100
+            else if (key === "mic:listen") m.setMonitoring(value === 1)
+            else if (key === "mic:badge") m.badge = value === 1
+            else if (key === "mic:voice") m.voiceAlert = value === 1
             refreshSettings()
             return
         }
@@ -2418,7 +2578,9 @@ FocusScope {
         refreshSettings()
     }
     function settingAction(key) {
-        if (key.indexOf("wifi:") === 0) chooseNetwork(key.slice(5))
+        if (key === "mic:preview") micPreview.open()
+        else if (key === "mic:source") openMicSource()
+        else if (key.indexOf("wifi:") === 0) chooseNetwork(key.slice(5))
     }
 
     // --- Wi-Fi : la page Wi-Fi des réglages, puis le mot de passe ---
@@ -2728,6 +2890,36 @@ FocusScope {
         title: qsTr("Menu")
         onChosen: function(key) { home.homeMenuChosen(key) }
         onClosed: if (!confirmDialog.opened) homeScreen.forceActiveFocus()
+    }
+
+    MicUiPreview {
+        id: micPreview
+        anchors.fill: parent
+        z: 100
+        layout: InputStatus.layout
+        renderer: function(state) { return InputStatus.renderMicPreview(state) }
+        onClosed: settingsScreen.forceActiveFocus()
+    }
+    ConsoleDialog {
+        id: micIntro
+        anchors.fill: parent
+        centered: true
+        title: qsTr("Votre micro est partagé")
+        yKey: "settings"
+        onChosen: function(key) { home.micIntroChosen(key) }
+        onClosed: {
+            home.micIntroIndex = -1
+            if (!settingsScreen.opened && !launchScreen.active) homeScreen.forceActiveFocus()
+        }
+    }
+
+    // « Source » de Réglages › Micro : un choix, jamais une capture en plus.
+    ConsoleDialog {
+        id: micSourceMenu
+        anchors.fill: parent
+        title: qsTr("Source")
+        onChosen: function(key) { home.applySetting("mic:source", key) }
+        onClosed: if (settingsScreen.opened) settingsScreen.forceActiveFocus()
     }
 
     // --- Téléchargement d'un jeu pas encore installé : pause / reprise, annulation ---
