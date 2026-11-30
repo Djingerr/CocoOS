@@ -1,0 +1,97 @@
+import QtQuick
+
+// Le niveau du micro (Réglages › Micro, docs/design/micro/SPEC.md §8) : un libellé, la valeur et
+// l'état, d'une seule couleur avec les segments allumés ; le trait de crête, la zone idéale. `mic` :
+// MicController. Le niveau change à 30 Hz au plus : rien d'autre ne se recalcule.
+Item {
+    id: root
+
+    property var mic: null
+    property string label: ""
+    readonly property bool muted: mic ? mic.muted : false
+    readonly property real levelDb: mic ? mic.levelDb : Theme.micFloorDb
+    readonly property real peakDb: mic ? mic.peakDb : Theme.micFloorDb
+    readonly property int state_: muted || !mic ? 0 : mic.levelState
+    readonly property color tone: [Theme.micSilent, Theme.ink2, Theme.ok, Theme.fair, Theme.poor][state_]
+    readonly property string stateLabel: muted ? qsTr("Micro coupé")
+        : [qsTr("Silence"), qsTr("Trop faible"), qsTr("Bon niveau"), qsTr("Fort"), qsTr("Trop fort · baissez le volume")][state_]
+    readonly property string dbLabel: {
+        if (state_ === 0) return "—"
+        var db = Math.round(levelDb)
+        return db === 0 ? "0 dB" : "−" + Math.abs(db) + " dB"
+    }
+    readonly property int lit: muted ? 0 : Math.round((levelDb + Theme.micScaleDb) / Theme.micScaleDb * Theme.micSegments)
+    readonly property real scaleWidth: Theme.micSegments * (Theme.micSegmentWidth + Theme.micSegmentGap) - Theme.micSegmentGap
+
+    Text {
+        x: Theme.setMicPadH; y: Theme.setMicLabelTop
+        text: root.label
+        color: Theme.ink
+        font.family: Theme.fontUi; font.pixelSize: Theme.setMicLabelSize; font.weight: Font.Medium
+    }
+    Row {
+        anchors.right: parent.right; anchors.rightMargin: Theme.setMicPadH
+        y: Theme.setMicLabelTop
+        spacing: Theme.setMicValueGap
+        Text {
+            anchors.baseline: stateText.baseline
+            text: root.dbLabel
+            color: root.tone
+            font.family: Theme.fontUi; font.pixelSize: Theme.setMicValueSize; font.weight: Font.DemiBold
+            font.features: { "tnum": 1 }
+        }
+        Text {
+            id: stateText
+            text: root.stateLabel
+            color: root.tone
+            font.family: Theme.fontUi; font.pixelSize: Theme.setMicStateSize; font.weight: Font.DemiBold
+        }
+    }
+    Item {
+        x: Theme.setMicPadH; y: Theme.setMicMeterTop
+        width: root.scaleWidth; height: Theme.micSegmentHeight
+        opacity: root.muted ? Theme.micMutedOpacity : 1
+        Row {
+            spacing: Theme.micSegmentGap
+            Repeater {
+                model: Theme.micSegments
+                Rectangle {
+                    required property int index
+                    width: Theme.micSegmentWidth; height: Theme.micSegmentHeight
+                    radius: Theme.micSegmentRadius
+                    color: index < root.lit ? root.tone : Theme.micSegmentOff
+                }
+            }
+        }
+        Rectangle {
+            visible: !root.muted && root.peakDb > -Theme.micScaleDb
+            x: (root.peakDb + Theme.micScaleDb) / Theme.micScaleDb * root.scaleWidth - width / 2
+            y: -Theme.micPeakOverhang
+            width: Theme.micPeakWidth; height: Theme.micSegmentHeight + 2 * Theme.micPeakOverhang
+            radius: width / 2
+            color: Theme.ink
+        }
+    }
+    // La zone idéale, de −24 à −9 dB.
+    Item {
+        x: Theme.setMicPadH + (Theme.micScaleDb - 24) / Theme.micScaleDb * root.scaleWidth
+        y: Theme.setMicMeterTop + Theme.micSegmentHeight + Theme.setMicZoneGap
+        width: (24 - 9) / Theme.micScaleDb * root.scaleWidth
+        height: Theme.setMicZoneHeight
+        Rectangle {
+            width: parent.width; height: Theme.setMicZoneHook
+            color: "transparent"
+            border.width: 1.5; border.color: Theme.micFocusRing
+            bottomLeftRadius: 4; bottomRightRadius: 4
+            // (le trait du haut, masqué : une accolade ouverte)
+            Rectangle { x: 1.5; width: parent.width - 3; height: 1.5; color: Theme.setMicRowFill }
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: Theme.setMicZoneHook + Theme.setMicZoneLabelGap
+            text: qsTr("zone idéale")
+            color: Theme.ink2
+            font.family: Theme.fontUi; font.pixelSize: Theme.setMicZoneSize; font.weight: Font.DemiBold
+        }
+    }
+}

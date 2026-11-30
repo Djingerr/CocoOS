@@ -1,7 +1,7 @@
 import QtQuick
 import "Format.js" as Format
 
-// Barre haute : logotype et pastille d'état du PC hôte (gauche), horloge / Wi-Fi /
+// Barre haute : logotype et horloge (gauche), pastille d'état du PC hôte, Wi-Fi /
 // batterie (droite). Occupe toute la largeur en haut de l'écran ; aucune dépendance
 // Moonlight. La pastille s'ouvre en île de notification pour un événement système
 // (manette, batterie, PC perdu ou retrouvé, réseau mauvais), puis se referme seule.
@@ -22,6 +22,7 @@ Item {
     // Qualité du réseau vers le PC : la couleur du point d'état une fois connecté.
     readonly property string quality: Format.networkQuality(latencyMs, jitterMs)
     property int signalStrength: -1      // 0 à 4
+    property bool micMuted: false        // le micro de la console est coupé : une icône à gauche
     property int batteryPercent: -1      // 0 à 100
     property bool charging: false        // éclair à côté de la batterie
     property int controllerBattery: -1   // manette sans fil : 0 (vide) à 3 (pleine)
@@ -48,9 +49,9 @@ Item {
     property bool wifiChangeable: false  // A sur le Wi-Fi : la liste des réseaux
     signal activated(string key)         // A ou clic : "wifi", "settings" (la batterie n'a rien à faire)
     signal leaveRequested()              // bas ou B
-    // L'engrenage (Réglages) n'est pas dans la barre CocoOS (AccueilCarrousel) : masqué tant que
-    // Coco ne l'a pas redemandé ; les réglages s'ouvrent par Y (Options).
-    property bool settingsShown: false
+    // L'engrenage (Réglages) : absent de la maquette AccueilCarrousel, ajouté à la demande de Coco
+    // (2026-11-04). Il ouvre les Réglages plein écran ; Y ouvre toujours les Options.
+    property bool settingsShown: true
     // La pastille du PC se choisit aussi (A : le choix du PC, ChoixPC) ; `hostRing` la cerne
     // tant que ce choix est ouvert.
     property bool hostRing: false
@@ -127,7 +128,7 @@ Item {
     // Ouvre l'île (ou remplace la notification affichée, sans refermer).
     function notify(n) {
         if (!notificationsAllowed) return
-        Sounds.play("notify")
+        Sounds.play(n.sound || "notify")
         holdTimer.restart()
         if (islandOpen && islandContentShown) {
             islandContentShown = false
@@ -543,6 +544,22 @@ Item {
             }
         }
 
+        // --- Horloge, à droite du logo ---
+        // Déplacée de la droite à la demande de Coco (2026-11-04) : la gauche était vide. Elle part
+        // avec le logo (fiche d'un jeu : « ↑ Bibliothèque » prend sa place) et sous un panneau.
+        Text {
+            id: clockText
+            x: logoBox.width + Theme.statusClockGap
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.timeText
+            color: Theme.ink
+            font.family: Theme.fontUi; font.pixelSize: Theme.clockSize; font.weight: Font.DemiBold
+            font.features: { "tnum": 1 }
+            opacity: root.contentOpacity * root.logoFade * (root.logoShown ? 1 : 0) * shown
+            property real shown: root.systemShown ? 1 : 0
+            Behavior on shown { NumberAnimation { duration: Theme.sheetDimFade } }
+        }
+
         // Anneau de la pastille du PC (la pastille coupe ce qui déborde : posé à côté).
         Item {
             x: pill.x; y: pill.y; width: pill.width; height: pill.height
@@ -791,6 +808,15 @@ Item {
                                                    : Theme.islandIconFill
                     }
                     PadShape { anchors.centerIn: parent; visible: islandBody.n.icon === "pad"; ink: islandBody.tone }
+                    Image {
+                        anchors.centerIn: parent
+                        readonly property bool micIcon: ["mic", "mic-off", "headset"].indexOf(islandBody.n.icon) >= 0
+                        visible: micIcon
+                        source: micIcon ? "icons/" + islandBody.n.icon + ".svg" : ""
+                        sourceSize: Qt.size(Theme.islandHostDot * 4 * Theme.scale, Theme.islandHostDot * 4 * Theme.scale)
+                        width: Theme.islandIconSize / 2; height: width
+                        smooth: true
+                    }
                     BatteryShape {
                         anchors.centerIn: parent
                         visible: islandBody.n.icon === "battery"
@@ -874,14 +900,18 @@ Item {
             opacity: root.systemShown ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.sheetDimFade } }
 
-            Text {
+            Image {
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.timeText
-                color: Theme.ink
-                font.family: Theme.fontUi; font.pixelSize: Theme.clockSize; font.weight: Font.DemiBold
-                font.features: { "tnum": 1 }
+                visible: opacity > 0
+                source: "icons/mic-off.svg"
+                sourceSize: Qt.size(Theme.micIconSize * Theme.scale * 2, Theme.micIconSize * Theme.scale * 2)
+                width: visible ? Theme.micIconSize : 0; height: Theme.micIconSize
+                smooth: true
+                opacity: root.micMuted ? 1 : 0
+                scale: root.micMuted ? 1 : Theme.islandContentScale
+                Behavior on opacity { NumberAnimation { duration: Theme.islandFade } }
+                Behavior on scale { NumberAnimation { duration: Theme.islandFade } }
             }
-
             // Manette sans fil : sa silhouette et trois barres, sur une grille 24 × 16
             // puis 10 × 10. Orange quand il ne reste qu'une barre (ou aucune).
             Row {

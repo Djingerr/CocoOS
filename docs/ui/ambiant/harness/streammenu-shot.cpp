@@ -10,18 +10,26 @@
 // page : menu (le centre de contrôle) | power (la carte d'alimentation par-dessus) | stats (hors
 // du menu : les statistiques, compact=1 en pastille) | overlay (bannière, carte de la manette,
 // capture : voir plus bas).
-// focus=N : la tuile en focus (0 Reprendre, 1 Luminosité, 2 Volume, 3 Capture, 4 Statistiques,
-// 5 Accueil, 6 Quitter, 7 Veille, 8 Alimentation) ; volume=, brightness= (en %) ; cover=… la
+// focus=N : la tuile en focus (0 Reprendre, 1 Luminosité, 2 Volume, 3 Micro, 4 Capture, 5 Statistiques,
+// 6 Accueil, 7 Quitter, 8 Veille, 9 Alimentation) ; volume=, brightness= (en %) ; cover=… la
 // jaquette de l'en-tête ; layout=xbox|playstation|nintendo. Une étape d'animation : open=ms
 // (depuis l'ouverture), closing=, veil=, blur=, powerMix=, swap= (avec stats=1 : « Masquées »
-// sort, « Détaillées » entre), hold= et holdDone= (focus=6 : l'appui maintenu sur Quitter).
+// sort, « Détaillées » entre), hold= et holdDone= (focus=7 : l'appui maintenu sur Quitter).
+// Micro (docs/design/micro) : muted=1, db=, peak=, micSub=, micHold=, micPress= ; panel=1 (le
+// panneau, morph=, row=0..3, gain=, listen=1, badge=0, casque=0, footer=1) ; toast=1.
+// page=overlay : island=off|on|voice|casque|sanscasque|failed|back (islandOpen=, islandContent=,
+// slash=) ; micBadge=1 ; reminder=1.
 
 #include "streampainter.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QHash>
 #include <QPainter>
+
+#include <cstdio>
 
 int main(int argc, char* argv[])
 {
@@ -47,6 +55,16 @@ int main(int argc, char* argv[])
     auto number = [&](const char* key, qreal fallback) {
         return opt.contains(QLatin1String(key)) ? opt.value(QLatin1String(key)).toDouble() : fallback;
     };
+    // Le rendu exact servi à MicUiPreview dans l'application, sans le backend audio.
+    if (page == QLatin1String("mic-preview")) {
+        const QVariantMap state {
+            { "scene", int(number("scene", 0)) }, { "muted", number("muted", 0) != 0 },
+            { "gain", number("gain", 70) / 100 }, { "level", int(number("level", 2)) },
+            { "row", int(number("row", 1)) }, { "listening", number("listen", 0) != 0 },
+            { "badge", number("badge", 1) != 0 }, { "headset", number("casque", 1) != 0 }
+        };
+        return StreamPainter::paintMicPreview(state).save(args[1]) ? 0 : 1;
+    }
 
     StreamPainter::Frame frame;
     frame.layout = opt.value(QStringLiteral("layout"), QStringLiteral("xbox"));
@@ -65,6 +83,7 @@ int main(int argc, char* argv[])
         { QStringLiteral("resume"), QStringLiteral("Reprendre"), QStringLiteral("Retour au jeu") },
         { QStringLiteral("brightness"), QStringLiteral("Luminosité"), QStringLiteral("%1 %").arg(brightness), brightness / 100.0 },
         { QStringLiteral("volume"), QStringLiteral("Volume"), QStringLiteral("%1 %").arg(volume), volume / 100.0 },
+        { QStringLiteral("mic"), QStringLiteral("Micro"), QString() },
         { QStringLiteral("shot"), QStringLiteral("Capture"), QStringLiteral("Sur la console") },
         { QStringLiteral("stats"), QStringLiteral("Statistiques"), statsShown ? QStringLiteral("Détaillées") : QStringLiteral("Masquées") },
         { QStringLiteral("home"), QStringLiteral("Accueil"), QString() },
@@ -72,9 +91,9 @@ int main(int argc, char* argv[])
         { QStringLiteral("sleep"), QStringLiteral("Veille"), QString() },
         { QStringLiteral("power"), QStringLiteral("Alimentation"), QStringLiteral("Redémarrer · Éteindre") },
     };
-    control.activateLabel = control.focus == 6 ? QStringLiteral("Maintenir") : QStringLiteral("Activer");
+    control.activateLabel = control.focus == 7 ? QStringLiteral("Maintenir") : QStringLiteral("Activer");
     if (statsShown) {
-        frame.swapTile = 4;
+        frame.swapTile = 5;
         frame.swapFrom = QStringLiteral("Masquées");
     }
     frame.openMs = number("open", 1e9);
@@ -85,6 +104,40 @@ int main(int argc, char* argv[])
     frame.hold = number("hold", 0);
     frame.holdDone = number("holdDone", 0);
     frame.doneLabel = QStringLiteral("Fermeture du jeu");
+
+    StreamPainter::Mic& mic = frame.mic;
+    mic.muted = opt.value(QStringLiteral("muted")) == QLatin1String("1");
+    mic.host = control.host;
+    const qreal db = mic.muted ? -90 : number("db", -14);
+    mic.levelDb = db;
+    mic.peakDb = number("peak", db + 3.2);
+    mic.levelState = db < -60 ? 0 : db < -24 ? 1 : db < -9 ? 2 : db < -3 ? 3 : 4;
+    mic.slash = mic.mutedMix = mic.muted ? 1 : 0;
+    mic.chip = mic.muted ? 1 : 0;
+    mic.barsPhase = number("phase", 700);
+    mic.press = number("micPress", 0);
+    mic.hold = number("micHold", 0);
+    mic.sub = opt.value(QStringLiteral("micSub"), mic.muted ? QStringLiteral("Coupé") : QStringLiteral("Activé · PC-Salon"));
+    mic.action = mic.muted ? QStringLiteral("Activer le micro") : QStringLiteral("Couper le micro");
+    control.tiles[3].sub = mic.sub;
+    if (opt.value(QStringLiteral("panel")) == QLatin1String("1")) {
+        mic.morph = number("morph", 1);
+        mic.fill = number("fill", mic.morph);
+        mic.content = number("content", mic.morph);
+        mic.rise = mic.content;
+        mic.behind = number("behind", mic.morph);
+        mic.gain = number("gain", 70) / 100;
+        mic.row = int(number("row", StreamPainter::MicRowVolume));
+        mic.rowFocus = QVector<qreal>(StreamPainter::MicRows, 0);
+        mic.rowFocus[mic.row] = 1;
+        mic.switchMain = mic.muted ? 0 : 1;
+        mic.listening = opt.value(QStringLiteral("listen")) == QLatin1String("1");
+        mic.switchListen = mic.listening && !mic.muted ? 1 : 0;
+        mic.switchBadge = opt.value(QStringLiteral("badge")) == QLatin1String("0") ? 0 : 1;
+        mic.headset = opt.value(QStringLiteral("casque")) != QLatin1String("0");
+        mic.footer = opt.value(QStringLiteral("footer")) == QLatin1String("1");
+    }
+    mic.toast = number("toast", 0);
 
     StreamPainter::Power& power = frame.power;
     power.header = QStringLiteral("Batterie 82 % · environ 3 h 10");
@@ -111,6 +164,19 @@ int main(int argc, char* argv[])
     if (!game.isNull()) {   // réduite au huitième, comme StreamMenu::snapshot
         frame.backdrop = StreamPainter::blurred(game.scaled(game.size() / 8, Qt::IgnoreAspectRatio,
                                                             Qt::SmoothTransformation), screen);
+    }
+    // Le fond déjà prêt, à la taille de l'écran (tools/compare_panel.py : celui de la maquette).
+    const QImage raw(opt.value(QStringLiteral("rawBackdrop")));
+    if (!raw.isNull()) {
+        frame.backdrop = raw.scaled(screen).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    }
+    if (mic.behind >= 1) {
+        QElapsedTimer behindTimer;
+        behindTimer.start();
+        frame.mic.behindImage = StreamPainter::paintMicBehind(frame, screen);
+        if (opt.contains(QStringLiteral("bench"))) {
+            fprintf(stderr, "%dx%d : %.1f ms pour le fond du panneau\n", screen.width(), screen.height(), double(behindTimer.nsecsElapsed()) / 1e6);
+        }
     }
     QImage image(screen, QImage::Format_ARGB32_Premultiplied);
     if (page == QLatin1String("stats") || page == QLatin1String("overlay")) {
@@ -165,6 +231,28 @@ int main(int argc, char* argv[])
             overlay.hudBump = number("hudBump", 1);
             overlay.hudPosition = int(number("position", 0));
         }
+        const QString island = opt.value(QStringLiteral("island"));
+        if (!island.isEmpty()) {
+            using I = StreamPainter::MicIsland;
+            const QHash<QString, I> islands = {
+                { "off", { I::MicMuted, false, false, true, "Micro coupé", "PC-Salon ne vous entend plus", {} } },
+                { "on", { I::Mic, true, true, true, "Micro activé", "PC-Salon vous entend", {} } },
+                { "voice", { I::MicMuted, false, false, false, "Vous parlez ? Votre micro est coupé.", "PC-Salon ne vous entend pas.", "Activer" } },
+                { "casque", { I::Headset, false, false, false, "Micro du casque", "Casque branché · le son et le micro passent par le casque", {} } },
+                { "sanscasque", { I::Headset, false, false, false, "Micro de la console", "Casque débranché · le micro intégré reprend", {} } },
+                { "failed", { I::MicFailed, false, false, false, "PC-Salon ne reçoit pas le micro", "Le jeu continue sans micro. Réessayez depuis le menu en jeu.", {} } },
+                { "back", { I::Mic, true, true, false, "Micro rétabli", "PC-Salon vous entend à nouveau", {} } },
+            };
+            overlay.micIsland = islands.value(island);
+            overlay.islandOpen = number("islandOpen", 1);
+            overlay.islandContent = number("islandContent", 1);
+            overlay.islandSlash = number("slash", 1);
+            overlay.levelDb = number("db", -14);
+            overlay.barsPhase = number("phase", 700);
+        }
+        overlay.micBadge = number("micBadge", 0);
+        overlay.micReminder = number("reminder", 0);
+        overlay.reminderText = QStringLiteral("Micro toujours coupé");
         const QImage layer = StreamPainter::paintOverlay(overlay, screen);
         // Posé sur l'image du jeu (game=…), comme Moonlight le compose.
         image = still.isNull() ? QImage(screen, QImage::Format_ARGB32_Premultiplied)
@@ -181,6 +269,16 @@ int main(int argc, char* argv[])
             frame.stats = stats;
         }
         StreamPainter::paintFrame(frame, image);
+        // bench=N : le coût d'une image du menu, en ms (N redessins, comme le vu-mètre à 30 Hz).
+        if (opt.contains(QStringLiteral("bench"))) {
+            const int count = opt.value(QStringLiteral("bench")).toInt();
+            QElapsedTimer timer;
+            timer.start();
+            for (int i = 0; i < count; i++) {
+                StreamPainter::paintFrame(frame, image);
+            }
+            fprintf(stderr, "%dx%d : %.2f ms par image\n", screen.width(), screen.height(), double(timer.nsecsElapsed()) / 1e6 / count);
+        }
     }
     return image.save(args[1]) ? 0 : 1;
 }

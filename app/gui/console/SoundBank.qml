@@ -14,7 +14,7 @@ Item {
     readonly property var oneShots: [
         "nav_move_1", "nav_move_2", "nav_move_3", "nav_move_fast", "nav_edge", "select", "back",
         "category_next", "category_prev", "focus_tick", "fiche_open", "fiche_close", "library_ready",
-        "sheet_open", "sheet_close", "tab_switch", "toggle_on", "toggle_off", "slider_tick", "slider_limit",
+        "sheet_open", "sheet_close", "tab_switch", "toggle_on", "toggle_off", "mic_on", "mic_off", "slider_tick", "slider_limit",
         "hold_fill", "hold_done", "deny", "launch_start", "launch_ready", "host_unreachable",
         "ingame_menu_open", "ingame_menu_close", "quit_prompt", "quit_confirm", "capture",
         "favorite_add", "favorite_remove", "volume_tick", "volume_limit", "brightness_tick", "notification",

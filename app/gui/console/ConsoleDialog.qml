@@ -19,6 +19,10 @@ FocusScope {
 
     // Menu : [{ label, key }] à la place d'Annuler / Confirmer.
     property var actions: []
+    // Y : un raccourci vers l'action de cette clé.
+    property string yKey: ""
+    // Une carte centrée (DialogCard, avec un rond et son icône), au lieu du panneau latéral.
+    property bool centered: false
 
     signal confirmed()
     signal chosen(string key)
@@ -110,6 +114,13 @@ FocusScope {
         case Qt.Key_Escape:
             if (!event.isAutoRepeat) close()
             break
+        case Qt.Key_Hangup:
+        case Qt.Key_Menu:
+            if (!event.isAutoRepeat && yKey !== "") {
+                chosen(yKey)
+                close()
+            }
+            break
         }
     }
     // Seul un appui fait ici valide : le relâché d'un A qui a ouvert ce panneau ne fait rien.
@@ -137,9 +148,16 @@ FocusScope {
             MouseArea { anchors.fill: parent; enabled: root.opened; onClicked: root.close() }
         }
 
+        Loader {
+            anchors.fill: parent
+            active: root.centered
+            sourceComponent: Component { Item { DialogCard { dialog: root } } }
+        }
+
         // --- Panneau ---
         Rectangle {
             id: panel
+            visible: !root.centered
             // Fermé, il attend juste au-delà du bord droit.
             // (Réduire les animations : en place, en fondu)
             x: parent.width - width * (Theme.reducedMotion ? 1 : root.reveal) + width * 0.04 * (1 - root.reveal) * Theme.move
@@ -165,7 +183,7 @@ FocusScope {
                 x: Theme.sheetPadSide
                 y: title.y + title.height + Theme.dialogMessageTop
                 width: title.width
-                height: text !== "" ? implicitHeight : 0
+                height: text !== "" ? implicitHeight : 0    // vide, un Text garde une ligne de haut
                 text: root.message
                 color: Theme.ink2
                 wrapMode: Text.WordWrap

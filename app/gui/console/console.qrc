@@ -71,6 +71,14 @@
         <file>sounds/tab_switch.wav</file>
         <file>sounds/toggle_off.wav</file>
         <file>sounds/toggle_on.wav</file>
+        <file>sounds/mic_on.wav</file>
+        <file>sounds/mic_off.wav</file>
+        <file>icons/mic.svg</file>
+        <file>icons/mic-off.svg</file>
+        <file>icons/headset.svg</file>
+        <file>VuMeter.qml</file>
+        <file>MicUiPreview.qml</file>
+        <file>DialogCard.qml</file>
         <file>sounds/tv_connected.wav</file>
         <file>sounds/tv_disconnected.wav</file>
         <file>sounds/update_installed.wav</file>

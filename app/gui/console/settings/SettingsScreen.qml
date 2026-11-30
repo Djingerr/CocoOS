@@ -232,7 +232,7 @@ FocusScope {
             y: Theme.setContentTop
             width: parent.width; height: Theme.setContentHeight
             rows: root.rows
-            metrics: Theme.listSettings
+            metrics: root.pages[root.page] && root.pages[root.page].metrics || Theme.listSettings
             highlighted: root.contentFocused
             live: root.opened
             focus: root.contentFocused
@@ -249,7 +249,11 @@ FocusScope {
         textSize: Theme.legendSizeCoco
         glyphGap: Theme.legendGlyphGapCoco
         pressing: root.contentFocused ? content.pressing : menu.pressing
-        hints: [ { glyph: "LB", label: qsTr("Menu") },
+        // (curseur en ligne : ce qu'il fait, comme les captures R de Réglages › Micro)
+        hints: root.contentFocused && content.currentRow && content.currentRow.inline
+               ? [ { glyph: "B", label: qsTr("Retour") },
+                   { glyph: "\u25C0\u25B6", label: qsTr("Régler") } ]
+               : [ { glyph: "LB", label: qsTr("Menu") },
                  { glyph: "A", label: root.contentFocused && content.currentRow && content.currentRow.hold
                                      ? qsTr("Maintenir") : qsTr("Modifier") },
                  { glyph: "B", label: qsTr("Retour") } ]
