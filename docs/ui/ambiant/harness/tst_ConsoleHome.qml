@@ -1332,6 +1332,12 @@ Item {
             CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
             tryCompare(screen, "playLabel", "Télécharger")
 
+            // Fini sur le PC, avant que sa bibliothèque ne le sache : plus « Téléchargement ».
+            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4)
+            tryCompare(screen, "updateNote", "Installé — prêt dans un instant")
+            compare(screen.playLabel, "")
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
+
             // Installé : la vignette reste le temps que l'app arrive dans la liste du PC.
             CompanionClient.extraGames = [{ id: "dl-1", name: "Celeste", isInstalled: true, downloadable: false, cover: "" }]
             CompanionClient.libraryChanged()
