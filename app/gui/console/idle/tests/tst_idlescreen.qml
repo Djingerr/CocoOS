@@ -4,6 +4,7 @@ import QtTest
 import ".."
 import "../.."
 import "../screens"
+import "../components"
 
 // Machine d'état de l'écran de veille (phase 3) : écran choisi selon l'état, fondu enchaîné
 // puis entrée du nouvel écran, sortie sur une touche ou un clic (wakeRequested).
@@ -117,6 +118,18 @@ Item {
             compare(spy.count, 1)
         }
 
+        // QML-GPT-06 D-006 : sans jaquette (URL vide ou illisible), la carte montre l'image de repli.
+        function test_coverFallsBackWhenImageIsMissing() {
+            var card = createTemporaryObject(coverComponent, window)
+            verify(card.shown.toString().indexOf("placeholder_cover_600x848.png") > 0)
+            card.source = Qt.resolvedUrl("absente.png")
+            tryVerify(function() { return card.failed })
+            verify(card.shown.toString().indexOf("placeholder_cover_600x848.png") > 0)
+            card.source = Qt.resolvedUrl("../assets/placeholder_cover_600x848.png")
+            verify(!card.failed)
+        }
+
+        Component { id: coverComponent; CoverCard { animated: false } }
         Component { id: screenComponent; Item { width: 1920; height: 1200 } }
         Component { id: spyComponent; SignalSpy { signalName: "wakeRequested" } }
     }
