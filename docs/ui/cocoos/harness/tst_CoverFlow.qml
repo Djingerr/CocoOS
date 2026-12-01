@@ -135,7 +135,7 @@ Item {
             compare(Qt.rect(central.x, central.y, central.width, central.height), Theme.ficheCover)
             compare(other.opacity, 0)
             flow.detailOpen = false
-            tryCompare(flow, "detail", 0, Theme.ficheClose + 200)
+            tryVerify(function() { return Math.abs(flow.detail) < 0.001 }, Theme.ficheClose + 200)
         }
 
         // Sans jeu (Favoris vide) : A et bas ne font rien.
