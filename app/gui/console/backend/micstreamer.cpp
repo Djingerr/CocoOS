@@ -536,6 +536,9 @@ void MicStreamer::sendCaptured()
         return;
     }
     for (const QByteArray& frame : frames) {
+        if (!controller->sending() || !controller->supported()) {
+            break;
+        }
         if (m_socket->bytesToWrite() <= MAX_QUEUED_BYTES) {
             m_socket->sendBinaryMessage(frame);
         }
