@@ -174,6 +174,15 @@ FocusScope {
                 visible: root.subtitle !== ""
                 width: Theme.hostDotSize; height: width; radius: width / 2
                 color: root.connected ? Theme.accent : Theme.ink3
+                // Connecté, il respire comme celui de la barre haute (cocoLive, 35 % à 100 %).
+                property real breath: 1
+                opacity: root.connected ? breath : 1
+                SequentialAnimation on breath {
+                    running: root.opened && root.connected && !Theme.reducedMotion
+                    loops: Animation.Infinite
+                    NumberAnimation { to: Theme.hostDotBreathMin; duration: Theme.hostDotBreath / 2; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 1; duration: Theme.hostDotBreath / 2; easing.type: Easing.InOutSine }
+                }
             }
             Text {
                 id: hostLabel

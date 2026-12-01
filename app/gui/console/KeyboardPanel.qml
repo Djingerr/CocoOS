@@ -340,6 +340,10 @@ FocusScope {
                         height: keyRow.height
                         z: focused ? 3 : 1
                         scale: ok && root.pressing && focused ? Theme.kbPressScale : 1
+                        // Les raccourcis s'effacent tant que la bulle des accents est ouverte : elle les recouvre
+                        // (son fond est translucide, ils transparaissaient). Le globe, lui, reste.
+                        opacity: chip && k.cmd !== "globe" && root.accent >= 0 ? 0 : 1
+                        Behavior on opacity { NumberAnimation { duration: Theme.kbAccentFade } }
                         Behavior on scale { NumberAnimation { duration: Theme.kbPressMove } }
                         Rectangle {
                             anchors.fill: parent
