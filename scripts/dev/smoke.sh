@@ -28,7 +28,7 @@ cfg=$(mktemp -d "$tmpbase/cocoos-smoke.XXXXXX") || exit 2
 trap 'rm -rf -- "$cfg"' EXIT
 # Sortie redirigée vers un fichier : à travers un pipe, moonlight n'écrit rien (skill cocoos-build).
 XDG_CONFIG_HOME="$cfg" QT_QPA_PLATFORM=offscreen COCOOS_BOOT_SPEED=4 \
-  timeout "$secs" unshare -rn ./app/moonlight >"$log" 2>&1
+  timeout -k 3 "$secs" unshare -rn ./app/moonlight >"$log" 2>&1
 rc=$?
 rm -rf "$cfg"
 if grep -q '^unshare:' "$log"; then
@@ -45,6 +45,10 @@ if [ -n "$problems" ]; then
   exit 1
 fi
 # timeout renvoie 124 : c'est le cas normal (l'app tournait encore).
+# 137 : elle a ignoré SIGTERM et a été tuée 3 s plus tard (avant : smoke restait bloqué).
+if [ $rc -eq 137 ]; then
+  tail -5 "$log"; echo "SMOKE FAILED : l'app ignore SIGTERM (tuée par KILL après 3 s) — $log"; exit 1
+fi
 if [ $rc -ne 124 ]; then
   tail -5 "$log"; echo "SMOKE FAILED : l'app s'est arrêtée seule (code $rc) — $log"; exit 1
 fi
