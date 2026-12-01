@@ -515,6 +515,7 @@ QtObject {
     readonly property color hostDotAsleep: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.4)
     readonly property color hostPillOnlineFill: Qt.rgba(1, 1, 1, 0.16)
     readonly property int hostPillResize: 560
+    readonly property int hostNameMaxWidth: 150      // nom du PC dans la pastille (aussi dans « Réveil de … »), au-delà : « … » ; sinon elle recouvre les onglets
     readonly property var curveHostPill: [0.3, 1.15, 0.4, 1, 1, 1]
     readonly property int hostLayerFade: 260
     readonly property int hostLayerDelay: 140
