@@ -1797,6 +1797,75 @@ Item {
             tryVerify(function() { return !screen.panelOpen })
         }
 
+        // Régressions audit : le lancement reste lié au PC et au jeu demandés.
+        function test_9x_auditHostOfflineDuringLaunch() {
+            var pc = home.computerModel, before = stackView.pushes
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            home.launchApp(home.currentTile().appIndex)
+            pc.setProperty(0, "online", false)
+            tryVerify(function() { return launchScreen.failed })
+            compare(home.launchIndex, -1)
+            compare(stackView.pushes, before)
+            verify(launchScreen.errorTitle.indexOf("Djinger") >= 0)
+            home.endLaunch()
+            pc.setProperty(0, "online", true)
+        }
+
+        function test_9x_auditChangedAppCannotStart() {
+            var apps = home.appModel, index = home.currentTile().appIndex
+            var oldId = apps.get(index).appid, before = stackView.pushes
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            home.launchApp(index)
+            apps.setProperty(index, "appid", oldId + 10000)
+            wait(0)
+            home.launchOpened = true; home.launchReady = true
+            home.maybeStartStream()
+            verify(launchScreen.failed)
+            compare(stackView.pushes, before)
+            home.retryLaunch() // le jeu original a disparu : l'erreur reste fermable par B
+            verify(launchScreen.failed)
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 2000)
+            apps.setProperty(index, "appid", oldId)
+        }
+
+        function test_9x_auditModelChangedDuringLaunch() {
+            var oldModel = home.appModel, before = stackView.pushes
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            home.launchApp(home.currentTile().appIndex)
+            home.rebuildAppModel()
+            verify(home.appModel !== oldModel)
+            home.pickActiveComputer()
+            verify(launchScreen.failed)
+            compare(home.launchIndex, -1)
+            compare(stackView.pushes, before)
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 2000)
+        }
+
+        function test_9x_auditUpdateDialogClosedOnFailure() {
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            home.launchApp(home.currentTile().appIndex)
+            CompanionClient.updateRequired("s", "game-0", 100)
+            verify(updateDialog.opened)
+            wait(Theme.launchPress + 50)
+            verify(updateDialog.activeFocus)
+            var answers = CompanionClient.updateAnswers.length
+            home.launchFailed("erreur")
+            verify(!updateDialog.opened && launchScreen.failed)
+            compare(CompanionClient.updateAnswers.length, answers)
+            home.endLaunch()
+        }
+
+        function test_9x_auditVolumeHudDoesNotSaveStream() {
+            home.refreshOptions()
+            var saves = StreamingPreferences.saves
+            SystemStatus.setVolume(35)
+            home.applyOption("volumeHud", 0)
+            compare(StreamingPreferences.saves, saves)
+            compare(find(home, "bumpRight").level, 0.35)
+        }
+
         // En dernier : l'hôte du faux modèle est supprimé.
         function test_9z_forgettingThePcForgetsTheCompanionToo() {
             var forgets = CompanionClient.forgets

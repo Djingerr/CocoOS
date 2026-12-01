@@ -259,6 +259,7 @@ FocusScope {
     onActiveHostPairedChanged: maybeStartPairing()
 
     function rebuildAppModel() {
+        var previous = appModel
         if (activeComputerIndex >= 0) {
             // Même contrainte que pour computerModel : initialiser AVANT
             // d'assigner, sinon les vues se lient à un modèle "vide".
@@ -269,6 +270,7 @@ FocusScope {
         } else {
             appModel = null
         }
+        if (previous) previous.destroy()
     }
 
     // NB : AppModel/ComputerModel (C++) n'exposent PAS de propriété `count` ;
@@ -575,6 +577,9 @@ FocusScope {
             activeHostWakeable = false
         }
         maybeStartPairing()
+        if (launchIndex >= 0 && (activeHostName !== launchHost || appModel !== launchModel
+                                 || (!launchWaking && !activeHostOnline)))
+            launchFailed("")
     }
 
     // Instantiator pour exposer les rôles d'AppModel à currentApp() / launchApp().
@@ -1145,7 +1150,10 @@ FocusScope {
     onActiveHostOnlineChanged: {
         maybeStartPairing()
         Qt.callLater(rebuildShelf)          // les jeux à télécharger suivent l'état du PC
-        if (!activeHostOnline) return
+        if (!activeHostOnline) {
+            if (launchIndex >= 0 && !launchWaking) launchFailed("")
+            return
+        }
         // Il vient de se réveiller : « PC-Salon est en ligne », un instant (MotionReveilPC).
         if (waking) {
             hostJustWoke = true
@@ -1182,6 +1190,9 @@ FocusScope {
     // A enfonce le bouton Jouer, puis LaunchScreen s'ouvre par-dessus l'accueil. Le
     // flux Moonlight ne démarre que lorsque l'hôte est prêt (tout de suite en
     // lancement direct, au READY du Companion sinon) ET que l'écran a fini de s'ouvrir.
+    property var launchModel: null        // modèle et jeu visés au début du lancement
+    property string launchHost: ""
+    property int launchAppId: -1
     property int launchIndex: -1         // jeu en cours de lancement, -1 sinon
     property bool launchResume: false    // il tourne déjà sur le PC : on reprend
     property bool launchReady: false     // l'hôte est prêt
@@ -1323,6 +1334,9 @@ FocusScope {
         }
         var item = appViewer.objectAt(index)
         if (!item) return
+        launchModel = appModel
+        launchHost = activeHostName
+        launchAppId = item.appid
 
         // PC éteint : on le réveille d'abord, l'écran de lancement en première étape.
         if (!activeHostOnline && activeHostWakeable) {
@@ -1429,6 +1443,12 @@ FocusScope {
         if (!launchWaking) return
         launchWaking = false
         var index = launchIndex
+        var item = index >= 0 && index < appViewer.count ? appViewer.objectAt(index) : null
+        if (!appModel || appModel !== launchModel || activeHostName !== launchHost
+                || !activeHostOnline || !item || item.appid !== launchAppId) {
+            launchFailed("")
+            return
+        }
         launchIndex = -1
         beginLaunch(index, true, false)
     }
@@ -1440,16 +1460,22 @@ FocusScope {
             homeScreen.leaveStyle = "spread"
             homeScreen.returnStyle = "game"
             launchScreen.open()
+            if (updateDialog.opened) updateDialog.forceActiveFocus()
         }
     }
 
     // Démarre la session Moonlight (page StreamSegue d'origine, cachée sous
     // LaunchScreen) dès que l'hôte est prêt et que l'écran de lancement est en place.
     function maybeStartStream() {
-        if (launchIndex < 0 || launchWaking || !launchReady || !launchOpened || !appModel) return
+        if (launchIndex < 0 || launchWaking || !launchReady || !launchOpened) return
         var index = launchIndex
+        var item = index < appViewer.count ? appViewer.objectAt(index) : null
+        if (!appModel || appModel !== launchModel || activeHostName !== launchHost
+                || !activeHostOnline || !item || item.appid !== launchAppId) {
+            launchFailed("")
+            return
+        }
         launchIndex = -1
-        var item = appViewer.objectAt(index)
         if (item)
             applyGameProfile(item.name)     // (remis par endLaunch)
         var session = appModel.createSessionForApp(index)
@@ -1540,6 +1566,7 @@ FocusScope {
 
     // Retour à l'accueil : fin du jeu, échec, annulation.
     function endLaunch() {
+        if (updateDialog.opened) { updateDialog.answered = true; updateDialog.close() }
         restoreCommonSettings()
         launchPress.stop()
         companionWait.stop()
@@ -1554,6 +1581,7 @@ FocusScope {
     // « Le lancement a échoué » et la raison.
     property int failedIndex: -1         // le jeu à relancer (Réessayer)
     function launchFailed(reason) {
+        if (updateDialog.opened) { updateDialog.answered = true; updateDialog.close() }
         failedIndex = lastLaunchIndex
         launchPress.stop()
         companionWait.stop()
@@ -1564,11 +1592,11 @@ FocusScope {
         launchScreen.cancellable = false
         launchScreen.canWake = !activeHostOnline && activeHostWakeable
         if (!activeHostOnline) {
-            launchScreen.errorTitle = qsTr("%1 ne répond pas").arg(activeHostName)
+            launchScreen.errorTitle = qsTr("%1 ne répond pas").arg(launchHost || activeHostName)
             launchScreen.error = qsTr("Vérifiez que le PC est allumé et relié au même réseau,\nou réveillez-le à distance.")
         } else {
             launchScreen.errorTitle = qsTr("Le lancement a échoué")
-            launchScreen.error = reason
+            launchScreen.error = reason || qsTr("Le lancement a échoué")
         }
     }
     // PC hors ligne, sans réveil possible : « Connexion à PC-Salon… », « Nouvelle tentative… »,
@@ -1604,9 +1632,15 @@ FocusScope {
 
     // A Réessayer : le même jeu, sans refermer l'écran (le PC est réveillé d'abord s'il dort).
     function retryLaunch() {
-        var index = failedIndex
+        // Le PC ou le jeu ont changé depuis l'échec : retour à l'accueil, comme avant.
+        if (!appModel || appModel !== launchModel || activeHostName !== launchHost) return endLaunch()
+        var index = -1
+        for (var i = 0; i < appViewer.count; i++) {
+            var candidate = appViewer.objectAt(i)
+            if (candidate && candidate.appid === launchAppId) { index = i; break }
+        }
+        if (index < 0) return endLaunch()
         launchScreen.error = ""
-        if (index < 0 || !appModel) return endLaunch()
         launchOpened = true
         if (!activeHostOnline && activeHostWakeable) {
             launchIndex = index
@@ -1847,6 +1881,7 @@ FocusScope {
             }
         } else if (key === "volumeHud") {
             consoleConfig.volumeHud = choice.value
+            if (SystemStatus.volume >= 0) volumeHud.level = SystemStatus.volume / 100
             volumeHud.press(0, false)       // (pour la voir à sa place)
         } else if (key === "sounds") {
             consoleConfig.sounds = choice.value
@@ -1873,7 +1908,7 @@ FocusScope {
             p.save()
             p.retranslate()
         }
-        if (["advanced", "sounds", "rumble", "motion", "brightness", "volume", "sleep", "buttons", "language"].indexOf(key) >= 0) {
+        if (["advanced", "volumeHud", "sounds", "rumble", "motion", "brightness", "volume", "sleep", "buttons", "language"].indexOf(key) >= 0) {
             refreshOptions()
             return
         }
@@ -2117,6 +2152,7 @@ FocusScope {
 
         onLaunchRequested: function(index) {
             if (home.hostOffline) return home.wakeFromOffline()
+            if (index < 0 || index >= shelfModel.count) { gamePage.close(); return }
             var tile = shelfModel.get(index)
             var info = home.companionGames[tile.name.toLowerCase()]
             if (tile.appIndex < 0)
@@ -2257,7 +2293,10 @@ FocusScope {
         if (!host) return
         var it = hostScanner.objectAt(host.index)
         if (it && !it.isOnline) {
-            if (it.isWakeable) wakeHost(true)
+            if (it.isWakeable) {
+                Sounds.play("host_wake_send")
+                computerModel.wakeComputer(host.index)
+            }
             setupFlow.notice = qsTr("%1 est hors ligne. Allumez-le, puis réessayez.").arg(host.name)
             Sounds.play("deny")
             return
@@ -2269,6 +2308,7 @@ FocusScope {
         setupFlow.pair.mode = companionPairing ? "companion" : "moonlight"
         setupFlow.pair.hostName = host.name
         setupFlow.go("pair")
+        maybeStartPairing()
         if (companionPairing) CompanionClient.startPairing(qsTr("Console"))
         else if (setupPaired) setupFlow.pair.done = true        // déjà associé : la coche, tout de suite
     }
@@ -2869,7 +2909,7 @@ FocusScope {
         // Tant que la page Wi-Fi est ouverte, la liste se met à jour.
         Timer {
             interval: Theme.wifiRescan; repeat: true
-            running: settingsScreen.opened && settingsScreen.pages[settingsScreen.page] !== undefined
+            running: !sleepScreen.asleep && settingsScreen.opened && settingsScreen.pages[settingsScreen.page] !== undefined
                      && settingsScreen.pages[settingsScreen.page].key === "wifi"
             onTriggered: WifiSetup.scan()
         }
