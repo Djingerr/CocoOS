@@ -6,6 +6,7 @@
 #include "micsystem.h"
 
 #include <QCryptographicHash>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
@@ -19,6 +20,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThread>
+#include <QTimer>
 #include <QWebSocket>
 #include <QWebSocketServer>
 #include <QtMath>
@@ -762,7 +764,141 @@ private slots:
         mic->setObserved(false);
     }
 
+    // CPP-01 / SEC-C-03 : un relevé des sources qui échoue ne dit rien du micro, jamais « ouvert ».
+    void systeme_releveIncompletNeRouvrePasLeMicro()
+    {
+        MicController* mic = MicController::instance();
+        FakePactl pactl(this);
+        QVERIFY(pactl.valid());
+        pactl.touch(QStringLiteral("subscribe-sleep"));
+        MicSystem system;
+        system.setProgram(pactl.script);
+        system.start();
+        QTRY_VERIFY_WITH_TIMEOUT(pactl.count(QStringLiteral("--format=json list sources")) >= 1, 3000);
+
+        mic->setMuted(true);
+        QTRY_COMPARE_WITH_TIMEOUT(pactl.muteState(), QStringLiteral("1"), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(!mic->systemMutePending(), 3000);
+
+        pactl.touch(QStringLiteral("no-sources"));
+        const int before = pactl.count(QStringLiteral("--format=json list sources"));
+        emit mic->sourceChanged();      // provoque un nouveau relevé
+        QTRY_VERIFY_WITH_TIMEOUT(pactl.count(QStringLiteral("--format=json list sources")) > before, 3000);
+        QTest::qWait(300);
+        QVERIFY(mic->muted());
+    }
+
+    void systeme_releveIncompletSansMute_resteInconnu()
+    {
+        const QByteArray info = R"({"default_sink_name":"s","default_source_name":"src"})";
+        QVERIFY(!MicSnapshot::parse(info, "[]", "[]").defaultSourceMuteKnown);
+        QVERIFY(!MicSnapshot::parse(info, "[]", R"([{"name":"src"}])").defaultSourceMuteKnown);
+        QVERIFY(MicSnapshot::parse(info, "[]", R"([{"name":"src","mute":false}])").defaultSourceMuteKnown);
+        QVERIFY(!MicSnapshot::parse(info, "[]", "[]").headsetKnown);
+        QVERIFY(MicSnapshot::parse(info, R"([{"name":"s"}])", "[]").headsetKnown);
+    }
+
+    // CPP-11 / SEC-C-06 : un pactl lent ne fige pas le fil du micro.
+    void systeme_pactlLentNeBloquePasLeFil()
+    {
+        FakePactl pactl(this);
+        QVERIFY(pactl.valid());
+        pactl.touch(QStringLiteral("subscribe-sleep"));
+        pactl.touch(QStringLiteral("slow-info"));
+        MicSystem system;
+        system.setProgram(pactl.script);
+        QElapsedTimer elapsed;
+        elapsed.start();
+        system.start();
+        QVERIFY2(elapsed.elapsed() < 500, qPrintable(QString::number(elapsed.elapsed())));
+        int ticks = 0;
+        QTimer timer;
+        connect(&timer, &QTimer::timeout, this, [&ticks] { ticks++; });
+        timer.start(20);
+        QTest::qWait(500);
+        QVERIFY(ticks >= 10);
+    }
+
+    // Deux demandes de coupure rapprochées : la dernière gagne, jamais l'ordre inverse.
+    void systeme_coupuresRapprocheesLaDerniereGagne()
+    {
+        MicController* mic = MicController::instance();
+        FakePactl pactl(this);
+        QVERIFY(pactl.valid());
+        pactl.touch(QStringLiteral("subscribe-sleep"));
+        MicSystem system;
+        system.setProgram(pactl.script);
+        system.start();
+        QTRY_VERIFY_WITH_TIMEOUT(pactl.count(QStringLiteral("--format=json list sources")) >= 1, 3000);
+
+        mic->setMuted(true);
+        mic->setMuted(false);
+        mic->setMuted(true);
+        QTRY_VERIFY_WITH_TIMEOUT(!mic->systemMutePending(), 3000);
+        QCOMPARE(pactl.muteState(), QStringLiteral("1"));
+        QVERIFY(mic->muted());
+    }
+
+    // CPP-12 / SEC-C-07 : l'abonnement mort repart.
+    void systeme_abonnementMortRepart()
+    {
+        FakePactl pactl(this);
+        QVERIFY(pactl.valid());
+        MicSystem system;
+        system.setProgram(pactl.script);
+        system.start();
+        QTRY_VERIFY_WITH_TIMEOUT(pactl.count(QStringLiteral("subscribe")) >= 2, 4000);
+    }
+
 private:
+    // Faux pactl : journalise ses arguments, garde l'état de la coupure dans un fichier.
+    struct FakePactl {
+        explicit FakePactl(QObject*)
+        {
+            if (!dir.isValid()) return;
+            script = dir.filePath(QStringLiteral("pactl"));
+            log = dir.filePath(QStringLiteral("log"));
+            QFile file(script);
+            if (!file.open(QIODevice::WriteOnly)) return;
+            file.write("#!/bin/sh\n");
+            file.write(R"(D=${0%/pactl}
+echo "$*" >> "$D/log"
+case "$*" in
+  subscribe)
+    [ -f "$D/subscribe-sleep" ] && exec sleep 30
+    exit 0 ;;
+  *" info")
+    [ -f "$D/slow-info" ] && sleep 3
+    echo '{"default_sink_name":"s","default_source_name":"src"}' ;;
+  *"list sinks") echo '[{"name":"s","properties":{"device.bus":"pci"}}]' ;;
+  *"list sources")
+    [ -f "$D/no-sources" ] && exit 1
+    m=false; v=; { read v < "$D/mute"; } 2>/dev/null; [ "$v" = 1 ] && m=true
+    printf '[{"name":"src","mute":%s,"properties":{"device.bus":"pci"}}]\n' $m ;;
+  set-source-mute*) echo "$3" > "$D/mute" ;;
+esac
+)");
+            file.close();
+            file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        }
+        bool valid() const { return QFileInfo(script).isExecutable(); }
+        void touch(const QString& name) const { QFile file(dir.filePath(name)); QVERIFY(file.open(QIODevice::WriteOnly)); }
+        int count(const QString& line) const
+        {
+            QFile file(log);
+            if (!file.open(QIODevice::ReadOnly)) return 0;
+            return file.readAll().split('\n').count(line.toUtf8());
+        }
+        QString muteState() const
+        {
+            QFile file(dir.filePath(QStringLiteral("mute")));
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()).trimmed() : QString();
+        }
+        QTemporaryDir dir;
+        QString script;
+        QString log;
+    };
+
     void startStreamer()
     {
         m_streamer->start(QStringLiteral("127.0.0.1"), m_server->serverPort(), QStringLiteral("jeton-test"), m_fingerprint);
