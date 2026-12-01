@@ -21,6 +21,29 @@
 #include <qmdnsengine/browser.h>
 #include <qmdnsengine/service.h>
 #include <qmdnsengine/resolver.h>
+#include <fcntl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+// Faux chmod() (QFile::setPermissions passe par celui de la libc), sur le seul fichier
+// g_chmodPath : note si le jeton y est déjà écrit quand ses droits sont restreints, ou échoue.
+static QString g_chmodPath;
+static QByteArray g_chmodSecret;
+static bool g_chmodFails = false;
+static QList<bool> g_secretAtChmod;
+extern "C" int chmod(const char* path, mode_t mode) noexcept
+{
+    if (!g_chmodPath.isEmpty() && QString::fromLocal8Bit(path) == g_chmodPath) {
+        if (g_chmodFails) {
+            errno = EPERM;
+            return -1;
+        }
+        QFile file(g_chmodPath);
+        g_secretAtChmod << (file.open(QIODevice::ReadOnly) && file.readAll().contains(g_chmodSecret));
+    }
+    return int(::syscall(SYS_fchmodat, AT_FDCWD, path, mode));
+}
+
 #define private public
 #include "companionclient.h"
 #undef private
@@ -286,6 +309,55 @@ private slots:
         QCOMPARE(QFile::permissions(file) & open, QFileDevice::Permissions());
         { QSettings other; other.setValue(QStringLiteral("autre"), 1); }
         QCOMPARE(QFile::permissions(file) & open, QFileDevice::Permissions());
+    }
+
+    // SEC-A-11 (suite) : fichier des réglages déjà lisible par tous (QML Settings l'a créé) : il
+    // devient privé AVANT que le jeton y soit écrit (QSaveFile garde ensuite ses droits).
+    void jetonEcritApresLesDroits() {
+        umask(022);
+        const QString file = QSettings().fileName();
+        { QSettings other; other.setValue(QStringLiteral("autre"), 2); }
+        QVERIFY(QFile::setPermissions(file, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadGroup | QFileDevice::ReadOther));
+        CompanionClient client;
+        client.m_token = QStringLiteral("secret-q1b");
+        g_chmodPath = file; g_chmodSecret = "secret-q1b"; g_secretAtChmod.clear();
+        client.persist();
+        g_chmodPath.clear();
+        QVERIFY(!g_secretAtChmod.isEmpty());
+        QVERIFY2(!g_secretAtChmod.first(), "jeton écrit avant la restriction des droits");
+        const auto open = QFileDevice::ReadGroup | QFileDevice::ReadOther;
+        QCOMPARE(QFile::permissions(file) & open, QFileDevice::Permissions());
+
+        // Fichier absent : créé privé, vide, avant d'y écrire.
+        QVERIFY(QFile::remove(file));
+        g_chmodPath = file; g_secretAtChmod.clear();
+        client.persist();
+        g_chmodPath.clear();
+        QVERIFY(!g_secretAtChmod.isEmpty());
+        QVERIFY(!g_secretAtChmod.first());
+        QCOMPARE(QFile::permissions(file) & open, QFileDevice::Permissions());
+    }
+
+    // SEC-A-11 (suite) : un échec du changement de droits ou de l'écriture est signalé.
+    void echecsDuStockageSignales() {
+        CompanionClient client;
+        client.m_token = QStringLiteral("jeton");
+        g_chmodPath = QSettings().fileName(); g_chmodFails = true;
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("droits.*non restreints")));
+        client.persist();
+        g_chmodFails = false; g_chmodPath.clear();
+
+        // Écriture impossible : le dossier des réglages est un fichier.
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QFile blocker(dir.filePath(QStringLiteral("bloque")));
+        QVERIFY(blocker.open(QIODevice::WriteOnly));
+        blocker.close();
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, blocker.fileName());
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("non enregistr")));
+        client.persist();
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope,
+                           QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
     }
 };
 QTEST_GUILESS_MAIN(CompanionSecurityTest)
