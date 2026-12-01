@@ -962,11 +962,12 @@ void CompanionClient::submitMoonlightPin(const QString& pin)
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     QJsonObject body{ { QStringLiteral("pin"), pin } };
     QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, this, [reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, pin]() {
         reply->deleteLater();
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (http != 204 && http != 200) {
+        if (reply->error() != QNetworkReply::NoError || (http != 204 && http != 200)) {
             qWarning() << "CompanionClient: moonlight-pin refusé par le host:" << http;
+            emit moonlightPinFailed(pin);
         }
     });
 }

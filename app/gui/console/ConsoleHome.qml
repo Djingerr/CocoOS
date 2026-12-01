@@ -62,6 +62,7 @@ FocusScope {
 
     // --- État de l'appairage automatique ---
     property string pairingPin: ""
+    property bool   manualPinNeeded: false
     property bool   pairingInFlight: false
     property string pairingError: ""
 
@@ -487,6 +488,7 @@ FocusScope {
         onTriggered: {
             if (!home.pairingNeeded()) return
             home.pairingError = ""
+            home.manualPinNeeded = false
             home.pairingPin = home.computerModel.generatePinString()
             home.pairingInFlight = true
             console.info("[console-ui] Appairage automatique avec \"" + home.activeHostName + "\"")
@@ -501,6 +503,7 @@ FocusScope {
 
     function handlePairingCompleted(error) {
         pairingInFlight = false
+        manualPinNeeded = false
         if (error !== undefined && error !== null) {
             // Échec (refus, timeout, jeu en cours…) : nouvelle tentative avec
             // un nouveau code après une courte pause.
@@ -2281,7 +2284,7 @@ FocusScope {
         id: pinScreen
         parent: homeScreen.stage
         shown: home.setupDone && home.activeHostOnline && !home.activeHostPaired && home.pairingPin !== ""
-               && !CompanionClient.paired && !companionPairing.shown
+               && (!CompanionClient.paired || home.manualPinNeeded) && !companionPairing.shown
         title: qsTr("Liaison avec %1").arg(home.activeHostName !== "" ? home.activeHostName : qsTr("votre PC"))
         text: qsTr("Saisissez ce code sur votre PC. La console se connectera ensuite toute seule.")
         code: home.pairingPin
@@ -3336,6 +3339,10 @@ FocusScope {
             setupFlow.pair.errorText = companionPairing.errorText
         }
         function onLibraryChanged() { home.refreshCompanionGames() }
+
+        function onMoonlightPinFailed(pin) {
+            if (home.pairingInFlight && pin === home.pairingPin) home.manualPinNeeded = true
+        }
 
         function onUninstallStateChanged(gameId, state) {
             home.setUninstall(gameId, state === "UNINSTALLING" ? state : "")
