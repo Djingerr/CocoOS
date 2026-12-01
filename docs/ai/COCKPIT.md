@@ -74,11 +74,11 @@ daemon Antigravity inactif. Aucun de ces réglages n'a été ouvert/modifié.
 3. Depuis le téléphone, une fois SSH autorisé :
 
    ```bash
-   ssh -t marco@100.117.169.94 console-diy
+   ssh -t marco@<ip-tailscale-du-PC> console-diy
    ```
 
 4. Pour le Web OpenCode : tunnel local depuis le téléphone, par exemple
-   `ssh -N -L 49374:127.0.0.1:49374 marco@100.117.169.94` (ou fonction Port Forwarding
+   `ssh -N -L 49374:127.0.0.1:49374 marco@<ip-tailscale-du-PC>` (ou fonction Port Forwarding
    du client mobile). Sur Fedora, exécuter **soi-même** `opencode pair`, puis ouvrir
    son lien à usage unique dans le navigateur du téléphone. Le lien est secret et
    expire : ne pas le copier dans la mémoire, les logs partagés ou un chat.
