@@ -139,8 +139,21 @@ Item {
             if (best !== null)
                 return { size: size, text: best.text }
         }
-        var half = Math.max(1, Math.ceil(words.length / 2))
-        return { size: sizes[1], text: words.slice(0, half).join(" ") + "\n" + words.slice(half).join(" ") }
+        // (le Text n'élide pas les lignes d'un texte déjà coupé par « \n » : on les élide ici)
+        if (words.length < 2)                // un seul mot trop long : une ligne
+            return { size: sizes[1], text: clip(text, sizes[1]) }
+        var half = Math.ceil(words.length / 2)
+        return { size: sizes[1], text: clip(words.slice(0, half).join(" "), sizes[1]) + "\n"
+                                       + clip(words.slice(half).join(" "), sizes[1]) }
+    }
+    // `text` à `size` px, coupé par des points de suspension à Theme.homeTitleWidth.
+    function clip(text, size) {
+        advance(text, size)
+        measure.elide = Text.ElideRight
+        measure.elideWidth = Theme.homeTitleWidth
+        var clipped = measure.elidedText
+        measure.elide = Text.ElideNone
+        return clipped
     }
 
     component TitleAndMeta: Column {
@@ -159,8 +172,9 @@ Item {
             FontMetrics { id: titleMetrics; font: titleText.font }
             Text {
                 id: titleText
+                x: (parent.width - width) / 2
                 y: (lineHeight - titleMetrics.height) / 2
-                width: parent.width
+                width: Math.min(parent.width, Theme.homeTitleWidth)   // la colonne : c'est là que « … » tombe
                 horizontalAlignment: Text.AlignHCenter
                 text: block.fitted.text
                 color: Theme.ink
