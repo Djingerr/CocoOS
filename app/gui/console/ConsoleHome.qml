@@ -2739,6 +2739,7 @@ FocusScope {
         var host = hostPicker.hosts[row]
         hostPicker.close()
         if (!host) return
+        companionPairingDismissed = ""         // PC choisi : sa liaison Companion peut revenir
         if (host.index !== activeComputerIndex) {
             consoleConfig.preferredHost = host.name
             pickActiveComputer()
@@ -3256,12 +3257,16 @@ FocusScope {
     }
 
     // --- Saisie du code d'appairage Companion (6 chiffres, host → console) ---
+    // B la remet à plus tard pour ce Companion (son empreinte) : il revient si l'on choisit
+    // le PC dans ChoixPC, par « Ajouter un PC », ou au prochain démarrage (LOG-05).
+    property string companionPairingDismissed: ""
     CompanionPairing {
         id: companionPairing
         parent: homeScreen.stage
         focus: shown            // seul écran de message qui prend la manette
         // « Découvert mais pas appairé » : on a un fingerprint live mais pas de token.
         shown: home.setupDone && CompanionClient.certFingerprint !== "" && !CompanionClient.paired
+               && CompanionClient.certFingerprint !== home.companionPairingDismissed
         hostName: home.activeHostName !== "" ? home.activeHostName : CompanionClient.hostName
         // À l'apparition : on demande au host de GÉNÉRER + AFFICHER son code (pair/start).
         // L'utilisateur le lit sur le PC et le saisit ici ; la validation = pair/confirm.
@@ -3270,6 +3275,11 @@ FocusScope {
             CompanionClient.startPairing(qsTr("Console"))
         }
         onSubmitted: function(code) { CompanionClient.confirmPairing(code) }
+        onCancelled: {
+            home.companionPairingDismissed = CompanionClient.certFingerprint
+            Sounds.play("back")
+            homeScreen.forceActiveFocus()
+        }
     }
 
     // --- Branchement des événements Companion (REST + WS) ---

@@ -2060,5 +2060,16 @@ Item {
             tryCompare(launchScreen, "active", false, 2000)
             q1RestoreDjinger()
         }
+
+        // LOG-05 : l'appairage du Companion se quitte par B ; l'accueil reprend la manette.
+        function test_9y_q1CompanionPairingLeavesWithB() {
+            CompanionClient.certFingerprint = "q1b5"
+            verify(screen.staged)
+            keyClick(Qt.Key_Escape)                 // bouton B
+            verify(!screen.staged)
+            keyClick(Qt.Key_Right)
+            compare(screen.currentIndex, 1)
+            CompanionClient.certFingerprint = ""
+        }
     }
 }
