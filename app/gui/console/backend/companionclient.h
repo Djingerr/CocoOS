@@ -34,6 +34,7 @@
 // de moc_companionclient.cpp.
 #include <QSslError>
 
+#include <QSslCertificate>
 #include <qmdnsengine/server.h>
 #include <qmdnsengine/browser.h>
 #include <qmdnsengine/service.h>
@@ -189,6 +190,7 @@ private:
     void setState(State s);
     void fetchInfo();                         // GET /v1/info
     QString baseUrl() const;                  // https://<host>:<port>
+    bool targetLocked() const;                // adresse non modifiable par mDNS / connectToHost
     QNetworkRequest authedRequest(const QString& path) const; // + Authorization: Bearer
     void pinTofu(const QString& fingerprintHex, bool* ignore); // applique la confiance TOFU
     void scheduleReconnect();
@@ -199,7 +201,9 @@ private:
 
     // Réseau (TLS auto-signé → pinning TOFU sur le SHA-256 du cert DER)
     QNetworkAccessManager* m_nam = nullptr;
+    QSslCertificate m_peerCertificate;
     bool m_infoInFlight = false;
+    bool m_infoVerified = false;
     bool m_libraryInFlight = false;
     bool m_libraryRefreshPending = false;
     QString m_pinnedFingerprint;              // vide tant que pas appairé (TOFU non figé)
