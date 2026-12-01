@@ -8,6 +8,7 @@ Row {
     id: root
 
     property var items: []
+    property real maxWidth: 660          // largeur offerte à la ligne : un texte trop long est élidé
 
     spacing: 28
 
@@ -30,6 +31,8 @@ Row {
             IdleText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: entry.modelData.text
+                width: Math.min(implicitWidth, root.maxWidth * 0.55)
+                elide: Text.ElideRight
                 color: IdleTheme.textStatus
                 textStyle: IdleTheme.status
                 tabular: true

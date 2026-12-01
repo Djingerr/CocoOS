@@ -82,7 +82,8 @@ CoverScreen {
             }
             IdleText {
                 text: [root.download.kind === "install" ? qsTr("Installation") : qsTr("Mise à jour"),
-                       F.rate(root.download.bytesPerSec || 0), F.eta(root.download.etaSeconds || 0)].join(" · ")
+                       F.rate(root.download.bytesPerSec || 0), F.eta(root.download.etaSeconds || 0)]
+                    .filter(function(part) { return part !== "" }).join(" · ")
                 textStyle: IdleTheme.caption
                 color: IdleTheme.textSecondary
                 tabular: true
