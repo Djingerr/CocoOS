@@ -40,6 +40,7 @@ FocusScope {
         closed()
     }
     function move(delta) {
+        if (!opened) return
         var next = current + delta
         if (next < 0 || next >= actions.length) {
             Sounds.play("edge")
@@ -49,6 +50,7 @@ FocusScope {
         Sounds.play("move")
     }
     function confirm(index) {
+        if (!opened) return
         var key = actions[index]
         if (!key) return
         Sounds.play("select")
@@ -86,6 +88,7 @@ FocusScope {
     Behavior on reveal { NumberAnimation { duration: root.opened ? Theme.powerIn : Theme.powerOut } }
 
     Keys.onPressed: function(event) {
+        if (!opened) return
         // Tout est avalé (l'accueil, dessous, ne réagit pas), sauf les raccourcis (Ctrl + Alt…).
         event.accepted = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))
         if (event.isAutoRepeat) return
@@ -95,6 +98,7 @@ FocusScope {
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) aDown = true
     }
     Keys.onReleased: function(event) {
+        if (!opened) return
         event.accepted = true
         if (event.isAutoRepeat || event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter || !aDown) return
         aDown = false
@@ -112,6 +116,8 @@ FocusScope {
         radius: Theme.powerRadius
         color: Theme.glassDialog
         border.color: Theme.hairline
+        enabled: root.opened
+        visible: opacity > 0
         opacity: root.opened ? 1 : 0
         scale: root.opened || Theme.reducedMotion ? 1 : root.leaving ? Theme.powerLeaveScale : Theme.powerFrom
         Behavior on opacity { NumberAnimation { duration: root.opened ? Theme.powerFade : Theme.powerOut } }
@@ -200,6 +206,8 @@ FocusScope {
     ControllerLegend {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Theme.canvasHeight - Theme.legendBottomCoco - height
+        enabled: root.opened
+        visible: opacity > 0
         opacity: root.reveal
         spacing: Theme.offlineLegendGap
         textSize: Theme.legendSizeCoco
