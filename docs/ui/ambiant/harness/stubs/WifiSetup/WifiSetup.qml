@@ -11,9 +11,9 @@ QtObject {
     property bool scanning: false
     property bool connecting: false
     property var networks: [
-        { ssid: "Maison", bars: 4, secured: true, known: true, active: true },
-        { ssid: "Voisins", bars: 2, secured: true, known: false, active: false },
-        { ssid: "Café", bars: 1, secured: false, known: false, active: false }
+        { id: "4d6169736f6e:wpa-psk", ssid: "Maison", bars: 4, secured: true, known: true, active: true },
+        { id: "566f6973696e73:wpa-psk", ssid: "Voisins", bars: 2, secured: true, known: false, active: false },
+        { id: "436166c3a9:open", ssid: "Café", bars: 1, secured: false, known: false, active: false }
     ]
     property var lastConnect: null
     property int scans: 0
