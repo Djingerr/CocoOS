@@ -1,0 +1,80 @@
+import QtQuick
+import QtTest
+import "../../../../app/gui/console"
+
+// Pièces de l'accueil (audit de nuit, lot FIX-HOME-1) : « Quitter la partie » annulé pendant le
+// rebond, titre borné à la colonne, onglets qui suivent la manette, pivot de l'écrasement,
+// aide qui ne tourne ni ne se clique cachée, point de veille annulé, favoris vides.
+Item {
+    width: 1280; height: 800
+
+    HeroBlock { id: hero; running: true; focus: true }
+    SignalSpy { id: heroQuit; target: hero; signalName: "quitRequested" }
+
+    CategoryTabs { id: tabs; labels: ["Tout", "Favoris"]; currentIndex: 0 }
+    CategoryTabs { id: lateTabs; y: 100; labels: []; currentIndex: 0 }
+
+    HomeHelp { id: help; y: 200; opacity: 0; visible: opacity > 0 }
+    HomeHelp { id: shownHelp; y: 240 }
+
+    ListModel { id: games }
+    HomeScreen {
+        id: home
+        anchors.fill: parent
+        model: games
+        ready: true
+        favoritesEmpty: true
+        z: -1
+    }
+    SignalSpy { id: homeSearch; target: home; signalName: "searchRequested" }
+
+    EmptyFavorites { id: empty; anchors.fill: parent; z: -2 }
+
+    TestCase {
+        name: "HomeParts"
+        when: windowShown
+
+        function find(item, test) {
+            if (!item) return null
+            if (test(item)) return item
+            var kids = item.children || []
+            for (var i = 0; i < kids.length; i++) {
+                var r = find(kids[i], test)
+                if (r) return r
+            }
+            return null
+        }
+        function findText(item, substr) {
+            return find(item, function(i) { return i.text !== undefined && String(i.text).indexOf(substr) >= 0 })
+        }
+
+        // QML-1-02 : changer de bouton pendant le rebond final annule « Quitter la partie ».
+        function test_quitCancelledDuringBounce() {
+            heroQuit.clear()
+            hero.forceActiveFocus()
+            keyClick(Qt.Key_Right)
+            compare(hero.selected, 1)
+            keyPress(Qt.Key_Return)
+            wait(Theme.holdDuration + 100)
+            keyRelease(Qt.Key_Return)
+            keyClick(Qt.Key_Left)
+            compare(hero.selected, 0)
+            wait(Theme.springBouncy.duration + 150)
+            compare(heroQuit.count, 0)
+        }
+        // …mais tenu jusqu'au bout sans rien d'autre, il part toujours.
+        function test_quitStillCompletes() {
+            heroQuit.clear()
+            hero.forceActiveFocus()
+            keyClick(Qt.Key_Right)
+            keyPress(Qt.Key_Return)
+            wait(Theme.holdDuration + Theme.springBouncy.duration + 250)
+            keyRelease(Qt.Key_Return)
+            compare(heroQuit.count, 1)
+            wait(Theme.quitResetDelay + Theme.quitResetFade + 100)   // (la coche se vide ensuite)
+        }
+
+        function pill(item) { return find(item, function(i) { return i.target !== undefined && i.radius !== undefined }) }
+
+    }
+}

@@ -47,14 +47,24 @@ Item {
     property int selected: 0
     property bool playHeld: false
     property bool quitHeld: false
+    // Quitter plein (rebond en cours) mais pas encore demandé : un autre bouton, ou la perte de
+    // la manette, l'annule (sinon la partie serait quittée après coup).
+    property bool quitSent: false
+    function cancelQuit() {
+        if (!quitFill.done || quitSent) return
+        quitFill.reset()
+        quitFill.opacity = 1
+    }
     onActiveFocusChanged: {
         playHeld = quitHeld = false
+        cancelQuit()
         selected = 0
     }
     onRunningChanged: if (!running) {
         quitReset.stop()
         quitFill.reset()
         quitFill.opacity = 1
+        quitSent = false
     }
     function choose(index) {
         if (index === selected) {
@@ -62,6 +72,7 @@ Item {
             return
         }
         playHeld = quitHeld = false
+        cancelQuit()
         selected = index
         Sounds.play("move")
     }
@@ -370,7 +381,7 @@ Item {
                     labelSize: Theme.playLabelSize; labelWeight: Font.DemiBold
                     bounces: false
                     holding: root.quitHeld || quitMouse.pressed
-                    onCompleted: root.quitRequested()
+                    onCompleted: { root.quitSent = true; root.quitRequested() }
                     onDoneChanged: if (done) quitReset.restart()
                 }
                 FocusRing { shown: root.activeFocus && root.selected === 1 }
@@ -389,7 +400,7 @@ Item {
                     target: quitFill; property: "opacity"; to: 0; duration: Theme.quitResetFade
                     easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveOut
                 }
-                ScriptAction { script: { quitFill.reset(); quitFill.opacity = 1 } }
+                ScriptAction { script: { quitFill.reset(); quitFill.opacity = 1; root.quitSent = false } }
             }
         }
 
