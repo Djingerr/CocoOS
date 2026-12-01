@@ -125,7 +125,7 @@ FocusScope {
             Column {
                 id: list
                 y: -root.scroll
-                Behavior on y { enabled: root.opened; NumberAnimation { duration: Theme.sheetFocusMove; easing.type: Easing.OutCubic } }
+                Behavior on y { enabled: root.opened && !Theme.reducedMotion; NumberAnimation { duration: Theme.sheetFocusMove; easing.type: Easing.OutCubic } }
                 width: parent.width
 
                 Text {
