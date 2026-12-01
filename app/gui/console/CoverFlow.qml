@@ -217,7 +217,7 @@ FocusScope {
     // --- Balayage de la jaquette centrale (cocoSheen) ---
     property real sheen: -2
     SequentialAnimation on sheen {
-        running: root.shown && !Theme.reducedMotion
+        running: root.shown && root.visible && !Theme.reducedMotion   // (accueil caché, veille : il ne tourne pas)
         loops: Animation.Infinite
         PropertyAction { value: -1.6 }
         PauseAnimation { duration: Theme.sheenPeriod * 0.55 }
