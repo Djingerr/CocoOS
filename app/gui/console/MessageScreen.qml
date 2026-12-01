@@ -145,7 +145,7 @@ FocusScope {
                     id: statusText
                     textFormat: Text.PlainText
                     width: body.width           // une ligne longue passe à la ligne, elle ne déborde pas
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     topPadding: Theme.messageBlockTop
                     y: parent.shown ? 0 : -Theme.unfoldShift
                     opacity: parent.shown ? 1 : 0
