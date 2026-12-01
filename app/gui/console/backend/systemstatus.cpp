@@ -85,6 +85,7 @@ SystemStatus::SystemStatus(QObject* parent)
         proc->kill();
         proc->waitForFinished(100);
         proc->deleteLater();
+        drainPendingVolume();
     });
 
     m_volumeWriteTimer.setSingleShot(true);
@@ -100,9 +101,7 @@ SystemStatus::SystemStatus(QObject* parent)
         proc->waitForFinished(100);
         proc->deleteLater();
         if (m_pendingVolume >= 0) {
-            const int next = m_pendingVolume;
-            m_pendingVolume = -1;
-            startSetVolume(next);
+            drainPendingVolume();
         }
         else {
             readVolume();
@@ -374,21 +373,38 @@ void SystemStatus::readVolume()
                                ? parseWpctlVolume(wpctl->readAllStandardOutput())
                                : -1;
         wpctl->deleteLater();
+        if (m_pendingVolume >= 0) {
+            drainPendingVolume();
+            return;
+        }
         if (gen == m_volumeGen && volume != m_volume) {
             m_volume = volume;
             emit changed();
         }
     });
-    connect(wpctl, &QProcess::errorOccurred, this, [this, wpctl] {
+    connect(wpctl, &QProcess::errorOccurred, this, [this, wpctl](QProcess::ProcessError error) {
         if (m_volumeReadProc != wpctl) {
+            return;
+        }
+        if (error != QProcess::FailedToStart && wpctl->state() != QProcess::NotRunning) {
             return;
         }
         m_volumeReadTimer.stop();
         m_volumeReadProc = nullptr;
         wpctl->deleteLater();
+        drainPendingVolume();
     });
     m_volumeReadTimer.start(m_wpctlTimeoutMs);
     wpctl->start(m_wpctlProgram, { QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@") });
+}
+
+void SystemStatus::drainPendingVolume()
+{
+    if (m_pendingVolume >= 0 && m_volumeReadProc == nullptr && m_volumeWriteProc == nullptr) {
+        const int next = m_pendingVolume;
+        m_pendingVolume = -1;
+        startSetVolume(next);
+    }
 }
 
 void SystemStatus::setVolume(int percent)
@@ -406,18 +422,21 @@ void SystemStatus::setVolume(int percent)
         m_pendingVolume = percent;
         return;
     }
+    if (m_volumeReadProc != nullptr) {
+        m_pendingVolume = percent;
+        if (m_volumeReadProc->state() != QProcess::NotRunning) {
+            m_volumeReadProc->kill();
+        }
+        return;
+    }
     startSetVolume(percent);
 }
 
 void SystemStatus::startSetVolume(int percent)
 {
-    if (m_volumeReadProc != nullptr) {
-        m_volumeReadTimer.stop();
-        QProcess* readProc = m_volumeReadProc;
-        m_volumeReadProc = nullptr;
-        readProc->disconnect(this);
-        readProc->kill();
-        readProc->deleteLater();
+    if (m_volumeReadProc != nullptr || m_volumeWriteProc != nullptr) {
+        m_pendingVolume = percent;
+        return;
     }
     QProcess* wpctl = new QProcess(this);
     m_volumeWriteProc = wpctl;
@@ -429,9 +448,7 @@ void SystemStatus::startSetVolume(int percent)
         m_volumeWriteProc = nullptr;
         wpctl->deleteLater();
         if (m_pendingVolume >= 0) {
-            const int next = m_pendingVolume;
-            m_pendingVolume = -1;
-            startSetVolume(next);
+            drainPendingVolume();
             return;
         }
         if (!ok) {
@@ -442,7 +459,10 @@ void SystemStatus::startSetVolume(int percent)
     connect(wpctl, &QProcess::finished, this, [onDone](int exitCode, QProcess::ExitStatus exitStatus) {
         onDone(exitStatus == QProcess::NormalExit && exitCode == 0);
     });
-    connect(wpctl, &QProcess::errorOccurred, this, [onDone] {
+    connect(wpctl, &QProcess::errorOccurred, this, [wpctl, onDone](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart && wpctl->state() != QProcess::NotRunning) {
+            return;
+        }
         onDone(false);
     });
     m_volumeWriteTimer.start(m_wpctlTimeoutMs);
@@ -694,6 +714,7 @@ void SystemStatus::probe()
         }
     }
     if (address.isNull()) {
+        recordProbeFailure();
         return;
     }
 
@@ -720,6 +741,17 @@ void SystemStatus::probe()
     socket->connectToHost(address.address(), address.port());
 }
 
+void SystemStatus::recordProbeFailure()
+{
+    if (++m_probeFailures >= PROBE_FAIL_THRESHOLD) {
+        m_samples.clear();
+        if (m_latencyMs != -1 || m_jitterMs != -1) {
+            m_latencyMs = m_jitterMs = -1;
+            emit networkChanged();
+        }
+    }
+}
+
 void SystemStatus::finishProbe(int rttMs)
 {
     if (m_probeSocket == nullptr) {
@@ -730,13 +762,7 @@ void SystemStatus::finishProbe(int rttMs)
         return;
     }
     if (rttMs < 0) {
-        if (++m_probeFailures >= PROBE_FAIL_THRESHOLD) {
-            m_samples.clear();
-            if (m_latencyMs != -1 || m_jitterMs != -1) {
-                m_latencyMs = m_jitterMs = -1;
-                emit networkChanged();
-            }
-        }
+        recordProbeFailure();
         return;
     }
 
