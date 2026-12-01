@@ -23,6 +23,39 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QDebug>
+#include <QBuffer>
+#include <QImageReader>
+#include <QFileInfoList>
+#include <QRegularExpression>
+
+// Réponses bornées même si le serveur ne termine jamais son transfert.
+class CompanionNetworkManager : public QNetworkAccessManager
+{
+public:
+    using QNetworkAccessManager::QNetworkAccessManager;
+protected:
+    QNetworkReply* createRequest(Operation op, const QNetworkRequest& original, QIODevice* data = nullptr) override
+    {
+        QNetworkRequest request(original);
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+        auto* reply = QNetworkAccessManager::createRequest(op, request, data);
+        const qint64 limit = request.url().path().startsWith(QLatin1String("/v1/media/"))
+                ? 16 * 1024 * 1024 : 32 * 1024 * 1024;
+        connect(reply, &QIODevice::readyRead, reply, [reply, limit]() {
+            if (reply->bytesAvailable() > limit) reply->abort();
+        });
+        QTimer::singleShot(60000, reply, [reply]() { if (!reply->isFinished()) reply->abort(); });
+        return reply;
+    }
+};
+
+// Identifiant distant devenu segment d'URL : GUID du contrat seulement, formats .NET « D »
+// (jeux Playnite) et « N » (pairingId, sessionId : Guid.ToString("N") côté HostCompanion).
+static bool validId(const QString& id)
+{
+    static const QRegularExpression guid(QStringLiteral("^[0-9A-Fa-f]{8}-?[0-9A-Fa-f]{4}-?[0-9A-Fa-f]{4}-?[0-9A-Fa-f]{4}-?[0-9A-Fa-f]{12}$"));
+    return guid.match(id).hasMatch();
+}
 
 // Clés QSettings (même convention que ConsoleUi/* côté QML console).
 static const char* kSettingsGroup   = "ConsoleUi/companion";
@@ -39,11 +72,12 @@ static const char* kLibraryFile     = "/library.json";
 
 CompanionClient::CompanionClient(QObject* parent)
     : QObject(parent),
-      m_nam(new QNetworkAccessManager(this)),
+      m_nam(new CompanionNetworkManager(this)),
       m_cacheDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/companion"))
 {
     // TLS auto-signé du host → on gère la confiance nous-mêmes (TOFU) dans onSslErrors.
     connect(m_nam, &QNetworkAccessManager::sslErrors, this, &CompanionClient::onSslErrors);
+    m_nam->setTransferTimeout(15000);
 
     // Reconnexion WebSocket à backoff (protocol.md §3 : 1s → 2s → 5s, plafond 5s).
     m_reconnectTimer = new QTimer(this);
@@ -87,7 +121,11 @@ void CompanionClient::setState(State s)
 
 QString CompanionClient::baseUrl() const
 {
-    return QStringLiteral("https://%1:%2").arg(m_hostAddress.toString()).arg(m_port);
+    QUrl url;
+    url.setScheme(QStringLiteral("https"));
+    url.setHost(m_hostAddress.toString());
+    url.setPort(m_port);
+    return url.toString();
 }
 
 void CompanionClient::loadPersisted()
@@ -114,7 +152,7 @@ void CompanionClient::loadPersisted()
         // Bibliothèque du dernier passage : fiches et images de fond dès le premier
         // écran, sans attendre l'hôte (son etag rendra le prochain GET quasi gratuit).
         QFile file(m_cacheDir + QLatin1String(kLibraryFile));
-        if (file.open(QIODevice::ReadOnly)) {
+        if (file.size() <= 32 * 1024 * 1024 && file.open(QIODevice::ReadOnly)) {
             const QJsonObject saved = QJsonDocument::fromJson(file.readAll()).object();
             m_libraryGames = saved.value(QStringLiteral("games")).toArray();
             m_libraryEtag = saved.value(QStringLiteral("etag")).toString();
@@ -206,12 +244,14 @@ void CompanionClient::connectToHost(const QString& address, quint16 port)
 
 void CompanionClient::fetchInfo()
 {
-    if (m_hostAddress.isNull()) {
+    if (m_hostAddress.isNull() || m_infoInFlight) {
         return;
     }
+    m_infoInFlight = true;
     QNetworkRequest req(QUrl(baseUrl() + QStringLiteral("/v1/info")));
     QNetworkReply* reply = m_nam->get(req);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        m_infoInFlight = false;
         reply->deleteLater();
         if (reply->error() != QNetworkReply::NoError) {
             qWarning() << "CompanionClient: /v1/info failed:" << reply->errorString();
@@ -268,6 +308,7 @@ void CompanionClient::startPairing(const QString& deviceName)
         }
         const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
         m_pairingId = obj.value(QStringLiteral("pairingId")).toString();
+        if (!validId(m_pairingId)) { m_pairingId.clear(); emit pairingFailed(QStringLiteral("PAIR_FAILED")); return; }
         const int expires = obj.value(QStringLiteral("expiresInSec")).toInt(120);
         setState(Pairing);
         emit pairingStarted(expires);
@@ -293,9 +334,11 @@ void CompanionClient::confirmPairing(const QString& code)
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QByteArray payload = reply->readAll();
 
-        if (http == 200) {
+        if (http == 200 && reply->error() == QNetworkReply::NoError) {
             const QJsonObject obj = QJsonDocument::fromJson(payload).object();
-            m_token = obj.value(QStringLiteral("token")).toString();
+            const QString token = obj.value(QStringLiteral("token")).toString();
+            if (token.isEmpty()) { emit pairingFailed(QStringLiteral("PAIR_FAILED")); return; }
+            m_token = token;
             m_hostName = obj.value(QStringLiteral("hostName")).toString(m_hostName);
             // Fige le pin TOFU sur le fingerprint vu pendant le handshake de cette session.
             m_pinnedFingerprint = m_certFingerprint;
@@ -429,12 +472,19 @@ void CompanionClient::refreshLibrary()
     if (m_hostAddress.isNull() || m_token.isEmpty()) {
         return;
     }
+    if (m_libraryInFlight) { m_libraryRefreshPending = true; return; }
+    m_libraryInFlight = true;
     QNetworkRequest req = authedRequest(QStringLiteral("/v1/library"));
     if (!m_libraryEtag.isEmpty()) {
         req.setRawHeader("If-None-Match", m_libraryEtag.toUtf8());
     }
     QNetworkReply* reply = m_nam->get(req);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        m_libraryInFlight = false;
+        if (m_libraryRefreshPending) {
+            m_libraryRefreshPending = false;
+            QTimer::singleShot(0, this, &CompanionClient::refreshLibrary);
+        }
         reply->deleteLater();
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (http == 304) {
@@ -444,7 +494,9 @@ void CompanionClient::refreshLibrary()
             qWarning() << "CompanionClient: /v1/library failed:" << reply->errorString();
             return;
         }
-        const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
+        const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
+        const QJsonObject obj = doc.object();
+        if (http != 200 || !doc.isObject() || !obj.value(QStringLiteral("games")).isArray()) return;
         m_libraryGames = obj.value(QStringLiteral("games")).toArray();
         // L'en-tête ETag (avec guillemets) sert le If-None-Match ; repli sur le corps.
         const QByteArray etagHeader = reply->rawHeader("ETag");
@@ -503,7 +555,7 @@ void CompanionClient::cacheMedia()
         const QString id = game.value(QStringLiteral("id")).toString();
         for (const auto& kind : kinds) {
             const QString hostPath = game.value(kind.second).toString();
-            if (id.isEmpty() || hostPath.isEmpty()) {
+            if (!validId(id) || hostPath.isEmpty()) {
                 continue;
             }
             const QString key = kind.first + QLatin1Char(':') + id;
@@ -515,7 +567,7 @@ void CompanionClient::cacheMedia()
                 continue;
             }
             if (!(game.value(QStringLiteral("isInstalled")).toBool() || game.value(QStringLiteral("downloadable")).toBool())
-                    || m_mediaRequests.contains(file)
+                    || m_mediaRequests.contains(file) || m_mediaRequests.size() >= 4
                     || m_hostAddress.isNull() || m_token.isEmpty()) {
                 continue;
             }
@@ -531,14 +583,27 @@ void CompanionClient::cacheMedia()
                     qWarning() << "CompanionClient:" << key << "failed:" << reply->errorString();
                     return;
                 }
+                const QByteArray bytes = reply->readAll();
+                QBuffer buffer;
+                buffer.setData(bytes);
+                buffer.open(QIODevice::ReadOnly);
+                QImageReader reader(&buffer);
+                const QSize size = reader.size();
+                if (!reader.canRead() || !size.isValid() || size.width() > 8192 || size.height() > 8192
+                        || qint64(size.width()) * size.height() > 32000000) return;
                 QDir().mkpath(m_cacheDir);
+                qint64 used = 0;
+                const auto files = QDir(m_cacheDir).entryInfoList(QDir::Files);
+                for (const auto& entry : files) used += entry.size();
+                if (used + bytes.size() > 256 * 1024 * 1024) return;
                 QSaveFile out(file);
-                if (!out.open(QIODevice::WriteOnly) || out.write(reply->readAll()) < 0 || !out.commit()) {
+                if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit()) {
                     qWarning() << "CompanionClient: cannot write" << file;
                     return;
                 }
                 m_media.insert(key, QUrl::fromLocalFile(file).toString());
                 emit libraryChanged();
+                QTimer::singleShot(0, this, &CompanionClient::cacheMedia);
             });
         }
     }
@@ -560,6 +625,8 @@ void CompanionClient::connectEvents()
     }
     if (!m_ws) {
         m_ws = new QWebSocket(QString(), QWebSocketProtocol::VersionLatest, this);
+        m_ws->setMaxAllowedIncomingFrameSize(1024 * 1024);
+        m_ws->setMaxAllowedIncomingMessageSize(1024 * 1024);
         connect(m_ws, &QWebSocket::connected, this, &CompanionClient::onWsConnected);
         connect(m_ws, &QWebSocket::disconnected, this, &CompanionClient::onWsDisconnected);
         connect(m_ws, &QWebSocket::textMessageReceived, this, &CompanionClient::onWsTextMessage);
@@ -579,7 +646,11 @@ void CompanionClient::connectEvents()
         });
     }
     // Token en query (protocol.md §1/§3 : les WS navigateur n'envoient pas d'en-têtes).
-    QUrl url(QStringLiteral("wss://%1:%2/v1/events").arg(m_hostAddress.toString()).arg(m_port));
+    QUrl url;
+    url.setScheme(QStringLiteral("wss"));
+    url.setHost(m_hostAddress.toString());
+    url.setPort(m_port);
+    url.setPath(QStringLiteral("/v1/events"));
     QUrlQuery q;
     q.addQueryItem(QStringLiteral("token"), m_token);
     url.setQuery(q);
@@ -702,10 +773,13 @@ void CompanionClient::launch(const QString& gameId)
         reply->deleteLater();
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
-        if (http == 200) {
-            m_launchSessionId = obj.value(QStringLiteral("sessionId")).toString();
-            emit launchStarted(m_launchSessionId);
-            return;
+        if (http == 200 && reply->error() == QNetworkReply::NoError) {
+            const QString sessionId = obj.value(QStringLiteral("sessionId")).toString();
+            if (validId(sessionId)) {
+                m_launchSessionId = sessionId;
+                emit launchStarted(m_launchSessionId);
+                return;
+            }
         }
         const QString code = obj.value(QStringLiteral("error")).toObject()
                                  .value(QStringLiteral("code")).toString(QStringLiteral("LAUNCH_REJECTED"));
@@ -783,6 +857,7 @@ void CompanionClient::downloadRequest(const QString& gameId, bool cancel, const 
         emit downloadFailed(gameId, QStringLiteral("UNAUTHORIZED"));
         return;
     }
+    if (!validId(gameId)) { emit downloadFailed(gameId, QStringLiteral("INVALID_ID")); return; }
     const QNetworkRequest req = authedRequest(QStringLiteral("/v1/downloads/") + gameId + suffix);
     QNetworkReply* reply = cancel ? m_nam->deleteResource(req) : m_nam->post(req, QByteArray());
     connect(reply, &QNetworkReply::finished, this, [this, reply, gameId]() {
@@ -803,6 +878,7 @@ void CompanionClient::uninstall(const QString& gameId)
         emit uninstallFailed(gameId, QStringLiteral("UNAUTHORIZED"));
         return;
     }
+    if (!validId(gameId)) { emit uninstallFailed(gameId, QStringLiteral("INVALID_ID")); return; }
     QNetworkReply* reply = m_nam->post(
         authedRequest(QStringLiteral("/v1/games/") + gameId + QStringLiteral("/uninstall")), QByteArray());
     connect(reply, &QNetworkReply::finished, this, [this, reply, gameId]() {
