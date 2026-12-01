@@ -79,13 +79,10 @@ SystemStatus::SystemStatus(QObject* parent)
             return;
         }
         qWarning("SystemStatus: wpctl get-volume timeout");
-        QProcess* proc = m_volumeReadProc;
-        m_volumeReadProc = nullptr;
-        proc->disconnect(this);
-        proc->kill();
-        proc->waitForFinished(100);
-        proc->deleteLater();
-        drainPendingVolume();
+        // Tué, pas forcément terminé : il reste la commande en cours jusqu'à son `finished`,
+        // qui lance la suivante (13b64686) ; son résultat est ignoré (génération périmée).
+        ++m_volumeGen;
+        m_volumeReadProc->kill();
     });
 
     m_volumeWriteTimer.setSingleShot(true);
@@ -94,18 +91,8 @@ SystemStatus::SystemStatus(QObject* parent)
             return;
         }
         qWarning("SystemStatus: wpctl set-volume timeout");
-        QProcess* proc = m_volumeWriteProc;
-        m_volumeWriteProc = nullptr;
-        proc->disconnect(this);
-        proc->kill();
-        proc->waitForFinished(100);
-        proc->deleteLater();
-        if (m_pendingVolume >= 0) {
-            drainPendingVolume();
-        }
-        else {
-            readVolume();
-        }
+        // Idem : la suite (volume en attente ou relecture) part à la fin effective.
+        m_volumeWriteProc->kill();
     });
 }
 
