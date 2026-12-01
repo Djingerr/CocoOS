@@ -288,11 +288,24 @@ private slots:
         QCOMPARE(ready.size(), 0);
         QCOMPARE(failed.size(), 0);
 
-        // Lancement suivant : seuls ses propres événements comptent.
-        client.m_launchSessionId = QStringLiteral("11111111222233334444555555555555");
-        client.onWsTextMessage(QStringLiteral("{\"type\":\"READY\",\"payload\":{\"sessionId\":\"%1\",\"apolloAppId\":\"Jeu\"}}").arg(first));
+        // Lancement suivant : le WebSocket est plus rapide que le POST. Ni un
+        // READY ancien, ni le bon READY ne doivent lancer avant le 200.
+        const QString second = QStringLiteral("11111111222233334444555555555555");
+        const QString readyMessage = QStringLiteral("{\"type\":\"READY\",\"payload\":{\"sessionId\":\"%1\",\"apolloAppId\":\"Jeu\"}}");
+        launchSocket = nullptr;
+        client.launch(QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c"));
+        QTRY_VERIFY_WITH_TIMEOUT(launchSocket, 10000);
+        client.onWsTextMessage(readyMessage.arg(QStringLiteral("bbbbbbbb222233334444555555555555")));
+        client.onWsTextMessage(readyMessage.arg(second));
         QCOMPARE(ready.size(), 0);
-        client.onWsTextMessage(QStringLiteral("{\"type\":\"READY\",\"payload\":{\"sessionId\":\"%1\",\"apolloAppId\":\"Jeu\"}}").arg(client.m_launchSessionId));
+        QVERIFY(!client.m_micSession);
+        const QByteArray secondBody = "{\"sessionId\":\"" + second.toLatin1() + "\"}";
+        launchSocket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                            + QByteArray::number(secondBody.size()) + "\r\n\r\n" + secondBody);
+        QTRY_COMPARE_WITH_TIMEOUT(ready.size(), 1, 10000);
+        QCOMPARE(started.size(), 1);
+        QCOMPARE(ready.first().first().toString(), second);
+        client.onWsTextMessage(readyMessage.arg(first));
         QCOMPARE(ready.size(), 1);
     }
     // SEC-A-11 : le fichier de réglages qui porte le jeton n'est lisible que par son propriétaire,

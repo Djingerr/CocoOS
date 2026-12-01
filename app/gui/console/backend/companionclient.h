@@ -196,6 +196,7 @@ private:
     void scheduleReconnect();
     void loadPersisted();
     void persist();
+    void sendLaunchCancel(const QString& sessionId);
     void cacheMedia();                        // indexe le cache, télécharge ce qui manque
     void downloadRequest(const QString& gameId, bool cancel, const QString& suffix); // /v1/downloads/…
 
@@ -245,7 +246,7 @@ private:
     int m_launchSerial = 0;                    // numéro du dernier POST /v1/launch
     int m_cancelledSerial = 0;                 // B avant la réponse 200 : annulés jusqu'à ce numéro
     bool m_launchInFlight = false;             // le dernier POST /v1/launch attend sa réponse
-    QString m_cancelledSessionId;              // session annulée : ses événements tardifs sont ignorés
+    QStringList m_earlyLaunchEvents;           // WS arrivé avant la réponse du POST courant
 
     // Bibliothèque (snapshot + etag), gardée sur disque pour être là dès le démarrage
     QJsonArray m_libraryGames;
