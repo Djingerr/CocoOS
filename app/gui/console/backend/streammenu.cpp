@@ -254,16 +254,19 @@ bool s_dragSlider = false;              // la souris tient un curseur
 StreamPainter::Banner s_banner;         // la bannière en cours, en haut
 Anim s_bannerIn, s_bannerOut;
 SDL_TimerID s_bannerTimer = 0;
+quintptr s_bannerGen = 0;
 int s_pads = 0;                         // manettes branchées à la dernière seconde
 bool s_paused = false;                  // la carte « Manette déconnectée » est là
 Anim s_pauseShow, s_pauseBack, s_pauseBackdrop;
 SDL_TimerID s_pauseTimer = 0;
+quintptr s_pauseGen = 0;
 QImage s_pauseImage;                    // l'image du jeu floutée, sous la carte
 std::atomic<bool> s_wantPauseFrame { false };
 QImage s_shotImage;                     // la dernière capture, réduite (sa vignette)
 QString s_shotTitle;
 Anim s_flash, s_shotFly, s_shotLabel, s_shotOut;
 SDL_TimerID s_shotTimer = 0;
+quintptr s_shotGen = 0;
 bool s_batteryLow = false;              // batterie de la console très faible : déjà dit
 Uint32 s_criticalAt = 0;                // …depuis (0 : non) ; la veille au bout de BATTERY_SLEEP_MS
 // Volume (MotionHud) : la capsule en haut, aux touches de volume de la console.
@@ -271,6 +274,7 @@ Anim s_hudShow, s_hudExpand, s_hudBump;
 bool s_hudBumpRight = true;
 int s_hudPosition = 0;                  // réglage ConsoleUi/volumeHud : left, center, right
 SDL_TimerID s_hudTimer = 0;
+quintptr s_hudGen = 0;
 std::atomic<bool> s_shotWanted { false };   // une capture d'écran attend la prochaine image
 QString s_shotSub;                      // sous-titre de la tuile Capture (« Capture… »…) ; vide : l'habituel
 int s_poorSeconds = 0;                  // réseau mauvais depuis… (s), bon depuis…
@@ -293,6 +297,7 @@ bool s_micSeenMuted = false;            // dernier état affiché : une touche d
 bool s_micStoppedListening = false;     // « Activé · retour arrêté », jusqu'au prochain changement
 Uint32 s_micToastAt = 0;                // la pilule « M'écouter s'est arrêté » paraît à cet instant
 SDL_TimerID s_micWatch = 0;             // surveille le micro pendant le jeu
+quintptr s_micWatchGen = 0;
 StreamPainter::MicIsland s_micIsland;   // l'île en cours ; une seule à la fois, la plus récente
 Anim s_islandOpen, s_islandContent, s_islandSlash, s_islandPop, s_islandBounce, s_micBadge, s_micBadgeOut;
 Uint32 s_islandCloseAt = 0;             // elle se referme à cet instant ; 0 : déjà en train
@@ -1223,9 +1228,12 @@ void micUpdateBadge(Uint32 now)
 }
 
 // Tous les dixièmes de seconde pendant le jeu : la touche du système, la voix, le casque, le PC.
-Uint32 micWatchTick(Uint32, void*)
+Uint32 micWatchTick(Uint32, void* param)
 {
     QMutexLocker locker(&s_lock);
+    if (reinterpret_cast<quintptr>(param) != s_micWatchGen) {
+        return 0;
+    }
     if (Session::get() == nullptr || Session::get() != s_session) {
         s_micWatch = 0;
         return 0;
@@ -1332,10 +1340,11 @@ void attach()
         s_islandCloseAt = 0;
         s_micBadge.set(0);
         s_micBadgeOut.set(0);
+        ++s_micWatchGen;
         if (s_micWatch != 0) {
             SDL_RemoveTimer(s_micWatch);
         }
-        s_micWatch = session != nullptr ? SDL_AddTimer(MIC_WATCH_MS, micWatchTick, nullptr) : 0;
+        s_micWatch = session != nullptr ? SDL_AddTimer(MIC_WATCH_MS, micWatchTick, reinterpret_cast<void*>(s_micWatchGen)) : 0;
     }
 }
 
@@ -1598,9 +1607,12 @@ void repeatStep(Uint32 now)
 
 // Une bannière en haut (MotionAlertes, MotionReseau) : elle arrive, reste BANNER_HOLD, repart.
 // Une nouvelle remplace celle qui est là.
-Uint32 hideBanner(Uint32, void*)
+Uint32 hideBanner(Uint32, void* param)
 {
     QMutexLocker locker(&s_lock);
+    if (reinterpret_cast<quintptr>(param) != s_bannerGen) {
+        return 0;
+    }
     s_bannerTimer = 0;
     s_bannerOut.go(1, BANNER_OUT, SDL_GetTicks());
     requestRender();
@@ -1621,15 +1633,18 @@ void showBanner(StreamPainter::Banner::Icon icon, bool alert, bool accent, const
     if (s_bannerTimer != 0) {
         SDL_RemoveTimer(s_bannerTimer);
     }
-    s_bannerTimer = SDL_AddTimer(BANNER_HOLD, hideBanner, nullptr);
+    s_bannerTimer = SDL_AddTimer(BANNER_HOLD, hideBanner, reinterpret_cast<void*>(++s_bannerGen));
     requestRender();
 }
 
 // Manette déconnectée : la carte paraît sur l'image du jeu floutée (offerFrame la prépare) ;
 // revenue, « Manette reconnectée », puis tout s'efface.
-Uint32 endPause(Uint32, void*)
+Uint32 endPause(Uint32, void* param)
 {
     QMutexLocker locker(&s_lock);
+    if (reinterpret_cast<quintptr>(param) != s_pauseGen) {
+        return 0;
+    }
     const Uint32 now = SDL_GetTicks();
     s_pauseTimer = 0;
     s_paused = false;
@@ -1649,6 +1664,7 @@ void padsChanged(int count)
         s_pauseShow.go(1, PAUSE_IN, now, QEasingCurve::Linear, 150);
         s_pauseBackdrop.go(1, PAUSE_IN, now);
         s_wantPauseFrame = true;
+        ++s_pauseGen;
         if (s_pauseTimer != 0) {
             SDL_RemoveTimer(s_pauseTimer);
             s_pauseTimer = 0;
@@ -1658,20 +1674,23 @@ void padsChanged(int count)
     else if (count > 0 && s_paused && s_pauseTimer == 0) {
         play("controller_connected");
         s_pauseBack.go(1, PAUSE_IN, now);
-        s_pauseTimer = SDL_AddTimer(PAUSE_RESUME, endPause, nullptr);
+        s_pauseTimer = SDL_AddTimer(PAUSE_RESUME, endPause, reinterpret_cast<void*>(++s_pauseGen));
         requestRender();
     }
     s_pads = count;
 }
 
 // Volume : sans appui pendant HUD_HOLD, la capsule s'amincit, puis part.
-Uint32 hudStep(Uint32, void*)
+Uint32 hudStep(Uint32, void* param)
 {
     QMutexLocker locker(&s_lock);
+    if (reinterpret_cast<quintptr>(param) != s_hudGen) {
+        return 0;
+    }
     const Uint32 now = SDL_GetTicks();
     if (s_hudExpand.to > 0) {
         s_hudExpand.go(0, HUD_COLLAPSE, now, QEasingCurve::OutCubic);
-        s_hudTimer = SDL_AddTimer(HUD_LINGER, hudStep, nullptr);
+        s_hudTimer = SDL_AddTimer(HUD_LINGER, hudStep, reinterpret_cast<void*>(++s_hudGen));
     }
     else {
         s_hudTimer = 0;
@@ -1699,15 +1718,18 @@ void hudPress(int direction, bool limit)
     if (s_hudTimer != 0) {
         SDL_RemoveTimer(s_hudTimer);
     }
-    s_hudTimer = SDL_AddTimer(HUD_HOLD, hudStep, nullptr);
+    s_hudTimer = SDL_AddTimer(HUD_HOLD, hudStep, reinterpret_cast<void*>(++s_hudGen));
     requestRender();
 }
 
 // Capture d'écran (MotionCapture) : un flash, l'image se réduit en vignette en bas à gauche,
 // l'étiquette paraît ; plus tard, la vignette part à gauche.
-Uint32 endShot(Uint32, void*)
+Uint32 endShot(Uint32, void* param)
 {
     QMutexLocker locker(&s_lock);
+    if (reinterpret_cast<quintptr>(param) != s_shotGen) {
+        return 0;
+    }
     const Uint32 now = SDL_GetTicks();
     s_shotTimer = 0;
     s_shotLabel.go(0, 200, now);
@@ -1732,7 +1754,7 @@ void showShot(const QImage& image)
     if (s_shotTimer != 0) {
         SDL_RemoveTimer(s_shotTimer);
     }
-    s_shotTimer = SDL_AddTimer(SHOT_HOLD, endShot, nullptr);
+    s_shotTimer = SDL_AddTimer(SHOT_HOLD, endShot, reinterpret_cast<void*>(++s_shotGen));
     requestRender();
 }
 
@@ -2191,6 +2213,21 @@ void finishLeave()
     SDL_PushEvent(&quit);
 }
 
+void cancelTimers()
+{
+    ++s_bannerGen;
+    ++s_pauseGen;
+    ++s_shotGen;
+    ++s_hudGen;
+    ++s_micWatchGen;
+    for (SDL_TimerID* timer : { &s_bannerTimer, &s_pauseTimer, &s_shotTimer, &s_hudTimer, &s_micWatch }) {
+        if (*timer != 0) {
+            SDL_RemoveTimer(*timer);
+            *timer = 0;
+        }
+    }
+}
+
 }
 
 void StreamMenu::prepare(const QString& game, const QStringList& powerActions, const QString& buttonLayout,
@@ -2223,12 +2260,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_hudBump.set(1);
     const QString hud = QSettings().value(HUD_SETTING, QStringLiteral("left")).toString();
     s_hudPosition = hud == QLatin1String("center") ? 1 : hud == QLatin1String("right") ? 2 : 0;
-    for (SDL_TimerID* timer : { &s_bannerTimer, &s_pauseTimer, &s_shotTimer, &s_hudTimer }) {
-        if (*timer != 0) {
-            SDL_RemoveTimer(*timer);
-            *timer = 0;
-        }
-    }
+    cancelTimers();
     s_pads = 0;
     s_paused = false;
     s_pauseShow.set(0);
@@ -2279,6 +2311,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
 QString StreamMenu::takeExit()
 {
     QMutexLocker locker(&s_lock);
+    cancelTimers();
     micLeave();
     closeAudio();
     const QString exit = s_exit;
