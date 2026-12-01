@@ -191,11 +191,20 @@ FocusScope {
         } else if (SystemStatus.powerActions.indexOf(exit) >= 0) {
             streamCurtain.reveal("")
             SystemStatus.power(exit)
-            if (exit === "suspend") streamCurtain.dismiss()   // redémarrer, éteindre : il reste
+            if (exit === "suspend") streamCurtain.dismiss()
+            else curtainPowerGuard.restart()   // redémarrer, éteindre : il reste (au pire le délai de garde)
         } else {
             if (exit !== "") streamCurtain.reveal("")
             streamCurtain.dismiss()   // flux fini autrement (connexion perdue…) : il se lève aussitôt
         }
+    }
+
+    // logind a accepté l'extinction ou le redémarrage mais rien n'a lieu (aucun powerFailed) : le
+    // rideau ne reste pas fermé, comme shutdownFallback pour l'écran d'extinction.
+    Timer {
+        id: curtainPowerGuard
+        interval: Theme.shutdownFallback
+        onTriggered: if (streamCurtain.covering) streamCurtain.dismiss()
     }
 
     function hideUpstreamChrome() {
@@ -776,6 +785,12 @@ FocusScope {
     // PC en ligne mais aucun jeu reçu (bibliothèque vide côté PC) : ne pas bloquer le démarrage sur le O.
     property bool libraryGrace: false
     Timer { interval: Theme.bootLibraryGrace; running: home.activeHostOnline && home.libraryEmpty && !home.libraryGrace; onTriggered: home.libraryGrace = true }
+    // Le délai repart de zéro si des jeux arrivent ou si le PC se déconnecte (sinon « Aucun jeu » au retour).
+    Connections {
+        target: home
+        function onLibraryEmptyChanged() { if (!home.libraryEmpty) home.libraryGrace = false }
+        function onActiveHostOnlineChanged() { if (!home.activeHostOnline) home.libraryGrace = false }
+    }
     readonly property bool bootReady: !libraryEmpty || setupFlow.shown
         || companionPairing.shown || pinScreen.shown
         || (searchScreen.shown && ((activeComputerIndex >= 0 && !activeHostOnline && !activeHostStatusUnknown)
@@ -947,10 +962,14 @@ FocusScope {
     Connections {
         target: InputStatus
         function onPowerKey(pressed) {
+            // LOG-04 : ni menu ni veille sous une couche supérieure (la veille rendrait le focus à l'accueil).
+            // (pas sous la recherche du PC : c'est là qu'on éteint la console quand le PC ne répond pas)
+            var blocked = !home.onTop || streamCurtain.covering || launchScreen.active || updateDialog.opened
+                          || shutdownScreen.active || !bootSplash.done || setupFlow.shown || settingsScreen.opened
             if (pressed) {
                 if (homeScreen.napping) home.wakeConsole()
                 else if (sleepScreen.asleep) sleepScreen.wake()
-                else if (!powerMenu.opened && home.onTop && !streamCurtain.covering) powerMenu.startHold()
+                else if (!powerMenu.opened && !blocked) powerMenu.startHold()
                 return
             }
             if (powerMenu.holding && !powerMenu.releaseHold())
@@ -992,11 +1011,10 @@ FocusScope {
     // L'accueil s'efface, le point s'éteint, puis la veille du système ; au réveil (logind, ou
     // une touche si la veille n'a pas eu lieu), l'accueil revient en cascade.
     property bool sleeping: false        // l'accueil est caché (comme sous un jeu)
-    property double sleepAt: 0
     function sleepConsole() {
         if (homeScreen.napping) return
         Sounds.play("sleep")
-        sleepAt = Date.now()
+        focusBeforeSleep = home.Window.activeFocusItem   // rendu au réveil (LOG-04)
         homeScreen.napping = true
         sleepHide.restart()
         sleepGo.restart()
@@ -1009,7 +1027,10 @@ FocusScope {
         homeScreen.returnStyle = "wake"
         homeScreen.napping = false
         sleeping = false
-        homeScreen.forceActiveFocus()
+        var item = home.focusBeforeSleep
+        home.focusBeforeSleep = null
+        if (item && item.visible) item.forceActiveFocus()
+        else homeScreen.forceActiveFocus()
         rearmSleep()
     }
     Timer { id: sleepHide; interval: Theme.sleepFade; onTriggered: home.sleeping = true }
@@ -1017,8 +1038,9 @@ FocusScope {
     Connections {
         target: InputStatus
         enabled: homeScreen.napping
-        // (la veille n'a pas eu lieu : une touche, après le temps de l'animation, réveille)
-        function onActivity() { if (Date.now() - home.sleepAt > Theme.sleepAfter) home.wakeConsole() }
+        // (la veille n'a pas eu lieu : une touche, après le temps de l'animation, réveille ;
+        // le Timer suit l'horloge monotone, pas l'heure civile qu'un changement d'heure déplace)
+        function onActivity() { if (!sleepGo.running) home.wakeConsole() }
     }
     readonly property string powerHeader: {
         var d = SystemStatus.batteryDetails || {}
@@ -2207,17 +2229,21 @@ FocusScope {
         // Un PC connu et réveillable, mais hors ligne : A le réveille.
         readonly property bool canWake: !home.activeHostOnline && home.activeHostWakeable && !home.waking
         focus: shown && canWake
-        title: home.activeHostOnline ? qsTr("Chargement de vos jeux")
+        // PC en ligne : « Chargement » puis, passé le délai (libraryGrace), la bibliothèque est vide pour de bon.
+        readonly property bool noGames: home.activeHostOnline && home.libraryGrace
+        title: noGames ? qsTr("Aucun jeu sur ce PC")
+             : home.activeHostOnline ? qsTr("Chargement de vos jeux")
              : home.waking ? qsTr("Réveil de %1").arg(home.activeHostName)
              : home.wakeFailed ? qsTr("%1 ne répond pas").arg(home.activeHostName)
              : home.activeHostWakeable ? qsTr("%1 est hors ligne").arg(home.activeHostName)
              : qsTr("Recherche de votre PC")
-        text: home.activeHostOnline ? ""
+        text: noGames ? qsTr("Ajoutez des jeux sur votre PC, ils apparaîtront ici.")
+            : home.activeHostOnline ? ""
             : home.waking ? qsTr("Votre PC démarre, cela peut prendre une minute.")
             : home.wakeFailed ? qsTr("Vérifiez qu'il est branché et que le réveil à distance (Wake-on-LAN) est activé.")
             : home.activeHostWakeable ? qsTr("Il est peut-être éteint ou en veille.")
             : qsTr("Vérifiez qu'il est allumé et sur le même réseau que la console.")
-        busy: !canWake
+        busy: !canWake && !noGames
         hints: canWake ? [ { glyph: "A", label: home.wakeFailed ? qsTr("Réessayer") : qsTr("Réveiller") } ]
                          .concat(home.legendOptions)
                        : home.legendOptions
@@ -2472,6 +2498,9 @@ FocusScope {
                 rows.push({ key: "wifi:" + n.ssid, label: n.ssid, action: true, chevron: false, lock: n.secured,
                             bars: n.bars, group: "others", section: qsTr("Autres réseaux"), sectionBusy: WifiSetup.scanning })
             })
+            if (rows.length === 0)   // VIS-B-5 : ligne inerte (ni action ni info), comme dans la configuration
+                rows.push({ key: "none", group: "others", section: qsTr("Autres réseaux"), sectionBusy: WifiSetup.scanning,
+                            label: WifiSetup.scanning ? qsTr("Recherche des réseaux…") : qsTr("Aucun réseau trouvé") })
             pages.push({ key: "wifi", label: qsTr("Wi-Fi"), tile: { color: Theme.setTileWifi, icon: "wifi" },
                          value: WifiSetup.currentNetwork, group: "network", rows: rows })
         }

@@ -1910,5 +1910,101 @@ Item {
             compare(CompanionClient.forgets, forgets + 1)
             compare(home.computerModel.count, 0)
         }
+
+        // --- SUITE-Q2 (nommés avant 9z : celui-ci supprime l'hôte du faux modèle) ---
+
+        // LOG-04 : sous une couche supérieure (ici les réglages), la touche power n'ouvre ni le menu
+        // d'alimentation ni la veille ; elle reste utilisable à l'accueil (test_9i_powerKey).
+        function test_9y_q2_powerKeyIgnoredUnderALayer() {
+            var power = find(home, "holdDone")
+            var settings = find(home, "contentFocused")
+            home.openSettings("wifi")
+            verify(settings.opened)
+            SystemStatus.lastPower = ""
+            InputStatus.powerKey(true)
+            verify(!power.holding)
+            InputStatus.powerKey(false)
+            verify(!power.opened)
+            verify(!screen.napping)
+            compare(SystemStatus.lastPower, "")
+            keyClick(Qt.Key_Escape)
+            tryVerify(function() { return !settings.opened })
+        }
+
+        // LOG-04 : la veille par la console rend le focus à l'élément qui l'avait (les réglages),
+        // pas à l'accueil.
+        function test_9y_q2_wakeGivesTheFocusBack() {
+            var settings = find(home, "contentFocused")
+            home.openSettings("wifi")
+            verify(settings.opened)
+            tryVerify(function() { return settings.activeFocus && home.Window.activeFocusItem.visible })
+            home.sleepConsole()
+            verify(screen.napping)
+            home.wakeConsole()
+            verify(!screen.napping)
+            verify(settings.activeFocus)
+            keyClick(Qt.Key_Escape)
+            tryVerify(function() { return !settings.opened })
+        }
+
+        // Résidu de 43aff67f : le repli de réveil ne lit pas l'horloge civile. Une heure corrigée vers
+        // le passé pendant la veille ne doit pas prolonger le refus de réveil manuel.
+        function test_9y_q2_wakeFallbackIgnoresTheWallClock() {
+            home.sleepConsole()
+            verify(screen.napping)
+            if (home.sleepAt !== undefined) home.sleepAt = Date.now() + 3600000   // l'horloge recule d'une heure
+            tryCompare(SystemStatus, "lastPower", "suspend", Theme.sleepAfter + 1000)   // la veille n'a pas eu lieu
+            InputStatus.activity()
+            verify(!screen.napping)
+        }
+
+        // Résidu de d86f9d76 : logind accepte l'extinction mais rien ne se passe (aucun powerFailed) :
+        // le rideau de sortie de jeu se lève au bout du délai de garde.
+        function test_9y_q2_curtainLiftsWhenPowerOffDoesNothing() {
+            SystemStatus.lastPower = ""
+            curtain.cover()
+            InputStatus.streamExit = "poweroff"
+            home.streamStarted = true
+            home.returnedHome()
+            compare(SystemStatus.lastPower, "poweroff")
+            verify(curtain.covering)
+            tryCompare(curtain, "covering", false, Theme.shutdownFallback + 3000)
+            home.homeGuardUntil = 0
+        }
+
+        // Résidu de 4784a2c4 : PC en ligne, bibliothèque vide passé le délai : « Aucun jeu », pas un chargement.
+        function test_9y_q2_emptyLibraryIsSaidSo() {
+            var search = find(home, "canWake")
+            home.appModel.clear()
+            tryVerify(function() { return search.shown })
+            compare(search.title, "Chargement de vos jeux")
+            verify(search.busy)
+            home.libraryGrace = true
+            compare(search.title, "Aucun jeu sur ce PC")
+            verify(!search.busy)
+            home.rebuildAppModel()
+            tryCompare(screen, "count", 10)
+            verify(!home.libraryGrace)
+        }
+
+        // VIS-B-5 : sans réseau listé, Réglages › Wi-Fi le dit au lieu de rester vide.
+        function test_9y_q2_wifiPageSaysNoNetwork() {
+            var nets = WifiSetup.networks, current = WifiSetup.currentNetwork
+            var rowsOf = function() { return home.settingsPages.find(function(p) { return p.key === "wifi" }).rows }
+            WifiSetup.currentNetwork = ""
+            WifiSetup.networks = []
+            WifiSetup.scanning = true
+            home.refreshSettings()
+            compare(rowsOf().length, 1)
+            compare(rowsOf()[0].label, "Recherche des réseaux…")
+            verify(!rowsOf()[0].action)
+            WifiSetup.scanning = false
+            home.refreshSettings()
+            compare(rowsOf()[0].label, "Aucun réseau trouvé")
+            WifiSetup.networks = nets
+            WifiSetup.currentNetwork = current
+            home.refreshSettings()
+            verify(rowsOf().every(function(r) { return r.key !== "none" }))
+        }
     }
 }
