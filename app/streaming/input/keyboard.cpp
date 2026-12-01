@@ -66,9 +66,13 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
                     "Detected stats toggle combo");
 
+#ifdef CONSOLE_UI
+        StreamMenu::toggleStats();
+#else
         // Toggle the stats overlay
         Session::get()->getOverlayManager().setOverlayState(Overlay::OverlayDebug,
                                                             !Session::get()->getOverlayManager().isOverlayEnabled(Overlay::OverlayDebug));
+#endif
         break;
 
     case KeyComboToggleMouseMode:
@@ -223,6 +227,18 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
         return;
     }
 
+#ifdef CONSOLE_UI
+    // Focus loss may have hidden the release of a previously consumed key.
+    if (event->state == SDL_PRESSED && !StreamMenu::isOpen()) {
+        m_StreamMenuKeysDown.remove(event->keysym.scancode);
+    }
+    // A key consumed by the menu must not leak its release to the host.
+    if (event->state == SDL_RELEASED && m_StreamMenuKeysDown.remove(event->keysym.scancode) &&
+            !StreamMenu::isOpen()) {
+        return;
+    }
+#endif
+
     // Check for our special key combos
     if ((event->state == SDL_PRESSED) &&
             (event->keysym.mod & KMOD_CTRL) &&
@@ -267,6 +283,9 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
     // The in-game menu has the keyboard: arrows move, Enter / Space confirm,
     // Escape / Backspace go back. Nothing reaches the PC while it is open.
     if (StreamMenu::isOpen()) {
+        if (event->state == SDL_PRESSED) {
+            m_StreamMenuKeysDown.insert(event->keysym.scancode);
+        }
         int button = -1;
         switch (event->keysym.scancode) {
         case SDL_SCANCODE_UP: button = SDL_CONTROLLER_BUTTON_DPAD_UP; break;

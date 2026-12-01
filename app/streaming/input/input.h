@@ -194,6 +194,7 @@ private:
     // gives it back to the game once closed. Call after any input the menu received.
     void syncStreamMenuMouse();
     bool m_StreamMenuFreedMouse = false;
+    QSet<int> m_StreamMenuKeysDown;     // touches prises par le menu : leur relâché n'ira pas au PC
 #endif
 
     static
