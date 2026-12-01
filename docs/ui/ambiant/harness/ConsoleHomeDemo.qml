@@ -23,6 +23,7 @@ import "../../../../app/gui/console"
 //   running    nom du jeu en cours sur le PC
 //   logos=1    un logo pour Elden Ring (art/logo-elden.png), comme le Companion en sert
 //   setup=1    premier démarrage (bienvenue)
+//   nowifi=1   aucun réseau Wi-Fi listé (Réglages › Wi-Fi : « Aucun réseau trouvé »)
 //   nonet=1    la console n'est pas en ligne (premier démarrage : le choix du réseau)
 //   download=1 deux jeux du PC pas encore installés en fin d'étagère, l'un en téléchargement (42 %)
 Item {
@@ -42,6 +43,7 @@ Item {
         Component.onCompleted: {
             setupDone = demo.args.setup !== "1"
             if (demo.args.nonet === "1") WifiSetup.online = false
+            if (demo.args.nowifi === "1") { WifiSetup.currentNetwork = ""; WifiSetup.networks = [] }
             if (demo.args.pads === "1")     // deux manettes branchées (ReglagesManettes)
                 InputStatus.controllers = [ { name: "Manette intégrée", family: "xbox", battery: -1 },
                                             { name: "Xbox Wireless Controller", family: "xbox", battery: 2 } ]
