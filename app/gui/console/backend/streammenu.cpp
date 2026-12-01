@@ -280,6 +280,8 @@ SDL_TimerID s_hudTimer = 0;
 quintptr s_hudGen = 0;
 std::atomic<bool> s_shotWanted { false };   // une capture d'écran attend la prochaine image
 QString s_shotSub;                      // sous-titre de la tuile Capture (« Capture… »…) ; vide : l'habituel
+quint64 s_streamGen = 0;                // génération du flux courant : invalide les retours d'un ancien flux
+quint64 s_shotReqId = 0;                // identifiant de la dernière demande de capture
 int s_poorSeconds = 0;                  // réseau mauvais depuis… (s), bon depuis…
 int s_goodSeconds = 0;
 bool s_poorNoticed = false;
@@ -1776,6 +1778,7 @@ void swapSub(int tile, const QString& from)
 // prise par le décodeur (captureIfWanted).
 void requestShot()
 {
+    ++s_shotReqId;
     s_shotWanted = true;
     if (s_open) {
         const QString from = control().tiles[SHOT].sub;
@@ -1951,9 +1954,12 @@ QImage snapshot(const AVFrame* frame, int divisor)
 }
 
 // La capture est enregistrée (ou pas) : la ligne du menu le dit, sinon un avis.
-void shotDone(bool saved)
+void shotDone(bool saved, quint64 streamGen, quint64 shotId)
 {
     QMutexLocker locker(&s_lock);
+    if (streamGen != s_streamGen || shotId != s_shotReqId) {
+        return;
+    }
     if (s_open) {
         const QString from = control().tiles[SHOT].sub;
         s_shotSub = saved ? Text::tr("Enregistrée") : Text::tr("Échec");
@@ -1995,20 +2001,24 @@ void captureIfWanted(const AVFrame* frame)
         return;
     }
     QString game;
+    quint64 streamGen = 0;
+    quint64 shotId = 0;
     {
         QMutexLocker locker(&s_lock);
         game = s_game;
+        streamGen = s_streamGen;
+        shotId = s_shotReqId;
     }
     const QImage image = snapshot(frame, 1);
     if (image.isNull()) {
-        shotDone(false);
+        shotDone(false, streamGen, shotId);
         return;
     }
     // Hors du menu : le flash et la vignette tout de suite, l'enregistrement suit.
     {
         const QImage thumbnail = image.scaledToWidth(qMin(640, image.width()), Qt::SmoothTransformation);
         QMutexLocker locker(&s_lock);
-        if (!s_open) {
+        if (streamGen == s_streamGen && shotId == s_shotReqId && !s_open) {
             showShot(thumbnail);
         }
     }
@@ -2021,7 +2031,7 @@ void captureIfWanted(const AVFrame* frame)
     }
     const QString stem = name + QLatin1Char(' ')
                        + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH.mm.ss"));
-    QThreadPool::globalInstance()->start([image, dir, stem] {
+    QThreadPool::globalInstance()->start([image, dir, stem, streamGen, shotId] {
         QFile file;
         bool saved = reserveUniquePng(dir, stem, file);
         if (saved) {
@@ -2034,7 +2044,7 @@ void captureIfWanted(const AVFrame* frame)
         const QString path = file.fileName().isEmpty() ? dir + QLatin1Char('/') + stem + QStringLiteral(".png") : file.fileName();
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "[console-ui] Capture d'écran %s : %s",
                     saved ? "enregistrée" : "impossible", qPrintable(path));
-        shotDone(saved);
+        shotDone(saved, streamGen, shotId);
     });
 }
 
@@ -2275,8 +2285,12 @@ void finishLeave()
     SDL_PushEvent(&quit);
 }
 
-void cancelTimers()
+void resetStreamAsync()
 {
+    ++s_streamGen;
+    s_shotWanted = false;
+    s_shotTitle.clear();
+    s_shotSub.clear();
     ++s_bannerGen;
     ++s_pauseGen;
     ++s_shotGen;
@@ -2322,7 +2336,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_hudBump.set(1);
     const QString hud = QSettings().value(HUD_SETTING, QStringLiteral("left")).toString();
     s_hudPosition = hud == QLatin1String("center") ? 1 : hud == QLatin1String("right") ? 2 : 0;
-    cancelTimers();
+    resetStreamAsync();
     s_pads = 0;
     s_paused = false;
     s_pauseShow.set(0);
@@ -2337,7 +2351,6 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_shotOut.set(0);
     s_batteryLow = false;
     s_criticalAt = 0;
-    s_shotWanted = false;
     s_poorSeconds = s_goodSeconds = 0;
     s_poorNoticed = s_batteryNoticed = false;
     closeAudio();
@@ -2373,7 +2386,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
 QString StreamMenu::takeExit()
 {
     QMutexLocker locker(&s_lock);
-    cancelTimers();
+    resetStreamAsync();
     micLeave();
     closeAudio();
     const QString exit = s_exit;
