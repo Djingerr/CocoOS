@@ -15,6 +15,7 @@ QtObject {
     id: root
 
     property bool enabled: false
+    property string wantedAmbiance: ""
     signal played(string name)
 
     // Ancien nom → nom du pack ("" : plus de son).
@@ -36,20 +37,28 @@ QtObject {
         if (name === "")
             return
         played(haptic || name)
-        if (bank.item)
-            bank.item.play(name)
+        var b = bank.item as Object
+        if (b)
+            b.play(name)
     }
     function stop(name) {
-        if (bank.item)
-            bank.item.stop(resolve(name))
+        var b = bank.item as Object
+        if (b)
+            b.stop(resolve(name))
     }
     function ambiance(name) {
-        if (bank.item)
-            bank.item.ambiance(name)
+        wantedAmbiance = name || ""
+        var b = bank.item as Object
+        if (b)
+            b.ambiance(wantedAmbiance)
     }
 
     readonly property Loader bank: Loader {
         active: root.enabled
         source: "SoundBank.qml"
+        onLoaded: {
+            var b = item as Object
+            if (root.wantedAmbiance !== "" && b) b.ambiance(root.wantedAmbiance)
+        }
     }
 }
