@@ -446,6 +446,8 @@ void CompanionClient::forgetHost()
     m_hostName.clear();
     m_port = 47920;
     m_launchSessionId.clear();
+    m_launchInFlight = false;
+    m_cancelledSessionId.clear();
     m_media.clear();
     m_pairingId.clear();
     m_libraryGames = QJsonArray();
@@ -757,6 +759,19 @@ void CompanionClient::onWsTextMessage(const QString& message)
     const QString type = env.value(QStringLiteral("type")).toString();
     const QJsonObject p = env.value(QStringLiteral("payload")).toObject();
 
+    // LOG-03 : seulement le lancement en cours. Avant la réponse 200 (sessionId inconnu), ses
+    // événements peuvent la devancer : acceptés tant que le POST /v1/launch n'est pas annulé.
+    static const QStringList launchEvents{ QStringLiteral("LAUNCH_STATE"), QStringLiteral("UPDATE_REQUIRED"),
+                                           QStringLiteral("UPDATE_PROGRESS"), QStringLiteral("READY"),
+                                           QStringLiteral("LAUNCH_ERROR") };
+    if (launchEvents.contains(type)) {
+        const QString sid = p.value(QStringLiteral("sessionId")).toString();
+        const bool current = m_launchSessionId.isEmpty()
+            ? m_launchInFlight && m_cancelledSerial < m_launchSerial && sid != m_cancelledSessionId
+            : sid == m_launchSessionId;
+        if (!current) return;
+    }
+
     if (type == QLatin1String("LAUNCH_STATE")) {
         const QString st = p.value("state").toString();
         emit launchStateChanged(p.value("sessionId").toString(),
@@ -819,19 +834,33 @@ void CompanionClient::launch(const QString& gameId)
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     QJsonObject body{ { QStringLiteral("gameId"), gameId } };
 
+    const int serial = ++m_launchSerial;
+    m_launchInFlight = true;
+    m_launchSessionId.clear();
     QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, serial]() {
         reply->deleteLater();
+        // Annulé par B avant cette réponse, ou remplacé par un lancement plus récent.
+        const bool cancelled = serial <= m_cancelledSerial || serial != m_launchSerial;
+        if (serial == m_launchSerial) m_launchInFlight = false;
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
         if (http == 200 && reply->error() == QNetworkReply::NoError) {
             const QString sessionId = obj.value(QStringLiteral("sessionId")).toString();
             if (validId(sessionId)) {
+                if (cancelled) {                        // l'annulation en attente part maintenant,
+                    const QString current = m_launchSessionId;   // sans toucher au lancement suivant
+                    m_launchSessionId = sessionId;
+                    cancelLaunch();
+                    m_launchSessionId = current;
+                    return;
+                }
                 m_launchSessionId = sessionId;
                 emit launchStarted(m_launchSessionId);
                 return;
             }
         }
+        if (cancelled) return;
         const QString code = obj.value(QStringLiteral("error")).toObject()
                                  .value(QStringLiteral("code")).toString(QStringLiteral("LAUNCH_REJECTED"));
         emit launchFailed(QString(), code, QString());
@@ -854,15 +883,16 @@ void CompanionClient::respondUpdate(bool accept)
 void CompanionClient::cancelLaunch()
 {
     if (m_launchSessionId.isEmpty()) {
+        // B avant la réponse 200 (LOG-03) : envoyée dès que le sessionId arrive (launch()).
+        if (m_launchInFlight) m_cancelledSerial = m_launchSerial;
         return;
     }
     QNetworkRequest req = authedRequest(
         QStringLiteral("/v1/launch/") + m_launchSessionId + QStringLiteral("/cancel"));
+    m_cancelledSessionId = m_launchSessionId;           // ses événements tardifs sont ignorés
+    m_launchSessionId.clear();
     QNetworkReply* reply = m_nam->post(req, QByteArray());
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
-        reply->deleteLater();
-        m_launchSessionId.clear();
-    });
+    connect(reply, &QNetworkReply::finished, reply, &QNetworkReply::deleteLater);
 }
 
 void CompanionClient::quitGame()
