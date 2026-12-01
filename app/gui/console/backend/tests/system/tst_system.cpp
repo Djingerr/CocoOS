@@ -16,6 +16,7 @@ QImage StreamPainter::paintMicPreview(const QVariantMap&) { return QImage(); }
 #include <QGuiApplication>
 #include <QImage>
 #include <QKeyEvent>
+#include <QProcess>
 #include <QScreen>
 #include <QSignalSpy>
 #include <QTcpServer>
@@ -413,6 +414,95 @@ private slots:
         emit qGuiApp->primaryScreenChanged(screen);
         QCOMPARE(sys.property("refreshRate").toReal(), screen->refreshRate());
         QCOMPARE(spy.count(), 3);
+    }
+
+    void volumeReadCancelledBySetNeverOverlaps()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString stateFile = dir.filePath(QStringLiteral("vol"));
+        const QString lockFile = dir.filePath(QStringLiteral("wpctl.lock"));
+        const QString overlapFile = dir.filePath(QStringLiteral("overlap"));
+        const QString slowFlag = dir.filePath(QStringLiteral("slow"));
+        const QString readStarted = dir.filePath(QStringLiteral("read_started"));
+        const QString script = dir.filePath(QStringLiteral("wpctl.sh"));
+        writeSysFile(dir.path(), QStringLiteral("vol"), QStringLiteral("0.50"));
+        {
+            QFile f(script);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            const QByteArray body = QStringLiteral(
+                "#!/bin/sh\n"
+                "exec 9>\"%1\"\n"
+                "if ! flock -n 9; then echo overlap >> \"%2\"; exit 1; fi\n"
+                "if [ \"$1\" = \"get-volume\" ]; then\n"
+                "  if [ -f \"%3\" ] && [ ! -f \"%4\" ]; then : > \"%4\"; sleep 0.5 9>&-; fi\n"
+                "  printf 'Volume: %s\\n' \"$(cat \"%5\")\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "if [ \"$1\" = \"set-volume\" ]; then\n"
+                "  printf '%s\\n' \"$3\" > \"%5\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "exit 1\n"
+            ).arg(lockFile, overlapFile, slowFlag, readStarted, stateFile).toUtf8();
+            f.write(body);
+            QVERIFY(f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        }
+
+        SystemStatus sys;
+        sys.setWpctlProgram(script, 1500);
+        sys.readVolume();
+        QTRY_COMPARE_WITH_TIMEOUT(sys.volume(), 50, 1000);
+
+        writeSysFile(dir.path(), QStringLiteral("slow"), QStringLiteral("1"));
+        sys.readVolume();
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(readStarted), 1000);
+
+        sys.setVolume(75);
+        int activeProcs = 0;
+        for (QProcess* p : sys.findChildren<QProcess*>()) {
+            if (p->state() != QProcess::NotRunning) {
+                ++activeProcs;
+            }
+        }
+        QVERIFY2(activeProcs <= 1, "read and write processes must never run concurrently");
+
+        QTRY_VERIFY_WITH_TIMEOUT([&] {
+            QFile sf(stateFile);
+            return sf.open(QIODevice::ReadOnly) && QString::fromUtf8(sf.readAll()).trimmed() == QLatin1String("0.75");
+        }(), 1500);
+        QCOMPARE(sys.volume(), 75);
+        QVERIFY(!QFile::exists(overlapFile));
+    }
+
+    void probeExpiresWhenAddressDisappears()
+    {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+
+        NvComputer comp;
+        comp.name = QStringLiteral("PC");
+        comp.activeAddress = NvAddress(QStringLiteral("127.0.0.1"), server.serverPort());
+
+        ComputerManager mgr;
+        mgr.m_computers = { &comp };
+
+        SystemStatus sys;
+        sys.probeHost(&mgr, QStringLiteral("PC"));
+        QTRY_VERIFY_WITH_TIMEOUT(sys.latencyMs() >= 0, 1000);
+        QMetaObject::invokeMethod(&sys, "probe");
+        QTRY_VERIFY_WITH_TIMEOUT(sys.jitterMs() >= 0, 1000);
+        const int initialLatency = sys.latencyMs();
+
+        // L'adresse disparaît : 1 ou 2 sondes sans adresse gardent la mesure, 3 l'expirent.
+        comp.activeAddress = NvAddress();
+        QMetaObject::invokeMethod(&sys, "probe");
+        QCOMPARE(sys.latencyMs(), initialLatency);
+        QMetaObject::invokeMethod(&sys, "probe");
+        QCOMPARE(sys.latencyMs(), initialLatency);
+        QMetaObject::invokeMethod(&sys, "probe");
+        QCOMPARE(sys.latencyMs(), -1);
+        QCOMPARE(sys.jitterMs(), -1);
     }
 };
 

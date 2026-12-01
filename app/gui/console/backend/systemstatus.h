@@ -139,6 +139,7 @@ private:
     void bindPrimaryScreen(QScreen* screen);
     void updateRefreshRate(qreal rate);
     void startSetVolume(int percent);
+    void drainPendingVolume();
     void holdPowerKey();
     QDBusUnixFileDescriptor m_powerKeyLock;
     QMetaObject::Connection m_refreshConn;
@@ -166,6 +167,7 @@ private:
     quint64 m_volumeGen = 0;
 
     void finishProbe(int rttMs);
+    void recordProbeFailure();
     void cancelProbeSocket();
 
     QTimer m_probeTimer;
