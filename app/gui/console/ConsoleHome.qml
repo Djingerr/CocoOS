@@ -2050,7 +2050,7 @@ FocusScope {
         var p = StreamingPreferences
         return { width: Math.round(Screen.width * Screen.devicePixelRatio) || 1920,
                  height: Math.round(Screen.height * Screen.devicePixelRatio) || 1080,
-                 refresh: Screen.refreshRate,
+                 refresh: SystemStatus.refreshRate > 0 ? SystemStatus.refreshRate : 60,
                  quality: activeHostOnline ? Format.networkQuality(SystemStatus.latencyMs, SystemStatus.jitterMs) : "",
                  defaultKbps: function(w, h, fps) { return p.getDefaultBitrate(w, h, fps, p.enableYUV444) } }
     }

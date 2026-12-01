@@ -10,6 +10,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
@@ -21,6 +22,7 @@
 #include <QDBusReply>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QStorageInfo>
 #include <QSysInfo>
 #include <QTcpSocket>
@@ -64,6 +66,12 @@ SystemStatus::SystemStatus(QObject* parent)
 {
     connect(&m_probeTimer, &QTimer::timeout, this, &SystemStatus::probe);
     connect(&m_timer, &QTimer::timeout, this, &SystemStatus::refresh);
+
+    if (qGuiApp != nullptr) {
+        connect(qGuiApp, &QGuiApplication::primaryScreenChanged,
+                this, &SystemStatus::bindPrimaryScreen);
+        bindPrimaryScreen(qGuiApp->primaryScreen());
+    }
 
     m_volumeReadTimer.setSingleShot(true);
     connect(&m_volumeReadTimer, &QTimer::timeout, this, [this] {
@@ -765,6 +773,28 @@ int SystemStatus::jitter(const QList<int>& samples)
         total += qAbs(qint64(samples[i]) - qint64(samples[i - 1]));
     }
     return int(qMin<qint64>(qRound64(double(total) / (samples.size() - 1)), INT_MAX));
+}
+
+void SystemStatus::bindPrimaryScreen(QScreen* screen)
+{
+    disconnect(m_refreshConn);
+    if (screen != nullptr) {
+        m_refreshConn = connect(screen, &QScreen::refreshRateChanged,
+                                this, &SystemStatus::updateRefreshRate);
+        updateRefreshRate(screen->refreshRate());
+    }
+    else {
+        updateRefreshRate(0.0);
+    }
+}
+
+void SystemStatus::updateRefreshRate(qreal rate)
+{
+    const qreal normalized = (std::isfinite(rate) && rate > 0.0) ? rate : 0.0;
+    if (!qFuzzyCompare(1.0 + normalized, 1.0 + m_refreshRate)) {
+        m_refreshRate = normalized;
+        emit refreshRateChanged();
+    }
 }
 
 void SystemStatus::onPrepareForSleep(bool start)
