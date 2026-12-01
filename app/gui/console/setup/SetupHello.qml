@@ -80,6 +80,9 @@ Item {
                 font.pixelSize: Theme.helloSize; font.weight: Font.DemiBold
                 font.letterSpacing: track * Theme.helloSize
                 layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && opacity > 0 && blurPx > 0.05
+                layer.smooth: true
+                layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio))),
+                                           Math.max(1, Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio))))
                 layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: word.blurPx / 16 }
 
                 state: root.shown === index ? "on" : root.last === index ? "after" : "before"
