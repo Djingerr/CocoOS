@@ -12,6 +12,7 @@
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <QFile>
+#include <QFileInfo>
 #include <QHash>
 #include <QLocale>
 #include <QMutex>
@@ -1966,6 +1967,24 @@ void shotDone(bool saved)
     }
 }
 
+bool reserveUniquePng(const QString& dir, const QString& stem, QFile& outFile)
+{
+    if (!QDir().mkpath(dir)) {
+        return false;
+    }
+    for (int n = 0; n < 1000; n++) {
+        const QString suffix = n == 0 ? QStringLiteral(".png") : QStringLiteral("-%1.png").arg(n);
+        outFile.setFileName(dir + QLatin1Char('/') + stem + suffix);
+        if (outFile.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+            return true;
+        }
+        if (!QFileInfo::exists(outFile.fileName())) {
+            return false;
+        }
+    }
+    return false;
+}
+
 // Fil du décodeur : une capture est demandée, voici l'image. Elle est convertie ici, puis
 // enregistrée à part (un PNG en 4K prend son temps) dans Images/CocoOS, au nom du jeu.
 void captureIfWanted(const AVFrame* frame)
@@ -1992,12 +2011,25 @@ void captureIfWanted(const AVFrame* frame)
         }
     }
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + QStringLiteral("/CocoOS");
-    const QString name = (game.isEmpty() ? QStringLiteral("CocoOS") : game)
-                             .replace(QRegularExpression(QStringLiteral("[/\\:*?\"<>|]")), QStringLiteral(" "));
-    const QString path = dir + QLatin1Char('/') + name + QLatin1Char(' ')
-                       + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH.mm.ss")) + QStringLiteral(".png");
-    QThreadPool::globalInstance()->start([image, dir, path] {
-        const bool saved = QDir().mkpath(dir) && image.save(path);
+    QString name = (game.isEmpty() ? QStringLiteral("CocoOS") : game)
+                       .replace(QRegularExpression(QStringLiteral("[/\\:*?\"<>|]")), QStringLiteral(" "))
+                       .trimmed();
+    if (name.isEmpty() || name == QLatin1String(".") || name == QLatin1String("..")) {
+        name = QStringLiteral("CocoOS");
+    }
+    const QString stem = name + QLatin1Char(' ')
+                       + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH.mm.ss"));
+    QThreadPool::globalInstance()->start([image, dir, stem] {
+        QFile file;
+        bool saved = reserveUniquePng(dir, stem, file);
+        if (saved) {
+            saved = image.save(&file, "PNG") && file.flush();
+            file.close();
+            if (!saved) {
+                file.remove();
+            }
+        }
+        const QString path = file.fileName().isEmpty() ? dir + QLatin1Char('/') + stem + QStringLiteral(".png") : file.fileName();
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "[console-ui] Capture d'écran %s : %s",
                     saved ? "enregistrée" : "impossible", qPrintable(path));
         shotDone(saved);
