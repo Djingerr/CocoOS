@@ -1,100 +1,72 @@
-# Passation — UI Micro : parité, audit, touche micro, revue indépendante
+# Passation — console-ui : fusions, micro branché sur HostCompanion, Companion via Tailscale
 
-Updated: 2026-11-09
+Updated: 2026-12-01
 Project: CocoOS
-Branch: feat/micro-ui
-Base: 8bef47a24f42b6d5c9ccfd2eb8e8b33812b978e6
+Branch: console-ui
+Base: 8b39d31c (fusion de feat/micro-ui), après f8d22c2f (fusion de feat/cocoos-ui)
 
 ## Objectif
 
-Interface Micro (brief `docs/design/micro/CLAUDE_BRIEF.md`) sur le passthrough existant, coupure Fedora
-synchronisée. Coco juge l'UI depuis `~/Desktop/CocoOS.desktop`, même sans PC compatible.
-Consigne de Coco : finir sans redemander de confirmation. Un seul écrivain ; pas de push ni intégration.
+Rendre fonctionnel le micro de la console vers le PC (DJINGER, Windows, via Tailscale) avec
+l'interface Micro de `feat/micro-ui`, et faire marcher CocoOS avec le HostCompanion à distance.
 
-## Termine
+## Terminé
 
-Phases 1–6 codées (`13f249a5` → `97dc9f91`) ; aperçu sans hôte (`1db1d359`, `bf3e52be`), 15 vues.
-Raccourci bureau repointé vers ce worktree (`57e9e301`, accord de Coco, original `.dev/CocoOS.desktop.before-micro-preview`).
-Parité (`3d50d51e`, `90aad98d`) : verre/ombre du panneau cuits dans `paintMicBehind`, ombres/filets
-de l'île, pastille et pilule, carte centrée E1 (`DialogCard`, `ConsoleDialog.centered`), volume en
-ligne et `Theme.listMicro` pour Réglages › Micro. Limite de `tst_ConsoleHome` : 420 s dans `test.sh`.
-Audit (`583d6920`, `98fc432b`) : X/Y de l'aperçu, anneau et légende de R, ombre recadrée, rebond
-d'île remplacée, Source en vrai choix, E4/E5 à l'accueil, aperçu net et sonore.
-Touche micro du clavier (`ac54b501`, `0c3e99c4`) : île et icône à l'accueil sans PC compatible, et
-sur l'écran sans jeux (`HomeScreen.notificationsAllowed`). Outils : `COCOOS_SHOT`, `tools/watch_mute.sh`,
-`tools/measure_panel.sh`, `tools/measure_islands.py`.
-Demande de Coco hors Micro (2026-11-04) : « ≡ Rechercher » dans l'aide de l'accueil (cliquable) et
-engrenage visible dans la barre haute (ouvre les Réglages plein écran) ; ajouts absents des maquettes.
-Titres de jeu coupés en défilant/changeant de catégorie : axe figé dans `SwapBox`, corrigé, `tst_SwapBox`.
-Flou des textes en transition retiré (`homeTitleBlur`, `swapBlur` à 0), demande de Coco.
-Jambages/accents des titres coupés : découpe élargie (`SwapBox.bleed`, `Theme.homeTitleBleed`).
-Île de la barre haute dessinée sous les catégories : `StatusBar` en `z: 1`.
-Horloge déplacée à gauche, après le logo (demande de Coco), effacée sur la fiche d'un jeu.
-À faire plus tard (après HostCompanion) : fermeture après inactivité, reprise, rappel de sauvegarde, mises à jour
-optionnelles, batterie faible, test de connexion, économie 4G, clavier en jeu, mélangeur de volume (appui long
-sur la tuile Volume), suggestion du jour, jeux non installés ; bouton d'alimentation à vérifier en jeu.
-Détail : `next_steps.md` « Plus tard ».
-Revue indépendante 2026-11-09 (qt-qml-review, qt-cpp-review ×2 agents, qml-review) ; corrigés :
-`8da0c2ac` Réessayer immédiat, capture locale hors session sans faux NoDevice, tuile Micro
-indisponible inerte ; `e3b6c5ba` ligne vide sous le titre des panneaux sans message (régression 97dc9f91).
+- Fusions dans `console-ui` : `feat/cocoos-ui` (refonte, `f8d22c2f`) puis `feat/micro-ui`
+  (interface Micro + outillage, `8b39d31c`). Le micro PCM écrit le 2026-11-30 (micstreamer à
+  libpulse, `startMic`/`stopMic`, réglage « Entrée ») a été remplacé par le client Opus de
+  `feat/micro-ui` ; restent de cette session : repli par IP, `429`, libellé du bouton A.
+- Companion sans mDNS (`73ed3283`) : si la découverte échoue, `ConsoleHome` appelle
+  `CompanionClient.connectToHost(<adresse du PC Moonlight>)` toutes les 5 s ; appairé,
+  `startDiscovery()` retente l'adresse enregistrée. `429 PAIR_RATE_LIMITED` : « Trop de
+  tentatives. Réessayez dans N min. » d'après `Retry-After`, sans réessai.
+- Micro pendant tout flux (`7a55a49f`) : `CompanionClient.setStreamActive(bool)` appelé par
+  `micDuringStream()` à la connexion du flux et à `sessionFinished` ; le micro part si
+  READY/STREAMING **ou** un flux tourne (Discord sur le bureau via « Virtual Display »).
+- Bouton A « Téléchargement » remplacé par Jouer quand le PC dit `DONE` (`5d35fc11`).
+- Raccourci du bureau de Coco repointé de `CONSOLE DIY-worktrees/coco-micro-ui` vers ce
+  checkout (ancien fichier copié dans le scratchpad de la session, pas versionné).
 
 ## Fichiers
 
-Backend `streampainter.*`, `streammenu.cpp`, `inputstatus.*` ; QML `ConsoleHome`, `HomeScreen`,
-`ConsoleDialog`, `DialogCard` (neuf), `MicUiPreview`, `SettingsList`, `settings/SettingsScreen`, `Theme`,
-`console.qrc`, TS/QM ; harnais `tst_Micro`, `tst_ConsoleHome`, `ConsoleHomeDemo` (action `mute`),
-`MicIntroDemo`, `MicSettingsDemo`, `streammenu-*.cpp` ; `scripts/dev/test.sh`. Aucune couture upstream.
+`app/gui/console/backend/companionclient.{h,cpp}` (`setStreamActive`, `m_streamActive`),
+`ConsoleHome.qml` (`micDuringStream`, minuteur de repli IP, message 429), harnais
+`stubs/CompanionClient` (`connectToHost`, `streamActive`), `tst_ConsoleHome` (9c, 5, 9q),
+`app.pro` (plus de `libpulse-simple`), traductions.
 
-## Decisions
+## Décisions
 
-KEY_MICMUTE géré par KDE (`mic_mute`) : CocoOS suit PipeWire, sans interception. Piège (2026-11-09) : KDE
-coupe toutes les sources mais ne rouvre que celles qu'il a coupées ; coupée par CocoOS, la source par défaut reste muette.
-`Ctrl+Alt+M` de Coco lance son script de retour audio, pas la coupure. Dernier état de coupure restauré.
-Priorité du brief : maquettes PNG > reste de la SPEC ; vert du vu-mètre `Theme.ok` ; « Sur la console »
-gardé pour Capture (SPEC dit « Sur le PC », à confirmer par Coco). Sous-titre de l'île sans nom de PC
-si aucun PC ne reçoit le micro.
+- Contrat `/v1/mic` = Opus + en-tête 8 octets (HostCompanion `docs/protocol.md` §3 bis, [impl]).
+  Écarts assumés côté host : pas de `4403` (il ne voit pas les flux hors Companion), pas de
+  `4409` (la connexion la plus récente gagne), pas de `MIC_STATE`.
+- Le micro n'est plus limité aux jeux du Companion : Coco l'utilise dans Discord sur le bureau.
 
 ## Tests
 
-2026-11-09, Fedora 43 / Qt 6.10.3, à `e3b6c5ba` : check PASS, build embedded PASS, test.sh 19/19 PASS
-(ConsoleHome 66, Micro 16), test-mic.sh 45 PASS + 1 SKIP, i18n PASS ; nouveaux tests rouges sur l'ancien
-code. smoke.sh 3 : 6/7 PASS, 1 blocage (SIGTERM capté, app vivante > 10 min, tuée), cause inconnue.
-Garde de la tuile Micro : compilée seulement (aucun harnais SDL). Passe précédente, à `0c3e99c4` : check PASS, build embedded PASS, QML 18/18 PASS
-(ConsoleHome 64 en 196 s), smoke PASS, i18n 754/0 PASS. `test-mic.sh` 43 PASS + 1 SKIP ; le test live
-`MIC_LIVE=1` exécuté seul : PASS (micro rétabli). Mesures (seuil 4) : G 3,06–4,00, D 3,46–3,48,
-B/E 3,37–4,48, R 3,95–4,16 ; pastille 7,99 et rappel 13,13 au-dessus. Détails : `docs/design/micro/VALIDATION.md`.
-Vrai binaire sous mutter (`COCOOS_SHOT`) : île et icône à la coupure `wpctl`, écran sans jeux.
-Essai de Coco (`watch_mute.sh`) : sa touche coupe la source par défaut, CocoOS ouvert.
+2026-12-01, Fedora 43 : `scripts/dev/test.sh` 19/19 PASS à `8b39d31c` (ConsoleHome 66,
+Micro 16) ; `tst_ConsoleHome` 66 PASS à `7a55a49f` ; `scripts/dev/test-mic.sh` 45 PASS + 1 SKIP ;
+build embedded PASS. E2E réel avec Coco contre DJINGER : appairage, carrousel, lancement,
+sortie, micro (CS2, Discord) PASS. NON EXÉCUTÉ : mDNS même Wi-Fi, PIN Moonlight absorbé,
+manette physique en jeu pour le micro, Orange Pi, vanilla.
 
-## Problemes
+## Non résolu (hérité de feat/micro-ui, 2026-11-09)
 
-Commit `583d6920` parti avec un test et trois traductions en échec (corrigé par `98fc432b`) :
-toujours conditionner le commit aux codes de retour. `/tmp/opencode/real.0Pli` (copie de config
-Moonlight de Coco) : absent au 2026-11-09.
-
-## Non resolu
-
-Reste de la revue (non corrigé) : texte espacé dessiné par unité UTF-16 (`streampainter.cpp:584`,
-emoji/CJK des titres), listes d'animations dupliquées (`streammenu.cpp` animating/freeze), X et Start
-déclenchent yKey (`ConsoleDialog`), ligne figée de `MicUiPreview`, valeurs en dur (VuMeter, 120 ms),
-pactl bloquant sur le fil micro et `pactl subscribe` sans relance (à vérifier), FINAL des Q_PROPERTY.
-
-Île avec bibliothèque chargée et vrai PC : NON EXÉCUTÉ (retour de Coco attendu). À l'accueil, l'île
-de la barre recouvre une partie des onglets (désormais par-dessus, largeur inchangée). Bouton micro de la console à désigner : en jeu, KDE ne voit pas la touche micro et SDL2 la livre sans code
-(scancode 0, raw perdu par sdl2-compat, mesuré 2026-11-09) ; piste : evdev KEY_MICMUTE lu par CocoOS. Lignes de temps, H03–H09,
-pastille/rappel/E voix au-dessus du seuil. Écoute des sons, manette, flux, Orange Pi, vanilla : NON EXÉCUTÉS ; E2 impossible si le système coupe le PCM.
+- Touche micro en jeu : KDE ne la voit pas et SDL2 la livre sans code (scancode 0) ; piste
+  evdev `KEY_MICMUTE` lu par CocoOS.
+- Revue : texte espacé par unité UTF-16 (`streampainter.cpp`), listes d'animations dupliquées
+  (`streammenu.cpp`), X et Start déclenchent yKey (`ConsoleDialog`), ligne figée de
+  `MicUiPreview`, valeurs en dur (VuMeter, 120 ms), `pactl` bloquant sur le fil micro et
+  `pactl subscribe` sans relance, FINAL des Q_PROPERTY.
+- Île de l'accueil qui recouvre une partie des onglets ; blocage de `smoke.sh 3` (SIGTERM capté).
+- Passation détaillée de la branche : `git show a5f1f180:docs/ai/HANDOFF.md`.
 
 ## Prochaine action
 
-Recueillir l'essai de Coco (touche micro, accueil avec jeux). Puis : reste de la revue ci-dessus,
-largeur de l'île de l'accueil, bouton micro physique, cause du blocage smoke, écoute des sons, E2E HostCompanion
-après confirmation du worktree. Aperçu : Réglages → Micro → Aperçu de l'interface micro.
+Téléchargement à distance d'un petit jeu Steam gratuit depuis CocoOS vers DJINGER (pause,
+reprise, annulation, puis désinstallation), puis le reste de la branche micro. Recaler
+`fix/beta-*` et `feat/discord-web` sur `console-ui`.
 
-## Commits
+## Dépendances croisées
 
-`57e9e301` → `0c3e99c4` (11 commits depuis `3e2995aa`) ; corrections de revue `8da0c2ac`, `e3b6c5ba`. Aucun push.
-
-## Dependances croisees
-
-HostCompanion : `host-opencode` (`ai/host-opencode`), contrat /v1/mic [spec] commité `64a3780` (2026-11-09) ;
-route /v1/mic côté Companion non écrite (Windows requis). Aucun contrat modifié ici, aucun E2E PC exécuté.
+HostCompanion `main` ≥ `466036f` : `/v1/mic` Opus (`9105512`, `22d77aa`), capacité `mic` dans
+`/v1/info`, procédure DJINGER et accès SSH dans `docs/micro-djinger.md`.

@@ -1,30 +1,28 @@
 # Prochaines étapes
 
 <!-- memory:current:start -->
-## État courant — 2026-11-03
+## État courant — 2026-12-01
 
-Portée locale : `feat/micro-ui`, depuis `feat/cocoos-ui` avec l'outillage `ai/coco-opencode` (base et fusion autorisées par Coco). Les états de l'outillage ci-dessous restent le contexte historique de leur branche ; aucun déploiement de Micro dans les autres worktrees.
+Portée : `console-ui` (branche principale), après fusion de `feat/cocoos-ui` (`f8d22c2f`) puis de
+`feat/micro-ui` (`8b39d31c`) le 2026-12-01. Raccourci du bureau de Coco (`~/Desktop/CocoOS.desktop`)
+repointé sur `CONSOLE DIY/CocoOS/app/moonlight` (ce checkout). Host de test : DJINGER (Windows,
+Tailscale `pc-djinger`), piloté en SSH depuis le Fedora (HostCompanion `docs/micro-djinger.md`).
 Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À vérifier.
 
 | Chantier | Statut | Preuve / prochaine porte |
 |---|---|---|
-| Interface du micro (`feat/micro-ui`) | En cours : UI mesurée, validation réelle ouverte | Jusqu'à `0c3e99c4` : parité G/D/B/R ≤ 4 (pastille, rappel, E voix au-dessus), E1 centrée, audit corrigé, touche micro KDE animée à l'accueil. QML 18/18, backend 43 + live PASS. Ouverts : île avec jeux chargés (essai de Coco), île sur les onglets, bouton micro de la console, sons, matériel, `/v1/mic`. `docs/design/micro/VALIDATION.md`, `docs/ai/HANDOFF.md` |
-| Aperçu Micro sans hôte | Terminée localement | 15 vues, sons, net à la définition de l'écran ; raccourci du bureau sur ce worktree, utilisé par Coco (instance vue au `watch_mute.sh`). Guide et retour arrière : `docs/design/micro/README.md` |
-| Industrialisation OpenCode | Terminée localement | `230e5aa5`, preuves `docs/ai/TOOLING-REPORT.md` ; CI non exécutée |
-| Mémoire universelle | Terminée localement | 22 tests mémoire PASS ; `docs/ai/MEMORY-REPORT.md` ; autres CLI/fournisseurs non éprouvés |
-| Cockpit console-diy | Terminée, mise en service | 13 tests + --verify/réouvertures PASS ; --check signale SDK/plugin BLOCKED ; `docs/ai/ENVIRONMENT-AUDIT.md` |
-| Build/tests Fedora | À vérifier pour la stabilité | Embedded/smoke PASS sur tooling ; dernière passe QML 17/17 PASS, premier passage test_9o en échec puis timeout |
-| Plugin sous-agents / téléphone | Bloquée | Dépendances plugin incompatibles ; SSH arrêté ; aucune exposition distante activée |
-| Companion E2E + manette | Bloquée | Deux appareils simultanés, dont host Windows ; pas validé par Fedora |
-| Veille/netteté/format | À vérifier sur matériel | Code/tests historiques ci-dessous ; 60 fps, manette, Orange Pi non prouvés |
-| Kiosk et décodage RK3588S | À faire | Carte puis mesures réelles ; pas de nouvelle couture sans accord |
-| Optimisation du flux | À vérifier | Phases/gates dans `docs/stream/STREAM-OPTIMISATION.md` ; audit d'abord |
-| Fonctions liées au PC (fermeture après inactivité, reprise, sauvegarde, mises à jour, batterie, mélangeur, test de connexion, 4G, clavier en jeu, suggestion, jeux non installés) | À faire, après HostCompanion | Choix de Coco (2026-11-04), section « Plus tard ». Ne pas commencer avant un contrat HostCompanion stable |
-| Bouton d'alimentation (court : veille ; long : menu) | Codé à l'accueil, à vérifier | En jeu et sur l'Orange Pi ; durée du réveil à mesurer |
+| Micro console → PC (interface `feat/micro-ui` + client Opus) | Terminée sur Fedora ↔ DJINGER | 2026-12-01 : voix entendue par Coco dans CS2 et Discord (« Virtual Display »), tampon PC ~50 ms. Micro envoyé pendant TOUT flux (`setStreamActive`, `7a55a49f`). Host : `/v1/mic` Opus (HostCompanion `9105512`, `22d77aa`) |
+| Companion E2E (Fedora via Tailscale) | Terminée en grande partie | Repli `connectToHost` sur l'IP du PC Moonlight quand mDNS échoue (`73ed3283`), appairage + `429` affiché, carrousel, lancement, sortie : PASS avec Coco le 2026-11-30. NON EXÉCUTÉ : mDNS sur le même Wi-Fi, PIN Moonlight absorbé (Fedora déjà appairé) |
+| Reste de la branche micro | À faire | Touche micro en jeu (SDL2 scancode 0, piste evdev KEY_MICMUTE), défauts de revue de `docs/ai/HANDOFF.md`, île qui recouvre les onglets, blocage de `smoke.sh` |
+| Branches à recaler sur `console-ui` | À faire | `fix/beta-*`, `feat/discord-web` (worktrees `CONSOLE DIY-worktrees/`) partent d'avant les deux fusions |
+| Téléchargement / désinstallation à distance (CocoOS ↔ host) | À vérifier | Prochaine étape proposée : petit jeu Steam gratuit sur DJINGER. Bouton A corrigé une fois le téléchargement fini (`5d35fc11`) |
+| Build/tests Fedora | Terminée à `7a55a49f` | `scripts/dev/test.sh` 19/19 PASS (ConsoleHome 66, Micro 16) à `8b39d31c` ; ConsoleHome 66 PASS à `7a55a49f` ; `test-mic.sh` 45 PASS + 1 SKIP ; build embedded PASS |
+| Plugin sous-agents / téléphone | Bloquée | Inchangé (voir historique) |
+| Veille/netteté/format, kiosk RK3588S, optimisation du flux | À vérifier / À faire | Orange Pi pas encore disponible |
+| Fonctions liées au PC (fermeture après inactivité, reprise, …) | À faire, après HostCompanion | « Plus tard » ci-dessous |
 
-Prochaine action environnement : décider SDK Windows/plugin compatible et activer SSH/Tailscale uniquement après accord ; guide COCKPIT.md.
-Prochaine action produit locale : essai de Coco (touche micro, accueil avec jeux), île de l'accueil, bouton micro physique, écoute des sons, E2E à deux appareils. Ne pas confondre code présent et porte passée.
-Décisions : `docs/ai/decisions/README.md`. Dernière passation : `docs/ai/HANDOFF.md`.
+Prochaine action : téléchargement à distance d'un petit jeu Steam gratuit depuis CocoOS vers DJINGER,
+puis le reste de la branche micro. Décisions : `docs/ai/decisions/README.md`. Passation : `docs/ai/HANDOFF.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
 
