@@ -30,6 +30,7 @@ Item {
         onHomeReturn: shown = false
     }
     SignalSpy { id: pairCancelSpy; target: flow; signalName: "pairCancelled" }
+    SignalSpy { id: finishedSpy; target: flow; signalName: "finished" }
 
     SetupPair {
         id: pair
@@ -132,6 +133,7 @@ Item {
             // VIS-D-1 : pendant la fin, B / Start ne doivent plus changer l'étape.
             flow.go("library")
             wait(30)
+            finishedSpy.clear()
             flow.finish()
             verify(flow.finishing)
             keyClick(Qt.Key_Escape)
@@ -147,6 +149,8 @@ Item {
             // D-001 : une fois refermé puis rouvert, content revient à opacité 1 et échelle 1.
             tryCompare(flow, "shown", false, 5000)
             tryCompare(flow, "visible", false, 1500)
+            // Revue croisée : la fin de la séquence émet bien finished() (l'accueil reprend la manette).
+            tryCompare(finishedSpy, "count", 1, 2000)
             flow.firstStep = "pc"
             flow.go("pc")
             flow.shown = true

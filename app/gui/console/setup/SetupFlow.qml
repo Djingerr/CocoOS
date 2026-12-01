@@ -109,7 +109,6 @@ FocusScope {
             Sounds.ambiance("")
         }
     }
-    onVisibleChanged: if (!visible) finishPage.reset()
     onActiveFocusChanged: if (!activeFocus) { helloPage.pressing = false; libraryPage.pressing = false }
 
     Keys.onEscapePressed: if (shown && !finishing) back()
