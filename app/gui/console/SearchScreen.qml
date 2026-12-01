@@ -184,6 +184,7 @@ FocusScope {
         visible: root.query.trim() !== ""
         Text {
             id: count
+            textFormat: Text.PlainText
             text: root.found.length === 0 ? qsTr("Aucun jeu ne correspond à « %1 »").arg(root.query.trim())
                 : root.found.length === 1 ? qsTr("1 résultat") : qsTr("%1 résultats").arg(root.found.length)
             color: Theme.ink
@@ -264,6 +265,7 @@ FocusScope {
                 font.family: Theme.fontUi; font.pixelSize: Theme.optHostSize; font.weight: Font.Medium
             }
             Text {
+                textFormat: Text.PlainText
                 y: coverBox.height + Theme.srchCaptionGap + Theme.srchWhyTop
                 width: parent.width
                 text: result.modelData.why
@@ -313,6 +315,7 @@ FocusScope {
                         opacity: 0.5
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData
                         color: parent.parent.focused ? Theme.ink : Theme.srchRecentInk
@@ -388,6 +391,7 @@ FocusScope {
     }
 
     component QueryText: Text {
+        textFormat: Text.PlainText
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         color: Theme.ink
         font.family: Theme.fontUi; font.pixelSize: Theme.srchQuerySize; font.weight: Font.Medium

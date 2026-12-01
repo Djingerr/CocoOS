@@ -58,6 +58,7 @@ FocusScope {
             width: Theme.heroWidth
 
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 text: root.title
                 color: Theme.ink
@@ -70,6 +71,7 @@ FocusScope {
                 font.letterSpacing: Theme.heroTitleSpacing
             }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 topPadding: Theme.messageTextTop
                 visible: root.text !== ""
@@ -140,6 +142,7 @@ FocusScope {
                 }
                 Text {
                     id: statusText
+                    textFormat: Text.PlainText
                     topPadding: Theme.messageBlockTop
                     y: parent.shown ? 0 : -Theme.unfoldShift
                     opacity: parent.shown ? 1 : 0

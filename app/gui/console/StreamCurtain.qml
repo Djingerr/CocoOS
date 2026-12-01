@@ -153,6 +153,7 @@ FocusScope {
             }
             Item { width: 1; height: Theme.launchTitleGap }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width; height: Theme.launchTitleLine
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
@@ -163,6 +164,7 @@ FocusScope {
             }
             Item { width: 1; height: Theme.launchStatusGap }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight

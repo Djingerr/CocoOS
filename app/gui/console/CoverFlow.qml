@@ -563,6 +563,7 @@ FocusScope {
                         }
                         // Titre des latérales, sur le dégradé bas.
                         Text {
+                            textFormat: Text.PlainText
                             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.coverTitleInset }
                             text: slot.name
                             visible: slot.side > 0
@@ -596,6 +597,7 @@ FocusScope {
                             }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             x: Theme.composedInset * unit; y: x
                             width: parent.width - 2 * x
                             text: (slot.model.publisher || "").toUpperCase()
@@ -607,6 +609,7 @@ FocusScope {
                             elide: Text.ElideRight
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.composedInset * unit }
                             text: slot.name
                             color: Theme.ink

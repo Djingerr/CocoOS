@@ -290,6 +290,7 @@ FocusScope {
                     model: root.steps
                     Text {
                         id: line
+                        textFormat: Text.PlainText
                         required property int index
                         required property string modelData
                         readonly property bool current: index === root.step && !root.failed
@@ -312,6 +313,7 @@ FocusScope {
                     width: parent.width; height: parent.height
                     delay: Theme.failBodyDelay
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
@@ -367,6 +369,7 @@ FocusScope {
         bezier: Theme.curveMain
     }
     component CenteredText: Text {
+        textFormat: Text.PlainText
         property real size: 14
         width: parent.width
         horizontalAlignment: Text.AlignHCenter

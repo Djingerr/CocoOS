@@ -16,6 +16,8 @@ TestCase {
                 "Atouts\n\n• Un\n• Deux\nFin\nlà")
         compare(Format.plainText("&amp;lt;b&amp;gt; &#233;t&#233;"), "&lt;b&gt; été")   // une seule passe
         compare(Format.plainText("<p>A</p>\n\n\n<p>B</p>"), "A\n\nB")
+        compare(Format.plainText("&lt;img src=" + "\"http://example.invalid/x\"" + "&gt;"), "<img src=" + "\"http://example.invalid/x\"" + ">")
+        compare(Format.plainText("<b>gras</b> &lt;b&gt;texte&lt;/b&gt; &#60;b&#62;"), "gras <b>texte</b> <b>")
         compare(Format.plainText(null), "")
     }
 

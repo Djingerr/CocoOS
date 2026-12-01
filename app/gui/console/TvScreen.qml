@@ -67,6 +67,7 @@ Item {
                     font.letterSpacing: -0.03 * Theme.tvTitleSize
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("CocoOS s'affiche sur %1").arg(root.screenName)
                     color: Theme.launchStatusInk

@@ -176,6 +176,7 @@ FocusScope {
             }
             Text {
                 id: hostLabel
+                textFormat: Text.PlainText
                 text: root.subtitle
                 color: Theme.ink2
                 font.family: Theme.fontUi; font.pixelSize: Theme.optHostSize; font.weight: Font.Medium

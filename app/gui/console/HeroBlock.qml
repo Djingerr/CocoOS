@@ -173,6 +173,7 @@ Item {
             FontMetrics { id: titleMetrics; font: titleText.font }
             Text {
                 id: titleText
+                textFormat: Text.PlainText
                 x: (parent.width - width) / 2
                 y: (lineHeight - titleMetrics.height) / 2
                 width: Math.min(parent.width, Theme.homeTitleWidth)   // la colonne : c'est là que « … » tombe
@@ -196,6 +197,7 @@ Item {
                     return i === 0 ? [part] : all.concat(["·", part])
                 }, [])
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData
                     color: Theme.homeMetaInk
@@ -212,6 +214,7 @@ Item {
                 border.color: Theme.pegiStroke
                 Text {
                     id: pegiText
+                    textFormat: Text.PlainText
                     anchors.centerIn: parent
                     text: block.value.pegi || ""
                     color: Theme.ink

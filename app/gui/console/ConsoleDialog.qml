@@ -176,6 +176,7 @@ FocusScope {
 
             Text {
                 id: title
+                textFormat: Text.PlainText
                 x: Theme.sheetPadSide; y: Theme.sheetPadTop
                 width: panel.width - 2 * Theme.sheetPadSide
                 text: root.title
@@ -186,6 +187,7 @@ FocusScope {
             }
             Text {
                 id: message
+                textFormat: Text.PlainText
                 x: Theme.sheetPadSide
                 y: title.y + title.height + Theme.dialogMessageTop
                 width: title.width
@@ -228,6 +230,7 @@ FocusScope {
                         width: choices.width; height: Theme.sheetRowHeight
 
                         Text {
+                            textFormat: Text.PlainText
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData
                             color: parent.focused ? Theme.ink : Theme.ink2

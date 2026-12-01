@@ -30,6 +30,7 @@ Item {
 
     Text {
         id: label
+        textFormat: Text.PlainText
         width: root.width > 0 ? root.width : implicitWidth
         y: root.baselineY - baselineOffset
         color: root.color
