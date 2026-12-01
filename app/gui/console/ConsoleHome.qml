@@ -1696,6 +1696,23 @@ FocusScope {
     function quitAndLaunch(nextIndex) {
         if (!appModel) return
         var item = appViewer.objectAt(nextIndex)
+        // LOG-08 : jeu connu du Companion : le jeu en cours est fermé, puis le lancement habituel
+        // (POST /v1/launch → READY) ; le lancement direct par QuitSegue, seulement sans lui.
+        if (item && CompanionClient.paired && CompanionClient.eventsConnected
+                && CompanionClient.gameIdForName(item.name) !== "") {
+            var model = appModel, appid = item.appid
+            var next = function(error) {
+                ComputerManager.quitAppCompleted.disconnect(next)
+                if ((error !== undefined && error !== null) || home.appModel !== model) return
+                for (var i = 0; i < appViewer.count; i++) {
+                    var app = appViewer.objectAt(i)
+                    if (app && app.appid === appid) return home.launchApp(i)
+                }
+            }
+            ComputerManager.quitAppCompleted.connect(next)
+            quitRunningGame()
+            return
+        }
         if (item) {
             markPlayed(item.name)
             applyGameProfile(item.name)     // (remis au retour sur l'accueil)
