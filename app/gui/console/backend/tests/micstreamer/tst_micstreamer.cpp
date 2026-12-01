@@ -13,6 +13,7 @@
 #include <QPointer>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QSemaphore>
 #include <QSignalSpy>
 #include <QSslCertificate>
 #include <QSslConfiguration>
@@ -90,6 +91,8 @@ private slots:
     void init()
     {
         MicController* mic = MicController::instance();
+        mic->setSending(true);
+        mic->setSupported(true);
         mic->systemMuteApplied(mic->muteRevision()); // aucun système réel dans les tests ordinaires
         m_server.reset(new QWebSocketServer(QStringLiteral("test"), QWebSocketServer::SecureMode));
         QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
@@ -301,6 +304,38 @@ private slots:
         QCOMPARE(MicController::instance()->status(), MicController::Inactive);
         thread.quit();
         QVERIFY(thread.wait(3000));
+    }
+
+    void streamer_envoiDesactivePendantRetardDuFil()
+    {
+        QThread thread;
+        QSemaphore entered, resume;
+        auto* streamer = new MicStreamer;
+        streamer->setCaptureCommand(QStringLiteral("/bin/sh"),
+                                    { QStringLiteral("-c"), QStringLiteral("while :; do head -c 1920 /dev/zero; sleep 0.02; done") });
+        streamer->moveToThread(&thread);
+        connect(&thread, &QThread::finished, streamer, &QObject::deleteLater);
+        const quint16 port = m_server->serverPort();
+        const QString fingerprint = m_fingerprint;
+        thread.start();
+        QMetaObject::invokeMethod(streamer, [streamer, port, fingerprint] {
+            streamer->start(QStringLiteral("127.0.0.1"), port, QStringLiteral("jeton-test"), fingerprint);
+        }, Qt::QueuedConnection);
+        QTRY_VERIFY_WITH_TIMEOUT(!m_frames.isEmpty(), 5000);
+        QMetaObject::invokeMethod(streamer, [&] { entered.release(); resume.acquire(); }, Qt::QueuedConnection);
+        QVERIFY(entered.tryAcquire(1, 3000));
+        QTest::qWait(200); // vider les trames déjà confiées au réseau avant la désactivation
+        const int before = m_frames.size();
+        MicController::instance()->setSending(false);
+        resume.release();
+        QTest::qWait(300); // la capture tourne encore, stop() n'a pas été exécuté
+        const int after = m_frames.size();
+        QMetaObject::invokeMethod(streamer, "stop", Qt::BlockingQueuedConnection);
+        thread.quit();
+        const bool finished = thread.wait(3000);
+        MicController::instance()->setSending(true);
+        QVERIFY(finished);
+        QCOMPARE(after, before);
     }
 
     void streamer_programmeAbsent_AucunMicro()
@@ -840,6 +875,24 @@ private slots:
         QVERIFY(mic->muted());
     }
 
+    void systeme_coupureEchoueUneFoisPuisReessaieSansEvenement()
+    {
+        MicController* mic = MicController::instance();
+        FakePactl pactl(this);
+        QVERIFY(pactl.valid());
+        pactl.touch(QStringLiteral("subscribe-sleep"));
+        pactl.touch(QStringLiteral("fail-mute-once"));
+        MicSystem system;
+        system.setProgram(pactl.script);
+        system.start();
+        QTRY_VERIFY_WITH_TIMEOUT(pactl.count(QStringLiteral("--format=json list sources")) >= 1, 3000);
+        mic->setMuted(true);
+        QTRY_COMPARE_WITH_TIMEOUT(pactl.muteState(), QStringLiteral("1"), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(!mic->systemMutePending(), 1000);
+        QCOMPARE(pactl.count(QStringLiteral("set-source-mute src 1"))
+                 + pactl.count(QStringLiteral("set-source-mute @DEFAULT_SOURCE@ 1")), 2);
+    }
+
     // CPP-12 / SEC-C-07 : l'abonnement mort repart.
     void systeme_abonnementMortRepart()
     {
@@ -902,7 +955,11 @@ case "$*" in
     [ -f "$D/no-sources" ] && exit 1
     m=false; v=; { read v < "$D/mute"; } 2>/dev/null; [ "$v" = 1 ] && m=true
     printf '[{"name":"src","mute":%s,"properties":{"device.bus":"pci"}}]\n' $m ;;
-  set-source-mute*) echo "$3" > "$D/mute" ;;
+  set-source-mute*)
+    if [ -f "$D/fail-mute-once" ] && [ ! -f "$D/mute-failed" ]; then
+      : > "$D/mute-failed"; exit 1
+    fi
+    echo "$3" > "$D/mute" ;;
 esac
 )");
             file.close();

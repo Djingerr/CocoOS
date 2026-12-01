@@ -85,6 +85,8 @@ private:
     QProcess* m_job = nullptr;
     std::function<void(bool, const QByteArray&)> m_jobDone;
     QTimer* m_jobTimeout;
+    QTimer* m_muteRetry;
+    int m_muteRetryDelay;
     bool m_muteQueued = false;
     bool m_refreshing = false;
     bool m_refreshAgain = false;

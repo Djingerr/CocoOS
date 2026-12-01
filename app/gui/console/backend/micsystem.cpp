@@ -99,8 +99,14 @@ MicSystem::MicSystem(QObject* parent)
       m_restart(new QTimer(this)),
       m_restartDelay(RESTART_MIN_MS),
       m_debounce(new QTimer(this)),
-      m_jobTimeout(new QTimer(this))
+      m_jobTimeout(new QTimer(this)),
+      m_muteRetry(new QTimer(this)),
+      m_muteRetryDelay(RESTART_MIN_MS)
 {
+    m_muteRetry->setSingleShot(true);
+    connect(m_muteRetry, &QTimer::timeout, this, [this] {
+        applyMute(true); // la commande relit toujours l'état et la source actuels
+    });
     m_debounce->setSingleShot(true);
     m_debounce->setInterval(DEBOUNCE_MS);
     connect(m_debounce, &QTimer::timeout, this, &MicSystem::refresh);
@@ -219,9 +225,15 @@ void MicSystem::runNext()
         m_muteQueued = false;
         job.arguments = { QStringLiteral("set-source-mute"), source, muted ? QStringLiteral("1") : QStringLiteral("0") };
         // Échec fermé : la coupure interne reste prioritaire jusqu'à l'application système réussie.
-        job.done = [controller, revision](bool ok, const QByteArray&) {
+        job.done = [this, controller, revision](bool ok, const QByteArray&) {
             if (ok) {
                 controller->systemMuteApplied(revision);
+                m_muteRetry->stop();
+                m_muteRetryDelay = RESTART_MIN_MS;
+            }
+            if ((!ok || controller->systemMutePending()) && !m_muteRetry->isActive()) {
+                m_muteRetry->start(m_muteRetryDelay);
+                m_muteRetryDelay = qMin(m_muteRetryDelay * 2, RESTART_MAX_MS);
             }
         };
     }
