@@ -5,6 +5,7 @@
 #include "backend/computermanager.h"
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 
 #include <QDir>
@@ -763,7 +764,7 @@ int SystemStatus::jitter(const QList<int>& samples)
     for (int i = 1; i < samples.size(); i++) {
         total += qAbs(qint64(samples[i]) - qint64(samples[i - 1]));
     }
-    return qRound(double(total) / (samples.size() - 1));
+    return int(qMin<qint64>(qRound64(double(total) / (samples.size() - 1)), INT_MAX));
 }
 
 void SystemStatus::onPrepareForSleep(bool start)

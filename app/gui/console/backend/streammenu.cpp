@@ -29,6 +29,8 @@
 #include <QtMath>
 
 #include <atomic>
+#include <climits>
+#include <cmath>
 
 extern "C" {
 #include <libavutil/frame.h>
@@ -2127,6 +2129,14 @@ QString codecName(int videoFormat)
     return codec;
 }
 
+int boundedRound(double value, int maxVal, int fallback = -1)
+{
+    if (!std::isfinite(value) || value < 0) {
+        return fallback;
+    }
+    return int(qMin<qint64>(qRound64(value), maxVal));
+}
+
 // Les chiffres de Moonlight (ffmpeg.cpp, stringifyVideoStats) pour la carte (StatsOverlay) :
 // latence totale (réseau, encodage sur le PC, décodage), sa courbe, l'image, le débit, les
 // images perdues, la batterie ; et la pastille compacte. s_lock tenu.
@@ -2143,14 +2153,17 @@ StreamPainter::Stats statsView(const VIDEO_STATS& stats, int videoFormat, int he
     view.mode = StreamPainter::Stats::Mode(s_stats.load());
     view.host = s_host;
     const double network = stats.lastRtt;
-    const double encode = stats.framesWithHostProcessingLatency != 0
-                        ? stats.totalHostProcessingLatency / 10.0 / stats.framesWithHostProcessingLatency : 0;
-    const double decode = stats.decodedFrames != 0 ? stats.totalDecodeTimeUs / 1000.0 / stats.decodedFrames : 0;
-    if (stats.lastRtt == 0) {
-        view.total = -1;   // pas encore de mesure du réseau
+    const double rawEncode = stats.framesWithHostProcessingLatency != 0
+                           ? stats.totalHostProcessingLatency / 10.0 / stats.framesWithHostProcessingLatency : 0;
+    const double rawDecode = stats.decodedFrames != 0 ? stats.totalDecodeTimeUs / 1000.0 / stats.decodedFrames : 0;
+    const double encode = std::isfinite(rawEncode) && rawEncode >= 0 && rawEncode <= 999999.0 ? rawEncode : 0;
+    const double decode = std::isfinite(rawDecode) && rawDecode >= 0 && rawDecode <= 999999.0 ? rawDecode : 0;
+    const double total = network + encode + decode;
+    if (stats.lastRtt == 0 || !std::isfinite(total) || total > 999999.0) {
+        view.total = -1;   // pas encore de mesure du réseau (ou valeur hors plage)
         return view;
     }
-    view.total = qRound(network + encode + decode);
+    view.total = int(qRound64(total));
     // Les seuils de la pastille de l'accueil (Format.networkQuality).
     const bool good = stats.lastRtt <= 20 && stats.lastRttVariance <= 5;
     const bool fair = stats.lastRtt <= 50 && stats.lastRttVariance <= 15;
@@ -2175,23 +2188,27 @@ StreamPainter::Stats statsView(const VIDEO_STATS& stats, int videoFormat, int he
     view.labels.append(QString());
     view.values.append(QString());
     const QString codec = codecName(videoFormat);
+    const int fps = boundedRound(stats.decodedFps, 9999);
+    const QString fpsText = fps >= 0 ? QString::number(fps) : QStringLiteral("—");
+    const QString resText = height > 0 ? QStringLiteral("%1p").arg(height) : QStringLiteral("—");
     view.labels.append(Text::tr("Image"));
-    view.values.append(Text::tr("%1p · %2 i/s").arg(height).arg(qRound(stats.decodedFps))
+    view.values.append(QStringLiteral("%1 · %2").arg(resText, Text::tr("%1 i/s").arg(fpsText))
                        + (codec.isEmpty() ? QString() : QStringLiteral(" · ") + codec));
+    const int mbps = boundedRound(megabitsPerSec, 99999);
     view.labels.append(Text::tr("Débit"));
-    view.values.append(Text::tr("%1 Mb/s").arg(number(megabitsPerSec)));
+    view.values.append(mbps >= 0 ? Text::tr("%1 Mb/s").arg(number(megabitsPerSec)) : QStringLiteral("—"));
     if (stats.totalFrames != 0) {
+        const double lost = 100.0 * (double(stats.networkDroppedFrames) + stats.pacerDroppedFrames) / stats.totalFrames;
         view.labels.append(Text::tr("Images perdues"));
-        view.values.append(Text::tr("%1 %").arg(number(100.0 * (stats.networkDroppedFrames + stats.pacerDroppedFrames)
-                                                       / stats.totalFrames)));
+        view.values.append(std::isfinite(lost) && lost >= 0 ? Text::tr("%1 %").arg(number(qMin(lost, 100.0))) : QStringLiteral("—"));
     }
     if (s_battery >= 0) {
         view.labels.append(Text::tr("Batterie"));
         view.values.append(s_batteryShort.isEmpty() ? percent(s_battery)
                                                     : Text::tr("%1 % · %2").arg(s_battery).arg(s_batteryShort));
     }
-    view.compact = QStringList { ms.arg(view.total), Text::tr("%1 i/s").arg(qRound(stats.decodedFps)),
-                                 Text::tr("%1 Mb/s").arg(qRound(megabitsPerSec)) };
+    view.compact = QStringList { ms.arg(view.total), Text::tr("%1 i/s").arg(fpsText),
+                                 Text::tr("%1 Mb/s").arg(mbps >= 0 ? QString::number(mbps) : QStringLiteral("—")) };
     if (s_battery >= 0) {
         view.compact.append(percent(s_battery));
     }
@@ -2760,7 +2777,7 @@ void StreamMenu::updateStats(const VIDEO_STATS& stats, int videoFormat, int widt
     QMutexLocker locker(&s_lock);
     attach();
     checkHealth(stats);
-    if (stats.lastRtt != 0) {
+    if (stats.lastRtt != 0 && stats.lastRtt <= 999999) {
         s_latency = int(stats.lastRtt);
     }
     if (s_stats == StreamPainter::Stats::Hidden) {
