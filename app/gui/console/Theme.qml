@@ -223,6 +223,7 @@ QtObject {
     readonly property int bootStepSize: 13           // Sora 400
     readonly property color bootStepInk: "#6E6E6E"
     readonly property int bootDiscoveryGrace: 3000
+    readonly property int bootLibraryGrace: 8000     // PC en ligne mais bibliothèque toujours vide : le O cède la place
     // Rideau entre un jeu et l'accueil (StreamCurtain) : l'image du jeu, floutée, puis
     // l'anneau pendant une attente (fermeture du jeu sur le PC).
     readonly property int curtainReveal: 320         // image et ligne d'état, en fondu

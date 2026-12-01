@@ -773,10 +773,14 @@ FocusScope {
     // aucun PC connu passé un délai de découverte). Sinon, le O fait le chargeur.
     property bool discoveryGrace: false
     Timer { interval: Theme.bootDiscoveryGrace; running: true; onTriggered: home.discoveryGrace = true }
+    // PC en ligne mais aucun jeu reçu (bibliothèque vide côté PC) : ne pas bloquer le démarrage sur le O.
+    property bool libraryGrace: false
+    Timer { interval: Theme.bootLibraryGrace; running: home.activeHostOnline && home.libraryEmpty && !home.libraryGrace; onTriggered: home.libraryGrace = true }
     readonly property bool bootReady: !libraryEmpty || setupFlow.shown
         || companionPairing.shown || pinScreen.shown
         || (searchScreen.shown && ((activeComputerIndex >= 0 && !activeHostOnline && !activeHostStatusUnknown)
-                                   || (hostScanner.count === 0 && discoveryGrace)))
+                                   || (hostScanner.count === 0 && discoveryGrace)
+                                   || (activeHostOnline && libraryGrace)))
     readonly property string bootStep: hostScanner.count === 0 && !discoveryGrace ? qsTr("Démarrage des services")
         : !activeHostOnline ? qsTr("Recherche de l’hôte")
         : !activeHostPaired || (CompanionClient.paired && !CompanionClient.eventsConnected) ? qsTr("Connexion à l’hôte")
