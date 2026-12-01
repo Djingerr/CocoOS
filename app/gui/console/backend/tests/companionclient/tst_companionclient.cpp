@@ -16,6 +16,7 @@
 #include <QSslServer>
 #include <QProcess>
 #include <QTemporaryDir>
+#include <sys/stat.h>
 #include <qmdnsengine/server.h>
 #include <qmdnsengine/browser.h>
 #include <qmdnsengine/service.h>
@@ -270,6 +271,21 @@ private slots:
         QCOMPARE(ready.size(), 0);
         client.onWsTextMessage(QStringLiteral("{\"type\":\"READY\",\"payload\":{\"sessionId\":\"%1\",\"apolloAppId\":\"Jeu\"}}").arg(client.m_launchSessionId));
         QCOMPARE(ready.size(), 1);
+    }
+    // SEC-A-11 : le fichier de réglages qui porte le jeton n'est lisible que par son propriétaire,
+    // y compris après une réécriture par un autre réglage (Moonlight écrit le même fichier).
+    void jetonDansUnFichierPrive() {
+        umask(022);
+        CompanionClient client;
+        client.m_token = QStringLiteral("jeton");
+        client.persist();
+        const QString file = QSettings().fileName();
+        const auto open = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
+                        | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
+        QVERIFY(QFile::exists(file));
+        QCOMPARE(QFile::permissions(file) & open, QFileDevice::Permissions());
+        { QSettings other; other.setValue(QStringLiteral("autre"), 1); }
+        QCOMPARE(QFile::permissions(file) & open, QFileDevice::Permissions());
     }
 };
 QTEST_GUILESS_MAIN(CompanionSecurityTest)

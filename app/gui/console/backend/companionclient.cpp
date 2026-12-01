@@ -146,6 +146,9 @@ void CompanionClient::loadPersisted()
     const QString addr  = settings.value(kKeyHostAddress).toString();
     m_port              = static_cast<quint16>(settings.value(kKeyHostPort, 47920).toUInt());
     settings.endGroup();
+    // SEC-A-11 : le jeton (et la clé Moonlight) dans ce fichier, lisible par son seul propriétaire.
+    // QSaveFile, qui le réécrit, garde ses droits.
+    if (!m_token.isEmpty()) QFile::setPermissions(settings.fileName(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
 
     if (!addr.isEmpty()) {
         m_hostAddress = QHostAddress(addr);
@@ -179,6 +182,8 @@ void CompanionClient::persist()
     settings.setValue(kKeyHostAddress, m_hostAddress.toString());
     settings.setValue(kKeyHostPort, m_port);
     settings.endGroup();
+    settings.sync();
+    QFile::setPermissions(settings.fileName(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);   // SEC-A-11
 }
 
 // ---------------------------------------------------------------------------
