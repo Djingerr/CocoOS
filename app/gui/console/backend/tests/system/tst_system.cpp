@@ -292,6 +292,14 @@ private slots:
             QThreadPool::globalInstance()->waitForDone(2000);
             QCoreApplication::processEvents();
         }
+
+        AmbientColor ac;
+        QSignalSpy readySpy(&ac, &AmbientColor::ready);
+        const QUrl url = QUrl::fromLocalFile(imgPath);
+        QVERIFY(!ac.colorFor(url).isValid());
+        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, 2000);
+        QCOMPARE(ac.revision(), 1);
+        QVERIFY(ac.colorFor(url).isValid());
     }
 };
 
