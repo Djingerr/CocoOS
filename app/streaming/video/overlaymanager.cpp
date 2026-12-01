@@ -50,6 +50,11 @@ OverlayManager::~OverlayManager()
 
 bool OverlayManager::isOverlayEnabled(OverlayType type)
 {
+#ifdef CONSOLE_UI
+    if (type == OverlayDebug) {
+        return SDL_AtomicGet(&m_ConsoleDebugEnabled) != 0;
+    }
+#endif
     return m_Overlays[type].enabled;
 }
 
@@ -83,6 +88,11 @@ SDL_Surface* OverlayManager::getUpdatedOverlaySurface(OverlayType type)
 
 void OverlayManager::setOverlayTextUpdated(OverlayType type)
 {
+#ifdef CONSOLE_UI
+    if (type == OverlayDebug) {
+        return;
+    }
+#endif
     // Only update the overlay state if it's enabled. If it's not enabled,
     // the renderer has already been notified by setOverlayState().
     if (m_Overlays[type].enabled) {
@@ -92,6 +102,12 @@ void OverlayManager::setOverlayTextUpdated(OverlayType type)
 
 void OverlayManager::setOverlayState(OverlayType type, bool enabled)
 {
+#ifdef CONSOLE_UI
+    if (type == OverlayDebug) {
+        SDL_AtomicSet(&m_ConsoleDebugEnabled, enabled);
+        return;
+    }
+#endif
     bool stateChanged = m_Overlays[type].enabled != enabled;
 
     m_Overlays[type].enabled = enabled;
@@ -224,7 +240,12 @@ SDL_Surface* OverlayManager::RenderTextOutlinedWrapped(TTF_Font* font, const cha
 #ifdef CONSOLE_UI
 void OverlayManager::setOverlaySurface(OverlayType type, SDL_Surface* surface)
 {
+    if (type == OverlayDebug) {
+        SDL_AtomicSet(&m_ConsoleDebugEnabled, surface != nullptr);
+        goto console_after_debug_enabled;
+    }
     m_Overlays[type].enabled = surface != nullptr;
+console_after_debug_enabled:
 
     SDL_Surface* oldSurface = (SDL_Surface*)SDL_AtomicSetPtr((void**)&m_Overlays[type].surface, surface);
 
