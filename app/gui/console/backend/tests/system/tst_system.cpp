@@ -14,6 +14,7 @@ QImage StreamPainter::paintMicPreview(const QVariantMap&) { return QImage(); }
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QKeyEvent>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -300,6 +301,20 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, 2000);
         QCOMPARE(ac.revision(), 1);
         QVERIFY(ac.colorFor(url).isValid());
+    }
+
+    void inputActivityThrottleMonotonic()
+    {
+        InputStatus input;
+        QSignalSpy spy(&input, &InputStatus::activity);
+        QKeyEvent ev(QEvent::KeyPress, Qt::Key_Right, Qt::NoModifier);
+        QCoreApplication::sendEvent(&input, &ev);
+        QCOMPARE(spy.count(), 1);
+        QCoreApplication::sendEvent(&input, &ev);
+        QCOMPARE(spy.count(), 1);
+        QTest::qWait(520);
+        QCoreApplication::sendEvent(&input, &ev);
+        QCOMPARE(spy.count(), 2);
     }
 };
 
