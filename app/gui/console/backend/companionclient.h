@@ -242,6 +242,10 @@ private:
 
     // Lancement (session courante côté host)
     QString m_launchSessionId;
+    int m_launchSerial = 0;                    // numéro du dernier POST /v1/launch
+    int m_cancelledSerial = 0;                 // B avant la réponse 200 : annulés jusqu'à ce numéro
+    bool m_launchInFlight = false;             // le dernier POST /v1/launch attend sa réponse
+    QString m_cancelledSessionId;              // session annulée : ses événements tardifs sont ignorés
 
     // Bibliothèque (snapshot + etag), gardée sur disque pour être là dès le démarrage
     QJsonArray m_libraryGames;

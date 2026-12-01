@@ -61,7 +61,8 @@ private slots:
         const QSslCertificate certA = cert("a.pem"), certB = cert("b.pem");
         const auto fp = [](const QSslCertificate& c) { return QString::fromLatin1(c.digest(QCryptographicHash::Sha256).toHex()); };
 
-        QSslConfiguration trusted = QSslConfiguration::defaultConfiguration();
+        const QSslConfiguration original = QSslConfiguration::defaultConfiguration();
+        QSslConfiguration trusted = original;
         trusted.addCaCertificate(cert("ca.pem"));
         QSslConfiguration::setDefaultConfiguration(trusted);
 
@@ -136,7 +137,7 @@ private slots:
         client->connectEvents();
         QTRY_VERIFY_WITH_TIMEOUT(received.contains("GET /v1/events"), 10000);
         QVERIFY(received.contains("Bearer jeton-secret"));
-        QSslConfiguration::setDefaultConfiguration(QSslConfiguration());
+        QSslConfiguration::setDefaultConfiguration(original);
     }
     void pinFigeAvantEtApresAppairage() {
         CompanionClient client;
@@ -204,6 +205,71 @@ private slots:
         QVERIFY(!client.paired());
         QVERIFY(client.hostAddress().isEmpty());
         QVERIFY(client.certFingerprint().isEmpty());
+    }
+    // LOG-03 / SEC-B-13 : B avant la réponse 200 de POST /v1/launch. L'annulation part dès que
+    // le sessionId arrive, et les événements d'une autre session que le lancement en cours
+    // sont ignorés.
+    void annulationAvantLaReponseDuLancement() {
+        QTemporaryDir dir;
+        QProcess openssl;
+        openssl.setWorkingDirectory(dir.path());
+        openssl.start(QStringLiteral("openssl"), { "req", "-x509", "-subj", "/CN=pc", "-newkey", "ec", "-pkeyopt",
+                      "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1", "-keyout", "k.pem", "-out", "c.pem" });
+        QVERIFY2(openssl.waitForFinished(15000) && openssl.exitCode() == 0, "openssl indisponible");
+        QFile certFile(dir.filePath(QStringLiteral("c.pem"))), keyFile(dir.filePath(QStringLiteral("k.pem")));
+        QVERIFY(certFile.open(QIODevice::ReadOnly) && keyFile.open(QIODevice::ReadOnly));
+        const QSslCertificate cert(&certFile);
+        QSslServer server;
+        QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
+        ssl.setLocalCertificate(cert);
+        ssl.setPrivateKey(QSslKey(&keyFile, QSsl::Ec));
+        ssl.setPeerVerifyMode(QSslSocket::VerifyNone);
+        server.setSslConfiguration(ssl);
+        QByteArray received;
+        QTcpSocket* launchSocket = nullptr;            // POST /v1/launch, réponse retenue
+        connect(&server, &QSslServer::pendingConnectionAvailable, this, [&] {
+            while (QTcpSocket* s = server.nextPendingConnection())
+                connect(s, &QIODevice::readyRead, this, [&, s] {
+                    const QByteArray chunk = s->readAll();
+                    received += chunk;
+                    if (chunk.contains("POST /v1/launch ")) launchSocket = s;
+                    else if (chunk.contains("/cancel"))
+                        s->write("HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                });
+        });
+        QVERIFY2(server.listen(QHostAddress::LocalHost), "boucle locale indisponible (ip link set lo up)");
+
+        CompanionClient client;
+        client.m_hostAddress = QHostAddress(QHostAddress::LocalHost);
+        client.m_port = server.serverPort();
+        client.m_token = QStringLiteral("jeton");
+        client.m_pinnedFingerprint = client.m_certFingerprint
+            = QString::fromLatin1(cert.digest(QCryptographicHash::Sha256).toHex());
+        QSignalSpy started(&client, &CompanionClient::launchStarted);
+        QSignalSpy ready(&client, &CompanionClient::launchReady);
+        QSignalSpy failed(&client, &CompanionClient::launchFailed);
+        const QString first = QStringLiteral("aaaaaaaabbbbccccddddeeeeeeeeeeee");
+        client.launch(QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c"));
+        QTRY_VERIFY_WITH_TIMEOUT(launchSocket, 10000);
+        client.cancelLaunch();                          // B : pas encore de sessionId
+        // Événement de la session arrivé avant la réponse : annulée, elle n'agit plus.
+        client.onWsTextMessage(QStringLiteral("{\"type\":\"LAUNCH_STATE\",\"payload\":{\"sessionId\":\"%1\",\"state\":\"CHECKING\"}}").arg(first));
+        const QByteArray body = "{\"sessionId\":\"" + first.toLatin1() + "\"}";
+        launchSocket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                            + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+        QTRY_VERIFY2_WITH_TIMEOUT(received.contains("POST /v1/launch/" + first.toLatin1() + "/cancel"), "annulation jamais envoyée", 10000);
+        QCOMPARE(started.size(), 0);
+        client.onWsTextMessage(QStringLiteral("{\"type\":\"READY\",\"payload\":{\"sessionId\":\"%1\",\"apolloAppId\":\"Jeu\"}}").arg(first));
+        client.onWsTextMessage(QStringLiteral("{\"type\":\"LAUNCH_ERROR\",\"payload\":{\"sessionId\":\"%1\",\"code\":\"ABORTED\"}}").arg(first));
+        QCOMPARE(ready.size(), 0);
+        QCOMPARE(failed.size(), 0);
+
+        // Lancement suivant : seuls ses propres événements comptent.
+        client.m_launchSessionId = QStringLiteral("11111111222233334444555555555555");
+        client.onWsTextMessage(QStringLiteral("{\"type\":\"READY\",\"payload\":{\"sessionId\":\"%1\",\"apolloAppId\":\"Jeu\"}}").arg(first));
+        QCOMPARE(ready.size(), 0);
+        client.onWsTextMessage(QStringLiteral("{\"type\":\"READY\",\"payload\":{\"sessionId\":\"%1\",\"apolloAppId\":\"Jeu\"}}").arg(client.m_launchSessionId));
+        QCOMPARE(ready.size(), 1);
     }
 };
 QTEST_GUILESS_MAIN(CompanionSecurityTest)
