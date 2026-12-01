@@ -37,6 +37,9 @@ QtObject {
     function probeHost(manager, hostName) { probed = hostName }
     function stopProbing() { probed = "" }
     function hostAddress(manager, hostName) { return "192.168.1.20" }
+    // Le PC `name` est encore dans getComputers() / son index dans cette liste triée (-1 sinon).
+    function isKnownComputer(manager, name) { return manager.knownNames().indexOf(name) >= 0 }
+    function computerIndex(manager, name) { return manager.knownNames().indexOf(name) }
     // (un faux code : les trois repères et un damier, 29 × 29)
     function qrRows(text) {
         var n = 29, rows = []

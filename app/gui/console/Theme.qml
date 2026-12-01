@@ -763,6 +763,8 @@ QtObject {
     readonly property int autoWakeDelay: 4000        // PC hors ligne au démarrage : réveil d'office après…
     readonly property int wakeTimeout: 90000         // …puis abandon s'il ne répond pas (démarrage à froid)
     readonly property int companionWait: 8000        // PC réveillé : délai laissé au Companion pour se reconnecter
+    readonly property int forgetPollInterval: 50     // PC oublié : sondage de son retrait par ComputerManager…
+    readonly property int forgetMaxWait: 5000        // …abandonné (sans PC actif) au-delà
     readonly property int reachRetry: 1300           // PC injoignable : « Nouvelle tentative… », puis l'échec
 
     readonly property int wifiRescan: 10000          // liste des réseaux rafraîchie pendant qu'elle est ouverte

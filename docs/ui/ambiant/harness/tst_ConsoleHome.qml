@@ -2129,5 +2129,38 @@ Item {
             tryCompare(launchScreen, "active", false, 2000)
             compare(stackView.pushes, before)
         }
+
+        // LOG-01 (suite) : ComputerManager retire l'hôte oublié de sa liste dans un fil de travail,
+        // parfois après Qt.callLater. Tant qu'il y figure, aucun modèle ; ensuite, celui du PC restant.
+        function test_9y_q1bForgetWaitsForTheManager() {
+            var pc = home.computerModel
+            pc.append({ name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
+            home.pickActiveComputer()
+            compare(home.activeHostName, "Djinger")
+            ComputerManager.lingering = ["Djinger"]     // le fil de travail est en retard
+            home.forgetHost()
+            wait(300)                                   // bien après Qt.callLater
+            compare(home.appModel, null)                // pas de modèle sur l'hôte oublié
+            ComputerManager.lingering = []
+            tryCompare(home, "activeHostName", "Salon")
+            verify(home.appModel !== null)
+            compare(home.appModel.computerIndex, 0)     // getComputers() = [Salon]
+            tryCompare(screen, "count", 10)
+            q1RestoreDjinger()
+        }
+
+        // LOG-01 (suite) : l'AppModel reçoit l'index du PC dans getComputers() (trié par nom), pas
+        // celui du ComputerModel.
+        function test_9y_q1bAppModelUsesTheManagerIndex() {
+            var pc = home.computerModel
+            pc.append({ name: "Bureau", online: true, paired: true, statusUnknown: false, wakeable: true })
+            pc.setProperty(0, "online", false)          // Djinger hors ligne : Bureau choisi
+            home.pickActiveComputer()
+            compare(home.activeHostName, "Bureau")
+            compare(home.activeComputerIndex, 1)        // ComputerModel : [Djinger, Bureau]
+            compare(home.appModel.computerIndex, 0)     // getComputers() : [Bureau, Djinger]
+            pc.setProperty(0, "online", true)
+            q1RestoreDjinger()
+        }
     }
 }

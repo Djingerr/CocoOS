@@ -7,6 +7,7 @@ ListModel {
     signal pairingCompleted(var error)
 
     function initialize(manager) {
+        manager.hostModel = this
         append({ name: "Djinger", online: true, paired: true, statusUnknown: false, wakeable: true })
     }
     function generatePinString() { return "1234" }
