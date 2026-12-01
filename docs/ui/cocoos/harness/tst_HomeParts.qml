@@ -93,7 +93,40 @@ Item {
             })
         }
 
+        // QML-1-06 : LB / RB suivent la manette.
+        function test_tabsFollowTheLayout() {
+            Theme.buttonLayout = "playstation"
+            verify(findText(tabs, "L1") !== null)
+            verify(findText(tabs, "R1") !== null)
+            verify(findText(tabs, "LB") === null)
+            Theme.buttonLayout = "nintendo"
+            verify(findText(tabs, "L") !== null && findText(tabs, "LB") === null)
+            Theme.buttonLayout = "xbox"
+            verify(findText(tabs, "LB") !== null)
+        }
+
         function pill(item) { return find(item, function(i) { return i.target !== undefined && i.radius !== undefined }) }
+
+        // VIS-A-5 : l'écrasement pivote autour du centre de la pastille, pas de la rangée.
+        function test_squashPivotIsThePillCentre() {
+            var p = pill(tabs)
+            verify(p !== null)
+            tryVerify(function() { return p.width > 0 })
+            compare(p.transform[0].origin.x, p.width / 2)
+        }
+
+        // QML-1-19 : la pastille est posée d'emblée quand les onglets arrivent après la création.
+        function test_pillIsPlacedWithoutAnimation() {
+            var p = pill(lateTabs)
+            compare(p.width, 0)
+            lateTabs.labels = ["Tout", "Favoris", "Récents"]
+            wait(40)
+            verify(p.width > 0)
+            compare(p.width, p.target.width)
+            lateTabs.currentIndex = -1                  // (aucun onglet : pas d'itemAt(-1))
+            compare(p.target, null)
+            lateTabs.currentIndex = 0
+        }
 
     }
 }

@@ -26,6 +26,8 @@ Row {
         property bool lit: false
         function flash() { lit = true; unlight.restart() }
         Timer { id: unlight; interval: Theme.tabsGlyphFlash; onTriggered: glyph.lit = false }
+        // (le libellé suit la manette : LB / L1 / L ; ButtonGlyph sait le dire)
+        ButtonGlyph { id: named; visible: false; label: glyph.label }
         anchors.verticalCenter: parent.verticalCenter
         width: glyphText.implicitWidth + 2 * Theme.tabsGlyphPad
         height: Theme.tabsGlyphHeight
@@ -36,7 +38,7 @@ Row {
         Text {
             id: glyphText
             anchors.centerIn: parent
-            text: glyph.label
+            text: named.face
             color: glyph.lit ? Theme.inkOnLight : Theme.ink2
             Behavior on color { ColorAnimation { duration: Theme.tabsGlyphFade } }
             font.family: Theme.fontUi; font.pixelSize: Theme.tabsGlyphSize; font.weight: Font.DemiBold
@@ -56,7 +58,13 @@ Row {
 
         // Pastille blanche sous l'onglet actif.
         Rectangle {
-            readonly property Item target: repeater.count > root.currentIndex ? repeater.itemAt(root.currentIndex) : null
+            id: pill
+            readonly property Item target: root.currentIndex >= 0 && repeater.count > root.currentIndex
+                                           ? repeater.itemAt(root.currentIndex) : null
+            // Les onglets arrivent après la création (libellés donnés plus tard) : la pastille
+            // se pose d'emblée sur le premier, elle ne glisse que d'un onglet à l'autre.
+            property bool placed: false
+            onTargetChanged: if (target && !placed) Qt.callLater(function() { placed = true })
             x: Theme.tabsPad + (target ? target.x : 0)
             y: Theme.tabsPad
             width: target ? target.width : 0
@@ -64,11 +72,13 @@ Row {
             radius: height / 2
             color: Theme.ink
             scale: 1
-            transform: Scale { id: squashScale; origin.x: width / 2; xScale: 1 }
+            transform: Scale { id: squashScale; origin.x: pill.width / 2; xScale: 1 }
             Behavior on x {
+                enabled: pill.placed
                 NumberAnimation { duration: Theme.tabsMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveTabs }
             }
             Behavior on width {
+                enabled: pill.placed
                 NumberAnimation { duration: Theme.tabsMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveTabs }
             }
         }
