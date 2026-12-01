@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
+import ".."
 import "screens"
 
 // Écran de veille (docs/design/idle/) : affiche l'état de `status` (jeu en cours, jeu +
@@ -13,8 +14,8 @@ FocusScope {
     id: root
 
     property IdleStatus status
-    property bool drift: true
-    property bool animated: true
+    property bool drift: !Theme.reducedMotion
+    property bool animated: !Theme.reducedMotion
     signal wakeRequested()
 
     readonly property bool leaving: exitAnim.running || exited
@@ -113,7 +114,7 @@ FocusScope {
                 easing.type: Easing.BezierSpline; easing.bezierCurve: IdleTheme.appleOut
             }
             NumberAnimation {
-                target: canvas; property: "scale"; to: canvas.scale * IdleTheme.exitScale
+                target: canvas; property: "scale"; to: root.fit * IdleTheme.exitScale
                 duration: IdleTheme.exitDuration
                 easing.type: Easing.BezierSpline; easing.bezierCurve: IdleTheme.appleOut
             }

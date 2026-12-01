@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtTest
 import ".."
+import "../.."
 import "../screens"
 
 // Machine d'état de l'écran de veille (phase 3) : écran choisi selon l'état, fondu enchaîné
@@ -68,6 +69,31 @@ Item {
             compare(idle.current.height, 800)
             idle.destroy()
             wait(0)
+        }
+
+        // QML-2-02 : la veille est posée sur le canevas de l'accueil, déjà à l'échelle `Theme.scale`.
+        function test_textureScaleFollowsTheThemeScale() {
+            var before = IdleTheme.textureScale
+            Theme.scale = 1.35
+            compare(IdleTheme.textureScale, before * 1.35)
+            Theme.scale = 1
+        }
+
+        // QML-2-18 / VIS-D-2 : « Réduire les animations » coupe dérive, reflets, flou, zoom ; fondus de 200 ms.
+        function test_reducedMotion() {
+            Theme.reducedMotion = true
+            var idle = createTemporaryObject(idleComponent, window)
+            verify(!idle.animated)
+            verify(!IdleTheme.entryBlur)
+            compare(IdleTheme.entryShift, 0)
+            compare(IdleTheme.exitScale, 1)
+            compare(IdleTheme.exitDuration, 200)
+            compare(IdleTheme.stateCrossfade, 200)
+            Theme.reducedMotion = false
+            verify(idle.animated)
+            compare(IdleTheme.exitScale, 1.02)
+            compare(IdleTheme.exitDuration, 320)
+            compare(IdleTheme.entryShift, 18)
         }
 
         function test_anyKeyExits() {
