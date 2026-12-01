@@ -2071,5 +2071,21 @@ Item {
             compare(screen.currentIndex, 1)
             CompanionClient.certFingerprint = ""
         }
+
+        // SEC-A-8 : un Companion d'un autre PC (ni l'adresse ni le nom du PC actif) n'ouvre
+        // aucun écran de liaison et ne reçoit aucune demande de code.
+        function test_9y_q1ForeignCompanionOpensNothing() {
+            var starts = CompanionClient.pairingStarts
+            CompanionClient.hostName = "Voisin"
+            CompanionClient.hostAddress = "192.168.1.77"
+            CompanionClient.certFingerprint = "cd34"
+            verify(!screen.staged)
+            compare(CompanionClient.pairingStarts, starts)
+            keyClick(Qt.Key_Right)
+            compare(screen.currentIndex, 1)
+            CompanionClient.certFingerprint = ""
+            CompanionClient.hostAddress = ""
+            CompanionClient.hostName = "Djinger"
+        }
     }
 }
