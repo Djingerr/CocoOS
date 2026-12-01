@@ -2005,6 +2005,60 @@ Item {
             WifiSetup.currentNetwork = current
             home.refreshSettings()
             verify(rowsOf().every(function(r) { return r.key !== "none" }))
+
+        // --- Lot SUITE-Q1 (avant test_9z, qui supprime le PC) ---
+        // Le PC du faux modèle remis seul, actif.
+        function q1RestoreDjinger() {
+            var pc = home.computerModel
+            pc.insert(0, { name: "Djinger", online: true, paired: true, statusUnknown: false, wakeable: true })
+            while (pc.count > 1) pc.remove(1)
+            home.pickActiveComputer()
+            compare(home.activeHostName, "Djinger")
+            tryCompare(screen, "count", 10)
+        }
+
+        // LOG-01 : « Oublier ce PC » sur le PC actif ; l'autre glisse au même index. L'étagère
+        // et le lancement suivant passent par un modèle reconstruit pour lui.
+        function test_9y_q1ForgetActivePcRebuildsTheShelf() {
+            var pc = home.computerModel
+            pc.append({ name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
+            home.pickActiveComputer()
+            compare(home.activeHostName, "Djinger")
+            var oldModel = home.appModel
+            home.forgetHost()
+            tryCompare(home, "activeHostName", "Salon")
+            compare(home.activeComputerIndex, 0)
+            verify(home.appModel !== null && home.appModel !== oldModel)
+            tryCompare(screen, "count", 10)
+            ignoreWarning(/.*/)                     // StreamSegue.qml n'existe pas dans le harnais
+            home.launchApp(home.currentTile().appIndex)
+            tryVerify(function() { return home.appModel.lastSession !== null }, 3000)
+            compare(home.launchHost, "Salon")
+            home.appModel.lastSession.sessionFinished(0)
+            tryCompare(launchScreen, "active", false, 2000)
+            q1RestoreDjinger()
+        }
+
+        // LOG-02 : le PC disparaît pendant un lancement Companion ; le READY tardif ne démarre
+        // aucun flux, l'échec se ferme par B.
+        function test_9y_q1PcForgottenDuringALaunch() {
+            var pc = home.computerModel, before = stackView.pushes
+            pc.append({ name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
+            home.pickActiveComputer()
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            home.launchApp(home.currentTile().appIndex)
+            tryCompare(launchScreen, "active", true, 1000)
+            var launchModel = home.launchModel
+            home.forgetHost()
+            tryCompare(home, "activeHostName", "Salon")
+            verify(home.appModel !== launchModel)
+            CompanionClient.launchReady("s", "Minecraft")
+            verify(launchScreen.failed)
+            compare(home.launchIndex, -1)
+            compare(stackView.pushes, before)
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 2000)
+            q1RestoreDjinger()
         }
     }
 }

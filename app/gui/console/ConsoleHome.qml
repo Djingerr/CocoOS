@@ -534,6 +534,7 @@ FocusScope {
     }
 
     function pickActiveComputer() {
+        if (forgettingHost) return          // forgetHost() choisit au tour suivant
         // Premier candidat online+paired, sinon premier online, sinon 0, sinon -1.
         var fallback = hostScanner.count > 0 ? 0 : -1
         var firstOnline = -1
@@ -2456,10 +2457,24 @@ FocusScope {
     }
 
     // Oublier ce PC : son appairage Moonlight ET celui du Companion.
+    // LOG-01 : l'AppModel pointe sur l'hôte que deleteComputer() détruit, et le PC restant peut
+    // glisser au même index (pas de changement d'index, donc pas de reconstruction). Le modèle
+    // est lâché AVANT (index -1), puis le PC actif choisi à nouveau au tour suivant.
+    property bool forgettingHost: false
     function forgetHost() {
         CompanionClient.forgetHost()
-        if (home.activeComputerIndex >= 0)
-            home.computerModel.deleteComputer(home.activeComputerIndex)
+        var index = home.activeComputerIndex
+        if (index < 0) return
+        forgettingHost = true
+        activeComputerIndex = -1            // rebuildAppModel() : plus de modèle sur cet hôte
+        home.computerModel.deleteComputer(index)
+        // ponytail: ComputerManager retire l'hôte de sa liste dans un fil de travail
+        // (DeferredHostDeletionTask) ; un tour de boucle suffit en pratique, sans garantie.
+        // Correction de fond : AppModel initialisé par l'identité de l'hôte (couture, §B).
+        Qt.callLater(function() {
+            home.forgettingHost = false
+            home.pickActiveComputer()
+        })
     }
 
     // --- Réglages plein écran (« Tous les réglages » des options) ---
