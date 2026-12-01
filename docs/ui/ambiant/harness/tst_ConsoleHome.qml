@@ -250,6 +250,8 @@ Item {
 
             compare(InputStatus.streamMenu, ["Minecraft", SystemStatus.powerActions, "xbox"])   // le menu en jeu
             verify(!CompanionClient.streamActive)
+            CompanionClient.paired = true
+            CompanionClient.hostAddress = SystemStatus.hostAddress(ComputerManager, home.activeHostName)
             session.connectionStarted()             // le flux est à l'écran
             verify(CompanionClient.streamActive)    // le micro part vers le PC, même sans jeu du Companion
             verify(!launchScreen.active)
@@ -265,6 +267,29 @@ Item {
             tryCompare(curtain, "covering", false, 3000)   // fin sans action du menu en jeu : il se lève…
             verify(!screen.launching)               // …et l'accueil revient (MotionQuitter)
             tryCompare(curtain, "active", false, 3000)
+        }
+
+        function test_5a_microRequiresMatchingLocalStream() {
+            var session = Qt.createQmlObject('import QtQuick; QtObject { signal sessionFinished(int result) }', home)
+            var address = SystemStatus.hostAddress(ComputerManager, home.activeHostName)
+            CompanionClient.paired = true
+            CompanionClient.hostName = "Autre PC"
+            CompanionClient.hostAddress = "192.0.2.42"
+            home.micDuringStream(session, home.activeHostName, address)
+            verify(!CompanionClient.streamActive)   // Companion d'un autre PC : rien ne part
+            CompanionClient.hostAddress = address
+            home.micDuringStream(session, home.activeHostName, address)
+            verify(CompanionClient.streamActive)    // Virtual Display utilise le même chemin
+            session.sessionFinished(0)
+            verify(!CompanionClient.streamActive)
+            CompanionClient.hostName = home.activeHostName.toUpperCase()
+            CompanionClient.hostAddress = "100.64.0.7"   // même PC joint par Tailscale
+            home.micDuringStream(session, home.activeHostName, address)
+            verify(CompanionClient.streamActive)
+            session.sessionFinished(0)
+            CompanionClient.hostName = "Djinger"
+            CompanionClient.hostAddress = ""
+            session.destroy()
         }
 
         function test_5b_ambiguousCompanionNames() {

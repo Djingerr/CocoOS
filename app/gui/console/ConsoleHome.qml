@@ -1481,6 +1481,8 @@ FocusScope {
         launchIndex = -1
         if (item)
             applyGameProfile(item.name)     // (remis par endLaunch)
+        var streamHost = activeHostName
+        var streamAddress = SystemStatus.hostAddress(ComputerManager, streamHost)
         var session = appModel.createSessionForApp(index)
         prepareStreamMenu(item ? item.name : "")
         if (item)
@@ -1503,7 +1505,7 @@ FocusScope {
         session.displayLaunchError.connect(function(text) { failure = text })
         session.connectionStarted.connect(function() {
             home.streamStarted = true
-            micDuringStream(session)
+            micDuringStream(session, streamHost, streamAddress)
             launchScreen.complete()
             Sounds.play("ready")
             keepHomeUnderStream(session)
@@ -1531,9 +1533,10 @@ FocusScope {
     // gestionnaire passe avant le sien (branché plus tôt) et le débranche : la fenêtre reste,
     // le rideau noir, sous celle du flux, tout le temps du flux (au retour, rien
     // à réafficher : le flux se ferme sur elle).
-    // Micro vers le PC pendant tout le flux, jeu du Companion ou non (Discord sur le bureau…).
-    function micDuringStream(session) {
-        CompanionClient.setStreamActive(true)
+    // Micro vers le PC pendant tout le flux, jeu du Companion ou non (Discord sur le bureau…),
+    // seulement si le Companion appairé est sur le PC du flux (même adresse ou même nom).
+    function micDuringStream(session, streamHost, streamAddress) {
+        CompanionClient.setStreamActive(CompanionClient.paired && home.companionOf(streamHost, streamAddress))
         session.sessionFinished.connect(function() { CompanionClient.setStreamActive(false) })
     }
 
@@ -1671,11 +1674,13 @@ FocusScope {
             applyGameProfile(item.name)     // (remis au retour sur l'accueil)
         }
         prepareStreamMenu(item ? item.name : "")
+        var streamHost = activeHostName
+        var streamAddress = SystemStatus.hostAddress(ComputerManager, streamHost)
         var session = item ? appModel.createSessionForApp(nextIndex) : null
         if (session) {
             session.connectionStarted.connect(function() {
                 home.streamStarted = true
-                micDuringStream(session)
+                micDuringStream(session, streamHost, streamAddress)
                 keepHomeUnderStream(session)
             })
         }
