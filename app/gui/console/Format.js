@@ -89,7 +89,7 @@ function ficheDetails(info, locale, now) {
 // Description Playnite (HTML brut, souvent celle de Steam) → texte simple : les blocs et
 // les <br> deviennent des retours à la ligne, les <li> des puces, les autres balises
 // (images comprises) tombent, les entités sont décodées en une passe, et les lignes vides
-// d'affilée se réduisent à une seule.
+// d'affilée se réduisent à une seule. La sortie est du texte brut, à afficher en Text.PlainText.
 function plainText(html) {
     if (!html) return ""
     var named = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " " }

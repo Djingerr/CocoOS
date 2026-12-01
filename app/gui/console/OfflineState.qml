@@ -60,6 +60,7 @@ Item {
         spacing: Theme.offlineGap
 
         Text {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             text: qsTr("%1 est hors ligne").arg(nameMetrics.elidedText)
             color: Theme.ink

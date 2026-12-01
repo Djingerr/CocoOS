@@ -589,6 +589,7 @@ FocusScope {
         property int weight: Font.Medium
         width: Theme.listValueBox.width; height: Theme.listValueBox.height
         Text {
+            textFormat: Text.PlainText
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             text: slot.value
@@ -687,6 +688,7 @@ FocusScope {
         Repeater {
             model: root.layout.notes.length
             Text {
+                textFormat: Text.PlainText
                 readonly property var note: root.layout.notes[index] || ({ y: 0, text: "" })
                 x: root.metrics.sectionInset
                 y: note.y
@@ -836,6 +838,7 @@ FocusScope {
                     width: parent.width - x - line.m.padH - right.width - line.m.gap
                     spacing: line.row.info ? 4 : Theme.listSubGap
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         text: line.row.label || ""
                         color: line.ink
@@ -845,6 +848,7 @@ FocusScope {
                         font.weight: line.row.info ? Font.DemiBold : line.lit ? line.m.focusWeight : Font.Medium
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: text !== ""
                         width: parent.width
                         text: line.row.sub || ""
@@ -881,6 +885,7 @@ FocusScope {
                                 font.family: Theme.fontUi; font.pixelSize: Theme.infoStatLabel; font.weight: Font.Medium
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.right: parent.right
                                 text: modelData.value
                                 color: Theme.ink
@@ -957,6 +962,7 @@ FocusScope {
                                 color: Theme.accent
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 text: line.row.pill ? line.row.pill.text : ""
                                 color: parent.parent.accent ? Theme.accent : Theme.listPillInk
                                 font.family: Theme.fontUi; font.pixelSize: Theme.listPillSize; font.weight: Font.DemiBold
@@ -1031,6 +1037,7 @@ FocusScope {
                         color: Theme.setBadge
                         Text {
                             id: badgeText
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: line.row.badge || ""
                             color: Theme.knob
@@ -1304,6 +1311,7 @@ FocusScope {
                 }
                 Text {
                     id: hintText
+                    textFormat: Text.PlainText
                     x: Theme.sheetHintPadH; y: Theme.sheetHintPadV
                     width: parent.width - 2 * Theme.sheetHintPadH
                     text: root.hint
@@ -1381,6 +1389,7 @@ FocusScope {
     }
 
     component ProfileText: Text {
+        textFormat: Text.PlainText
         property var value
         width: parent ? parent.width : 0
         text: value || ""
@@ -1393,6 +1402,7 @@ FocusScope {
     }
 
     component StatText: Text {
+        textFormat: Text.PlainText
         property var value
         width: parent ? parent.width : 0
         height: Theme.statsValueHeight

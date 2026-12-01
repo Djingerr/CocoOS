@@ -253,6 +253,7 @@ FocusScope {
                 NumberAnimation { id: leaveRise; target: page; property: "rise"; duration: Theme.setupSwapOut; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveExit }
             }
             Text {
+                textFormat: Text.PlainText
                 visible: page.title !== ""
                 width: parent.width
                 y: page.titleTop
@@ -263,6 +264,7 @@ FocusScope {
                 font.letterSpacing: -0.03 * Theme.setupTitleSize
             }
             Text {
+                textFormat: Text.PlainText
                 visible: page.text !== ""
                 x: (parent.width - width) / 2
                 y: page.titleTop + Theme.setupTextGap
@@ -284,6 +286,7 @@ FocusScope {
             glyphGap: Theme.legendGlyphGapCoco
         }
         component Notice: Text {
+            textFormat: Text.PlainText
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
@@ -489,6 +492,7 @@ FocusScope {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 y: qrCard.y + qrCard.height + Theme.qrUrlGap
                 horizontalAlignment: Text.AlignHCenter

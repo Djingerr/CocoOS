@@ -22,6 +22,24 @@ Item {
             page.forceActiveFocus()
         }
 
+        function findText(item, value) {
+            if (item.text === value && item.textFormat !== undefined) return item
+            for (var i = 0; i < item.children.length; ++i) {
+                var found = findText(item.children[i], value)
+                if (found) return found
+            }
+            return null
+        }
+
+        function test_titleIsPlainText() {
+            var title = '<img src="http://example.invalid/x">'
+            page.title = title
+            var label = findText(page, title)
+            verify(label !== null)
+            compare(label.textFormat, Text.PlainText)
+            page.title = ""
+        }
+
         function test_releaseWithoutPressDoesNothing() {
             keyRelease(Qt.Key_Return)
             compare(played.count, 0)

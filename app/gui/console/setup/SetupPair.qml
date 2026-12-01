@@ -128,6 +128,7 @@ FocusScope {
             }
         }
         Text {
+            textFormat: Text.PlainText
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: swap.title
@@ -136,6 +137,7 @@ FocusScope {
             font.letterSpacing: -0.03 * Theme.pairTitleSize
         }
         Text {
+            textFormat: Text.PlainText
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: swap.text
@@ -291,6 +293,7 @@ FocusScope {
             track: Theme.accentTrack
         }
         Text {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: root.errorText !== "" ? root.errorText
                 : root.mode === "companion" ? qsTr("Vérification…")

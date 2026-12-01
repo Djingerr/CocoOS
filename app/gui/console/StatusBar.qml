@@ -467,6 +467,7 @@ Item {
                         width: body.width - Theme.islandIconSize - Theme.islandGap
                         spacing: Theme.islandTextGap
                         Text {
+                            textFormat: Text.PlainText
                             width: parent.width
                             text: card.title
                             color: card.accent ? Theme.accent : Theme.ink
@@ -475,6 +476,7 @@ Item {
                             font.features: { "tnum": 1 }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             width: parent.width
                             visible: text !== ""
                             text: card.subtitle
@@ -745,6 +747,7 @@ Item {
                 }
                 Text {
                     id: hostLabel
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.hostName
                     width: Math.min(implicitWidth, Theme.hostNameMaxWidth)
@@ -779,6 +782,7 @@ Item {
                     spinning: parent.visible
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("Réveil de %1…").arg(hostMetrics.elidedText)
                     color: Theme.ink
@@ -801,6 +805,7 @@ Item {
                     }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("%1 est en ligne").arg(hostMetrics.elidedText)
                     color: Theme.ink
@@ -878,6 +883,7 @@ Item {
                         width: parent.width
                         spacing: Theme.islandTextGap
                         Text {
+                            textFormat: Text.PlainText
                             width: parent.width
                             text: islandBody.n.title || ""
                             color: Theme.ink
@@ -885,6 +891,7 @@ Item {
                             font.family: Theme.fontUi; font.pixelSize: Theme.islandTitleSize; font.weight: Font.DemiBold
                         }
                         Text {
+                            textFormat: Text.PlainText
                             width: parent.width
                             visible: text !== ""
                             text: islandBody.n.text || ""
@@ -903,6 +910,7 @@ Item {
                     width: valueText.width; height: valueText.height
                     Text {
                         id: valueText
+                        textFormat: Text.PlainText
                         text: islandBody.n.value || ""
                         color: Theme.ink
                         font.family: Theme.fontUi; font.pixelSize: Theme.islandValueSize; font.features: { "tnum": 1 }

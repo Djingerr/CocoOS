@@ -41,6 +41,7 @@ Rectangle {
         }
         Item { width: 1; height: Theme.dialogCardTitleTop }
         Text {
+            textFormat: Text.PlainText
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
@@ -51,6 +52,7 @@ Rectangle {
         }
         Item { width: 1; height: Theme.dialogCardMessageTop }
         Text {
+            textFormat: Text.PlainText
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
@@ -110,6 +112,7 @@ Rectangle {
                             border.width: 1
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.verticalCenter: parent.verticalCenter
                             text: choice.modelData
                             color: choice.focused ? Theme.background : Theme.ink

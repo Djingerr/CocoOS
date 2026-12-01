@@ -44,6 +44,7 @@ Item {
 
         Text {
             id: label
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             width: Math.min(implicitWidth, Theme.toastMaxWidth - 2 * Theme.toastPadH)
             text: root.text

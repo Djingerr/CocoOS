@@ -110,6 +110,7 @@ FocusScope {
         }
 
         Text {
+            textFormat: Text.PlainText
             visible: root.context !== ""
             width: parent.width
             y: Theme.kbContextTop
@@ -120,6 +121,7 @@ FocusScope {
             font.letterSpacing: 0.08 * Theme.listSectionSize; font.capitalization: Font.AllUppercase
         }
         Text {
+            textFormat: Text.PlainText
             width: parent.width
             y: Theme.kbTitleTop
             horizontalAlignment: Text.AlignHCenter
@@ -189,6 +191,7 @@ FocusScope {
                             visible: parent.ch !== ""
                             Text {
                                 id: letter
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: parent.parent.ch
                                 color: Theme.ink

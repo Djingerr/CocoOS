@@ -173,6 +173,7 @@ FocusScope {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: Theme.pickerLineGap
                                 Text {
+                                    textFormat: Text.PlainText
                                     width: parent.width
                                     elide: Text.ElideRight
                                     text: hostRow.modelData.name
@@ -181,6 +182,7 @@ FocusScope {
                                     font.weight: hostRow.focused ? Font.DemiBold : Font.Medium
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     width: parent.width
                                     elide: Text.ElideRight
                                     text: hostRow.modelData.detail

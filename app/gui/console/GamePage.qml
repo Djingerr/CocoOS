@@ -248,6 +248,7 @@ FocusScope {
             id: labelBlock
             order: 0
             Text {
+                textFormat: Text.PlainText
                 visible: root.label !== ""
                 text: root.label.toUpperCase()
                 color: Theme.ficheLabelInk
@@ -259,6 +260,7 @@ FocusScope {
         Cascade {
             order: 1
             Text {
+                textFormat: Text.PlainText
                 width: Theme.ficheTextWidth
                 text: root.title
                 color: Theme.ink
@@ -277,6 +279,7 @@ FocusScope {
             Row {
                 spacing: Theme.space2
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.meta !== ""
                     text: root.meta
@@ -295,6 +298,7 @@ FocusScope {
                         border.color: Theme.ficheTagStroke
                         Text {
                             id: tagText
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: modelData
                             color: Theme.ficheTagInk
@@ -315,6 +319,7 @@ FocusScope {
                 clip: true
                 Text {
                     id: body
+                    textFormat: Text.PlainText
                     y: -scroll
                     property real scroll: root.scrollY
                     Behavior on scroll { NumberAnimation { duration: Theme.durFocus; easing.type: Easing.OutCubic } }
@@ -399,6 +404,7 @@ FocusScope {
                                 font.family: Theme.fontUi; font.pixelSize: Theme.ficheFactLabelSize; font.weight: Font.Medium
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 width: parent.width
                                 text: modelData.value
                                 elide: Text.ElideRight
