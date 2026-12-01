@@ -14,6 +14,7 @@ MessageScreen {
     property string errorText: ""
 
     signal submitted(string code)
+    signal cancelled()                      // B : plus tard (l'accueil reprend la main)
 
     // 6 chiffres, case active soulignée.
     property var digits: [0, 0, 0, 0, 0, 0]
@@ -27,7 +28,8 @@ MessageScreen {
     error: errorText !== ""
     hints: [ { glyph: "↕", label: qsTr("Chiffre") },
              { glyph: "↔", label: qsTr("Case") },
-             { glyph: "A", label: qsTr("Valider") } ]
+             { glyph: "A", label: qsTr("Valider") },
+             { glyph: "B", label: qsTr("Plus tard") } ]
 
     function reset() {
         digits = [0, 0, 0, 0, 0, 0]
@@ -64,6 +66,8 @@ MessageScreen {
     Keys.onUpPressed: if (!busy) { setDigit(active, digits[active] + 1); Sounds.play("tick") }
     Keys.onDownPressed: if (!busy) { setDigit(active, digits[active] - 1); Sounds.play("tick") }
     onActivated: submit()
+    Keys.onEscapePressed: cancelled()
+    onHintTriggered: function(glyph) { if (glyph === "B") cancelled() }
     // À la souris : cliquer une case la choisit, la molette y fait tourner le chiffre.
     onCellClicked: function(index) { if (index !== active) moveTo(index) }
     onCellWheel: function(index, steps) {
