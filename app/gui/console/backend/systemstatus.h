@@ -26,6 +26,7 @@
 #include <QVariantMap>
 
 class ComputerManager;
+class QProcess;
 class QTcpSocket;
 
 class SystemStatus : public QObject
@@ -56,6 +57,7 @@ class SystemStatus : public QObject
 
 public:
     explicit SystemStatus(QObject* parent = nullptr);
+    ~SystemStatus() override;
 
     // Premiers relevés (D-Bus, synchrones) puis rafraîchissement régulier. Appelé à la
     // fin de l'animation de démarrage : rien ne doit bloquer le fil GUI pendant celle-ci.
@@ -105,6 +107,14 @@ public:
     // Conversion luminosité [5, 100] % → niveau brut [1, max] (-1 si max <= 0) et lecture sysfs.
     static int rawBrightnessForPercent(int percent, int max);
     static int readBrightnessPercent(const QString& backlightDir);
+    static int parseWpctlVolume(const QByteArray& output);
+
+    void setWpctlProgram(const QString& program, int timeoutMs = 2000)
+    {
+        m_wpctlProgram = program;
+        m_wpctlTimeoutMs = timeoutMs;
+    }
+    void readVolume();
 
 signals:
     void changed();
@@ -120,7 +130,7 @@ private:
     static QVariantMap readWifi();
     static QStringList readPowerActions();
     static QString backlightDir();
-    void readVolume();
+    void startSetVolume(int percent);
     void holdPowerKey();
     QDBusUnixFileDescriptor m_powerKeyLock;
 
@@ -136,6 +146,14 @@ private:
     quint64 m_brightnessGen = 0;
     bool m_brightnessInFlight = false;
     int m_volume = -1;
+    QString m_wpctlProgram = QStringLiteral("wpctl");
+    int m_wpctlTimeoutMs = 2000;
+    QProcess* m_volumeReadProc = nullptr;
+    QTimer m_volumeReadTimer;
+    QProcess* m_volumeWriteProc = nullptr;
+    QTimer m_volumeWriteTimer;
+    int m_pendingVolume = -1;
+    quint64 m_volumeGen = 0;
 
     void finishProbe(int rttMs);
 
