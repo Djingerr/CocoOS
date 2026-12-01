@@ -1474,6 +1474,7 @@ FocusScope {
         session.displayLaunchError.connect(function(text) { failure = text })
         session.connectionStarted.connect(function() {
             home.streamStarted = true
+            micDuringStream(session)
             launchScreen.complete()
             Sounds.play("ready")
             keepHomeUnderStream(session)
@@ -1501,6 +1502,12 @@ FocusScope {
     // gestionnaire passe avant le sien (branché plus tôt) et le débranche : la fenêtre reste,
     // le rideau noir, sous celle du flux, tout le temps du flux (au retour, rien
     // à réafficher : le flux se ferme sur elle).
+    // Micro vers le PC pendant tout le flux, jeu du Companion ou non (Discord sur le bureau…).
+    function micDuringStream(session) {
+        CompanionClient.setStreamActive(true)
+        session.sessionFinished.connect(function() { CompanionClient.setStreamActive(false) })
+    }
+
     function keepHomeUnderStream(session) {
         var segue = stackView.currentItem
         var kept = !!(segue && segue.connectionStarted)
@@ -1631,6 +1638,7 @@ FocusScope {
         if (session) {
             session.connectionStarted.connect(function() {
                 home.streamStarted = true
+                micDuringStream(session)
                 keepHomeUnderStream(session)
             })
         }

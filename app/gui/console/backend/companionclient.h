@@ -128,6 +128,9 @@ public:
     Q_INVOKABLE void respondUpdate(bool accept);
     // POST /v1/launch/{id}/cancel — abandon avant le stream (bouton B).
     Q_INVOKABLE void cancelLaunch();
+    // Un flux Moonlight tourne (jeu du Companion ou non : Discord sur le bureau…) : le micro part
+    // vers le PC pendant tout le flux, comme en READY / STREAMING.
+    Q_INVOKABLE void setStreamActive(bool active);
     // POST /v1/quit — quitter proprement le jeu en cours (depuis Paramètres console).
     Q_INVOKABLE void quitGame();
     // POST /v1/pair/moonlight-pin { pin } — le Companion soumet le PIN à Apollo
@@ -208,6 +211,7 @@ private:
     QThread* m_micThread = nullptr;
     MicStreamer* m_mic = nullptr;
     bool m_micSession = false;  // READY ou STREAMING
+    bool m_streamActive = false; // un flux Moonlight, quel qu'il soit (setStreamActive)
 
     // WebSocket /v1/events + reconnexion à backoff (1s → 2s → 5s, plafond 5s)
     QWebSocket* m_ws = nullptr;

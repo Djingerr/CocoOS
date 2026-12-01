@@ -249,13 +249,16 @@ Item {
             verify(!launchScreen.frozen)
 
             compare(InputStatus.streamMenu, ["Minecraft", SystemStatus.powerActions, "xbox"])   // le menu en jeu
+            verify(!CompanionClient.streamActive)
             session.connectionStarted()             // le flux est à l'écran
+            verify(CompanionClient.streamActive)    // le micro part vers le PC, même sans jeu du Companion
             verify(!launchScreen.active)
             verify(curtain.covering)                // le rideau CocoOS couvre l'accueil, caché
             verify(curtain.revealed)                // l'image du jeu, sous la fenêtre du flux
             compare(curtain.origin, screen.activeThumbRect)   // elle y retournera
             verify(screen.launching)
             session.sessionFinished(0)              // fin du jeu
+            verify(!CompanionClient.streamActive)
             verify(screen.launching)                // (sous le rideau)
             verify(!screen.pressed)
             home.returnedHome()                     // (StreamSegue dépilé)

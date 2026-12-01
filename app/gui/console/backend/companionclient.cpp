@@ -325,10 +325,16 @@ QObject* CompanionClient::mic() const
     return MicController::instance();
 }
 
+void CompanionClient::setStreamActive(bool active)
+{
+    m_streamActive = active;
+    updateMic();
+}
+
 void CompanionClient::updateMic()
 {
     MicController* control = MicController::instance();
-    if (m_micSession && control->sending() && control->supported() && paired()) {
+    if ((m_micSession || m_streamActive) && control->sending() && control->supported() && paired()) {
         QMetaObject::invokeMethod(m_mic, "start", Qt::QueuedConnection,
                                   Q_ARG(QString, m_hostAddress.toString()),
                                   Q_ARG(quint16, m_port),

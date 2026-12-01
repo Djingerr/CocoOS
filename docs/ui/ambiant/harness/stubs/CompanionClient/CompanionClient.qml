@@ -111,6 +111,8 @@ QtObject {
     function launch(gameId) { launched = gameId }
     function respondUpdate(accept) { updateAnswers = updateAnswers.concat([accept]) }
     function cancelLaunch() { cancels++ }
+    property bool streamActive: false
+    function setStreamActive(active) { streamActive = active }
     function download(gameId) { downloadCalls = downloadCalls.concat(["download:" + gameId]) }
     function pauseDownload(gameId) { downloadCalls = downloadCalls.concat(["pause:" + gameId]) }
     function cancelDownload(gameId) { downloadCalls = downloadCalls.concat(["cancel:" + gameId]) }
