@@ -2036,6 +2036,24 @@ void captureIfWanted(const AVFrame* frame)
     });
 }
 
+// Ordre des verrous : s_lock -> s_rumbleLock -> SDL_LockJoysticks() (évite la fermeture
+// d'une manette sur le fil principal pendant son parcours).
+template <typename Fn>
+void forEachGameController(Fn fn)
+{
+    if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
+        return;
+    }
+    SDL_LockJoysticks();
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        SDL_GameController* gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
+        if (gc != nullptr) {
+            fn(gc);
+        }
+    }
+    SDL_UnlockJoysticks();
+}
+
 // Chaque seconde (fil du décodeur) : le réseau, mauvais depuis POOR_SECONDS, et la manette,
 // presque vide, valent un avis ; une fois par épisode.
 void checkHealth(const VIDEO_STATS& stats)
@@ -2056,16 +2074,11 @@ void checkHealth(const VIDEO_STATS& stats)
     }
     bool low = false;
     int pads = 0;
-    if (SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
-        for (int i = 0; i < SDL_NumJoysticks(); i++) {
-            SDL_GameController* gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
-            if (gc != nullptr) {
-                pads++;
-                const SDL_JoystickPowerLevel level = SDL_JoystickCurrentPowerLevel(SDL_GameControllerGetJoystick(gc));
-                low |= level == SDL_JOYSTICK_POWER_LOW || level == SDL_JOYSTICK_POWER_EMPTY;
-            }
-        }
-    }
+    forEachGameController([&](SDL_GameController* gc) {
+        pads++;
+        const SDL_JoystickPowerLevel level = SDL_JoystickCurrentPowerLevel(SDL_GameControllerGetJoystick(gc));
+        low |= level == SDL_JOYSTICK_POWER_LOW || level == SDL_JOYSTICK_POWER_EMPTY;
+    });
     padsChanged(pads);
     // La batterie de la console (SDL), très faible et hors charge : une bannière, une fois ; puis,
     // toujours pas branchée, la veille au bout de BATTERY_SLEEP_MS (le flux se ferme d'abord).
@@ -2647,13 +2660,10 @@ const Uint32 RUMBLE_SLACK_MS = 20;   // chaque pas dure un peu plus : le suivant
 
 void setRumble(double low, double high, Uint32 ms)
 {
-    for (int i = 0; i < SDL_NumJoysticks(); i++) {
-        SDL_GameController* gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
-        if (gc != nullptr) {
-            SDL_GameControllerRumble(gc, Uint16(low * s_rumbleLevel * 0xFFFF),
-                                     Uint16(high * s_rumbleLevel * 0xFFFF), ms);
-        }
-    }
+    forEachGameController([&](SDL_GameController* gc) {
+        SDL_GameControllerRumble(gc, Uint16(low * s_rumbleLevel * 0xFFFF),
+                                 Uint16(high * s_rumbleLevel * 0xFFFF), ms);
+    });
 }
 
 // Joue le pas suivant (verrou pris) ; rend sa durée, 0 une fois le motif fini.
