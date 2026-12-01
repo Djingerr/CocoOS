@@ -5,16 +5,17 @@
 #include <algorithm>
 
 #include <QDBusConnection>
-#include <QDBusInterface>
+#include <QDBusError>
+#include <QDBusMessage>
 #include <QDBusMetaType>
 #include <QDBusObjectPath>
+#include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
 #include <QDBusReply>
-#include <QMap>
+#include <QDBusVariant>
 #include <QSet>
-#include <QVariantMap>
 
 // Réglages d'une connexion NetworkManager : a{sa{sv}}.
-typedef QMap<QString, QVariantMap> NMSettings;
 Q_DECLARE_METATYPE(NMSettings)
 
 namespace {
@@ -22,10 +23,14 @@ namespace {
 const QString NM = QStringLiteral("org.freedesktop.NetworkManager");
 const QString NM_PATH = QStringLiteral("/org/freedesktop/NetworkManager");
 const QString NM_SETTINGS_PATH = QStringLiteral("/org/freedesktop/NetworkManager/Settings");
+const QString NM_SETTINGS_IFACE = NM + QStringLiteral(".Settings");
+const QString NM_SETTINGS_CONN_IFACE = NM + QStringLiteral(".Settings.Connection");
 const QString NM_DEVICE = NM + QStringLiteral(".Device");
 const QString NM_WIRELESS = NM + QStringLiteral(".Device.Wireless");
 const QString NM_AP = NM + QStringLiteral(".AccessPoint");
+const QString DBUS_PROPS = QStringLiteral("org.freedesktop.DBus.Properties");
 const int DBUS_TIMEOUT_MS = 500;
+const int DBUS_CONNECT_TIMEOUT_MS = 5000;
 const int STATE_POLL_MS = 5000;           // en plus des signaux, au cas où
 const int SCAN_SETTLE_MS = 3500;          // le temps que l'adaptateur balaie les canaux
 const int CONNECT_TIMEOUT_MS = 30000;
@@ -41,6 +46,35 @@ const uint AP_SEC_KEY_MGMT_SAE = 0x400;
 QDBusConnection bus()
 {
     return QDBusConnection::systemBus();
+}
+
+QVariant dbusProperty(const QString& path, const QString& interface, const QString& prop)
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(NM, path, DBUS_PROPS, QStringLiteral("Get"));
+    msg << interface << prop;
+    const QDBusReply<QDBusVariant> reply = bus().call(msg, QDBus::Block, DBUS_TIMEOUT_MS);
+    return reply.isValid() ? reply.value().variant() : QVariant();
+}
+
+QVariantMap dbusAllProperties(const QString& path, const QString& interface)
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(NM, path, DBUS_PROPS, QStringLiteral("GetAll"));
+    msg << interface;
+    const QDBusReply<QVariantMap> reply = bus().call(msg, QDBus::Block, DBUS_TIMEOUT_MS);
+    return reply.isValid() ? reply.value() : QVariantMap();
+}
+
+bool isServiceAbsentError(const QDBusError& err)
+{
+    return err.type() == QDBusError::ServiceUnknown
+        || err.type() == QDBusError::UnknownObject
+        || err.type() == QDBusError::UnknownInterface
+        || err.name() == QLatin1String("org.freedesktop.DBus.Error.NameHasNoOwner");
+}
+
+bool isPskKeyMgmt(const QString& km)
+{
+    return km == QLatin1String("wpa-psk") || km == QLatin1String("sae") || km == QLatin1String("wpa-none");
 }
 
 }
@@ -66,6 +100,8 @@ void WifiSetup::start()
     m_stateTimer.start(STATE_POLL_MS);
     if (bus().isConnected()) {
         bus().connect(NM, NM_PATH, NM, QStringLiteral("StateChanged"), this, SLOT(refreshState()));
+        bus().connect(NM, NM_PATH, NM, QStringLiteral("DeviceAdded"), this, SLOT(refreshState()));
+        bus().connect(NM, NM_PATH, NM, QStringLiteral("DeviceRemoved"), this, SLOT(refreshState()));
     }
     refreshState();
     readNetworks();
@@ -92,59 +128,203 @@ QString WifiSetup::failureMessage(uint reason)
     }
 }
 
-QString WifiSetup::findWifiDevice() const
+QString WifiSetup::networkIdFor(const QByteArray& rawSsid, bool secured, const QString& keyMgmt)
 {
-    QDBusInterface manager(NM, NM_PATH, NM, bus());
-    manager.setTimeout(DBUS_TIMEOUT_MS);
-    QDBusReply<QList<QDBusObjectPath>> devices = manager.call(QStringLiteral("GetDevices"));
-    if (!devices.isValid()) {
-        return QString();
-    }
-    for (const QDBusObjectPath& device : devices.value()) {
-        QDBusInterface iface(NM, device.path(), NM_DEVICE, bus());
-        iface.setTimeout(DBUS_TIMEOUT_MS);
-        if (iface.property("DeviceType").toUInt() == DEVICE_TYPE_WIFI) {
-            return device.path();
-        }
-    }
-    return QString();
+    return QString::fromLatin1(rawSsid.toHex()) + QLatin1Char(':')
+         + (secured ? keyMgmt : QStringLiteral("open"));
 }
 
-void WifiSetup::refreshState()
+QString WifiSetup::selectKnownProfile(const QList<KnownProfile>& profiles, const QByteArray& rawSsid,
+                                      bool secured, const QString& keyMgmt)
 {
-    if (!bus().isConnected()) {
-        return;
+    QString fallback;
+    for (const KnownProfile& p : profiles) {
+        if (p.ssid != rawSsid) {
+            continue;
+        }
+        // Ne jamais toucher un profil entreprise (802.1x) lors d'une connexion PSK/ouverte.
+        if (secured) {
+            if (!p.hasSecurity || !isPskKeyMgmt(p.keyMgmt)) {
+                continue;
+            }
+            if (p.keyMgmt == keyMgmt) {
+                return p.path;
+            }
+            if (fallback.isEmpty()) {
+                fallback = p.path;
+            }
+        }
+        else {
+            if (!p.hasSecurity || p.keyMgmt.isEmpty() || p.keyMgmt == QLatin1String("none")) {
+                return p.path;
+            }
+        }
     }
-    if (m_device.isEmpty()) {
-        // (un adaptateur peut apparaître après coup : dongle USB)
-        m_device = findWifiDevice();
+    return fallback;
+}
+
+bool WifiSetup::applyUpdatedPassword(NMSettings* settings, const QByteArray& rawSsid,
+                                     const QString& keyMgmt, const QString& password)
+{
+    if (settings == nullptr || password.isEmpty()) {
+        return false;
+    }
+    const QVariantMap wireless = settings->value(QStringLiteral("802-11-wireless"));
+    if (wireless.value(QStringLiteral("ssid")).toByteArray() != rawSsid) {
+        return false;
+    }
+    const QVariantMap sec = settings->value(QStringLiteral("802-11-wireless-security"));
+    const QString existingKm = sec.value(QStringLiteral("key-mgmt")).toString();
+    if (!sec.isEmpty() && !existingKm.isEmpty() && !isPskKeyMgmt(existingKm)) {
+        return false;   // profil non PSK (ex. 802.1x) : ne pas écraser
+    }
+    QVariantMap updatedSec = sec;
+    updatedSec[QStringLiteral("key-mgmt")] = keyMgmt;
+    updatedSec[QStringLiteral("psk")] = password;
+    (*settings)[QStringLiteral("802-11-wireless-security")] = updatedSec;
+    return true;
+}
+
+bool WifiSetup::resolveTarget(const QList<NetworkEntry>& entries, const QString& idOrSsid,
+                              QByteArray* rawSsid, QString* displaySsid, QString* keyMgmt,
+                              bool* secured, bool* listed)
+{
+    for (const NetworkEntry& entry : entries) {
+        if (entry.id == idOrSsid) {
+            *rawSsid = entry.rawSsid;
+            *displaySsid = entry.ssid;
+            *keyMgmt = entry.keyMgmt;
+            *secured = entry.secured;
+            *listed = true;
+            return true;
+        }
+    }
+    int matches = 0;
+    const NetworkEntry* first = nullptr;
+    for (const NetworkEntry& entry : entries) {
+        if (entry.ssid == idOrSsid) {
+            if (first == nullptr) {
+                first = &entry;
+            }
+            ++matches;
+        }
+    }
+    if (matches == 1 && first != nullptr) {
+        *rawSsid = first->rawSsid;
+        *displaySsid = first->ssid;
+        *keyMgmt = first->keyMgmt;
+        *secured = first->secured;
+        *listed = true;
+        return true;
+    }
+    if (matches > 1 && first != nullptr) {
+        // Collision d'affichage : à défaut d'id opaque côté appelant, garder le premier.
+        *rawSsid = first->rawSsid;
+        *displaySsid = first->ssid;
+        *keyMgmt = first->keyMgmt;
+        *secured = first->secured;
+        *listed = true;
+        return true;
+    }
+    *rawSsid = idOrSsid.toUtf8();
+    *displaySsid = idOrSsid;
+    *keyMgmt = QStringLiteral("wpa-psk");
+    *secured = false;
+    *listed = false;
+    return false;
+}
+
+QString WifiSetup::resolveWifiDevice(bool* authoritative) const
+{
+    *authoritative = false;
+    QDBusMessage msg = QDBusMessage::createMethodCall(NM, NM_PATH, NM, QStringLiteral("GetDevices"));
+    const QDBusReply<QList<QDBusObjectPath>> devices = bus().call(msg, QDBus::Block, DBUS_TIMEOUT_MS);
+    if (!devices.isValid()) {
+        if (isServiceAbsentError(devices.error())) {
+            *authoritative = true;
+        }
+        return QString();
+    }
+    *authoritative = true;
+    QString firstWifi;
+    for (const QDBusObjectPath& device : devices.value()) {
+        const QString path = device.path();
+        if (dbusProperty(path, NM_DEVICE, QStringLiteral("DeviceType")).toUInt() == DEVICE_TYPE_WIFI) {
+            if (path == m_device) {
+                return path;   // garder l'adaptateur retenu s'il est toujours présent
+            }
+            if (firstWifi.isEmpty()) {
+                firstWifi = path;
+            }
+        }
+    }
+    return firstWifi;
+}
+
+void WifiSetup::applyStateSnapshot(const QString& newDevice, bool online,
+                                   const QByteArray& currentRawSsid, bool deviceKnown)
+{
+    const QString prevDevice = m_device;
+    const bool deviceChanged = deviceKnown && (newDevice != m_device);
+    if (deviceChanged) {
+        if (!m_device.isEmpty()) {
+            bus().disconnect(NM, m_device, NM_DEVICE, QStringLiteral("StateChanged"),
+                             this, SLOT(onDeviceStateChanged(uint,uint,uint)));
+        }
+        m_device = newDevice;
         if (!m_device.isEmpty()) {
             bus().connect(NM, m_device, NM_DEVICE, QStringLiteral("StateChanged"),
                           this, SLOT(onDeviceStateChanged(uint,uint,uint)));
         }
     }
 
-    QDBusInterface manager(NM, NM_PATH, NM, bus());
-    manager.setTimeout(DBUS_TIMEOUT_MS);
-    bool online = manager.property("State").toUInt() >= NM_STATE_CONNECTED_LOCAL;
-
-    QString current;
-    if (!m_device.isEmpty()) {
-        QDBusInterface wireless(NM, m_device, NM_WIRELESS, bus());
-        wireless.setTimeout(DBUS_TIMEOUT_MS);
-        const QString ap = wireless.property("ActiveAccessPoint").value<QDBusObjectPath>().path();
-        if (!ap.isEmpty() && ap != QLatin1String("/")) {
-            QDBusInterface apIface(NM, ap, NM_AP, bus());
-            apIface.setTimeout(DBUS_TIMEOUT_MS);
-            current = QString::fromUtf8(apIface.property("Ssid").toByteArray());
-        }
-    }
-
-    if (online != m_online || current != m_currentNetwork) {
+    const QString current = QString::fromUtf8(currentRawSsid);
+    if (deviceChanged || online != m_online || current != m_currentNetwork || currentRawSsid != m_currentRawSsid) {
         m_online = online;
+        m_currentRawSsid = currentRawSsid;
         m_currentNetwork = current;
         emit stateChanged();
     }
+
+    if (deviceChanged && m_device.isEmpty()) {
+        m_entries.clear();
+        if (!m_networks.isEmpty()) {
+            m_networks.clear();
+            emit networksChanged();
+        }
+        if (m_connecting) {
+            finishConnect(false, tr("Connexion impossible."), false);
+        }
+    }
+    else if (deviceChanged && prevDevice.isEmpty() && !m_device.isEmpty() && m_started) {
+        readNetworks();
+    }
+}
+
+void WifiSetup::refreshState()
+{
+    if (!bus().isConnected()) {
+        applyStateSnapshot(QString(), false, QByteArray(), true);
+        return;
+    }
+
+    bool deviceKnown = false;
+    const QString resolvedDevice = resolveWifiDevice(&deviceKnown);
+    const QString activeDevice = deviceKnown ? resolvedDevice : m_device;
+
+    const QVariant stateVar = dbusProperty(NM_PATH, NM, QStringLiteral("State"));
+    const bool online = stateVar.isValid() ? (stateVar.toUInt() >= NM_STATE_CONNECTED_LOCAL) : m_online;
+
+    QByteArray currentRawSsid;
+    if (!activeDevice.isEmpty()) {
+        const QString ap = dbusProperty(activeDevice, NM_WIRELESS, QStringLiteral("ActiveAccessPoint"))
+                               .value<QDBusObjectPath>().path();
+        if (!ap.isEmpty() && ap != QLatin1String("/")) {
+            currentRawSsid = dbusProperty(ap, NM_AP, QStringLiteral("Ssid")).toByteArray();
+        }
+    }
+
+    applyStateSnapshot(resolvedDevice, online, currentRawSsid, deviceKnown);
 }
 
 void WifiSetup::scan()
@@ -152,8 +332,15 @@ void WifiSetup::scan()
     if (m_device.isEmpty() || m_scanning) {
         return;
     }
-    QDBusInterface wireless(NM, m_device, NM_WIRELESS, bus());
-    wireless.asyncCall(QStringLiteral("RequestScan"), QVariantMap());
+    QDBusMessage msg = QDBusMessage::createMethodCall(NM, m_device, NM_WIRELESS, QStringLiteral("RequestScan"));
+    msg << QVariantMap();
+    auto* watcher = new QDBusPendingCallWatcher(bus().asyncCall(msg, DBUS_TIMEOUT_MS), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [watcher] {
+        if (watcher->isError()) {
+            qWarning("WifiSetup: RequestScan (%s)", qPrintable(watcher->error().name()));
+        }
+        watcher->deleteLater();
+    });
     m_scanning = true;
     emit networksChanged();
     QTimer::singleShot(SCAN_SETTLE_MS, this, &WifiSetup::readNetworks);
@@ -161,83 +348,119 @@ void WifiSetup::scan()
 
 void WifiSetup::readNetworks()
 {
+    QList<NetworkEntry> entries;
     QVariantList networks;
     if (!m_device.isEmpty()) {
-        QDBusInterface wireless(NM, m_device, NM_WIRELESS, bus());
-        wireless.setTimeout(DBUS_TIMEOUT_MS);
-        QDBusReply<QList<QDBusObjectPath>> aps = wireless.call(QStringLiteral("GetAllAccessPoints"));
+        QDBusMessage msg = QDBusMessage::createMethodCall(NM, m_device, NM_WIRELESS, QStringLiteral("GetAllAccessPoints"));
+        const QDBusReply<QList<QDBusObjectPath>> aps = bus().call(msg, QDBus::Block, DBUS_TIMEOUT_MS);
 
-        // Le point d'accès le plus fort de chaque réseau (un réseau = un SSID).
-        QMap<QString, QVariantMap> best;
+        // Le point d'accès le plus fort de chaque réseau (SSID brut + sécurité).
+        QMap<QString, NetworkEntry> best;
         if (aps.isValid()) {
             for (const QDBusObjectPath& ap : aps.value()) {
-                QDBusInterface iface(NM, ap.path(), NM_AP, bus());
-                iface.setTimeout(DBUS_TIMEOUT_MS);
-                const QString ssid = QString::fromUtf8(iface.property("Ssid").toByteArray());
-                if (ssid.isEmpty()) {
+                const QVariantMap props = dbusAllProperties(ap.path(), NM_AP);
+                const QByteArray rawSsid = props.value(QStringLiteral("Ssid")).toByteArray();
+                if (rawSsid.isEmpty()) {
                     continue;   // réseau masqué
                 }
-                int strength = iface.property("Strength").toInt();
-                if (best.contains(ssid) && best[ssid][QStringLiteral("strength")].toInt() >= strength) {
-                    continue;
-                }
-                uint rsn = iface.property("RsnFlags").toUInt();
-                uint wpa = iface.property("WpaFlags").toUInt();
-                bool secured = (iface.property("Flags").toUInt() & AP_FLAGS_PRIVACY) || rsn || wpa;
+                const int strength = props.value(QStringLiteral("Strength")).toInt();
+                const uint rsn = props.value(QStringLiteral("RsnFlags")).toUInt();
+                const uint wpa = props.value(QStringLiteral("WpaFlags")).toUInt();
+                const uint flags = props.value(QStringLiteral("Flags")).toUInt();
+                const bool secured = (flags & AP_FLAGS_PRIVACY) || rsn || wpa;
                 // WPA3 seul : « sae » ; sinon WPA2 (« wpa-psk », que NetworkManager
                 // ouvre aussi en transition WPA2 / WPA3).
-                bool saeOnly = (rsn & AP_SEC_KEY_MGMT_SAE) && !((rsn | wpa) & AP_SEC_KEY_MGMT_PSK);
-                best[ssid] = QVariantMap {
-                    { QStringLiteral("ssid"), ssid },
-                    { QStringLiteral("strength"), strength },
-                    { QStringLiteral("frequency"), iface.property("Frequency").toUInt() },
-                    { QStringLiteral("bars"), SystemStatus::barsForStrength(strength) },
-                    { QStringLiteral("secured"), secured },
-                    { QStringLiteral("keyMgmt"), saeOnly ? QStringLiteral("sae") : QStringLiteral("wpa-psk") },
+                const bool saeOnly = (rsn & AP_SEC_KEY_MGMT_SAE) && !((rsn | wpa) & AP_SEC_KEY_MGMT_PSK);
+                const QString keyMgmt = saeOnly ? QStringLiteral("sae") : QStringLiteral("wpa-psk");
+                const QString id = networkIdFor(rawSsid, secured, keyMgmt);
+                if (best.contains(id) && best[id].strength >= strength) {
+                    continue;
+                }
+                best[id] = NetworkEntry {
+                    id,
+                    rawSsid,
+                    QString::fromUtf8(rawSsid),
+                    strength,
+                    props.value(QStringLiteral("Frequency")).toUInt(),
+                    secured,
+                    keyMgmt,
                 };
             }
         }
 
-        QList<QVariantMap> list = best.values();
-        for (QVariantMap& network : list) {
-            const QString ssid = network[QStringLiteral("ssid")].toString();
-            network[QStringLiteral("active")] = ssid == m_currentNetwork;
-            network[QStringLiteral("known")] = !knownConnection(ssid).isEmpty();
+        const QList<KnownProfile> profiles = listKnownConnections();
+        struct Row {
+            NetworkEntry entry;
+            QVariantMap map;
+        };
+        QList<Row> list;
+        list.reserve(best.size());
+        for (const NetworkEntry& entry : best) {
+            const bool active = !m_currentRawSsid.isEmpty()
+                                    ? (entry.rawSsid == m_currentRawSsid)
+                                    : (!m_currentNetwork.isEmpty() && entry.ssid == m_currentNetwork);
+            const bool known = !selectKnownProfile(profiles, entry.rawSsid, entry.secured, entry.keyMgmt).isEmpty();
+            const QVariantMap map {
+                { QStringLiteral("id"), entry.id },
+                { QStringLiteral("ssid"), entry.ssid },
+                { QStringLiteral("strength"), entry.strength },
+                { QStringLiteral("frequency"), entry.frequency },
+                { QStringLiteral("bars"), SystemStatus::barsForStrength(entry.strength) },
+                { QStringLiteral("secured"), entry.secured },
+                { QStringLiteral("keyMgmt"), entry.keyMgmt },
+                { QStringLiteral("active"), active },
+                { QStringLiteral("known"), known },
+            };
+            list.append(Row { entry, map });
         }
-        std::sort(list.begin(), list.end(), [](const QVariantMap& a, const QVariantMap& b) {
-            if (a[QStringLiteral("active")].toBool() != b[QStringLiteral("active")].toBool()) {
-                return a[QStringLiteral("active")].toBool();
+        std::sort(list.begin(), list.end(), [](const Row& a, const Row& b) {
+            if (a.map[QStringLiteral("active")].toBool() != b.map[QStringLiteral("active")].toBool()) {
+                return a.map[QStringLiteral("active")].toBool();
             }
-            return a[QStringLiteral("strength")].toInt() > b[QStringLiteral("strength")].toInt();
+            return a.entry.strength > b.entry.strength;
         });
-        for (const QVariantMap& network : list) {
-            networks << network;
+        for (const Row& row : list) {
+            entries.append(row.entry);
+            networks << row.map;
         }
     }
 
     m_scanning = false;
+    m_entries = entries;
     m_networks = networks;
     emit networksChanged();
 }
 
-QString WifiSetup::knownConnection(const QString& ssid) const
+QList<WifiSetup::KnownProfile> WifiSetup::listKnownConnections() const
 {
-    QDBusInterface settings(NM, NM_SETTINGS_PATH, NM + QStringLiteral(".Settings"), bus());
-    settings.setTimeout(DBUS_TIMEOUT_MS);
-    QDBusReply<QList<QDBusObjectPath>> connections = settings.call(QStringLiteral("ListConnections"));
+    QList<KnownProfile> result;
+    QDBusMessage msg = QDBusMessage::createMethodCall(NM, NM_SETTINGS_PATH, NM_SETTINGS_IFACE,
+                                                      QStringLiteral("ListConnections"));
+    const QDBusReply<QList<QDBusObjectPath>> connections = bus().call(msg, QDBus::Block, DBUS_TIMEOUT_MS);
     if (!connections.isValid()) {
-        return QString();
+        return result;
     }
     for (const QDBusObjectPath& connection : connections.value()) {
-        QDBusInterface iface(NM, connection.path(), NM + QStringLiteral(".Settings.Connection"), bus());
-        iface.setTimeout(DBUS_TIMEOUT_MS);
-        QDBusReply<NMSettings> reply = iface.call(QStringLiteral("GetSettings"));
-        if (reply.isValid() &&
-                reply.value().value(QStringLiteral("802-11-wireless")).value(QStringLiteral("ssid")).toByteArray() == ssid.toUtf8()) {
-            return connection.path();
+        QDBusMessage getMsg = QDBusMessage::createMethodCall(NM, connection.path(), NM_SETTINGS_CONN_IFACE,
+                                                             QStringLiteral("GetSettings"));
+        const QDBusReply<NMSettings> reply = bus().call(getMsg, QDBus::Block, DBUS_TIMEOUT_MS);
+        if (!reply.isValid()) {
+            continue;
         }
+        const QVariantMap wireless = reply.value().value(QStringLiteral("802-11-wireless"));
+        const QByteArray ssid = wireless.value(QStringLiteral("ssid")).toByteArray();
+        if (ssid.isEmpty()) {
+            continue;
+        }
+        const QVariantMap sec = reply.value().value(QStringLiteral("802-11-wireless-security"));
+        result.append(KnownProfile {
+            connection.path(),
+            ssid,
+            sec.value(QStringLiteral("key-mgmt")).toString(),
+            !sec.isEmpty(),
+        });
     }
-    return QString();
+    return result;
 }
 
 void WifiSetup::connectTo(const QString& ssid, const QString& password)
@@ -245,55 +468,129 @@ void WifiSetup::connectTo(const QString& ssid, const QString& password)
     if (m_device.isEmpty() || m_connecting) {
         return;
     }
-
-    QDBusInterface manager(NM, NM_PATH, NM, bus());
-    const QVariant device = QVariant::fromValue(QDBusObjectPath(m_device));
-    const QVariant anyAccessPoint = QVariant::fromValue(QDBusObjectPath(QStringLiteral("/")));
-    const QString known = knownConnection(ssid);
-    QDBusMessage reply;
-    if (!known.isEmpty() && password.isEmpty()) {
-        reply = manager.call(QStringLiteral("ActivateConnection"),
-                             QVariant::fromValue(QDBusObjectPath(known)), device, anyAccessPoint);
-    }
-    else {
-        QString keyMgmt = QStringLiteral("wpa-psk");
-        for (const QVariant& network : m_networks) {
-            if (network.toMap().value(QStringLiteral("ssid")).toString() == ssid) {
-                keyMgmt = network.toMap().value(QStringLiteral("keyMgmt")).toString();
-            }
-        }
-        NMSettings settings;
-        settings[QStringLiteral("connection")] = QVariantMap {
-            { QStringLiteral("id"), ssid }, { QStringLiteral("type"), QStringLiteral("802-11-wireless") },
-        };
-        settings[QStringLiteral("802-11-wireless")] = QVariantMap {
-            { QStringLiteral("ssid"), ssid.toUtf8() }, { QStringLiteral("mode"), QStringLiteral("infrastructure") },
-        };
-        // Pas dans la liste : un réseau masqué (« Autre réseau… »), à chercher par son nom.
-        bool listed = false;
-        for (const QVariant& network : m_networks) {
-            listed = listed || network.toMap().value(QStringLiteral("ssid")).toString() == ssid;
-        }
-        if (!listed) {
-            settings[QStringLiteral("802-11-wireless")][QStringLiteral("hidden")] = true;
-        }
-        if (!password.isEmpty()) {
-            settings[QStringLiteral("802-11-wireless-security")] = QVariantMap {
-                { QStringLiteral("key-mgmt"), keyMgmt }, { QStringLiteral("psk"), password },
-            };
-        }
-        reply = manager.call(QStringLiteral("AddAndActivateConnection"),
-                             QVariant::fromValue(settings), device, anyAccessPoint);
-    }
-
-    if (reply.type() == QDBusMessage::ErrorMessage) {
-        qWarning("WifiSetup: %s", qPrintable(reply.errorMessage()));
+    if (!bus().isConnected()) {
         emit connectFinished(false, tr("Connexion impossible."), false);
         return;
     }
+
+    QByteArray rawSsid;
+    QString displaySsid;
+    QString keyMgmt;
+    bool secured = false;
+    bool listed = false;
+    resolveTarget(m_entries, ssid, &rawSsid, &displaySsid, &keyMgmt, &secured, &listed);
+
+    const QList<KnownProfile> profiles = listKnownConnections();
+    const QString known = selectKnownProfile(profiles, rawSsid, secured || !password.isEmpty(), keyMgmt);
+
     m_connecting = true;
+    const quint64 gen = ++m_connectGen;
     m_connectTimeout.start(CONNECT_TIMEOUT_MS);
     emit stateChanged();
+
+    NMSettings newSettings;
+    newSettings[QStringLiteral("connection")] = QVariantMap {
+        { QStringLiteral("id"), displaySsid.isEmpty() ? QStringLiteral("wifi") : displaySsid },
+        { QStringLiteral("type"), QStringLiteral("802-11-wireless") },
+    };
+    newSettings[QStringLiteral("802-11-wireless")] = QVariantMap {
+        { QStringLiteral("ssid"), rawSsid }, { QStringLiteral("mode"), QStringLiteral("infrastructure") },
+    };
+    if (!listed) {
+        newSettings[QStringLiteral("802-11-wireless")][QStringLiteral("hidden")] = true;
+    }
+    if (!password.isEmpty()) {
+        newSettings[QStringLiteral("802-11-wireless-security")] = QVariantMap {
+            { QStringLiteral("key-mgmt"), keyMgmt }, { QStringLiteral("psk"), password },
+        };
+    }
+
+    if (!known.isEmpty() && password.isEmpty()) {
+        startActivateConnection(known, gen);
+        return;
+    }
+
+    if (!known.isEmpty() && !password.isEmpty()) {
+        QDBusMessage getMsg = QDBusMessage::createMethodCall(NM, known, NM_SETTINGS_CONN_IFACE,
+                                                             QStringLiteral("GetSettings"));
+        auto* getWatcher = new QDBusPendingCallWatcher(bus().asyncCall(getMsg, DBUS_CONNECT_TIMEOUT_MS), this);
+        connect(getWatcher, &QDBusPendingCallWatcher::finished, this,
+                [this, getWatcher, known, rawSsid, keyMgmt, password, newSettings, gen] {
+            const QDBusPendingReply<NMSettings> reply(*getWatcher);
+            getWatcher->deleteLater();
+            if (gen != m_connectGen || !m_connecting) {
+                return;
+            }
+            NMSettings updated = reply.isValid() ? reply.value() : NMSettings();
+            if (reply.isValid() && applyUpdatedPassword(&updated, rawSsid, keyMgmt, password)) {
+                QDBusMessage updMsg = QDBusMessage::createMethodCall(NM, known, NM_SETTINGS_CONN_IFACE,
+                                                                     QStringLiteral("Update"));
+                updMsg << QVariant::fromValue(updated);
+                auto* updWatcher = new QDBusPendingCallWatcher(bus().asyncCall(updMsg, DBUS_CONNECT_TIMEOUT_MS), this);
+                connect(updWatcher, &QDBusPendingCallWatcher::finished, this,
+                        [this, updWatcher, known, newSettings, gen] {
+                    const bool err = updWatcher->isError();
+                    updWatcher->deleteLater();
+                    if (gen != m_connectGen || !m_connecting) {
+                        return;
+                    }
+                    if (!err) {
+                        startActivateConnection(known, gen);
+                    }
+                    else {
+                        startAddAndActivate(newSettings, gen);
+                    }
+                });
+                return;
+            }
+            startAddAndActivate(newSettings, gen);
+        });
+        return;
+    }
+
+    startAddAndActivate(newSettings, gen);
+}
+
+void WifiSetup::startActivateConnection(const QString& connPath, quint64 gen)
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(NM, NM_PATH, NM, QStringLiteral("ActivateConnection"));
+    msg << QVariant::fromValue(QDBusObjectPath(connPath))
+        << QVariant::fromValue(QDBusObjectPath(m_device))
+        << QVariant::fromValue(QDBusObjectPath(QStringLiteral("/")));
+    auto* watcher = new QDBusPendingCallWatcher(bus().asyncCall(msg, DBUS_CONNECT_TIMEOUT_MS), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, gen] {
+        const bool err = watcher->isError();
+        const QString errName = err ? watcher->error().name() : QString();
+        watcher->deleteLater();
+        if (gen != m_connectGen || !m_connecting) {
+            return;
+        }
+        if (err) {
+            qWarning("WifiSetup: ActivateConnection (%s)", qPrintable(errName));
+            finishConnect(false, tr("Connexion impossible."), false);
+        }
+    });
+}
+
+void WifiSetup::startAddAndActivate(const NMSettings& settings, quint64 gen)
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(NM, NM_PATH, NM, QStringLiteral("AddAndActivateConnection"));
+    msg << QVariant::fromValue(settings)
+        << QVariant::fromValue(QDBusObjectPath(m_device))
+        << QVariant::fromValue(QDBusObjectPath(QStringLiteral("/")));
+    auto* watcher = new QDBusPendingCallWatcher(bus().asyncCall(msg, DBUS_CONNECT_TIMEOUT_MS), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, gen] {
+        const bool err = watcher->isError();
+        const QString errName = err ? watcher->error().name() : QString();
+        watcher->deleteLater();
+        if (gen != m_connectGen || !m_connecting) {
+            return;
+        }
+        if (err) {
+            qWarning("WifiSetup: AddAndActivateConnection (%s)", qPrintable(errName));
+            finishConnect(false, tr("Connexion impossible."), false);
+        }
+    });
 }
 
 void WifiSetup::onDeviceStateChanged(uint newState, uint, uint reason)
@@ -314,6 +611,7 @@ void WifiSetup::finishConnect(bool ok, const QString& error, bool badPassword)
     if (!m_connecting) {
         return;
     }
+    ++m_connectGen;
     m_connectTimeout.stop();
     m_connecting = false;
     refreshState();

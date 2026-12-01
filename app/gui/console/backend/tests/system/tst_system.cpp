@@ -316,6 +316,79 @@ private slots:
         QCoreApplication::sendEvent(&input, &ev);
         QCOMPARE(spy.count(), 2);
     }
+
+    void wifiDongleHotplugNotifiesAvailable()
+    {
+        WifiSetup wifi;
+        QSignalSpy stateSpy(&wifi, &WifiSetup::stateChanged);
+        QCOMPARE(wifi.available(), false);
+
+        // Arrivée du dongle alors que la console reste hors ligne (online=false, current="")
+        wifi.applyStateSnapshot(QStringLiteral("/org/freedesktop/NetworkManager/Devices/2"),
+                                false, QByteArray(), true);
+        QCOMPARE(wifi.available(), true);
+        QCOMPARE(stateSpy.count(), 1);
+
+        // Erreur D-Bus ponctuelle (deviceKnown=false) : ne pas perdre l'adaptateur
+        wifi.applyStateSnapshot(QString(), false, QByteArray(), false);
+        QCOMPARE(wifi.available(), true);
+        QCOMPARE(stateSpy.count(), 1);
+
+        // Retrait effectif du dongle (deviceKnown=true, newDevice="")
+        wifi.applyStateSnapshot(QString(), false, QByteArray(), true);
+        QCOMPARE(wifi.available(), false);
+        QCOMPARE(stateSpy.count(), 2);
+    }
+
+    void wifiNonUtf8SsidPreservedAndProfileUpdated()
+    {
+        const QByteArray rawLatin1("Caf\xe9", 4);
+        const QByteArray rawReplacement = QString::fromUtf8(rawLatin1).toUtf8();
+        QVERIFY(rawLatin1 != rawReplacement);
+
+        const QString id1 = WifiSetup::networkIdFor(rawLatin1, true, QStringLiteral("wpa-psk"));
+        const QString id2 = WifiSetup::networkIdFor(rawReplacement, true, QStringLiteral("wpa-psk"));
+        QVERIFY(id1 != id2);
+
+        const QList<WifiSetup::NetworkEntry> entries {
+            { id1, rawLatin1, QString::fromUtf8(rawLatin1), 80, 5180, true, QStringLiteral("wpa-psk") },
+            { id2, rawReplacement, QString::fromUtf8(rawReplacement), 40, 2412, true, QStringLiteral("wpa-psk") },
+        };
+
+        QByteArray outRaw;
+        QString outDisp, outKm;
+        bool outSec = false, outListed = false;
+        QVERIFY(WifiSetup::resolveTarget(entries, id1, &outRaw, &outDisp, &outKm, &outSec, &outListed));
+        QCOMPARE(outRaw, rawLatin1);
+        QVERIFY(outListed);
+
+        // Un seul réseau non UTF-8 (appel QML par displaySsid) retrouve aussi les octets bruts.
+        const QList<WifiSetup::NetworkEntry> single { entries.first() };
+        QVERIFY(WifiSetup::resolveTarget(single, QString::fromUtf8(rawLatin1),
+                                         &outRaw, &outDisp, &outKm, &outSec, &outListed));
+        QCOMPARE(outRaw, rawLatin1);
+
+        // SEC-C-16 : sélectionne le profil PSK correspondant (ignore 802.1x) et met à jour en place.
+        const QList<WifiSetup::KnownProfile> profiles {
+            { QStringLiteral("/conn/corp"), rawLatin1, QStringLiteral("wpa-eap"), true },
+            { QStringLiteral("/conn/psk"), rawLatin1, QStringLiteral("wpa-psk"), true },
+            { QStringLiteral("/conn/other"), rawReplacement, QStringLiteral("wpa-psk"), true },
+        };
+        QCOMPARE(WifiSetup::selectKnownProfile(profiles, rawLatin1, true, QStringLiteral("wpa-psk")),
+                 QStringLiteral("/conn/psk"));
+
+        NMSettings pskSettings;
+        pskSettings[QStringLiteral("802-11-wireless")] = QVariantMap { { QStringLiteral("ssid"), rawLatin1 } };
+        pskSettings[QStringLiteral("802-11-wireless-security")] = QVariantMap { { QStringLiteral("key-mgmt"), QStringLiteral("wpa-psk") } };
+        QVERIFY(WifiSetup::applyUpdatedPassword(&pskSettings, rawLatin1, QStringLiteral("wpa-psk"), QStringLiteral("secret123")));
+        QCOMPARE(pskSettings[QStringLiteral("802-11-wireless-security")][QStringLiteral("psk")].toString(),
+                 QStringLiteral("secret123"));
+
+        NMSettings eapSettings;
+        eapSettings[QStringLiteral("802-11-wireless")] = QVariantMap { { QStringLiteral("ssid"), rawLatin1 } };
+        eapSettings[QStringLiteral("802-11-wireless-security")] = QVariantMap { { QStringLiteral("key-mgmt"), QStringLiteral("wpa-eap") } };
+        QVERIFY(!WifiSetup::applyUpdatedPassword(&eapSettings, rawLatin1, QStringLiteral("wpa-psk"), QStringLiteral("secret123")));
+    }
 };
 
 QTEST_MAIN(TstSystem)
