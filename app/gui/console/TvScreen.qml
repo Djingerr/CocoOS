@@ -20,7 +20,7 @@ Item {
         scale: Theme.scale
         transformOrigin: Item.TopLeft
         opacity: root.connected ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: root.connected ? Theme.tvIn : Theme.tvOut } }
+        Behavior on opacity { NumberAnimation { duration: Theme.reducedMotion ? Theme.reducedSpring.duration : root.connected ? Theme.tvIn : Theme.tvOut } }
 
         // Une fois dit, l'écran de la console s'assombrit (la TV prend le relais).
         Item {
@@ -28,7 +28,7 @@ Item {
             anchors.fill: parent
             opacity: dimmed ? Theme.tvDim : 1
             property bool dimmed: false
-            Behavior on opacity { NumberAnimation { duration: Theme.tvDimFade } }
+            Behavior on opacity { NumberAnimation { duration: Theme.reducedMotion ? Theme.reducedSpring.duration : Theme.tvDimFade } }
             Timer { running: root.connected; interval: Theme.tvDimAfter; onTriggered: dimmer.dimmed = true }
             Connections { target: root; function onConnectedChanged() { if (root.connected) dimmer.dimmed = false } }
 
@@ -38,7 +38,7 @@ Item {
                 x: (parent.width - width) / 2; y: Theme.tvTop
                 width: Theme.tvSize.width; height: Theme.tvSize.height
                 scale: root.connected || Theme.reducedMotion ? 1 : Theme.tvFrom
-                Behavior on scale { NumberAnimation { duration: Theme.tvMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain } }
+                Behavior on scale { NumberAnimation { duration: Theme.reducedMotion ? Theme.reducedSpring.duration : Theme.tvMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain } }
                 Rectangle {
                     anchors.fill: parent
                     radius: Theme.tvRadius
