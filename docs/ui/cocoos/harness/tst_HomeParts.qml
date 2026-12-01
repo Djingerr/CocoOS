@@ -74,6 +74,25 @@ Item {
             wait(Theme.quitResetDelay + Theme.quitResetFade + 100)   // (la coche se vide ensuite)
         }
 
+        // QML-1-10 / VIS-A-1 : le titre ne dépasse pas la colonne de Theme.homeTitleWidth.
+        function test_titleIsBoundedToTheColumn() {
+            hero.title = "The Incredibly Long Subtitle Edition With Many Extra Words That Exceed Six Hundred Forty Pixels Easily Here"
+            wait(50)
+            var t = findText(hero, "Incredibly")
+            verify(t !== null)
+            verify(t.width <= Theme.homeTitleWidth)
+            verify(Math.abs(t.mapToItem(hero, t.width / 2, 0).x - hero.width / 2) < 1)   // (toujours centré)
+            // (deux lignes qui ne tiennent pas, ou un mot unique : « … » à la colonne, pas de ligne vide)
+            var two = hero.fitTitle("Le Seigneur des Anneaux : La Guerre du Nord — Édition Collector Définitive Remastérisée Deluxe "
+                                    + "Le Seigneur des Anneaux : La Guerre du Nord — Édition Collector Définitive Remastérisée Deluxe")
+            var one = hero.fitTitle("SupercalifragilisticexpialidociousMegaUltraLongGameTitleWithoutSpaces")
+            compare(one.text.indexOf("\n"), -1)
+            two.text.split("\n").concat(one.text).forEach(function(line) {
+                verify(line.slice(-1) === "…")
+                verify(hero.advance(line, two.size) <= Theme.homeTitleWidth)
+            })
+        }
+
         function pill(item) { return find(item, function(i) { return i.target !== undefined && i.radius !== undefined }) }
 
     }
