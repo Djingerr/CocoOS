@@ -58,10 +58,11 @@ MessageScreen {
         root.submitted(code)
     }
 
-    Keys.onLeftPressed: moveTo(active - 1)
-    Keys.onRightPressed: moveTo(active + 1)
-    Keys.onUpPressed: { setDigit(active, digits[active] + 1); Sounds.play("tick") }
-    Keys.onDownPressed: { setDigit(active, digits[active] - 1); Sounds.play("tick") }
+    // Pendant la vérification (busy), la saisie est gelée : le code envoyé ne bouge plus.
+    Keys.onLeftPressed: if (!busy) moveTo(active - 1)
+    Keys.onRightPressed: if (!busy) moveTo(active + 1)
+    Keys.onUpPressed: if (!busy) { setDigit(active, digits[active] + 1); Sounds.play("tick") }
+    Keys.onDownPressed: if (!busy) { setDigit(active, digits[active] - 1); Sounds.play("tick") }
     onActivated: submit()
     // À la souris : cliquer une case la choisit, la molette y fait tourner le chiffre.
     onCellClicked: function(index) { if (index !== active) moveTo(index) }
@@ -73,7 +74,9 @@ MessageScreen {
     // Code refusé par le PC : les cases se secouent, le message se déplie.
     onErrorTextChanged: if (errorText !== "") { refuse(); Sounds.play("deny") }
     Keys.onPressed: function(event) {
-        if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
+        if (busy && (event.key === Qt.Key_Backspace || (event.key >= Qt.Key_0 && event.key <= Qt.Key_9))) {
+            event.accepted = true              // gelé, mais la touche ne traverse pas
+        } else if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
             setDigit(active, event.key - Qt.Key_0)
             if (active < 5) active = active + 1
             event.accepted = true
