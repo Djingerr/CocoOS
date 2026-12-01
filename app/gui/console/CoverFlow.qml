@@ -336,6 +336,7 @@ FocusScope {
                 required property var model
                 readonly property string name: model.name || ""
                 readonly property url art: model.cover ? model.cover : (model.boxart || "")
+                readonly property bool loading: model.loading === true
                 readonly property real o: index - root.position
                 readonly property real k: Math.min(Math.abs(o), 4)
                 readonly property real side: Math.min(k, 1)          // 0 au centre, 1 sur les côtés
@@ -418,7 +419,7 @@ FocusScope {
                 Loader {
                     anchors.fill: parent
                     active: slot.visible
-                    sourceComponent: slot.art.toString() !== "" ? artCover : composedCover
+                    sourceComponent: slot.loading || slot.art.toString() !== "" ? artCover : composedCover
                 }
 
                 // Favori (MotionFavori) : pastille cœur en haut à droite de la jaquette centrale ;
@@ -477,7 +478,7 @@ FocusScope {
 
                         Image {
                             id: picture
-                            source: slot.art
+                            source: slot.loading ? "" : slot.art
                             visible: false
                             asynchronous: true
                             smooth: true
