@@ -628,22 +628,23 @@ FocusScope {
             id: frozen
             property int pending: -1
             property alias fade: crossfade
+            property real shown: 0          // le fondu (1 → 0) ; `opacity` garde sa liaison : une affectation la détruirait
             sourceItem: strip
             live: false
             // (une image invisible n'est pas rendue : présente, presque transparente, le temps de la capture)
-            opacity: pending >= 0 ? 0.001 : 0
+            opacity: pending >= 0 ? 0.001 : shown
             visible: opacity > 0
             onScheduledUpdateCompleted: {
                 if (pending < 0) return
                 var next = pending
+                shown = 1
                 pending = -1
-                opacity = 1
                 root.position = next
                 crossfade.restart()
             }
             NumberAnimation {
                 id: crossfade
-                target: frozen; property: "opacity"; to: 0
+                target: frozen; property: "shown"; to: 0
                 duration: Theme.reducedSpring.duration
             }
         }
