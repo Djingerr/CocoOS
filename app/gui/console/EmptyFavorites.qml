@@ -108,9 +108,13 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             textFormat: Text.StyledText
+            // Le bouton X (à gauche), tel qu'il est écrit sur la manette. (□ n'est pas dans Sora : police
+            // de repli du système ; un mot demanderait une traduction, et le texte est déjà traduit.)
+            readonly property string favoriteButton: Theme.buttonLayout === "nintendo" ? "Y"
+                                                   : Theme.buttonLayout === "playstation" ? "□" : "X"
             // (« Vos favoris sont aussi enregistrés dans Playnite » : pas encore vrai, cf. next_steps.md.)
             text: qsTr("Sur la fiche d’un jeu, appuyez sur %1 pour l’ajouter ici.")
-                  .arg("<font color='" + Theme.ink + "'><b>X</b></font>")
+                  .arg("<font color='" + Theme.ink + "'><b>" + favoriteButton + "</b></font>")
             color: Theme.ink2
             lineHeight: Theme.textBody.lineHeight
             font.family: Theme.fontUi; font.pixelSize: Theme.textBody.size; font.weight: Font.Medium
