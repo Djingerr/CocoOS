@@ -9,6 +9,7 @@ Item {
 
     ListModel { id: games }
     CoverFlow { id: flow; anchors.fill: parent; model: games; focus: true }
+    CoverFlow { id: hiddenFlow; width: 100; height: 100; model: games; visible: false }
     SignalSpy { id: launches; target: flow; signalName: "launchRequested" }
     SignalSpy { id: details; target: flow; signalName: "detailsRequested" }
 
@@ -40,6 +41,16 @@ Item {
             compare(half.w, 215)
             compare(half.angle, 19)
             compare(flow.activeRect, Qt.rect(520, 96, 240, 340))
+        }
+
+        // Le reflet qui balaie la jaquette centrale ne tourne pas tant que le carrousel est caché
+        // (veille) : il part dès qu'il réapparaît.
+        function test_sheenSleepsWhileHidden() {
+            compare(flow.sheen, -1.6)
+            compare(hiddenFlow.sheen, -2)
+            hiddenFlow.visible = true
+            tryCompare(hiddenFlow, "sheen", -1.6)
+            hiddenFlow.visible = false
         }
 
         // perspective(900px) rotateY : le bord le plus loin rétrécit, le centre ne bouge pas.
