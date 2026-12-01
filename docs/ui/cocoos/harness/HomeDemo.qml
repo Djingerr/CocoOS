@@ -79,13 +79,15 @@ HomeScreen {
     property var arrived: ({})
     property bool backdropArrived: args.loading !== "1"
     function cover(g) {
-        return args.loading === "1" && !arrived[g.id] ? Qt.resolvedUrl("art/pas-encore-" + g.id + ".png") : (g.cover || "")
+        return args.loading === "1" && !arrived[g.id] ? "" : (g.cover || "")
     }
 
     ListModel { id: games }
     function fill() {
         Library.sync(games, items.map(function(g) {
-            return { name: g.name, boxart: "", cover: cover(g), publisher: Format.publisher(g), favorite: !!g.favorite }
+            return { name: g.name, boxart: "", cover: cover(g),
+                     loading: args.loading === "1" && !arrived[g.id],
+                     publisher: Format.publisher(g), favorite: !!g.favorite }
         }))
     }
     onItemsChanged: fill()
