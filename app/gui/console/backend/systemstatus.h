@@ -24,8 +24,11 @@
 #include <QStringList>
 #include <QTimer>
 #include <QVariantMap>
+#include <QSet>
+#include <QVector>
 
 class ComputerManager;
+class NvComputer;
 class QProcess;
 class QScreen;
 class QTcpSocket;
@@ -92,11 +95,15 @@ public:
     Q_INVOKABLE void stopProbing();
     // Adresse (sans port) du PC `hostName` connu de `computerManager` ; vide s'il n'en a pas.
     Q_INVOKABLE QString hostAddress(QObject* computerManager, const QString& hostName) const;
-    // Le PC `name` figure encore dans ComputerManager::getComputers() (un PC oublié en sort plus
-    // tard, par un fil de travail) ; son index dans cette liste, celui qu'attend
+    // Index du PC `name` dans ComputerManager::getComputers(), celui qu'attend
     // AppModel::initialize() (-1 s'il n'y est pas).
-    Q_INVOKABLE bool isKnownComputer(QObject* computerManager, const QString& name) const;
     Q_INVOKABLE int computerIndex(QObject* computerManager, const QString& name) const;
+    // LOG-01 : à appeler juste avant ComputerModel.deleteComputer(row). ComputerManager détruit
+    // ensuite ce PC dans un fil de travail, à tout instant : SystemStatus ne le lit plus (adresse,
+    // index, sonde) tant qu'il figure dans getComputers().
+    Q_INVOKABLE void beginRemoval(QObject* computerManager, int row, const QString& name);
+    // Un PC passé à beginRemoval() figure encore dans getComputers().
+    Q_INVOKABLE bool removalPending(QObject* computerManager) const;
     // Code QR de `text` : une chaîne de « 0 » / « 1 » par ligne de modules (correction M).
     Q_INVOKABLE QStringList qrRows(const QString& text) const;
 
@@ -185,4 +192,9 @@ private:
     int m_probeFailures = 0;
     int m_latencyMs = -1;
     int m_jitterMs = -1;
+
+    // getComputers(), les PC de beginRemoval() remplacés par nullptr (à leur place : l'index
+    // ne change pas) ; ceux qui en sont sortis sont oubliés.
+    QVector<NvComputer*> liveComputers(ComputerManager* manager) const;
+    mutable QSet<const NvComputer*> m_removing;
 };

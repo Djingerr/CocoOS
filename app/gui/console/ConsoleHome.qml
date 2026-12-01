@@ -2447,6 +2447,10 @@ FocusScope {
     function resetConsole() {
         console.info("[console-ui] Réinitialisation de la console")
         CompanionClient.forgetHost()
+        for (var r = 0; r < hostScanner.count; r++) {       // (tous marqués avant la première suppression)
+            var h = hostScanner.objectAt(r)
+            SystemStatus.beginRemoval(ComputerManager, r, h ? h.hostName : "")
+        }
         for (var i = hostScanner.count - 1; i >= 0; i--)
             computerModel.deleteComputer(i)
         consoleConfig.preferredHost = ""
@@ -2466,8 +2470,9 @@ FocusScope {
     // Oublier ce PC : son appairage Moonlight ET celui du Companion.
     // LOG-01 : l'AppModel pointe sur l'hôte que deleteComputer() détruit. Le modèle est lâché
     // AVANT (index -1) ; deleteComputer() retire la ligne tout de suite, mais ComputerManager ne
-    // retire l'hôte de sa liste que dans un fil de travail (DeferredHostDeletionTask) : le PC
-    // actif n'est choisi à nouveau qu'une fois l'hôte sorti de getComputers() (forgetPoll).
+    // retire et ne détruit l'hôte que dans un fil de travail (DeferredHostDeletionTask) : marqué
+    // d'abord (SystemStatus ne le lit plus), le PC actif n'est choisi à nouveau qu'une fois l'hôte
+    // sorti de getComputers() (forgetPoll), quand les index ne bougent plus.
     property bool forgettingHost: false
     property string forgottenHost: ""
     function forgetHost() {
@@ -2476,6 +2481,7 @@ FocusScope {
         if (index < 0) return
         var host = hostScanner.objectAt(index)
         forgottenHost = host ? host.hostName : ""
+        SystemStatus.beginRemoval(ComputerManager, index, forgottenHost)
         forgettingHost = true
         activeComputerIndex = -1            // rebuildAppModel() : plus de modèle sur cet hôte
         home.computerModel.deleteComputer(index)
@@ -2489,7 +2495,7 @@ FocusScope {
         repeat: true
         onTriggered: {
             waited += interval
-            var gone = !SystemStatus.isKnownComputer(ComputerManager, home.forgottenHost)
+            var gone = !SystemStatus.removalPending(ComputerManager)
             if (!gone && waited < Theme.forgetMaxWait) return
             stop()
             home.forgettingHost = false

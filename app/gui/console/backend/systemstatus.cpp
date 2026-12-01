@@ -650,7 +650,8 @@ QString SystemStatus::hostAddress(QObject* computerManager, const QString& hostN
     if (manager == nullptr) {
         return QString();
     }
-    for (NvComputer* computer : manager->getComputers()) {
+    for (NvComputer* computer : liveComputers(manager)) {
+        if (computer == nullptr) continue;
         QReadLocker lock(&computer->lock);
         if (computer->name == hostName) {
             return computer->activeAddress.address();
@@ -665,8 +666,9 @@ int SystemStatus::computerIndex(QObject* computerManager, const QString& name) c
     if (manager == nullptr) {
         return -1;
     }
-    const QVector<NvComputer*> computers = manager->getComputers();
+    const QVector<NvComputer*> computers = liveComputers(manager);
     for (int i = 0; i < computers.count(); i++) {
+        if (computers[i] == nullptr) continue;
         QReadLocker lock(&computers[i]->lock);
         if (computers[i]->name == name) {
             return i;
@@ -675,9 +677,55 @@ int SystemStatus::computerIndex(QObject* computerManager, const QString& name) c
     return -1;
 }
 
-bool SystemStatus::isKnownComputer(QObject* computerManager, const QString& name) const
+// Les pointeurs marqués ne sont que comparés, jamais déréférencés : DeferredHostDeletionTask les
+// retire de m_KnownHosts (sous le verrou de getComputers()) AVANT de les détruire.
+// ponytail: un nouveau PC alloué à l'adresse d'un PC détruit, avant le prochain appel, resterait
+// ignoré ; improbable (quelques ms, forgetPoll relit toutes les 50 ms).
+QVector<NvComputer*> SystemStatus::liveComputers(ComputerManager* manager) const
 {
-    return computerIndex(computerManager, name) >= 0;
+    QVector<NvComputer*> computers = manager->getComputers();
+    QSet<const NvComputer*> listed;
+    for (NvComputer*& computer : computers) {
+        if (m_removing.contains(computer)) {
+            listed.insert(computer);
+            computer = nullptr;
+        }
+    }
+    m_removing = listed;
+    return computers;
+}
+
+void SystemStatus::beginRemoval(QObject* computerManager, int row, const QString& name)
+{
+    ComputerManager* manager = qobject_cast<ComputerManager*>(computerManager);
+    if (manager == nullptr) {
+        return;
+    }
+    // ComputerModel recopie getComputers() à chaque changement : sa ligne `row` y est au même index.
+    const QVector<NvComputer*> computers = liveComputers(manager);
+    auto named = [&name](NvComputer* computer) {
+        QReadLocker lock(&computer->lock);
+        return computer->name == name;
+    };
+    if (row >= 0 && row < computers.count() && computers[row] != nullptr && named(computers[row])) {
+        m_removing.insert(computers[row]);
+        return;
+    }
+    // Listes désaccordées (instant d'un ajout) : tous les PC de ce nom, par prudence.
+    for (NvComputer* computer : computers) {
+        if (computer != nullptr && named(computer)) {
+            m_removing.insert(computer);
+        }
+    }
+}
+
+bool SystemStatus::removalPending(QObject* computerManager) const
+{
+    ComputerManager* manager = qobject_cast<ComputerManager*>(computerManager);
+    if (manager != nullptr) {
+        liveComputers(manager);
+    }
+    return !m_removing.isEmpty();
 }
 
 QStringList SystemStatus::qrRows(const QString& text) const
@@ -714,7 +762,8 @@ void SystemStatus::probe()
         return;
     }
     NvAddress address;
-    for (NvComputer* computer : m_probeManager->getComputers()) {
+    for (NvComputer* computer : liveComputers(m_probeManager)) {
+        if (computer == nullptr) continue;
         QReadLocker lock(&computer->lock);
         if (computer->name == m_probeHost) {
             address = computer->activeAddress;

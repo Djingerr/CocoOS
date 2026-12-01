@@ -37,9 +37,23 @@ QtObject {
     function probeHost(manager, hostName) { probed = hostName }
     function stopProbing() { probed = "" }
     function hostAddress(manager, hostName) { return "192.168.1.20" }
-    // Le PC `name` est encore dans getComputers() / son index dans cette liste triée (-1 sinon).
-    function isKnownComputer(manager, name) { return manager.knownNames().indexOf(name) >= 0 }
-    function computerIndex(manager, name) { return manager.knownNames().indexOf(name) }
+    // Index du PC `name` dans getComputers(), triée par nom (-1 sinon, ou s'il est en suppression).
+    // beginRemoval() : le PC de la ligne `row` va être supprimé ; `removals` garde chaque appel,
+    // avec le nombre de lignes du modèle à cet instant (tests : appelé AVANT deleteComputer).
+    property var removing: []
+    property var removals: []
+    function computerIndex(manager, name) {
+        return removalPending(manager) && removing.indexOf(name) >= 0 ? -1 : manager.knownNames().indexOf(name)
+    }
+    function beginRemoval(manager, row, name) {
+        removing = removing.concat([name])
+        removals = removals.concat([{ row: row, name: name, rows: manager.hostModel ? manager.hostModel.count : -1 }])
+    }
+    function removalPending(manager) {
+        var known = manager.knownNames()
+        removing = removing.filter(function(n) { return known.indexOf(n) >= 0 })
+        return removing.length > 0
+    }
     // (un faux code : les trois repères et un damier, 29 × 29)
     function qrRows(text) {
         var n = 29, rows = []
