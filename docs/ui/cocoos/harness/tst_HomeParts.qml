@@ -62,6 +62,23 @@ Item {
             wait(Theme.springBouncy.duration + 150)
             compare(heroQuit.count, 0)
         }
+        // Revue croisée : la remise à zéro différée de la 1re tentative annulée ne doit pas couper la 2e.
+        function test_quitSecondAttemptAfterCancel() {
+            heroQuit.clear()
+            hero.forceActiveFocus()
+            keyClick(Qt.Key_Right)
+            keyPress(Qt.Key_Return)
+            wait(Theme.holdDuration + 100)
+            keyRelease(Qt.Key_Return)
+            keyClick(Qt.Key_Left)               // annule pendant le rebond
+            keyClick(Qt.Key_Right)
+            wait(Theme.quitResetDelay - Theme.holdDuration / 2)   // l'ancienne remise à zéro tombe en plein maintien
+            keyPress(Qt.Key_Return)             // 2e tentative, tenue jusqu'au bout
+            wait(Theme.holdDuration + Theme.springBouncy.duration + 250)
+            keyRelease(Qt.Key_Return)
+            compare(heroQuit.count, 1)
+            wait(Theme.quitResetDelay + Theme.quitResetFade + 100)
+        }
         // …mais tenu jusqu'au bout sans rien d'autre, il part toujours.
         function test_quitStillCompletes() {
             heroQuit.clear()

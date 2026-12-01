@@ -52,6 +52,7 @@ Item {
     property bool quitSent: false
     function cancelQuit() {
         if (!quitFill.done || quitSent) return
+        quitReset.stop()                    // sinon sa remise à zéro différée coupe un maintien suivant
         quitFill.reset()
         quitFill.opacity = 1
     }
