@@ -8,6 +8,7 @@
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
+#include <QTextBoundaryFinder>
 #include <QTextLayout>
 #include <QVector>
 
@@ -304,6 +305,9 @@ QSizeF statsSize(const StreamPainter::Stats& stats, QPaintDevice* device)
     return QSizeF(STATS_WIDTH, 2 * STATS_PAD_Y + 15 + STATS_GAP + 46 + STATS_GAP + STATS_SPARK + STATS_GAP + grid);
 }
 
+qreal textWidth(QPainter& p, const QString& text, const QFont& font);
+QString elideText(QPainter& p, const QString& text, const QFont& font, qreal maxWidth);
+
 void drawStats(QPainter& p, const StreamPainter::Stats& stats, qreal opacity)
 {
     if (stats.mode == StreamPainter::Stats::Hidden || stats.total < 0 || opacity <= 0) {
@@ -345,9 +349,14 @@ void drawStats(QPainter& p, const StreamPainter::Stats& stats, qreal opacity)
     const qreal x = box.x() + STATS_PAD_X, width = box.width() - 2 * STATS_PAD_X;
     qreal y = box.y() + STATS_PAD_Y;
     // « LATENCE TOTALE », le PC
-    text(QRectF(x, y, width, 15), Qt::AlignLeft | Qt::AlignVCenter, QCoreApplication::translate("StreamMenu", "Latence totale").toUpper(),
-         sora(12, QFont::DemiBold, 0.72), QColor(245, 245, 247, qRound(0.55 * 255)));
-    text(QRectF(x, y, width, 15), Qt::AlignRight | Qt::AlignVCenter, stats.host, sora(11, QFont::Medium),
+    const QFont labelFont = sora(12, QFont::DemiBold, 0.72);
+    const QString latLabel = QCoreApplication::translate("StreamMenu", "Latence totale").toUpper();
+    text(QRectF(x, y, width, 15), Qt::AlignLeft | Qt::AlignVCenter, latLabel,
+         labelFont, QColor(245, 245, 247, qRound(0.55 * 255)));
+    const QFont hostFont = sora(11, QFont::Medium);
+    const qreal latW = qMax(textWidth(p, latLabel, labelFont), QFontMetricsF(labelFont, p.device()).horizontalAdvance(latLabel));
+    const qreal hostMax = qMax<qreal>(0, width - latW - 10);
+    text(QRectF(x, y, width, 15), Qt::AlignRight | Qt::AlignVCenter, elideText(p, stats.host, hostFont, hostMax), hostFont,
          QColor(245, 245, 247, qRound(0.45 * 255)));
     y += 15 + STATS_GAP;
     // 11 ms, et la qualité
@@ -558,18 +567,65 @@ void drawIcon(QPainter& p, const QString& name, QPointF center, qreal size, cons
     drawIcon(p, name, center, QSizeF(size, size), color);
 }
 
-// Qt ignore ici setLetterSpacing : les interlettrages de la maquette sont posés à la main, lettre
-// par lettre, le crénage gardé (l'avance de ce qui précède).
+int graphemeCount(const QString& text)
+{
+    int count = 0;
+    QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, text);
+    while (finder.toNextBoundary() != -1) {
+        count++;
+    }
+    return count;
+}
+
+// Qt ignore ici setLetterSpacing : les interlettrages de la maquette sont posés à la main,
+// graphème par graphème, le crénage gardé (l'avance de ce qui précède).
 qreal textWidth(QPainter& p, const QString& text, const QFont& font)
 {
+    if (text.isEmpty()) {
+        return 0;
+    }
     QFont plain = font;
     plain.setLetterSpacing(QFont::AbsoluteSpacing, 0);
-    return QFontMetricsF(plain, p.device()).horizontalAdvance(text) + qMax<int>(0, text.size() - 1) * font.letterSpacing();
+    const qreal advance = QFontMetricsF(plain, p.device()).horizontalAdvance(text);
+    if (font.letterSpacing() == 0) {
+        return advance;
+    }
+    return advance + qMax<int>(0, graphemeCount(text) - 1) * font.letterSpacing();
+}
+
+QString elideText(QPainter& p, const QString& text, const QFont& font, qreal maxWidth)
+{
+    if (text.isEmpty() || maxWidth <= 0) {
+        return QString();
+    }
+    if (textWidth(p, text, font) <= maxWidth) {
+        return text;
+    }
+    if (font.letterSpacing() == 0) {
+        return QFontMetricsF(font, p.device()).elidedText(text, Qt::ElideRight, maxWidth);
+    }
+    const QString ellipsis = QString(QChar(0x2026));
+    if (textWidth(p, ellipsis, font) > maxWidth) {
+        return QString();
+    }
+    QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, text);
+    int bestEnd = 0;
+    for (int next = finder.toNextBoundary(); next != -1; next = finder.toNextBoundary()) {
+        const QString candidate = text.left(next) + ellipsis;
+        if (textWidth(p, candidate, font) > maxWidth) {
+            break;
+        }
+        bestEnd = next;
+    }
+    return bestEnd > 0 ? text.left(bestEnd) + ellipsis : ellipsis;
 }
 
 void drawText(QPainter& p, const QRectF& box, int align, const QString& text, const QFont& font, const QColor& color)
 {
     p.setPen(color);
+    if (text.isEmpty()) {
+        return;
+    }
     if (font.letterSpacing() == 0) {
         p.setFont(font);
         p.drawText(box, align | Qt::TextSingleLine, text);
@@ -581,9 +637,15 @@ void drawText(QPainter& p, const QRectF& box, int align, const QString& text, co
     const QFontMetricsF metrics(plain, p.device());
     const qreal width = textWidth(p, text, font);
     qreal x = align & Qt::AlignRight ? box.right() - width : align & Qt::AlignHCenter ? box.center().x() - width / 2 : box.x();
-    for (int i = 0; i < text.size(); i++) {
-        p.drawText(QRectF(x + metrics.horizontalAdvance(text.left(i)) + i * font.letterSpacing(), box.y(), metrics.maxWidth() * 2, box.height()),
-                   Qt::AlignLeft | (align & Qt::AlignVertical_Mask) | Qt::TextSingleLine, text.mid(i, 1));
+    QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, text);
+    int prev = 0;
+    int g = 0;
+    for (int next = finder.toNextBoundary(); next != -1; prev = next, next = finder.toNextBoundary(), g++) {
+        const QString grapheme = text.mid(prev, next - prev);
+        const qreal gx = x + metrics.horizontalAdvance(text.left(prev)) + g * font.letterSpacing();
+        const qreal gw = qMax(metrics.maxWidth() * 2, metrics.horizontalAdvance(grapheme) * 2);
+        p.drawText(QRectF(gx, box.y(), gw, box.height()),
+                   Qt::AlignLeft | (align & Qt::AlignVertical_Mask) | Qt::TextSingleLine, grapheme);
     }
 }
 
@@ -770,14 +832,7 @@ void drawHeader(QPainter& p, const StreamPainter::Control& control, qreal width,
         p.drawRoundedRect(thumb, 6, 6);
         x += 40 + 14;
     }
-    const QFont title = sora(22, QFont::DemiBold, -0.44);
-    const QFont status = sora(13, QFont::Medium);
-    // Le bloc de texte se centre sur la jaquette (Micro D) ; sans elle, il reste en haut (Micro H).
-    const qreal titleTop = HEADER_CENTER - (control.cover.isNull() ? 29 : 24);
-    drawText(p, QRectF(x, titleTop, right - x, 28), Qt::AlignLeft | Qt::AlignVCenter, control.game, title, INK);
-    drawText(p, QRectF(x, titleTop + 30, right - x, 18), Qt::AlignLeft | Qt::AlignVCenter, control.status, status, STATUS_INK);
-
-    // À droite : le PC et sa latence, l'heure, la batterie.
+    // À droite d'abord pour calculer la place restante au titre et au statut.
     const QFont small = sora(13, QFont::DemiBold);
     const QFont thin = sora(13, QFont::Medium);
     const QFont clock = sora(15, QFont::DemiBold);
@@ -787,24 +842,33 @@ void drawHeader(QPainter& p, const StreamPainter::Control& control, qreal width,
         r -= 25;
         drawBattery(p, QPointF(r, HEADER_CENTER - 6), control.battery);
         const QString label = QStringLiteral("%1 %").arg(control.battery);
-        r -= 6 + textWidth(p, label, small);
-        drawText(p, QRectF(r, line.y(), 100, line.height()), Qt::AlignLeft | Qt::AlignVCenter, label, small, INK);
+        const qreal w = textWidth(p, label, small);
+        r -= 6 + w;
+        drawText(p, QRectF(r, line.y(), w + 1, line.height()), Qt::AlignLeft | Qt::AlignVCenter, label, small, INK);
         r -= 16;
     }
     if (!control.time.isEmpty()) {
-        r -= textWidth(p, control.time, clock);
-        drawText(p, QRectF(r, line.y(), 100, line.height()), Qt::AlignLeft | Qt::AlignVCenter, control.time, clock, INK);
+        const qreal w = textWidth(p, control.time, clock);
+        r -= w;
+        drawText(p, QRectF(r, line.y(), w + 1, line.height()), Qt::AlignLeft | Qt::AlignVCenter, control.time, clock, INK);
         r -= 16;
     }
+    const QString chipLabel = QCoreApplication::translate("StreamMenu", "Micro coupé");
+    const qreal chipW = chip > 0 ? 8 + 13 + 6 + textWidth(p, chipLabel, small) + 10 : 0;
     if (!control.host.isEmpty()) {
         if (!control.latency.isEmpty()) {
-            r -= textWidth(p, control.latency, thin);
-            drawText(p, QRectF(r, line.y(), 100, line.height()), Qt::AlignLeft | Qt::AlignVCenter,
+            const qreal w = textWidth(p, control.latency, thin);
+            r -= w;
+            drawText(p, QRectF(r, line.y(), w + 1, line.height()), Qt::AlignLeft | Qt::AlignVCenter,
                      control.latency, thin, QColor(245, 245, 247, qRound(0.6 * 255)));
             r -= 8;
         }
-        r -= textWidth(p, control.host, small);
-        drawText(p, QRectF(r, line.y(), 200, line.height()), Qt::AlignLeft | Qt::AlignVCenter, control.host, small, INK);
+        const qreal chipReserve = chip > 0 ? chipW + 16 : 0;
+        const qreal maxHostW = qMin<qreal>(200, qMax<qreal>(0, r - x - chipReserve - 16 - 8 - 6 - 16 - 120));
+        const QString host = elideText(p, control.host, small, maxHostW);
+        const qreal hw = textWidth(p, host, small);
+        r -= hw;
+        drawText(p, QRectF(r, line.y(), hw + 1, line.height()), Qt::AlignLeft | Qt::AlignVCenter, host, small, INK);
         r -= 8 + 6;
         p.setPen(Qt::NoPen);
         p.setBrush(ACCENT);
@@ -813,18 +877,26 @@ void drawHeader(QPainter& p, const StreamPainter::Control& control, qreal width,
     }
     if (chip > 0) {
         // Micro coupé : une puce à gauche du PC, qui arrive en glissant.
-        const QString label = QCoreApplication::translate("StreamMenu", "Micro coupé");
-        const qreal w = 8 + 13 + 6 + textWidth(p, label, small) + 10;
-        const QRectF box(r - w + MIC_CHIP_SLIDE * (1 - chip), HEADER_CENTER - 13, w, 26);
+        const QRectF box(r - chipW + MIC_CHIP_SLIDE * (1 - chip), HEADER_CENTER - 13, chipW, 26);
         const qreal base = p.opacity();
         p.setOpacity(base * qMin<qreal>(1, chip * 2));
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(255, 255, 255, qRound(0.12 * 255)));
         p.drawRoundedRect(box, 13, 13);
         drawMic(p, QPointF(box.x() + 8 + 6.5, HEADER_CENTER), 13, INK, 1, QColor(), 1.9);
-        drawText(p, QRectF(box.x() + 8 + 13 + 6, box.y(), w, box.height()), Qt::AlignLeft | Qt::AlignVCenter, label, small, INK);
+        drawText(p, QRectF(box.x() + 8 + 13 + 6, box.y(), chipW, box.height()), Qt::AlignLeft | Qt::AlignVCenter, chipLabel, small, INK);
         p.setOpacity(base);
+        r -= chipW + 16;
     }
+    const QFont title = sora(22, QFont::DemiBold, -0.44);
+    const QFont status = sora(13, QFont::Medium);
+    // Le bloc de texte se centre sur la jaquette (Micro D) ; sans elle, il reste en haut (Micro H).
+    const qreal titleTop = HEADER_CENTER - (control.cover.isNull() ? 29 : 24);
+    const qreal textMax = qMax<qreal>(0, r - x);
+    drawText(p, QRectF(x, titleTop, textMax, 28), Qt::AlignLeft | Qt::AlignVCenter,
+             elideText(p, control.game, title, textMax), title, INK);
+    drawText(p, QRectF(x, titleTop + 30, textMax, 18), Qt::AlignLeft | Qt::AlignVCenter,
+             elideText(p, control.status, status, textMax), status, STATUS_INK);
     p.restore();
 }
 
@@ -1107,7 +1179,10 @@ void drawMicPanel(QPainter& p, const StreamPainter::Mic& mic, const QRectF& tile
              QCoreApplication::translate("StreamMenu", "Micro"), sora(22, QFont::DemiBold, -0.44), INK);
     const QString sub = mic.muted ? QCoreApplication::translate("StreamMenu", "Coupé · %1 ne vous entend pas").arg(mic.host)
                                   : QCoreApplication::translate("StreamMenu", "Activé · %1 vous entend").arg(mic.host);
-    drawText(p, QRectF(textX, l.header.y() + 32, 360, 18), Qt::AlignLeft | Qt::AlignVCenter, sub, sora(13, QFont::Medium), INK2);
+    const QFont subFont = sora(13, QFont::Medium);
+    const qreal subMax = qMax<qreal>(0, l.header.right() - 51 - 12 - textX);
+    drawText(p, QRectF(textX, l.header.y() + 32, subMax, 18), Qt::AlignLeft | Qt::AlignVCenter,
+             elideText(p, sub, subFont, subMax), subFont, INK2);
     drawSwitch(p, QRectF(l.header.right() - 51, l.header.center().y() - 15.5 - 1, 51, 31), mic.switchMain);
     drawFocusRing(p, l.header, 18, mic.rowFocus.value(StreamPainter::MicRowHeader), 6);
 

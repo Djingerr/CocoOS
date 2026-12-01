@@ -151,6 +151,34 @@ int main(int argc, char* argv[])
         }
         previous = image;
     }
+    // En-tête (CPP-09) : un titre très long ou avec graphèmes composés ne doit pas déborder sur le bloc droit.
+    {
+        StreamPainter::Frame base = menu();
+        base.control.host = QStringLiteral("PC-Salon");
+        base.control.latency = QStringLiteral("4 ms");
+        base.control.time = QStringLiteral("21:42");
+        base.control.battery = 82;
+        base.mic.chip = 1;
+        base.control.game = QStringLiteral("A");
+        QImage ref(QSize(1280, 800), QImage::Format_ARGB32_Premultiplied);
+        StreamPainter::paintFrame(base, ref);
+        base.control.game = QString::fromUtf8("Pokémon Écarlate e\u0301 🎮👨👩👧 ") + QString(80, QLatin1Char('W'));
+        QImage wide(QSize(1280, 800), QImage::Format_ARGB32_Premultiplied);
+        StreamPainter::paintFrame(base, wide);
+        bool leaked = false;
+        for (int y = 65; y < 125 && !leaked; y++) {
+            for (int x = 640; x < 1280; x++) {
+                if (ref.pixel(x, y) != wide.pixel(x, y)) {
+                    leaked = true;
+                    break;
+                }
+            }
+        }
+        if (leaked) {
+            std::printf("En-tête : le titre déborde sur la droite\n");
+            failures++;
+        }
+    }
     std::printf(failures ? "%d écart(s)\n" : "ok\n", failures);
     return failures ? 1 : 0;
 }
