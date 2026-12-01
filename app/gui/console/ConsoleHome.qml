@@ -2588,6 +2588,16 @@ FocusScope {
         enabled: settingsScreen.opened
         function onControllersChanged() { home.refreshSettings() }
     }
+    // SEC-C-09 : logind refuse ou ne répond pas (redémarrer, éteindre) : ne pas rester derrière
+    // l'écran d'extinction ou le rideau d'un jeu quitté, revenir à l'accueil.
+    Connections {
+        target: SystemStatus
+        function onPowerFailed(action, error) {
+            console.warn("[console-ui] Alimentation refusée : " + action + " (" + error + ")")
+            if (shutdownScreen.active && action === home.shutdownAction) home.cancelShutdown()
+            if (streamCurtain.covering && action !== "suspend") streamCurtain.dismiss()
+        }
+    }
     Connections {
         target: WifiSetup
         enabled: settingsScreen.opened

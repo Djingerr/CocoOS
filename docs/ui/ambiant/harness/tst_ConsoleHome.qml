@@ -850,7 +850,8 @@ Item {
             verify(screen.launching && screen.leaveStyle === "collapse")
             compare(SystemStatus.lastPower, "")
             tryCompare(SystemStatus, "lastPower", "poweroff", 8000)
-            home.cancelShutdown()
+            // SEC-C-09 : logind refuse → l'écran d'extinction se retire de lui-même.
+            SystemStatus.powerFailed("poweroff", "refus de test")
             verify(!screen.launching)
             InputStatus.homePressed(); verify(power.opened)
             InputStatus.homePressed(); verify(!power.opened)    // Home le referme
