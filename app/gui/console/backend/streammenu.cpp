@@ -2144,7 +2144,7 @@ int boundedRound(double value, int maxVal, int fallback = -1)
     if (!std::isfinite(value) || value < 0) {
         return fallback;
     }
-    return int(qMin<qint64>(qRound64(value), maxVal));
+    return int(qRound64(qMin<double>(value, maxVal)));   // borné avant l'arrondi : jamais hors plage
 }
 
 // Les chiffres de Moonlight (ffmpeg.cpp, stringifyVideoStats) pour la carte (StatsOverlay) :
