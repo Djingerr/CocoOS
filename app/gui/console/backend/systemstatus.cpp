@@ -16,6 +16,7 @@
 #include <QDBusObjectPath>
 #include <QDBusPendingCall>
 #include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDBusReply>
 #include <QProcess>
 #include <QRegularExpression>
@@ -164,29 +165,57 @@ QStringList SystemStatus::readPowerActions()
 // (verrou « block » tenu par m_powerKeyLock, rendu à sa fermeture).
 void SystemStatus::holdPowerKey()
 {
-    QDBusInterface manager(LOGIN_SERVICE, LOGIN_PATH, LOGIN_MANAGER, QDBusConnection::systemBus());
-    const QDBusReply<QDBusUnixFileDescriptor> reply =
-        manager.call(QStringLiteral("Inhibit"), QStringLiteral("handle-power-key:handle-suspend-key"),
-                     QStringLiteral("CocoOS"), QStringLiteral("La console gère la touche power"), QStringLiteral("block"));
-    if (reply.isValid()) {
-        m_powerKeyLock = reply.value();
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected()) {
+        return;
     }
-    else {
-        qInfo("SystemStatus: touche power laissée à logind (%s)", qPrintable(reply.error().message()));
-    }
+    QDBusMessage msg = QDBusMessage::createMethodCall(LOGIN_SERVICE, LOGIN_PATH, LOGIN_MANAGER,
+                                                      QStringLiteral("Inhibit"));
+    msg << QStringLiteral("handle-power-key:handle-suspend-key")
+        << QStringLiteral("CocoOS")
+        << QStringLiteral("La console gère la touche power")
+        << QStringLiteral("block");
+    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg, DBUS_TIMEOUT_MS), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        QDBusPendingReply<QDBusUnixFileDescriptor> reply(*watcher);
+        watcher->deleteLater();
+        if (reply.isValid()) {
+            m_powerKeyLock = reply.value();
+        }
+        else {
+            qInfo("SystemStatus: touche power laissée à logind (%s)", qPrintable(reply.error().message()));
+        }
+    });
 }
 
 void SystemStatus::power(const QString& action)
 {
     for (const auto& power : POWER_METHODS) {
         if (action == QLatin1String(power.action) && m_powerActions.contains(action)) {
+            QDBusConnection bus = QDBusConnection::systemBus();
+            if (!bus.isConnected()) {
+                qWarning("SystemStatus: %s failed (system D-Bus disconnected)", power.method);
+                emit powerFailed(action, QStringLiteral("system D-Bus disconnected"));
+                return;
+            }
             qInfo("SystemStatus: %s", power.method);
-            QDBusInterface manager(LOGIN_SERVICE, LOGIN_PATH, LOGIN_MANAGER, QDBusConnection::systemBus());
-            manager.asyncCall(QLatin1String(power.method), false);   // false : jamais de demande interactive
+            QDBusMessage msg = QDBusMessage::createMethodCall(LOGIN_SERVICE, LOGIN_PATH, LOGIN_MANAGER,
+                                                              QLatin1String(power.method));
+            msg << false;   // false : jamais de demande interactive
+            auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg, 3000), this);
+            connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, action] {
+                watcher->deleteLater();
+                if (watcher->isError()) {
+                    const QString err = watcher->error().message();
+                    qWarning("SystemStatus: %s refused (%s)", qPrintable(action), qPrintable(err));
+                    emit powerFailed(action, err);
+                }
+            });
             return;
         }
     }
     qWarning("SystemStatus: unavailable power action %s", qPrintable(action));
+    emit powerFailed(action, QStringLiteral("unavailable"));
 }
 
 void SystemStatus::refresh()
