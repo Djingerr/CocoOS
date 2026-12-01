@@ -481,7 +481,12 @@ void WifiSetup::connectTo(const QString& ssid, const QString& password)
     resolveTarget(m_entries, ssid, &rawSsid, &displaySsid, &keyMgmt, &secured, &listed);
 
     const QList<KnownProfile> profiles = listKnownConnections();
-    const QString known = selectKnownProfile(profiles, rawSsid, secured || !password.isEmpty(), keyMgmt);
+    QString known = selectKnownProfile(profiles, rawSsid, secured || !password.isEmpty(), keyMgmt);
+    // Réseau masqué saisi sans mot de passe : sa sécurité est inconnue, reprendre aussi un profil
+    // WPA déjà enregistré (comme avant), au lieu de créer une connexion ouverte.
+    if (known.isEmpty() && !listed && password.isEmpty()) {
+        known = selectKnownProfile(profiles, rawSsid, true, keyMgmt);
+    }
 
     m_connecting = true;
     const quint64 gen = ++m_connectGen;
