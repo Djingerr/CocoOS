@@ -1901,6 +1901,26 @@ Item {
             compare(find(home, "bumpRight").level, 0.35)
         }
 
+        function test_9x_auditCompetitiveRefreshRate() {
+            var oldRefresh = SystemStatus.refreshRate
+            var p = StreamingPreferences
+            var row = function(key) { return home.optionTabs[0].rows.find(function(r) { return r.key === key }) }
+            SystemStatus.refreshRate = 50
+            home.applyOption("streamProfile", 0)            // Compétitif
+            home.refreshOptions()
+            compare(home.profileContext().refresh, 50)
+            var chosen = Profiles.launchSettings("competitive", home.profileContext())
+            compare(chosen.fps, 50)
+            compare(row("streamProfile").stats[1].value, "50")
+            var saves = p.saves
+            home.applyGameProfile("")
+            compare(p.fps, 50)
+            compare(p.saves, saves)
+            home.restoreCommonSettings()
+            SystemStatus.refreshRate = oldRefresh
+            home.refreshOptions()
+        }
+
         // En dernier : l'hôte du faux modèle est supprimé.
         function test_9z_forgettingThePcForgetsTheCompanionToo() {
             var forgets = CompanionClient.forgets

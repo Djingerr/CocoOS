@@ -27,6 +27,7 @@
 
 class ComputerManager;
 class QProcess;
+class QScreen;
 class QTcpSocket;
 
 class SystemStatus : public QObject
@@ -54,6 +55,8 @@ class SystemStatus : public QObject
     // Luminosité de l'écran et volume de la sortie son, en % ; -1 si non réglable.
     Q_PROPERTY(int brightness READ brightness NOTIFY changed)
     Q_PROPERTY(int volume READ volume NOTIFY changed)
+    // Fréquence de rafraîchissement de l'écran principal (Hz ; <= 0 si inconnue).
+    Q_PROPERTY(qreal refreshRate READ refreshRate NOTIFY refreshRateChanged)
 
 public:
     explicit SystemStatus(QObject* parent = nullptr);
@@ -76,6 +79,7 @@ public:
     int jitterMs() const { return m_jitterMs; }
     int brightness() const { return m_brightness; }
     int volume() const { return m_volume; }
+    qreal refreshRate() const { return m_refreshRate; }
 
     Q_INVOKABLE void setBrightness(int percent);
     // Variable d'environnement (réglages de debug, ex. COCOOS_BOOT_SPEED) ; vide si absente.
@@ -119,6 +123,7 @@ public:
 signals:
     void changed();
     void networkChanged();
+    void refreshRateChanged();
     void resumed();             // le système sort de suspension (logind)
     void powerFailed(const QString& action, const QString& error);
 
@@ -131,9 +136,13 @@ private:
     static QVariantMap readWifi();
     static QStringList readPowerActions();
     static QString backlightDir();
+    void bindPrimaryScreen(QScreen* screen);
+    void updateRefreshRate(qreal rate);
     void startSetVolume(int percent);
     void holdPowerKey();
     QDBusUnixFileDescriptor m_powerKeyLock;
+    QMetaObject::Connection m_refreshConn;
+    qreal m_refreshRate = 0.0;
 
     QTimer m_timer;
     int m_batteryPercent = -1;

@@ -20,6 +20,7 @@ QtObject {
     property string probed: ""
     property int brightness: 60
     property int volume: 75
+    property real refreshRate: 60
 
     signal changed()
     signal networkChanged()

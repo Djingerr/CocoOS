@@ -13,8 +13,10 @@ QImage StreamPainter::paintMicPreview(const QVariantMap&) { return QImage(); }
 
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
 #include <QImage>
 #include <QKeyEvent>
+#include <QScreen>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -388,6 +390,29 @@ private slots:
         eapSettings[QStringLiteral("802-11-wireless")] = QVariantMap { { QStringLiteral("ssid"), rawLatin1 } };
         eapSettings[QStringLiteral("802-11-wireless-security")] = QVariantMap { { QStringLiteral("key-mgmt"), QStringLiteral("wpa-eap") } };
         QVERIFY(!WifiSetup::applyUpdatedPassword(&eapSettings, rawLatin1, QStringLiteral("wpa-psk"), QStringLiteral("secret123")));
+    }
+
+    void refreshRateTracksPrimaryScreen()
+    {
+        QScreen* screen = QGuiApplication::primaryScreen();
+        QVERIFY(screen != nullptr);
+
+        SystemStatus sys;
+        QCOMPARE(sys.property("refreshRate").toReal(), screen->refreshRate());
+
+        QSignalSpy spy(&sys, SIGNAL(refreshRateChanged()));
+        QVERIFY(spy.isValid());
+        emit screen->refreshRateChanged(50.0);
+        QCOMPARE(sys.property("refreshRate").toReal(), 50.0);
+        QCOMPARE(spy.count(), 1);
+
+        emit qGuiApp->primaryScreenChanged(nullptr);
+        QCOMPARE(sys.property("refreshRate").toReal(), 0.0);
+        QCOMPARE(spy.count(), 2);
+
+        emit qGuiApp->primaryScreenChanged(screen);
+        QCOMPARE(sys.property("refreshRate").toReal(), screen->refreshRate());
+        QCOMPARE(spy.count(), 3);
     }
 };
 
