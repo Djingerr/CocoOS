@@ -29,6 +29,7 @@ Item {
     SignalSpy { id: homeSearch; target: home; signalName: "searchRequested" }
 
     EmptyFavorites { id: empty; anchors.fill: parent; z: -2 }
+    BackdropLayer { id: backdrop; width: 640; height: 400; z: -3; source: Qt.resolvedUrl("art/ha-bg.png") }
 
     TestCase {
         name: "HomeParts"
@@ -187,6 +188,36 @@ Item {
             verify(findText(empty, "<b>□</b>") !== null)
             Theme.buttonLayout = "xbox"
             verify(findText(empty, "<b>X</b>") !== null)
+        }
+
+        // QML-1-07 : l'ancien fond reste sous le nouveau jusqu'à la fin du fondu croisé (il
+        // était vidé après Theme.backdropHold, 200 ms trop tôt : à-coup sombre).
+        function test_backdropKeepsThePreviousUntilTheFadeEnds() {
+            tryVerify(function() { return backdrop.front >= 0 }, 3000)
+            wait(Theme.backdropFade + 100)
+            var first = backdrop.layers[backdrop.front]
+            backdrop.source = Qt.resolvedUrl("art/mc-bg.png")
+            tryVerify(function() { return backdrop.layers[backdrop.front] !== first }, 3000)
+            var second = backdrop.layers[backdrop.front]
+            verify(second.z > first.z, "le nouveau calque doit passer devant l'ancien")
+            wait(Theme.backdropHold + 50)
+            verify(first.opacity > 0 && first.status === Image.Ready, "ancien fond vidé trop tôt : " + first.opacity)
+            tryVerify(function() { return first.opacity === 0 && first.status === Image.Null }, Theme.backdropFade + 1500)
+
+            // Retour sur le premier calque (layerB -> layerA) : il passe aussi devant l'ancien.
+            backdrop.source = Qt.resolvedUrl("art/ce-bg.png")
+            tryVerify(function() { return backdrop.layers[backdrop.front] === first }, 3000)
+            verify(first.z > second.z, "layerA doit repasser devant layerB")
+            wait(Theme.backdropHold + 50)
+            verify(second.opacity > 0 && second.status === Image.Ready, "ancien fond (layerB) vidé trop tôt : " + second.opacity)
+            tryVerify(function() { return second.opacity === 0 && second.status === Image.Null }, Theme.backdropFade + 1500)
+
+            // Effacement vers vide : l'ancien s'estompe jusqu'à la fin sans coupure.
+            backdrop.source = ""
+            tryVerify(function() { return backdrop.layers[backdrop.front] === second }, 3000)
+            wait(Theme.backdropHold + 50)
+            verify(first.opacity > 0 && first.status === Image.Ready, "fond vidé trop tôt sur effacement : " + first.opacity)
+            tryVerify(function() { return first.opacity === 0 && first.status === Image.Null }, Theme.backdropFade + 1500)
         }
     }
 }
