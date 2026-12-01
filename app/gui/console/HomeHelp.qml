@@ -60,7 +60,7 @@ Row {
         Arrow {
             angle: 90
             SequentialAnimation on nudge {
-                running: !Theme.reducedMotion
+                running: root.visible && !Theme.reducedMotion   // (effacée : elle ne tourne pas pour rien)
                 loops: Animation.Infinite
                 NumberAnimation { to: Theme.helpNudge; duration: Theme.helpNudgePeriod / 2; easing.type: Easing.InOutSine }
                 NumberAnimation { to: 0; duration: Theme.helpNudgePeriod / 2; easing.type: Easing.InOutSine }

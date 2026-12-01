@@ -519,6 +519,7 @@ FocusScope {
                     lit: shelf.heldDirection
                     opacity: root.entered && !root.staged && !root.favoritesEmpty && !root.detailOpen
                              && !favBanner.shown && !root.hostOffline && !root.menuShown ? 1 : 0
+                    visible: opacity > 0     // effacée : ni cliquable (« Rechercher »), ni animée
                     Behavior on opacity { NumberAnimation { duration: Theme.entryTextFade } }
                 }
             }

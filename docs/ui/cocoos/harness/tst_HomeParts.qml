@@ -128,6 +128,29 @@ Item {
             lateTabs.currentIndex = 0
         }
 
+        // QML-1-11 : la flèche ne s'anime pas cachée ; D-001 : « Rechercher » non plus ne se clique pas.
+        function test_hiddenHelpIsInert() {
+            var arrow = find(help, function(i) { return i.nudge !== undefined && i.angle === 90 })
+            verify(arrow !== null)
+            compare(help.visible, false)
+            var n1 = arrow.nudge
+            wait(120)
+            compare(arrow.nudge, n1)
+            var shown = find(shownHelp, function(i) { return i.nudge !== undefined && i.angle === 90 })
+            var m1 = shown.nudge
+            wait(120)
+            verify(shown.nudge !== m1)
+        }
+        function test_homeSearchNotClickableWhenHelpHidden() {
+            var h = find(home, function(i) { return i.searchRequested !== undefined && i.lit !== undefined })
+            verify(h !== null)
+            tryCompare(h, "opacity", 0)                 // (favoris vides : l'aide est effacée)
+            homeSearch.clear()
+            var p = h.mapToItem(home, h.width - 20, h.height / 2)
+            mouseClick(home, p.x, p.y)
+            compare(homeSearch.count, 0)
+        }
+
         // D-002 : une veille annulée avant que le point ne s'allume ne l'allume pas.
         function test_sleepDotCancelled() {
             var dot = find(home, function(i) { return i.width === Theme.sleepDot && i.height === Theme.sleepDot && i.radius > 0 })
