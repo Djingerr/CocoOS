@@ -60,6 +60,9 @@ FocusScope {
     signal sideRequested(int dir)
 
     property int current: 0
+    // La clé de la ligne en focus : la liste peut être retriée sous elle (relevé Wi-Fi), la
+    // sélection la suit (onRowsChanged) au lieu de rester sur un rang.
+    property string focusKey: ""
     property int direction: 1            // sens du dernier changement de valeur
     // A enfoncé : la ligne d'action, d'interrupteur ou d'appui maintenu s'écrase (Pressable) ;
     // A agit au relâché.
@@ -74,6 +77,7 @@ FocusScope {
     property int bumpDir: 0
     property real rubberX: 0             // butée élastique d'une valeur ou d'un curseur (px)
     property int sliderRepeats: 0        // curseur maintenu : le pas accélère…
+    property string holdKey: ""          // la ligne dont A est maintenu (la sélection peut bouger pendant le rebond)
     property double sliderHoldUntil: 0   // …et marque un arrêt sur un cran
     property bool dragging: false        // curseur tiré à la souris
     property int pulseStop: -1           // cran qui vient d'être franchi (il pulse)
@@ -89,6 +93,7 @@ FocusScope {
         stopAll()
         settling = true
         current = firstShown(0, 1)
+        syncFocusKey()
         scroll = 0
         settling = false
         pressing = false
@@ -199,14 +204,33 @@ FocusScope {
         if (top < next) next = top
         scroll = Math.max(0, Math.min(next, layout.height + (hintShown ? hintBox.height + Theme.sheetHintTop : 0) - height))
     }
-    onCurrentChanged: revealCurrent()
+    function syncFocusKey() {        // (rows[current] : `currentRow` n'est peut-être pas encore à jour dans onCurrentChanged)
+        var row = rows[current]
+        focusKey = row && row.key !== undefined ? String(row.key) : ""
+    }
+    onCurrentChanged: {
+        syncFocusKey()
+        revealCurrent()
+    }
     onHeightChanged: revealCurrent()
-    onRowsChanged: Qt.callLater(function() {
-        // La ligne en focus vient d'être repliée : on remonte à la ligne visible au-dessus.
-        while (root.current > 0 && root.isHidden(root.current)) root.current--
-        if (root.current >= root.rows.length) root.current = Math.max(0, root.rows.length - 1)
-        root.revealCurrent()
-    })
+    onRowsChanged: {
+        // Les lignes sont remplacées : la ligne en focus, retrouvée par sa clé, garde la sélection ;
+        // si elle a disparu, l'appui en cours (A enfoncé sur elle) est annulé.
+        if (focusKey !== "") {
+            var at = -1
+            for (var i = 0; i < rows.length; i++)
+                if (rows[i].key !== undefined && String(rows[i].key) === focusKey) { at = i; break }
+            if (at >= 0) current = at
+            else pressing = false
+        }
+        syncFocusKey()
+        Qt.callLater(function() {
+            // La ligne en focus vient d'être repliée : on remonte à la ligne visible au-dessus.
+            while (root.current > 0 && root.isHidden(root.current)) root.current--
+            if (root.current >= root.rows.length) root.current = Math.max(0, root.rows.length - 1)
+            root.revealCurrent()
+        })
+    }
 
     // --- Navigation ---
     function step(dir) {
@@ -312,8 +336,10 @@ FocusScope {
         changed(row.key, index)
     }
     // A, au relâché (une ligne `hold` se maintient : cf. holdFill).
-    function activate() {
-        if (currentRow && !currentRow.hold) change(1, true)
+    function activate(fromLegend) {
+        if (currentRow && currentRow.hold) {
+            if (fromLegend) Sounds.play("edge")     // (un clic ne remplit rien : il faut maintenir A)
+        } else if (currentRow) change(1, true)
     }
 
     // Curseur : un cran, puis plus vite à l'appui maintenu (Theme.slider*), avec un arrêt sur
@@ -321,7 +347,7 @@ FocusScope {
     function slide(row, dir, repeat) {
         var now = Date.now()
         sliderRepeats = repeat ? sliderRepeats + 1 : 0
-        if (now < sliderHoldUntil) return
+        if (repeat && now < sliderHoldUntil) return    // (la pause ne retient pas un nouvel appui)
         if (dir > 0 ? row.value >= row.max : row.value <= row.min) {
             rubber(dir)
             Sounds.play("edge")
@@ -862,6 +888,7 @@ FocusScope {
                 // --- À droite : la valeur (ou l'interrupteur, le choix, les chiffres) ---
                 Row {
                     id: right
+                    z: 1                    // (les cases d'un choix segmenté reçoivent leur clic, pas la ligne)
                     visible: line.plain || line.row.info === true
                     anchors.right: parent.right
                     anchors.rightMargin: line.m.padH
@@ -1266,13 +1293,14 @@ FocusScope {
                 id: holdFill
                 anchors.fill: parent
                 holding: root.pressing && parent.visible
+                onHoldingChanged: if (holding && root.currentRow) root.holdKey = String(root.currentRow.key)
                 label: root.currentRow && root.currentRow.hold ? root.currentRow.label : ""
                 doneLabel: root.currentRow && root.currentRow.hold ? (root.currentRow.doneLabel || "") : ""
                 labelX: root.metrics.padH
                 labelSize: root.metrics.label
                 labelWeight: Font.Medium
                 radius: root.metrics.radius
-                onCompleted: root.holdCompleted(root.currentRow.key)    // (« confirm » : joué par HoldFill)
+                onCompleted: root.holdCompleted(root.holdKey)    // (« confirm » : joué par HoldFill)
             }
         }
 

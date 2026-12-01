@@ -262,7 +262,7 @@ FocusScope {
                 if (root.contentFocused) root.focusContent(false)
                 else root.close()
             } else if (glyph === "A") {
-                if (root.contentFocused) content.activate()
+                if (root.contentFocused) content.activate(true)
                 else root.focusContent(true)
             }
         }

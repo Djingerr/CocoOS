@@ -300,7 +300,7 @@ FocusScope {
                                          ? qsTr("Maintenir") : qsTr("Modifier") } ]
             onTriggered: function(glyph) {
                 if (glyph === "B") root.close()
-                else if (root.list) root.list.activate()
+                else if (root.list) root.list.activate(true)
             }
         }
     }
