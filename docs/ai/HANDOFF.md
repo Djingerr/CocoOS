@@ -3,14 +3,14 @@
 Updated: 2026-12-01
 Project: CocoOS
 Branch: console-ui
-Base: 8b39d31c (fusion de feat/micro-ui), après f8d22c2f (fusion de feat/cocoos-ui)
+Base: 8b39d31c961975b3a9849837faa211931dc12deb
 
 ## Objectif
 
 Rendre fonctionnel le micro de la console vers le PC (DJINGER, Windows, via Tailscale) avec
 l'interface Micro de `feat/micro-ui`, et faire marcher CocoOS avec le HostCompanion à distance.
 
-## Terminé
+## Termine
 
 - Fusions dans `console-ui` : `feat/cocoos-ui` (refonte, `f8d22c2f`) puis `feat/micro-ui`
   (interface Micro + outillage, `8b39d31c`). Le micro PCM écrit le 2026-11-30 (micstreamer à
@@ -34,7 +34,7 @@ l'interface Micro de `feat/micro-ui`, et faire marcher CocoOS avec le HostCompan
 `stubs/CompanionClient` (`connectToHost`, `streamActive`), `tst_ConsoleHome` (9c, 5, 9q),
 `app.pro` (plus de `libpulse-simple`), traductions.
 
-## Décisions
+## Decisions
 
 - Contrat `/v1/mic` = Opus + en-tête 8 octets (HostCompanion `docs/protocol.md` §3 bis, [impl]).
   Écarts assumés côté host : pas de `4403` (il ne voit pas les flux hors Companion), pas de
@@ -49,7 +49,15 @@ build embedded PASS. E2E réel avec Coco contre DJINGER : appairage, carrousel, 
 sortie, micro (CS2, Discord) PASS. NON EXÉCUTÉ : mDNS même Wi-Fi, PIN Moonlight absorbé,
 manette physique en jeu pour le micro, Orange Pi, vanilla.
 
-## Non résolu (hérité de feat/micro-ui, 2026-11-09)
+## Problemes
+
+Le micro avait été perdu pour Coco dès le début de la session : son raccourci lançait le worktree
+`coco-micro-ui`, et la session lui a fait lancer le checkout principal (sans l'interface Micro).
+Vérifier `~/Desktop/CocoOS.desktop` avant de donner une consigne de lancement.
+
+## Non resolu
+
+Hérité de `feat/micro-ui` (2026-11-09) :
 
 - Touche micro en jeu : KDE ne la voit pas et SDL2 la livre sans code (scancode 0) ; piste
   evdev `KEY_MICMUTE` lu par CocoOS.
@@ -66,7 +74,12 @@ Téléchargement à distance d'un petit jeu Steam gratuit depuis CocoOS vers DJI
 reprise, annulation, puis désinstallation), puis le reste de la branche micro. Recaler
 `fix/beta-*` et `feat/discord-web` sur `console-ui`.
 
-## Dépendances croisées
+## Commits
+
+`f8d22c2f` (fusion feat/cocoos-ui), `8b39d31c` (fusion feat/micro-ui), `7a55a49f` (micro pendant
+tout flux) ; avant fusion, sur feat/cocoos-ui : `73ed3283` (repli IP, 429), `5d35fc11` (bouton A).
+
+## Dependances croisees
 
 HostCompanion `main` ≥ `466036f` : `/v1/mic` Opus (`9105512`, `22d77aa`), capacité `mic` dans
 `/v1/info`, procédure DJINGER et accès SSH dans `docs/micro-djinger.md`.
