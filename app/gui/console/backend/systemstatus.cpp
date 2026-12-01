@@ -12,7 +12,10 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
+#include <QDBusMessage>
 #include <QDBusObjectPath>
+#include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
 #include <QDBusReply>
 #include <QProcess>
 #include <QRegularExpression>
@@ -144,14 +147,7 @@ void SystemStatus::refresh()
     }
     const QVariantMap wifiInfo = readWifi();
     int wifi = wifiInfo.isEmpty() ? -1 : barsForStrength(wifiInfo.value(QStringLiteral("strength")).toInt());
-    int brightness = -1;
-    const QString backlight = backlightDir();
-    if (!backlight.isEmpty()) {
-        int max = readLine(backlight + QStringLiteral("/max_brightness")).toInt();
-        if (max > 0) {
-            brightness = qRound(100.0 * readLine(backlight + QStringLiteral("/brightness")).toInt() / max);
-        }
-    }
+    const int brightness = m_brightnessInFlight ? m_brightness : readBrightnessPercent(backlightDir());
     if (battery != m_batteryPercent || charging != m_charging || wifi != m_signalStrength ||
             brightness != m_brightness || details != m_batteryDetails || wifiInfo != m_wifi) {
         m_batteryPercent = battery;
@@ -172,23 +168,82 @@ QString SystemStatus::backlightDir()
     return devices.isEmpty() ? QString() : root + QLatin1Char('/') + devices.first();
 }
 
+int SystemStatus::rawBrightnessForPercent(int percent, int max)
+{
+    if (max <= 0) {
+        return -1;
+    }
+    percent = qBound(5, percent, 100);
+    const double raw = double(max) * percent / 100.0;
+    if (!std::isfinite(raw)) {
+        return -1;
+    }
+    return qBound(1, qRound(raw), max);
+}
+
+int SystemStatus::readBrightnessPercent(const QString& backlight)
+{
+    if (backlight.isEmpty()) {
+        return -1;
+    }
+    bool maxOk = false, curOk = false;
+    const int max = readLine(backlight + QStringLiteral("/max_brightness")).toInt(&maxOk);
+    const int cur = readLine(backlight + QStringLiteral("/brightness")).toInt(&curOk);
+    if (!maxOk || max <= 0 || !curOk || cur < 0) {
+        return -1;
+    }
+    return qBound(0, qRound(100.0 * qBound(0, cur, max) / max), 100);
+}
+
 void SystemStatus::setBrightness(int percent)
 {
     const QString backlight = backlightDir();
     if (backlight.isEmpty()) {
         return;
     }
-    int max = readLine(backlight + QStringLiteral("/max_brightness")).toInt();
+    bool maxOk = false;
+    const int max = readLine(backlight + QStringLiteral("/max_brightness")).toInt(&maxOk);
+    const int raw = maxOk ? rawBrightnessForPercent(percent, max) : -1;
+    if (raw < 0) {
+        return;
+    }
     // Jamais tout à fait noir : 5 % au moins, sinon on ne voit plus rien pour remonter.
     percent = qBound(5, percent, 100);
-    QDBusInterface session(LOGIN_SERVICE, LOGIN_PATH + QStringLiteral("/session/auto"),
-                           QStringLiteral("org.freedesktop.login1.Session"), QDBusConnection::systemBus());
-    session.asyncCall(QStringLiteral("SetBrightness"), QStringLiteral("backlight"),
-                      QDir(backlight).dirName(), uint(qRound(max * percent / 100.0)));
     if (percent != m_brightness) {
         m_brightness = percent;
         emit changed();
     }
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected()) {
+        const int actual = readBrightnessPercent(backlight);
+        if (actual != m_brightness) {
+            m_brightness = actual;
+            emit changed();
+        }
+        return;
+    }
+    const quint64 gen = ++m_brightnessGen;
+    m_brightnessInFlight = true;
+    QDBusMessage msg = QDBusMessage::createMethodCall(LOGIN_SERVICE, LOGIN_PATH + QStringLiteral("/session/auto"),
+                                                      QStringLiteral("org.freedesktop.login1.Session"),
+                                                      QStringLiteral("SetBrightness"));
+    msg << QStringLiteral("backlight") << QDir(backlight).dirName() << uint(raw);
+    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg, DBUS_TIMEOUT_MS), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, gen, backlight] {
+        watcher->deleteLater();
+        if (gen != m_brightnessGen) {
+            return;
+        }
+        m_brightnessInFlight = false;
+        if (watcher->isError()) {
+            qWarning("SystemStatus: SetBrightness failed (%s)", qPrintable(watcher->error().message()));
+            const int actual = readBrightnessPercent(backlight);
+            if (actual != m_brightness) {
+                m_brightness = actual;
+                emit changed();
+            }
+        }
+    });
 }
 
 void SystemStatus::readVolume()

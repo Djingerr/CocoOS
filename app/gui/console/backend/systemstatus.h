@@ -102,6 +102,9 @@ public:
     static int readBattery(const QString& powerSupplyDir, bool* charging, QVariantMap* details);
     // Force du signal NetworkManager (0 à 100) convertie en 0 à 4 barres.
     static int barsForStrength(int percent);
+    // Conversion luminosité [5, 100] % → niveau brut [1, max] (-1 si max <= 0) et lecture sysfs.
+    static int rawBrightnessForPercent(int percent, int max);
+    static int readBrightnessPercent(const QString& backlightDir);
 
 signals:
     void changed();
@@ -130,6 +133,8 @@ private:
     QStringList m_powerActions;
     bool m_started = false;
     int m_brightness = -1;
+    quint64 m_brightnessGen = 0;
+    bool m_brightnessInFlight = false;
     int m_volume = -1;
 
     void finishProbe(int rttMs);

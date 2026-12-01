@@ -98,6 +98,28 @@ private slots:
         QCOMPARE(details.value(QStringLiteral("minutes")).toInt(), 120);
     }
 
+    void brightnessFloorAndValidation()
+    {
+        // Plancher brut >= 1 même avec faible résolution (max = 9, 5 % -> 0.45 -> 1, jamais 0)
+        QCOMPARE(SystemStatus::rawBrightnessForPercent(5, 9), 1);
+        QCOMPARE(SystemStatus::rawBrightnessForPercent(0, 9), 1);
+        QCOMPARE(SystemStatus::rawBrightnessForPercent(100, 9), 9);
+        QCOMPARE(SystemStatus::rawBrightnessForPercent(50, 0), -1);
+        QCOMPARE(SystemStatus::rawBrightnessForPercent(50, -3), -1);
+        // Pas de débordement d'entier sur max * percent
+        QCOMPARE(SystemStatus::rawBrightnessForPercent(50, 100000000), 50000000);
+
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        // brightness illisible ou absent -> -1 (pas 0 %)
+        writeSysFile(root.path(), QStringLiteral("max_brightness"), QStringLiteral("100"));
+        QCOMPARE(SystemStatus::readBrightnessPercent(root.path()), -1);
+        writeSysFile(root.path(), QStringLiteral("brightness"), QStringLiteral("bad"));
+        QCOMPARE(SystemStatus::readBrightnessPercent(root.path()), -1);
+        writeSysFile(root.path(), QStringLiteral("brightness"), QStringLiteral("50"));
+        QCOMPARE(SystemStatus::readBrightnessPercent(root.path()), 50);
+    }
+
     void probeHostSwitchDiscardsPreviousSocket()
     {
         // Hôte A : écoute et accepte lentement (ou ne répond qu'après qu'on ait basculé sur B)
