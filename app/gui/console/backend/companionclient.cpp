@@ -475,7 +475,7 @@ void CompanionClient::forgetHost()
     m_port = 47920;
     m_launchSessionId.clear();
     m_launchInFlight = false;
-    m_cancelledSessionId.clear();
+    m_earlyLaunchEvents.clear();
     m_media.clear();
     m_pairingId.clear();
     m_libraryGames = QJsonArray();
@@ -787,17 +787,25 @@ void CompanionClient::onWsTextMessage(const QString& message)
     const QString type = env.value(QStringLiteral("type")).toString();
     const QJsonObject p = env.value(QStringLiteral("payload")).toObject();
 
-    // LOG-03 : seulement le lancement en cours. Avant la réponse 200 (sessionId inconnu), ses
-    // événements peuvent la devancer : acceptés tant que le POST /v1/launch n'est pas annulé.
+    // Les deux transports sont indépendants : seul le 200 identifie la session.
     static const QStringList launchEvents{ QStringLiteral("LAUNCH_STATE"), QStringLiteral("UPDATE_REQUIRED"),
                                            QStringLiteral("UPDATE_PROGRESS"), QStringLiteral("READY"),
                                            QStringLiteral("LAUNCH_ERROR") };
     if (launchEvents.contains(type)) {
         const QString sid = p.value(QStringLiteral("sessionId")).toString();
-        const bool current = m_launchSessionId.isEmpty()
-            ? m_launchInFlight && m_cancelledSerial < m_launchSerial && sid != m_cancelledSessionId
-            : sid == m_launchSessionId;
-        if (!current) return;
+        if (sid.isEmpty()) return;
+        if (m_launchInFlight) {
+            if (m_cancelledSerial == m_launchSerial) return;
+            // Un POST a un délai maximal ; borner aussi la mémoire jusqu'à sa réponse.
+            if (m_earlyLaunchEvents.size() >= 64 || message.size() > 16384) {
+                cancelLaunch();
+                emit launchFailed(QString(), QStringLiteral("LAUNCH_REJECTED"), QString());
+            } else {
+                m_earlyLaunchEvents.append(message);
+            }
+            return;
+        }
+        if (sid != m_launchSessionId) return;
     }
 
     if (type == QLatin1String("LAUNCH_STATE")) {
@@ -865,6 +873,7 @@ void CompanionClient::launch(const QString& gameId)
     const int serial = ++m_launchSerial;
     m_launchInFlight = true;
     m_launchSessionId.clear();
+    m_earlyLaunchEvents.clear();
     QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
     connect(reply, &QNetworkReply::finished, this, [this, reply, serial]() {
         reply->deleteLater();
@@ -877,18 +886,22 @@ void CompanionClient::launch(const QString& gameId)
             const QString sessionId = obj.value(QStringLiteral("sessionId")).toString();
             if (validId(sessionId)) {
                 if (cancelled) {                        // l'annulation en attente part maintenant,
-                    const QString current = m_launchSessionId;   // sans toucher au lancement suivant
-                    m_launchSessionId = sessionId;
-                    cancelLaunch();
-                    m_launchSessionId = current;
+                    sendLaunchCancel(sessionId);
                     return;
                 }
                 m_launchSessionId = sessionId;
-                emit launchStarted(m_launchSessionId);
+                QStringList early;
+                early.swap(m_earlyLaunchEvents);
+                emit launchStarted(sessionId);
+                for (const QString& message : early) {
+                    if (serial != m_launchSerial || m_launchSessionId != sessionId) break;
+                    onWsTextMessage(message);   // même contrôle de session, ordre de réception conservé
+                }
                 return;
             }
         }
         if (cancelled) return;
+        m_earlyLaunchEvents.clear();
         const QString code = obj.value(QStringLiteral("error")).toObject()
                                  .value(QStringLiteral("code")).toString(QStringLiteral("LAUNCH_REJECTED"));
         emit launchFailed(QString(), code, QString());
@@ -912,13 +925,20 @@ void CompanionClient::cancelLaunch()
 {
     if (m_launchSessionId.isEmpty()) {
         // B avant la réponse 200 (LOG-03) : envoyée dès que le sessionId arrive (launch()).
-        if (m_launchInFlight) m_cancelledSerial = m_launchSerial;
+        if (m_launchInFlight) {
+            m_cancelledSerial = m_launchSerial;
+            m_earlyLaunchEvents.clear();
+        }
         return;
     }
-    QNetworkRequest req = authedRequest(
-        QStringLiteral("/v1/launch/") + m_launchSessionId + QStringLiteral("/cancel"));
-    m_cancelledSessionId = m_launchSessionId;           // ses événements tardifs sont ignorés
+    sendLaunchCancel(m_launchSessionId);
     m_launchSessionId.clear();
+}
+
+void CompanionClient::sendLaunchCancel(const QString& sessionId)
+{
+    QNetworkRequest req = authedRequest(
+        QStringLiteral("/v1/launch/") + sessionId + QStringLiteral("/cancel"));
     QNetworkReply* reply = m_nam->post(req, QByteArray());
     connect(reply, &QNetworkReply::finished, reply, &QNetworkReply::deleteLater);
 }
