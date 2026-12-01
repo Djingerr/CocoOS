@@ -112,7 +112,7 @@ QtObject {
     readonly property int barSheenPeriod: 2400
     readonly property int restGlowPeriod: 14000
     readonly property int batteryRingDelay: 600
-    readonly property int batteryRingDuration: 1600
+    readonly property int batteryRingDuration: Theme.reducedMotion ? Theme.reducedSpring.duration : 1600
     readonly property int progressUpdate: 1000
     readonly property int stateCrossfade: Theme.reducedMotion ? Theme.reducedSpring.duration : 600
     readonly property int exitDuration: Theme.reducedMotion ? Theme.reducedSpring.duration : 320

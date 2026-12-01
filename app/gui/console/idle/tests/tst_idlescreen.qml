@@ -90,7 +90,9 @@ Item {
             compare(IdleTheme.exitScale, 1)
             compare(IdleTheme.exitDuration, 200)
             compare(IdleTheme.stateCrossfade, 200)
+            compare(IdleTheme.batteryRingDuration, 200)         // REVUE-1/c407df66 : l'anneau de batterie
             Theme.reducedMotion = false
+            compare(IdleTheme.batteryRingDuration, 1600)
             verify(idle.animated)
             compare(IdleTheme.exitScale, 1.02)
             compare(IdleTheme.exitDuration, 320)
