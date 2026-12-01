@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import ".."
 
 // Première configuration CocoOS (SPEC 5.9) : Bonjour → Langue → Wi-Fi → PC → code → Bibliothèque
@@ -55,7 +56,9 @@ FocusScope {
 
     // L'étape `next` s'affiche (et prend la manette).
     function go(next) {
-        if (next === step) return
+        if ((shown && finishing) || next === step) return
+        helloPage.pressing = false
+        libraryPage.pressing = false
         forward = order.indexOf(next) > order.indexOf(step)
         step = next
         notice = ""
@@ -69,6 +72,7 @@ FocusScope {
         if (page) page.forceActiveFocus()
     }
     function back() {
+        if (!shown || finishing || (step === "pair" && pairPage.done)) return
         if (step === firstStep && step !== "hello") {
             Sounds.play("back")
             closeRequested()
@@ -98,17 +102,21 @@ FocusScope {
     onShownChanged: {
         if (shown) {
             finishing = false
+            finishPage.reset()
             Sounds.ambiance("amb_appairage")
         } else {
+            finishing = false
             Sounds.ambiance("")
         }
     }
+    onVisibleChanged: if (!visible) finishPage.reset()
+    onActiveFocusChanged: if (!activeFocus) { helloPage.pressing = false; libraryPage.pressing = false }
 
-    Keys.onEscapePressed: back()
+    Keys.onEscapePressed: if (shown && !finishing) back()
     // Y : actualiser (Wi-Fi, PC) ; Start (même touche) : commencer, à la bibliothèque.
     property var startDown: null
     Keys.onPressed: function(event) {
-        if (event.key !== Qt.Key_Hangup || event.isAutoRepeat) return
+        if (!shown || finishing || event.key !== Qt.Key_Hangup || event.isAutoRepeat) return
         event.accepted = true
         if (step === "library") {
             if (startDown === null || startDown()) libraryPage.pressing = true
@@ -123,7 +131,8 @@ FocusScope {
     Keys.onReleased: function(event) {
         if (event.key === Qt.Key_Hangup && !event.isAutoRepeat && libraryPage.pressing) {
             libraryPage.pressing = false
-            finish()
+            if (shown && !finishing && step === "library")
+                finish()
         }
     }
 
@@ -174,10 +183,19 @@ FocusScope {
     Item {
         id: content
         anchors.fill: parent
+        enabled: root.shown && !root.finishing
         opacity: finishPage.leaving ? 0 : 1
         scale: finishPage.leaving ? 1 - (1 - Theme.finScale) * Theme.move : 1
-        Behavior on opacity { NumberAnimation { duration: Theme.finFade } }
-        Behavior on scale { NumberAnimation { duration: Theme.finShrink; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveExit } }
+        property real blurPx: finishPage.leaving && !Theme.reducedMotion ? Theme.finBlur : 0
+        Behavior on opacity { enabled: root.visible; NumberAnimation { duration: Theme.finFade } }
+        Behavior on scale { enabled: root.visible; NumberAnimation { duration: Theme.finShrink; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveExit } }
+        Behavior on blurPx { enabled: root.visible; NumberAnimation { duration: Theme.finFade } }
+        layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
+                       && !Theme.reducedMotion && opacity > 0 && blurPx > 0.05
+        layer.smooth: true
+        layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio))),
+                                   Math.max(1, Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio))))
+        layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: content.blurPx / 16 }
 
         // En-tête : trois points (l'étape en cours étirée, les faites plus claires) et le libellé.
         readonly property int stepNumber: ({ wifi: 1, pc: 2, install: 2, library: 3 })[root.step] || 0
@@ -221,7 +239,7 @@ FocusScope {
             readonly property bool on: root.step === key
             readonly property real titleTop: key === "language" ? Theme.setupTitleTopBare : Theme.setupTitleTop
             anchors.fill: parent
-            enabled: on
+            enabled: on && !root.finishing
             opacity: 0
             visible: opacity > 0
             property real rise: 0
@@ -365,7 +383,9 @@ FocusScope {
                 spacing: Theme.setupNoteGap
                 SettingsList {
                     id: wifiList
-                    width: parent.width; height: contentHeight
+                    width: parent.width
+                    height: Math.min(contentHeight, wifiLegend.y - Theme.setupListTop - Theme.setupNoteGap
+                                     - (wifiNotice.visible ? wifiNotice.height + Theme.setupNoteGap : 0))
                     metrics: Theme.listSettings
                     focus: true
                     rows: {
@@ -381,7 +401,7 @@ FocusScope {
                                      bars: n.bars, check: n.active, value: twin(n) ? band(n.frequency || 0) : "",
                                      group: "networks", section: qsTr("Réseaux Wi-Fi"), sectionBusy: root.wifiScanning }
                         })
-                        if (rows.length === 0)
+                        if (rows.length === 0 && root.wifiScanning)
                             rows.push({ key: "none", label: qsTr("Recherche des réseaux…"), group: "networks",
                                         section: qsTr("Réseaux Wi-Fi"), sectionBusy: true })
                         return rows.concat([ { key: "other", label: qsTr("Autre réseau…"), action: true,
@@ -393,9 +413,10 @@ FocusScope {
                         else if (key.indexOf("wifi:") === 0) root.networkChosen(key.slice(5))
                     }
                 }
-                Notice {}
+                Notice { id: wifiNotice }
             }
-            Legend { hints: [ { glyph: "A", label: qsTr("Choisir") }, { glyph: "Y", label: qsTr("Actualiser") },
+            Legend { id: wifiLegend
+                     hints: [ { glyph: "A", label: qsTr("Choisir") }, { glyph: "Y", label: qsTr("Actualiser") },
                               { glyph: "B", label: qsTr("Retour") } ]
                      pressing: wifiList.pressing
                      onTriggered: function(glyph) {
@@ -417,7 +438,9 @@ FocusScope {
                 spacing: Theme.setupNoteGap
                 SettingsList {
                     id: pcList
-                    width: parent.width; height: contentHeight
+                    width: parent.width
+                    height: Math.min(contentHeight, pcLegend.y - Theme.setupListTop - Theme.setupNoteGap
+                                     - (pcNotice.visible ? pcNotice.height + Theme.setupNoteGap : 0))
                     metrics: Theme.listSettings
                     focus: true
                     rows: {
@@ -427,7 +450,7 @@ FocusScope {
                                      height: Theme.setupPcRow, tile: { color: "transparent", icon: "monitor", size: Theme.setupPcIcon },
                                      group: "hosts", section: section, sectionBusy: root.hostScanning }
                         })
-                        if (rows.length === 0)
+                        if (rows.length === 0 && root.hostScanning)
                             rows.push({ key: "none", label: qsTr("Recherche de votre PC…"), group: "hosts",
                                         section: section, sectionBusy: true })
                         return rows.concat([ { key: "address", label: qsTr("Ajouter avec une adresse IP"), action: true,
@@ -444,9 +467,10 @@ FocusScope {
                         else if (key.indexOf("pc:") === 0) root.hostChosen(Number(key.slice(3)))
                     }
                 }
-                Notice {}
+                Notice { id: pcNotice }
             }
-            Legend { hints: [ { glyph: "A", label: qsTr("Associer") }, { glyph: "Y", label: qsTr("Actualiser") },
+            Legend { id: pcLegend
+                     hints: [ { glyph: "A", label: qsTr("Associer") }, { glyph: "Y", label: qsTr("Actualiser") },
                               { glyph: "B", label: qsTr("Retour") } ]
                      pressing: pcList.pressing
                      onTriggered: function(glyph) {
@@ -462,7 +486,6 @@ FocusScope {
             key: "install"
             title: qsTr("Installer Apollo et HostCompanion")
             text: qsTr("Scannez ce code avec votre téléphone pour ouvrir la page d’installation, ou saisissez l’adresse dans le navigateur du PC.")
-            Keys.onReturnPressed: root.back()
             Rectangle {
                 id: qrCard
                 x: (parent.width - width) / 2
@@ -525,6 +548,7 @@ FocusScope {
                 id: libraryPage
                 anchors.fill: parent
                 focus: true
+                active: content.opacity > 0
                 onChanged: function(key, index) { root.prefChanged(key, index) }
                 onStarted: root.finish()
             }
