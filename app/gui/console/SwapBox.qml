@@ -13,7 +13,7 @@ Item {
     property var value               // donné à l'exemplaire qui entre
     property int direction: 1        // +1 : le nouveau arrive par le bas (ou la droite) ; -1 : l'inverse
     property string axis: "y"        // "y" ou "x"
-    property real distance: 0        // course en pixels ; 0 : Theme.swapTravel × la taille du contenu
+    property real distance: -1       // course en pixels (0 : sur place) ; négatif : Theme.swapTravel × la taille du contenu
     property int duration: 300
     property int delay: 0
     property bool animated: true     // false : remplacement immédiat, sans glissement
@@ -103,12 +103,17 @@ Item {
         incoming[still] = 0
         outgoing[still] = 0
         enterMove.target = enterFade.target = incoming
+        // Un exemplaire encore en train de sortir, repris pour entrer, repart de son opacité
+        // (sinon l'ancien texte disparaîtrait d'un coup).
+        enterFade.from = incoming.opacity
         exitMove.target = exitFade.target = outgoing
         var size = axis === "x" ? "width" : "height"
         var swift = enterCurve !== null
         enterMove.property = exitMove.property = axis
-        enterMove.from = direction * (distance > 0 ? distance : incoming[size] * Theme.swapTravel)
-        exitMove.to = -direction * (distance > 0 ? distance : outgoing[size] * Theme.swapTravel)
+        // (Réduire les animations : la course automatique s'annule aussi, il reste le fondu)
+        var auto = distance < 0
+        enterMove.from = direction * (auto ? incoming[size] * Theme.swapTravel * Theme.move : distance)
+        exitMove.to = -direction * (auto ? outgoing[size] * Theme.swapTravel * Theme.move : distance)
                       * (swift ? 1 : Theme.swapExitTravel)
         enterMove.duration = duration
         enterFade.duration = swift ? duration : duration * Theme.swapEnterFade
@@ -133,7 +138,7 @@ Item {
     ParallelAnimation {
         id: motion
         NumberAnimation { id: enterMove; to: 0 }
-        NumberAnimation { id: enterFade; property: "opacity"; from: 0; to: 1 }
+        NumberAnimation { id: enterFade; property: "opacity"; to: 1 }
         NumberAnimation { id: exitMove }
         NumberAnimation { id: exitFade; property: "opacity"; to: 0 }
     }
