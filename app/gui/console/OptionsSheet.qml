@@ -69,6 +69,7 @@ FocusScope {
     property int flashed: 0              // -1 : LB, +1 : RB
     Timer { id: flash; interval: Theme.optGlyphFlash; onTriggered: root.flashed = 0 }
     function switchTab(dir) {
+        if (dir === 0) return          // (un clic sur l'onglet déjà actif)
         var next = tab + dir
         if (next < 0 || next >= tabs.length) {
             Sounds.play("edge")

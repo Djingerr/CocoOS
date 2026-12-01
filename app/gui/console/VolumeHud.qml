@@ -48,17 +48,21 @@ Item {
      : position === "right" ? canvasWidth - Theme.hudSide - width : Theme.hudSide
     y: Theme.hudTop - (shown ? 0 : Theme.hudHiddenShift)
     width: Theme.hudWidth
-    height: (expanded ? Theme.hudThick : Theme.hudThin) - Theme.hudBumpHeight * bump * (expanded ? 1 : 0)
+    // La hauteur sans le coup de butée : c'est elle qui s'anime (même en pleine butée), le coup se retranche.
+    property real baseHeight: expanded ? Theme.hudThick : Theme.hudThin
+    height: baseHeight - Theme.hudBumpHeight * bump * (expanded ? 1 : 0)
     opacity: shown ? 1 : 0
     visible: opacity > 0
-    Behavior on y { NumberAnimation { duration: Theme.motion(Theme.hudMove, Theme.curveSpring).duration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveSpring } }
+    readonly property var yMotion: Theme.motion(Theme.hudMove, Theme.curveSpring)
+    Behavior on y { NumberAnimation { duration: root.yMotion.duration; easing.type: Easing.BezierSpline; easing.bezierCurve: root.yMotion.curve } }
     Behavior on opacity { NumberAnimation { duration: root.shown ? Theme.hudShow : Theme.hudHide } }
-    Behavior on height {
-        enabled: !bumpAnim.running
+    readonly property var heightMotion: expanded ? Theme.motion(Theme.hudExpand, Theme.curveHudExpand)
+                                                 : Theme.motion(Theme.hudCollapse, Theme.curveMain)
+    Behavior on baseHeight {
         NumberAnimation {
-            duration: root.expanded ? Theme.hudExpand : Theme.hudCollapse
+            duration: root.heightMotion.duration
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.expanded ? Theme.curveHudExpand : Theme.curveMain
+            easing.bezierCurve: root.heightMotion.curve
         }
     }
     transform: Scale {
@@ -76,7 +80,12 @@ Item {
             width: parent.width * Math.max(0, Math.min(1, root.level))
             height: parent.height
             color: Theme.ink
-            Behavior on width { NumberAnimation { duration: Theme.hudLevelMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain } }
+            Behavior on width {
+                NumberAnimation {
+                    duration: Theme.motion(Theme.hudLevelMove, Theme.curveMain).duration
+                    easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motion(Theme.hudLevelMove, Theme.curveMain).curve
+                }
+            }
         }
     }
     // (le filet par-dessus le remplissage, coins compris)
@@ -95,9 +104,14 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 20; height: 20
         opacity: root.expanded ? 1 : 0
-        scale: root.expanded ? 1 : 0.6
+        scale: root.expanded ? 1 : 1 - 0.4 * Theme.move           // (réduit : un fondu sur place)
         Behavior on opacity { NumberAnimation { duration: Theme.hudIconFade } }
-        Behavior on scale { NumberAnimation { duration: Theme.hudIconMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveHudExpand } }
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.motion(Theme.hudIconMove, Theme.curveHudExpand).duration
+                easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.motion(Theme.hudIconMove, Theme.curveHudExpand).curve
+            }
+        }
         Shape {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer

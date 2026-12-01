@@ -21,7 +21,11 @@ Item {
         return db === 0 ? "0 dB" : "−" + Math.abs(db) + " dB"
     }
     readonly property int lit: muted ? 0 : Math.round((levelDb + Theme.micScaleDb) / Theme.micScaleDb * Theme.micSegments)
-    readonly property real scaleWidth: Theme.micSegments * (Theme.micSegmentWidth + Theme.micSegmentGap) - Theme.micSegmentGap
+    // La largeur nominale, bornée par la place de la carte (en 4:3 elle est plus étroite que la barre) :
+    // les segments rétrécissent, la zone idéale et la crête suivent `scaleWidth`.
+    readonly property real scaleWidth: Math.min(Theme.micSegments * (Theme.micSegmentWidth + Theme.micSegmentGap) - Theme.micSegmentGap,
+                                                Math.max(0, width - 2 * Theme.setMicPadH))
+    readonly property real segmentWidth: (scaleWidth - (Theme.micSegments - 1) * Theme.micSegmentGap) / Theme.micSegments
 
     Text {
         x: Theme.setMicPadH; y: Theme.setMicLabelTop
@@ -57,7 +61,7 @@ Item {
                 model: Theme.micSegments
                 Rectangle {
                     required property int index
-                    width: Theme.micSegmentWidth; height: Theme.micSegmentHeight
+                    width: root.segmentWidth; height: Theme.micSegmentHeight
                     radius: Theme.micSegmentRadius
                     color: index < root.lit ? root.tone : Theme.micSegmentOff
                 }
@@ -81,7 +85,7 @@ Item {
         Rectangle {
             width: parent.width; height: Theme.setMicZoneHook
             color: "transparent"
-            border.width: 1.5; border.color: Theme.micFocusRing
+            border.width: 1.5; border.pixelAligned: false; border.color: Theme.micFocusRing
             bottomLeftRadius: 4; bottomRightRadius: 4
             // (le trait du haut, masqué : une accolade ouverte)
             Rectangle { x: 1.5; width: parent.width - 3; height: 1.5; color: Theme.setMicRowFill }

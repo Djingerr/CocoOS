@@ -205,6 +205,29 @@ Item {
             keyClick(Qt.Key_Escape)
             verify(!preview.opened)
         }
+        // X depuis « Premier usage » : le dialogue se referme, le panneau a la main.
+        function test_previewPanelClosesTheIntro() {
+            preview.open()
+            preview.moveScene(12)
+            compare(preview.scene, 12)
+            preview.panel()
+            compare(preview.scene, 1)
+            verify(preview.activeFocus)
+            keyClick(Qt.Key_Down)
+            compare(preview.row, 2)
+            preview.close()
+        }
+        // La ligne du panneau (restée à 2 d'une visite précédente) ne bascule rien hors du panneau.
+        function test_previewRowIsIgnoredOutsideThePanel() {
+            preview.muted = false
+            preview.open()
+            preview.row = 2
+            preview.moveScene(5)                 // casque branché
+            keyClick(Qt.Key_Return)
+            compare(preview.scene, 11)
+            verify(!preview.listening)
+            preview.close()
+        }
         function test_previewAlertActionsAreSimulated() {
             preview.open()
             preview.moveScene(4) // voix détectée, A active fictivement
