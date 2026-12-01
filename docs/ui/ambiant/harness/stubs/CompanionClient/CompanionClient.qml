@@ -104,7 +104,8 @@ QtObject {
         var found = games().filter(function(g) { return g.name.toLowerCase() === name.toLowerCase() })
         return found.length === 1 ? found[0].id : ""
     }
-    function startPairing(deviceName) {}
+    property int pairingStarts: 0       // POST /v1/pair/start demandés
+    function startPairing(deviceName) { pairingStarts++ }
     function confirmPairing(code) { confirmedCode = code }
     function forgetHost() { forgets++ }
     function submitMoonlightPin(pin) {}

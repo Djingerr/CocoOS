@@ -3264,9 +3264,12 @@ FocusScope {
         id: companionPairing
         parent: homeScreen.stage
         focus: shown            // seul écran de message qui prend la manette
-        // « Découvert mais pas appairé » : on a un fingerprint live mais pas de token.
+        // « Découvert mais pas appairé » : on a un fingerprint live mais pas de token. Seulement
+        // celui du PC choisi (même adresse ou même nom) : un Companion d'un autre PC du réseau
+        // n'ouvre rien et ne reçoit aucune demande de code (SEC-A-8).
         shown: home.setupDone && CompanionClient.certFingerprint !== "" && !CompanionClient.paired
                && CompanionClient.certFingerprint !== home.companionPairingDismissed
+               && home.companionOf(home.activeHostName, SystemStatus.hostAddress(ComputerManager, home.activeHostName))
         hostName: home.activeHostName !== "" ? home.activeHostName : CompanionClient.hostName
         // À l'apparition : on demande au host de GÉNÉRER + AFFICHER son code (pair/start).
         // L'utilisateur le lit sur le PC et le saisit ici ; la validation = pair/confirm.
