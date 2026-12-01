@@ -107,17 +107,24 @@ Item {
             list.dragEnd()
         }
 
-        function test_introY_data() {
-            return [{tag: "gamepad", key: Qt.Key_Hangup}, {tag: "menu", key: Qt.Key_Menu}]
-        }
-        function test_introY(data) {
+        // Y (et Start, indiscernable : Key_Hangup) ouvre les Réglages ; X (Key_Menu) n'est pas
+        // le bouton annoncé par la légende et ne fait rien (défaut « X et Start déclenchent yKey »).
+        function test_introY() {
             intro.open()
             verify(intro.activeFocus)
-            keyClick(data.key)
+            keyClick(Qt.Key_Hangup)
             compare(chosen.count, 1)
             compare(chosen.signalArguments[0][0], "settings")
             compare(closes.count, 1)
             verify(!intro.opened)
+        }
+        function test_introXDoesNothing() {
+            intro.open()
+            keyClick(Qt.Key_Menu)
+            compare(chosen.count, 0)
+            compare(closes.count, 0)
+            verify(intro.opened)
+            intro.close()
         }
         function test_introAAndB() {
             intro.open()
