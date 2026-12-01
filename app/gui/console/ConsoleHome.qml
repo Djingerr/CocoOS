@@ -2317,7 +2317,7 @@ FocusScope {
     function companionOf(name, address) {
         if (CompanionClient.certFingerprint === "" && !CompanionClient.paired) return false
         return address !== "" && CompanionClient.hostAddress === address
-            || CompanionClient.hostName.toLowerCase() === name.toLowerCase()
+            || (CompanionClient.paired && name !== "" && CompanionClient.hostName.toLowerCase() === name.toLowerCase())
     }
     // ponytail: relevé toutes les secondes sur l'écran du choix du PC (les rôles du modèle ne
     // sont pas observables d'ici) ; à brancher sur les changements si ça pèse.
@@ -2761,8 +2761,8 @@ FocusScope {
         hostPicker.close()
         if (!host) return
         companionPairingDismissed = ""         // PC choisi : sa liaison Companion peut revenir
+        consoleConfig.preferredHost = host.name
         if (host.index !== activeComputerIndex) {
-            consoleConfig.preferredHost = host.name
             pickActiveComputer()
         }
         if (!activeHostOnline && activeHostWakeable) wakeHost(true)
@@ -3285,10 +3285,11 @@ FocusScope {
         id: companionPairing
         parent: homeScreen.stage
         focus: shown            // seul écran de message qui prend la manette
-        // « Découvert mais pas appairé » : on a un fingerprint live mais pas de token. Seulement
-        // celui du PC choisi (même adresse ou même nom) : un Companion d'un autre PC du réseau
-        // n'ouvre rien et ne reçoit aucune demande de code (SEC-A-8).
-        shown: home.setupDone && CompanionClient.certFingerprint !== "" && !CompanionClient.paired
+        // Une annonce seule ne sollicite pas le PC : il doit avoir été choisi et son adresse
+        // doit correspondre. Pendant la configuration, chooseSetupHost pilote son propre écran.
+        shown: home.setupDone && !setupFlow.shown && home.activeHostOnline
+               && home.preferredHost !== "" && home.activeHostName === home.preferredHost
+               && CompanionClient.certFingerprint !== "" && !CompanionClient.paired
                && CompanionClient.certFingerprint !== home.companionPairingDismissed
                && home.companionOf(home.activeHostName, SystemStatus.hostAddress(ComputerManager, home.activeHostName))
         hostName: home.activeHostName !== "" ? home.activeHostName : CompanionClient.hostName

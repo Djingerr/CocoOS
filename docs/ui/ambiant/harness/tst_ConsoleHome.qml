@@ -780,6 +780,9 @@ Item {
         function test_9c_companionPairingTakesThePad() {
             // Pas de mDNS (Tailscale…) : le Companion est cherché à l'adresse du PC Moonlight.
             tryCompare(CompanionClient, "probedAddress", "192.168.1.20")
+            var preference = home.preferredHost
+            home.preferredHost = home.activeHostName
+            CompanionClient.hostAddress = CompanionClient.probedAddress
             CompanionClient.certFingerprint = "ab12"
             verify(screen.staged)
             keyClick(Qt.Key_Up)                             // 1re case : 0 → 1
@@ -798,6 +801,8 @@ Item {
             keyClick(Qt.Key_Right)
             compare(screen.currentIndex, 1)
             CompanionClient.certFingerprint = ""
+            CompanionClient.hostAddress = ""
+            home.preferredHost = preference
         }
 
         // Au prochain démarrage, l'accueil s'ouvre sur le dernier jeu lancé.
@@ -2084,6 +2089,9 @@ Item {
 
         // LOG-05 : l'appairage du Companion se quitte par B ; l'accueil reprend la manette.
         function test_9y_q1CompanionPairingLeavesWithB() {
+            var preference = home.preferredHost
+            home.preferredHost = home.activeHostName
+            CompanionClient.hostAddress = SystemStatus.hostAddress(ComputerManager, home.activeHostName)
             CompanionClient.certFingerprint = "q1b5"
             verify(screen.staged)
             keyClick(Qt.Key_Escape)                 // bouton B
@@ -2091,6 +2099,8 @@ Item {
             keyClick(Qt.Key_Right)
             compare(screen.currentIndex, 1)
             CompanionClient.certFingerprint = ""
+            CompanionClient.hostAddress = ""
+            home.preferredHost = preference
         }
 
         // SEC-A-8 : un Companion d'un autre PC (ni l'adresse ni le nom du PC actif) n'ouvre
@@ -2201,6 +2211,28 @@ Item {
             compare(curtain.title, "Minecraft")
             apps.lastSession.sessionFinished(0)
             home.returnedHome()
+        }
+
+        function test_9y_liaisonDemandeLePcChoisiEtSonAdresse() {
+            var preference = home.preferredHost, starts = CompanionClient.pairingStarts
+            var address = SystemStatus.hostAddress(ComputerManager, home.activeHostName)
+            home.preferredHost = ""
+            CompanionClient.hostAddress = address
+            CompanionClient.certFingerprint = "test-choix"
+            try {
+                compare(CompanionClient.pairingStarts, starts)     // découverte seule
+                CompanionClient.hostAddress = "192.0.2.10"       // autre PC du même nom
+                home.openHostPicker()
+                home.chooseHost(0)                               // choix explicite, même index
+                compare(home.preferredHost, home.activeHostName)
+                compare(CompanionClient.pairingStarts, starts)
+                CompanionClient.hostAddress = address
+                compare(CompanionClient.pairingStarts, starts + 1)
+            } finally {
+                CompanionClient.certFingerprint = ""
+                CompanionClient.hostAddress = ""
+                home.preferredHost = preference
+            }
         }
     }
 }
