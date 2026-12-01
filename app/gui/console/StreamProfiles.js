@@ -15,12 +15,15 @@ var STANDARD = [ { width: 2560, height: 1440 }, { width: 1920, height: 1080 },
 
 // Définitions possibles, de la plus haute à la plus basse : celle de l'écran de la console si
 // elle tient sous le plafond `cap` (l'image le remplit alors exactement), puis les définitions
-// courantes, jamais au-dessus de l'écran ni du plafond.
+// courantes, jamais au-dessus de l'écran (en hauteur comme en largeur : écran en portrait) ni du
+// plafond. Aucune ne tient (écran très étroit) : la plus basse, plutôt qu'une liste vide.
 function resolutions(screenWidth, screenHeight, cap) {
     var list = screenHeight <= cap ? [ { width: screenWidth, height: screenHeight } ] : []
     STANDARD.forEach(function(r) {
-        if (r.height <= cap && r.height <= screenHeight && r.height !== screenHeight) list.push(r)
+        if (r.height <= cap && r.height <= screenHeight && r.width <= screenWidth && r.height !== screenHeight)
+            list.push(r)
     })
+    if (list.length === 0) list.push(STANDARD[STANDARD.length - 1])
     return list
 }
 
@@ -42,7 +45,7 @@ function launchSettings(profile, ctx) {
     var r, fps
     if (profile === "competitive") {          // la réactivité : toutes les images de l'écran
         r = pick(1080, drop)
-        fps = Math.max(60, Math.min(120, Math.round(ctx.refresh || 60)))
+        fps = Math.min(120, Math.round(ctx.refresh > 0 ? ctx.refresh : 60))   // jamais plus que le panneau ; 60 si inconnue
     } else if (profile === "balanced") {
         r = pick(1080, drop)
         fps = 60
