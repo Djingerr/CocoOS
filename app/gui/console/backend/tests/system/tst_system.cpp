@@ -235,6 +235,38 @@ private slots:
         QCOMPARE(sys.latencyMs(), -1);
     }
 
+    void probeExpiresAfterRepeatedFailures()
+    {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+
+        NvComputer comp;
+        comp.name = QStringLiteral("PC");
+        comp.activeAddress = NvAddress(QStringLiteral("127.0.0.1"), server.serverPort());
+
+        ComputerManager mgr;
+        mgr.m_computers = { &comp };
+
+        SystemStatus sys;
+        sys.probeHost(&mgr, QStringLiteral("PC"));
+        QTRY_VERIFY_WITH_TIMEOUT(sys.latencyMs() >= 0, 1000);
+        const int initialLatency = sys.latencyMs();
+
+        // Fermer le serveur : 1 ou 2 échecs ne masquent pas l'indicateur, 3 l'expirent.
+        server.close();
+        QMetaObject::invokeMethod(&sys, "probe");
+        QTest::qWait(100);
+        QCOMPARE(sys.latencyMs(), initialLatency);
+
+        QMetaObject::invokeMethod(&sys, "probe");
+        QTest::qWait(100);
+        QCOMPARE(sys.latencyMs(), initialLatency);
+
+        QMetaObject::invokeMethod(&sys, "probe");
+        QTRY_COMPARE_WITH_TIMEOUT(sys.latencyMs(), -1, 1000);
+        QCOMPARE(sys.jitterMs(), -1);
+    }
+
     void ambientColorDestructionWhileWorkingIsSafe()
     {
         QTemporaryDir dir;

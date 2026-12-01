@@ -29,6 +29,7 @@ const int REFRESH_INTERVAL_MS = 10000;
 const int PROBE_INTERVAL_MS = 3000;
 const int PROBE_TIMEOUT_MS = 1500;
 const int PROBE_SAMPLES = 8;            // fenêtre glissante des mesures
+const int PROBE_FAIL_THRESHOLD = 3;     // échecs consécutifs avant expiration de l'affichage
 // Un NetworkManager qui ne répond pas ne doit pas figer l'interface.
 const int DBUS_TIMEOUT_MS = 300;
 
@@ -115,6 +116,7 @@ SystemStatus::~SystemStatus()
         m_volumeWriteProc->waitForFinished(200);
         m_volumeWriteProc = nullptr;
     }
+    cancelProbeSocket();
 }
 
 void SystemStatus::start()
@@ -572,8 +574,11 @@ qint64 SystemStatus::freeStorage() const
 
 void SystemStatus::probeHost(QObject* computerManager, const QString& hostName)
 {
+    ++m_probeGeneration;
+    cancelProbeSocket();
     m_probeManager = qobject_cast<ComputerManager*>(computerManager);
     m_probeHost = hostName;
+    m_probeFailures = 0;
     m_samples.clear();
     if (m_latencyMs != -1 || m_jitterMs != -1) {
         m_latencyMs = m_jitterMs = -1;
@@ -586,7 +591,12 @@ void SystemStatus::probeHost(QObject* computerManager, const QString& hostName)
 void SystemStatus::stopProbing()
 {
     m_probeTimer.stop();
+    ++m_probeGeneration;
+    cancelProbeSocket();
     m_probeManager = nullptr;
+    m_probeHost.clear();
+    m_probeFailures = 0;
+    m_samples.clear();
 }
 
 QString SystemStatus::hostAddress(QObject* computerManager, const QString& hostName) const
@@ -619,6 +629,19 @@ QStringList SystemStatus::qrRows(const QString& text) const
     return rows;
 }
 
+void SystemStatus::cancelProbeSocket()
+{
+    if (m_probeSocket == nullptr) {
+        return;
+    }
+    // Mettre le pointeur à zéro avant abort() pour éviter toute réentrance synchrone sur errorOccurred.
+    QTcpSocket* socket = m_probeSocket;
+    m_probeSocket = nullptr;
+    socket->disconnect(this);
+    socket->abort();
+    socket->deleteLater();
+}
+
 void SystemStatus::probe()
 {
     if (m_probeManager == nullptr || m_probeSocket != nullptr) {
@@ -638,15 +661,22 @@ void SystemStatus::probe()
 
     QTcpSocket* socket = new QTcpSocket(this);
     m_probeSocket = socket;
-    // (chaque issue ne vaut que pour CETTE sonde, pas pour une suivante)
-    connect(socket, &QTcpSocket::connected, this, [this, socket] {
-        if (m_probeSocket == socket) finishProbe(int(m_probeClock.elapsed()));
+    const quint64 gen = m_probeGeneration;
+    // (chaque issue ne vaut que pour CETTE sonde et CETTE cible)
+    connect(socket, &QTcpSocket::connected, this, [this, socket, gen] {
+        if (gen == m_probeGeneration && m_probeSocket == socket) {
+            finishProbe(int(qBound(qint64(0), m_probeClock.elapsed(), qint64(INT_MAX))));
+        }
     });
-    connect(socket, &QAbstractSocket::errorOccurred, this, [this, socket] {
-        if (m_probeSocket == socket) finishProbe(-1);
+    connect(socket, &QAbstractSocket::errorOccurred, this, [this, socket, gen] {
+        if (gen == m_probeGeneration && m_probeSocket == socket) {
+            finishProbe(-1);
+        }
     });
-    QTimer::singleShot(PROBE_TIMEOUT_MS, socket, [this, socket] {
-        if (m_probeSocket == socket) finishProbe(-1);
+    QTimer::singleShot(PROBE_TIMEOUT_MS, socket, [this, socket, gen] {
+        if (gen == m_probeGeneration && m_probeSocket == socket) {
+            finishProbe(-1);
+        }
     });
     m_probeClock.start();
     socket->connectToHost(address.address(), address.port());
@@ -657,13 +687,22 @@ void SystemStatus::finishProbe(int rttMs)
     if (m_probeSocket == nullptr) {
         return;
     }
-    m_probeSocket->abort();
-    m_probeSocket->deleteLater();
-    m_probeSocket = nullptr;
-    if (rttMs < 0 || m_probeManager == nullptr) {
+    cancelProbeSocket();
+    if (m_probeManager == nullptr) {
+        return;
+    }
+    if (rttMs < 0) {
+        if (++m_probeFailures >= PROBE_FAIL_THRESHOLD) {
+            m_samples.clear();
+            if (m_latencyMs != -1 || m_jitterMs != -1) {
+                m_latencyMs = m_jitterMs = -1;
+                emit networkChanged();
+            }
+        }
         return;
     }
 
+    m_probeFailures = 0;
     m_samples.append(rttMs);
     while (m_samples.size() > PROBE_SAMPLES) {
         m_samples.removeFirst();
@@ -691,9 +730,9 @@ int SystemStatus::jitter(const QList<int>& samples)
     if (samples.size() < 2) {
         return -1;
     }
-    int total = 0;
+    qint64 total = 0;
     for (int i = 1; i < samples.size(); i++) {
-        total += qAbs(samples[i] - samples[i - 1]);
+        total += qAbs(qint64(samples[i]) - qint64(samples[i - 1]));
     }
     return qRound(double(total) / (samples.size() - 1));
 }
