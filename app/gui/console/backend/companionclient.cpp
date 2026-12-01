@@ -78,6 +78,14 @@ CompanionClient::CompanionClient(QObject* parent)
     // TLS auto-signé du host → on gère la confiance nous-mêmes (TOFU) dans onSslErrors.
     connect(m_nam, &QNetworkAccessManager::sslErrors, this, &CompanionClient::onSslErrors);
     m_nam->setTransferTimeout(15000);
+    connect(m_nam, &QNetworkAccessManager::encrypted, this, [this](QNetworkReply* reply) {
+        const auto cert = reply->sslConfiguration().peerCertificate();
+        const QString fp = cert.isNull() ? QString() : QString::fromLatin1(cert.digest(QCryptographicHash::Sha256).toHex());
+        bool accepted = false;
+        pinTofu(fp, &accepted);
+        if (!accepted) reply->abort();
+        else m_peerCertificate = cert;
+    });
 
     // Reconnexion WebSocket à backoff (protocol.md §3 : 1s → 2s → 5s, plafond 5s).
     m_reconnectTimer = new QTimer(this);
@@ -198,7 +206,7 @@ void CompanionClient::onServiceAdded(const QMdnsEngine::Service& service)
 {
     // On ne gère qu'un host à la fois (v1, mono-console). Le premier annoncé gagne ;
     // si on est déjà résolu/appairé sur une adresse, on ne ré-écrase pas inutilement.
-    if (m_resolver) {
+    if (m_resolver || targetLocked()) {
         return;
     }
     m_mdnsHostname = service.hostname();
@@ -220,7 +228,7 @@ void CompanionClient::onServiceAdded(const QMdnsEngine::Service& service)
 
 void CompanionClient::onAddressResolved(const QHostAddress& address)
 {
-    if (address.isNull()) {
+    if (address.isNull() || targetLocked()) {
         return;
     }
     // Préférence IPv4 pour la simplicité du proto v1 ; on garde la première trouvée sinon.
@@ -231,8 +239,17 @@ void CompanionClient::onAddressResolved(const QHostAddress& address)
     fetchInfo();
 }
 
+// Cible figée (SEC-A-1) : dès le premier certificat vu tant qu'on n'est pas appairé (l'appairage
+// ne change pas de PC en route), et appairé tant que le flux d'événements tient. Appairé et
+// déconnecté, mDNS peut suivre un changement d'adresse du PC : le pin protège alors le jeton.
+bool CompanionClient::targetLocked() const
+{
+    return paired() ? m_eventsConnected : !m_certFingerprint.isEmpty();
+}
+
 void CompanionClient::connectToHost(const QString& address, quint16 port)
 {
+    if (targetLocked()) return;
     m_hostAddress = QHostAddress(address);
     m_port = port;
     fetchInfo();
@@ -248,28 +265,34 @@ void CompanionClient::fetchInfo()
         return;
     }
     m_infoInFlight = true;
-    QNetworkRequest req(QUrl(baseUrl() + QStringLiteral("/v1/info")));
+    const QString asked = baseUrl();
+    QNetworkRequest req(QUrl(asked + QStringLiteral("/v1/info")));
     QNetworkReply* reply = m_nam->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, asked]() {
         m_infoInFlight = false;
         reply->deleteLater();
+        if (asked != baseUrl()) {
+            // Cible changée pendant la requête : la réponse ne vaut pas pour la nouvelle adresse.
+            QTimer::singleShot(0, this, &CompanionClient::fetchInfo);
+            return;
+        }
         if (reply->error() != QNetworkReply::NoError) {
             qWarning() << "CompanionClient: /v1/info failed:" << reply->errorString();
             return; // on reste dans l'état courant ; la découverte pourra réessayer
         }
         const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
-        m_hostName = obj.value(QStringLiteral("hostName")).toString(m_hostName);
-        MicController::instance()->setSupported(
-            obj.value(QStringLiteral("capabilities")).toArray().contains(QStringLiteral("mic")));
         const QString jsonFp = obj.value(QStringLiteral("certFingerprint")).toString();
         if (!jsonFp.isEmpty() && !m_certFingerprint.isEmpty()
                 && jsonFp.compare(m_certFingerprint, Qt::CaseInsensitive) != 0) {
             // Le fingerprint annoncé doit matcher le cert TLS réellement présenté.
             qWarning() << "CompanionClient: /v1/info fingerprint mismatch vs TLS cert";
+            return;
         }
-        if (m_certFingerprint.isEmpty()) {
-            m_certFingerprint = jsonFp;
-        }
+        if (m_certFingerprint.isEmpty()) return;
+        m_infoVerified = true;
+        m_hostName = obj.value(QStringLiteral("hostName")).toString(m_hostName);
+        MicController::instance()->setSupported(
+            obj.value(QStringLiteral("capabilities")).toArray().contains(QStringLiteral("mic")));
         setState(paired() ? Paired : Found);
         emit discovered(m_hostName, m_hostAddress.toString());
         qInfo() << "CompanionClient: host" << m_hostName << "ready, fp=" << m_certFingerprint;
@@ -284,7 +307,8 @@ void CompanionClient::fetchInfo()
 
 void CompanionClient::startPairing(const QString& deviceName)
 {
-    if (m_hostAddress.isNull()) {
+    if (m_hostAddress.isNull() || !m_infoVerified) {
+        emit pairingFailed(QStringLiteral("PAIR_FAILED"));
         emit errorOccurred(QStringLiteral("Aucun host joignable"));
         return;
     }
@@ -337,7 +361,7 @@ void CompanionClient::confirmPairing(const QString& code)
         if (http == 200 && reply->error() == QNetworkReply::NoError) {
             const QJsonObject obj = QJsonDocument::fromJson(payload).object();
             const QString token = obj.value(QStringLiteral("token")).toString();
-            if (token.isEmpty()) { emit pairingFailed(QStringLiteral("PAIR_FAILED")); return; }
+            if (token.isEmpty() || m_certFingerprint.isEmpty()) { emit pairingFailed(QStringLiteral("PAIR_FAILED")); return; }
             m_token = token;
             m_hostName = obj.value(QStringLiteral("hostName")).toString(m_hostName);
             // Fige le pin TOFU sur le fingerprint vu pendant le handshake de cette session.
@@ -392,18 +416,44 @@ void CompanionClient::updateMic()
 void CompanionClient::forgetHost()
 {
     disconnectEvents();
+    if (m_ws) {
+        m_ws->disconnect(this);
+        m_ws->abort();
+        m_ws->deleteLater();
+        m_ws = nullptr;
+    }
+    if (m_eventsConnected) { m_eventsConnected = false; emit eventsConnectedChanged(); }
+    for (QNetworkReply* reply : m_nam->findChildren<QNetworkReply*>()) {
+        reply->disconnect(this);
+        reply->abort();
+        reply->deleteLater();
+    }
+    m_infoInFlight = false;
+    m_infoVerified = false;
+    m_libraryInFlight = false;
+    m_libraryRefreshPending = false;
+    m_mediaRequests.clear();
+    if (m_resolver) { delete m_resolver; m_resolver = nullptr; }
+    m_streamActive = false;
     m_micSession = false;
     MicController::instance()->setSupported(false);
     updateMic();
     m_token.clear();
     m_pinnedFingerprint.clear();
+    m_certFingerprint.clear();
+    m_peerCertificate = QSslCertificate();
+    m_hostAddress.clear();
+    m_hostName.clear();
+    m_port = 47920;
+    m_launchSessionId.clear();
+    m_media.clear();
     m_pairingId.clear();
     m_libraryGames = QJsonArray();
     m_libraryEtag.clear();
     QFile::remove(m_cacheDir + QLatin1String(kLibraryFile));
     emit libraryChanged();
     persist();
-    setState(m_hostAddress.isNull() ? Idle : Found);
+    setState(Idle);
 }
 
 // ---------------------------------------------------------------------------
@@ -421,9 +471,9 @@ void CompanionClient::pinTofu(const QString& fingerprintHex, bool* ignore)
         return;
     }
     if (m_pinnedFingerprint.isEmpty()) {
-        // Premier contact (pas encore appairé) : TOFU — on accepte et on mémorise.
-        m_certFingerprint = fingerprintHex;
-        *ignore = true;
+        // Figer aussi le certificat provisoire entre info, start et confirm.
+        if (m_certFingerprint.isEmpty()) m_certFingerprint = fingerprintHex;
+        *ignore = fingerprintHex.compare(m_certFingerprint, Qt::CaseInsensitive) == 0;
         return;
     }
     if (fingerprintHex.compare(m_pinnedFingerprint, Qt::CaseInsensitive) == 0) {
@@ -615,7 +665,7 @@ void CompanionClient::cacheMedia()
 
 void CompanionClient::connectEvents()
 {
-    if (m_hostAddress.isNull() || m_token.isEmpty()) {
+    if (m_hostAddress.isNull() || m_token.isEmpty() || m_peerCertificate.isNull()) {
         return;
     }
     m_wantEvents = true;
@@ -645,16 +695,17 @@ void CompanionClient::connectEvents()
             }
         });
     }
-    // Token en query (protocol.md §1/§3 : les WS navigateur n'envoient pas d'en-têtes).
+    QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
+    ssl.setCaCertificates({m_peerCertificate});
+    m_ws->setSslConfiguration(ssl);
     QUrl url;
     url.setScheme(QStringLiteral("wss"));
     url.setHost(m_hostAddress.toString());
     url.setPort(m_port);
     url.setPath(QStringLiteral("/v1/events"));
-    QUrlQuery q;
-    q.addQueryItem(QStringLiteral("token"), m_token);
-    url.setQuery(q);
-    m_ws->open(url);
+    QNetworkRequest request(url);
+    request.setRawHeader("Authorization", QByteArray("Bearer ") + m_token.toUtf8());
+    m_ws->open(request);
 }
 
 void CompanionClient::disconnectEvents()
