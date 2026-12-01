@@ -337,6 +337,8 @@ FocusScope {
                 readonly property string name: model.name || ""
                 readonly property url art: model.cover ? model.cover : (model.boxart || "")
                 readonly property bool loading: model.loading === true
+                property bool artFailed: false
+                onArtChanged: artFailed = false
                 readonly property real o: index - root.position
                 readonly property real k: Math.min(Math.abs(o), 4)
                 readonly property real side: Math.min(k, 1)          // 0 au centre, 1 sur les côtés
@@ -419,7 +421,7 @@ FocusScope {
                 Loader {
                     anchors.fill: parent
                     active: slot.visible
-                    sourceComponent: slot.loading || slot.art.toString() !== "" ? artCover : composedCover
+                    sourceComponent: slot.loading || (slot.art.toString() !== "" && !slot.artFailed) ? artCover : composedCover
                 }
 
                 // Favori (MotionFavori) : pastille cœur en haut à droite de la jaquette centrale ;
@@ -485,8 +487,20 @@ FocusScope {
                             mipmap: true
                             sourceSize.width: Math.round(Theme.coverSlots[0][0] * Math.max(1, Theme.scale) * 1.5)
                             // Déjà là (cache) : aucune apparition ; sinon le fondu de MotionJaquettes.
-                            Component.onCompleted: if (status === Image.Ready) cover.reveal = 1
-                            onStatusChanged: if (status === Image.Ready && cover.reveal === 0) appear.start()
+                            function checkError() {
+                                if (status === Image.Error) {
+                                    var self = picture
+                                    Qt.callLater(function() { if (self && self.status === Image.Error) slot.artFailed = true })
+                                }
+                            }
+                            Component.onCompleted: {
+                                if (status === Image.Ready) cover.reveal = 1
+                                else checkError()
+                            }
+                            onStatusChanged: {
+                                if (status === Image.Ready && cover.reveal === 0) appear.start()
+                                else checkError()
+                            }
                         }
                         ParallelAnimation {
                             id: appear
@@ -499,7 +513,7 @@ FocusScope {
                             NumberAnimation { target: cover; property: "blurPx"; from: Theme.coverRevealBlur; to: 0; duration: Theme.coverRevealFade }
                         }
                         NumberAnimation on shimmer {
-                            running: cover.reveal < 1 && !Theme.reducedMotion
+                            running: cover.reveal < 1 && root.shown && root.visible && slot.visible && !Theme.reducedMotion
                             from: -1.2; to: 2.6; loops: Animation.Infinite
                             duration: Theme.shimmerPeriod; easing.type: Easing.InOutSine
                         }
