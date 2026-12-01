@@ -341,11 +341,17 @@ private slots:
     // SEC-A-11 (suite) : un échec du changement de droits ou de l'écriture est signalé.
     void echecsDuStockageSignales() {
         CompanionClient client;
-        client.m_token = QStringLiteral("jeton");
+        client.m_token = QStringLiteral("jeton-non-persistable");
+        QSettings settings;
+        const auto tokenKey = QStringLiteral("ConsoleUi/companion/token");
+        settings.remove(tokenKey);
+        settings.sync();
         g_chmodPath = QSettings().fileName(); g_chmodFails = true;
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("droits.*non restreints")));
         client.persist();
         g_chmodFails = false; g_chmodPath.clear();
+        QVERIFY(!settings.contains(tokenKey));
+        QVERIFY(client.paired());  // l'appairage reste utilisable pour la session en cours
 
         // Écriture impossible : le dossier des réglages est un fichier.
         QTemporaryDir dir;
@@ -354,6 +360,7 @@ private slots:
         QVERIFY(blocker.open(QIODevice::WriteOnly));
         blocker.close();
         QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, blocker.fileName());
+        client.m_token.clear();   // l'oubli tente bien sync(), même si chmod échoue
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("non enregistr")));
         client.persist();
         QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope,

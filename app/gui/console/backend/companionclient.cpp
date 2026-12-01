@@ -139,7 +139,7 @@ QString CompanionClient::baseUrl() const
 
 // SEC-A-11 : le fichier des réglages (jeton, clé Moonlight) lisible par son seul propriétaire,
 // AVANT d'y écrire un secret ; créé vide s'il n'existe pas. QSaveFile, qui le réécrit, garde ses droits.
-static void makeSettingsPrivate(const QString& path)
+static bool makeSettingsPrivate(const QString& path)
 {
     const QFileDevice::Permissions owner = QFileDevice::ReadOwner | QFileDevice::WriteOwner;
     QFile file(path);
@@ -148,7 +148,9 @@ static void makeSettingsPrivate(const QString& path)
     }
     if (!QFile::setPermissions(path, owner)) {
         qWarning() << "CompanionClient: droits du fichier des réglages non restreints :" << path;
+        return false;
     }
+    return true;
 }
 
 void CompanionClient::loadPersisted()
@@ -188,7 +190,12 @@ void CompanionClient::loadPersisted()
 void CompanionClient::persist()
 {
     QSettings settings;
-    makeSettingsPrivate(settings.fileName());
+    // Sans droits privés, garder le nouvel appairage en mémoire seulement. L'oubli
+    // (jeton vide) doit toujours pouvoir effacer un ancien appairage du disque.
+    if (!makeSettingsPrivate(settings.fileName()) && !m_token.isEmpty()) {
+        qWarning() << "CompanionClient: appairage non enregistré";
+        return;
+    }
     settings.beginGroup(kSettingsGroup);
     settings.setValue(kKeyToken, m_token);
     settings.setValue(kKeyFingerprint, m_pinnedFingerprint);
