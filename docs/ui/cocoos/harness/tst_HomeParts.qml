@@ -162,5 +162,14 @@ Item {
             compare(dot.opacity, 0)
         }
 
+        // QML-1-05 : la consigne des favoris nomme le bon bouton.
+        function test_favoriteHintNamesTheButton() {
+            Theme.buttonLayout = "nintendo"
+            verify(findText(empty, "<b>Y</b>") !== null)
+            Theme.buttonLayout = "playstation"
+            verify(findText(empty, "<b>□</b>") !== null)
+            Theme.buttonLayout = "xbox"
+            verify(findText(empty, "<b>X</b>") !== null)
+        }
     }
 }
