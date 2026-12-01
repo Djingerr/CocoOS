@@ -5,6 +5,7 @@
 #include "backend/computermanager.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include <QDir>
 #include <QFile>
@@ -235,9 +236,16 @@ int SystemStatus::readBattery(const QString& powerSupplyDir, bool* charging, QVa
             continue;
         }
 
+        // Batterie explicitement absente (slot vide) : ignorer, sans exiger la présence du fichier.
+        bool presentOk = false;
+        const int present = readLine(dir + QStringLiteral("/present")).toInt(&presentOk);
+        if (presentOk && present == 0) {
+            continue;
+        }
+
         bool ok = false;
         int percent = readLine(dir + QStringLiteral("/capacity")).toInt(&ok);
-        if (!ok) {
+        if (!ok || percent < 0 || percent > 100) {
             continue;
         }
         const QString status = readLine(dir + QStringLiteral("/status"));
@@ -245,33 +253,65 @@ int SystemStatus::readBattery(const QString& powerSupplyDir, bool* charging, QVa
         (*details)[QStringLiteral("status")] = status;   // "Charging", "Discharging", "Full", "Not charging"
 
         // Deux familles de pilotes : en énergie (µWh, µW) ou en charge (µAh, µA).
-        auto value = [&dir](const char* file) {
+        auto readValue = [&dir](const char* file, double* out) {
             bool found = false;
-            double v = readLine(dir + QLatin1Char('/') + QLatin1String(file)).toDouble(&found);
-            return found ? v : -1.0;
+            const double v = readLine(dir + QLatin1Char('/') + QLatin1String(file)).toDouble(&found);
+            if (!found || !std::isfinite(v)) {
+                return false;
+            }
+            *out = v;
+            return true;
         };
-        double now = value("energy_now"), full = value("energy_full");
-        double rate = value("power_now"), watts = rate / 1e6;
-        if (now < 0) {
-            now = value("charge_now"); full = value("charge_full");
-            rate = value("current_now");
-            double volts = value("voltage_now");
-            watts = volts > 0 ? qAbs(rate) * volts / 1e12 : -1;
+        double now = 0.0, full = 0.0, rate = 0.0, watts = -1.0;
+        bool hasNow = readValue("energy_now", &now) && now >= 0.0;
+        bool hasFull = false;
+        bool hasRate = false;
+        if (hasNow) {
+            hasFull = readValue("energy_full", &full) && full >= 0.0;
+            if (readValue("power_now", &rate)) {
+                rate = qAbs(rate);
+                hasRate = std::isfinite(rate) && rate > 0.0;
+                if (hasRate) {
+                    watts = rate / 1e6;
+                }
+            }
         }
-        rate = qAbs(rate);           // certains pilotes comptent le courant négatif en décharge
-        if (rate > 0) {
+        else if (readValue("charge_now", &now) && now >= 0.0) {
+            hasNow = true;
+            hasFull = readValue("charge_full", &full) && full >= 0.0;
+            if (readValue("current_now", &rate)) {
+                rate = qAbs(rate);
+                hasRate = std::isfinite(rate) && rate > 0.0;
+                double volts = 0.0;
+                if (hasRate && readValue("voltage_now", &volts) && volts > 0.0) {
+                    watts = rate * volts / 1e12;
+                }
+            }
+        }
+        if (watts >= 0.0 && std::isfinite(watts) && watts <= 10000.0) {
             (*details)[QStringLiteral("watts")] = qRound(watts * 10) / 10.0;
         }
         // Le pilote donne parfois le temps lui-même (secondes).
-        double seconds = value(*charging ? "time_to_full_now" : "time_to_empty_now");
-        if (seconds < 0 && rate > 0 && now >= 0) {
-            if (*charging && full > now) seconds = 3600 * (full - now) / rate;
-            else if (status == QLatin1String("Discharging")) seconds = 3600 * now / rate;
+        double seconds = -1.0;
+        bool hasSeconds = readValue(*charging ? "time_to_full_now" : "time_to_empty_now", &seconds) && seconds >= 0.0;
+        if (!hasSeconds && hasRate && hasNow) {
+            if (*charging && hasFull && full > now) {
+                seconds = 3600.0 * (full - now) / rate;
+                hasSeconds = std::isfinite(seconds) && seconds >= 0.0;
+            }
+            else if (status == QLatin1String("Discharging")) {
+                seconds = 3600.0 * now / rate;
+                hasSeconds = std::isfinite(seconds) && seconds >= 0.0;
+            }
         }
-        if (seconds >= 0 && (*charging || status == QLatin1String("Discharging"))) {
-            (*details)[QStringLiteral("minutes")] = qRound(seconds / 60);
+        constexpr double MAX_MINUTES = 100.0 * 24.0 * 60.0;   // au-delà de 100 jours : calcul aberrant
+        if (hasSeconds && (*charging || status == QLatin1String("Discharging"))) {
+            const double minutes = seconds / 60.0;
+            if (std::isfinite(minutes) && minutes >= 0.0 && minutes <= MAX_MINUTES) {
+                (*details)[QStringLiteral("minutes")] = qRound(minutes);
+            }
         }
-        return qBound(0, percent, 100);
+        return percent;
     }
     return -1;
 }
