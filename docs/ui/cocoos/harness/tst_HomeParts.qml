@@ -128,5 +128,16 @@ Item {
             lateTabs.currentIndex = 0
         }
 
+        // D-002 : une veille annulée avant que le point ne s'allume ne l'allume pas.
+        function test_sleepDotCancelled() {
+            var dot = find(home, function(i) { return i.width === Theme.sleepDot && i.height === Theme.sleepDot && i.radius > 0 })
+            verify(dot !== null)
+            home.napping = true
+            wait(Theme.sleepDotDelay / 2)
+            home.napping = false
+            wait(Theme.sleepDotDelay + Theme.sleepDotIn + 100)
+            compare(dot.opacity, 0)
+        }
+
     }
 }
