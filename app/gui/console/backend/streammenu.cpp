@@ -279,6 +279,7 @@ bool s_poorNoticed = false;
 bool s_batteryNoticed = false;
 Anim s_hold, s_holdDone;                // appui maintenu sur Quitter le jeu, puis sa coche
 bool s_holding = false;                 // A (ou le clic) tenu sur la tuile à maintenir
+bool s_pointerHold = false;             // maintien de Quitter le jeu déclenché par le clic souris
 bool s_micHolding = false;              // A tenu sur la tuile du micro : réglages, ou coupure si lâché avant
 Anim s_micHold, s_micPress, s_micSlash, s_micRound, s_micChip;
 bool s_micPanel = false;                // panneau ouvert
@@ -1473,6 +1474,7 @@ void resetHold()
         SDL_ClearQueuedAudio(s_audio);   // le son de l'appui s'arrête avec lui
     }
     s_holding = false;
+    s_pointerHold = false;
     s_hold.set(0);
     s_holdDone.set(0);
     s_holdDoneAt = 0;
@@ -1496,6 +1498,7 @@ void releaseHold()
     }
     const Uint32 now = SDL_GetTicks();
     s_holding = false;
+    s_pointerHold = false;
     s_hold.go(0, int(s_hold.at(now) * HOLD_DRAIN), now);
     if (s_audio != 0) {
         SDL_ClearQueuedAudio(s_audio);   // le son de l'appui s'arrête avec lui
@@ -1516,6 +1519,7 @@ void holdStep(Uint32 now)
     if (s_holdDoneAt != 0 && s_leaving.isEmpty() && now - s_holdDoneAt >= (Uint32)HOLD_FINISH) {
         beginLeave(QStringLiteral("quit"));
         s_holding = false;
+        s_pointerHold = false;
         s_holdDoneAt = 0;   // un seul départ : finishLeave vide s_leaving, il ne doit pas repartir
         SDL_Event quit;
         quit.type = SDL_QUIT;
@@ -2254,6 +2258,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_wantFrame = false;
     s_backdrop = QImage();
     s_veil.set(0);
+    s_curtain.set(0);
     s_closing.set(0);
     s_powerOpen = false;
     s_powerMix.set(0);
@@ -2466,6 +2471,9 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
         }
         else {
             const int hit = StreamPainter::tileAt(control(), s_screen, at);
+            if (s_pointerHold && hit != QUIT) {
+                releaseHold();
+            }
             if (hit >= 0 && hit != s_focus && enabled(hit) && !s_holding && !s_dragSlider) {
                 focusTile(hit);
             }
@@ -2487,11 +2495,13 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
                 // (un clic sur un curseur ne fait que le régler)
             }
             else if (button == SDL_BUTTON_LEFT && pressed) {
-                s_armed = hit >= 0 && !holdTile() && s_focus != MIC;
-                if (hit >= 0 && holdTile()) {
+                const bool usable = hit >= 0 && hit == s_focus && enabled(hit);
+                s_armed = usable && !holdTile() && s_focus != MIC;
+                if (usable && holdTile() && !s_holding) {
+                    s_pointerHold = true;
                     startHold();   // le clic se maintient, comme A
                 }
-                else if (hit == MIC && s_focus == MIC && enabled(MIC)) {
+                else if (usable && hit == MIC && !s_micHolding) {
                     micHoldStart(SDL_GetTicks());
                     requestRender();
                 }
@@ -2503,7 +2513,7 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
                 micHoldRelease(SDL_GetTicks());
                 requestRender();
             }
-            else if (button == SDL_BUTTON_LEFT && s_holding) {
+            else if (button == SDL_BUTTON_LEFT && s_pointerHold) {
                 releaseHold();
             }
             else if (button == SDL_BUTTON_LEFT && s_armed) {
