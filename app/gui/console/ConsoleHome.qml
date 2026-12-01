@@ -621,8 +621,11 @@ FocusScope {
     function refreshCompanionGames() {
         var byName = {}
         var games = CompanionClient.games()
-        for (var i = 0; i < games.length; i++)
-            byName[(games[i].name || "").toLowerCase()] = games[i]
+        for (var i = 0; i < games.length; i++) {
+            var key = (games[i].name || "").toLowerCase()
+            if (Object.prototype.hasOwnProperty.call(byName, key)) byName[key] = null
+            else byName[key] = games[i]
+        }
         // La bibliothèque arrive alors que l'accueil est déjà là (MotionJaquettes) : son signal.
         if (games.length > 0 && companionList.length === 0 && homeScreen.entered)
             Sounds.play("library_ready")
