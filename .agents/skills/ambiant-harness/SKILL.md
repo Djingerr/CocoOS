@@ -42,6 +42,10 @@ XDG_CONFIG_HOME=$(mktemp -d) QT_QPA_PLATFORM=offscreen qmltestrunner-qt6 -import
 # (favoris, jeux récents, dernier jeu) écrits par un passage précédent faussent les tests.
 ```
 
+- **Les journaux Qt partent dans journald** : sans `QT_FORCE_STDERR_LOGGING=1`, une erreur QML du harnais est
+  muette (code 1, aucun message). Préfixer toute commande `qml-qt6` / `shot.sh` / `qmltestrunner` de cette variable.
+- Harnais de la refonte : `docs/ui/cocoos/harness/` (`shot.sh`, `filmstrip.sh`, vues `HomeDemo`, `LibraryDemo`…,
+  références `docs/ui/cocoos/reference/`) ; `scripts/dev/test.sh` lance aussi ses `tst_*.qml`.
 - `shot.sh` lance un **mutter headless** le temps de la capture : `QT_QPA_PLATFORM=offscreen`
   ne sait rendre qu'en logiciel (petits tracés approximatifs, pas de `MultiEffect`).
 - `ref-capture.py` pilote **Brave** par le protocole DevTools (module Python `websockets`) :
