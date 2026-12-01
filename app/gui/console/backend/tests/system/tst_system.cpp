@@ -267,6 +267,15 @@ private slots:
         QCOMPARE(sys.jitterMs(), -1);
     }
 
+    void unavailablePowerActionEmitsPowerFailed()
+    {
+        SystemStatus sys;
+        QSignalSpy failedSpy(&sys, &SystemStatus::powerFailed);
+        sys.power(QStringLiteral("poweroff"));
+        QCOMPARE(failedSpy.count(), 1);
+        QCOMPARE(failedSpy.at(0).at(0).toString(), QStringLiteral("poweroff"));
+    }
+
     void ambientColorDestructionWhileWorkingIsSafe()
     {
         QTemporaryDir dir;

@@ -120,6 +120,7 @@ signals:
     void changed();
     void networkChanged();
     void resumed();             // le système sort de suspension (logind)
+    void powerFailed(const QString& action, const QString& error);
 
 private slots:
     void refresh();

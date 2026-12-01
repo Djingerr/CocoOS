@@ -24,6 +24,7 @@ QtObject {
     signal changed()
     signal networkChanged()
     signal resumed()
+    signal powerFailed(string action, string error)
 
     property bool started: false
 
