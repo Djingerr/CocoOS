@@ -24,7 +24,10 @@ QImage StreamPainter::paintMicPreview(const QVariantMap&) { return QImage(); }
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThreadPool>
+#include <QSemaphore>
+#include <QElapsedTimer>
 #include <QUrl>
+#include <thread>
 
 #include <csignal>
 #include <sys/syscall.h>
@@ -535,13 +538,64 @@ private slots:
         QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Bureau")), 0);
         QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Absent")), -1);
         QCOMPARE(sys.computerIndex(nullptr, QStringLiteral("Salon")), -1);
-        QVERIFY(sys.isKnownComputer(&mgr, QStringLiteral("Salon")));
-        QVERIFY(!sys.isKnownComputer(&mgr, QStringLiteral("Absent")));
 
         // Le fil de travail de ComputerManager a retiré Bureau : Salon passe à l'index 0.
         mgr.m_computers = { &salon };
-        QVERIFY(!sys.isKnownComputer(&mgr, QStringLiteral("Bureau")));
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Bureau")), -1);
         QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Salon")), 0);
+    }
+
+    // LOG-01 : un PC oublié est détruit par le fil de travail de ComputerManager, à tout instant.
+    // SystemStatus ne le lit plus jamais : ici ce fil tient son verrou 1,5 s, et le lire
+    // (adresse, index, sonde) attendrait jusque-là.
+    void removedHostIsNeverRead()
+    {
+        NvComputer bureau, salon;
+        bureau.name = QStringLiteral("Bureau");
+        salon.name = QStringLiteral("Salon");
+        salon.activeAddress = NvAddress(QStringLiteral("192.0.2.5"), 47989);
+        ComputerManager mgr;
+        mgr.m_computers = { &bureau, &salon };
+        SystemStatus sys;
+        QVERIFY(!sys.removalPending(&mgr));
+        sys.beginRemoval(&mgr, 0, QStringLiteral("Bureau"));
+
+        QSemaphore held;
+        std::thread worker([&] {
+            bureau.lock.lockForWrite();
+            held.release();
+            QThread::msleep(1500);
+            bureau.lock.unlock();
+        });
+        held.acquire();
+        QElapsedTimer clock;
+        clock.start();
+        const QString address = sys.hostAddress(&mgr, QStringLiteral("Salon"));
+        const int index = sys.computerIndex(&mgr, QStringLiteral("Salon"));
+        const int removed = sys.computerIndex(&mgr, QStringLiteral("Bureau"));
+        const bool pending = sys.removalPending(&mgr);
+        sys.probeHost(&mgr, QStringLiteral("Salon"));
+        sys.stopProbing();
+        const qint64 elapsed = clock.elapsed();
+        worker.join();
+        QVERIFY2(elapsed < 1000, "un PC en cours de suppression a été lu");
+        QCOMPARE(address, QStringLiteral("192.0.2.5"));
+        QCOMPARE(index, 1);                 // toujours à sa place dans getComputers()
+        QCOMPARE(removed, -1);
+        QVERIFY(pending);
+
+        mgr.m_computers = { &salon };       // retiré par le fil de travail
+        QVERIFY(!sys.removalPending(&mgr));
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Salon")), 0);
+
+        // Ligne de ComputerModel désaccordée (autre nom) : les PC de ce nom, par prudence.
+        NvComputer bureau2;
+        bureau2.name = QStringLiteral("Bureau");
+        mgr.m_computers = { &bureau2, &salon };
+        sys.beginRemoval(&mgr, 1, QStringLiteral("Bureau"));
+        QVERIFY(sys.removalPending(&mgr));
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Salon")), 1);
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Bureau")), -1);
     }
 
     // 13b64686 : wpctl expire puis met plus de 100 ms à se terminer une fois tué. La commande

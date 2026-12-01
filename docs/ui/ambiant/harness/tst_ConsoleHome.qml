@@ -1350,15 +1350,19 @@ Item {
             home.refreshSettings()
             var general = home.settingsPages.find(function(p) { return p.key === "general" })
             verify(general.rows.some(function(r) { return r.key === "reset" && r.hold }))
-            var forgets = CompanionClient.forgets
+            var forgets = CompanionClient.forgets, removals = SystemStatus.removals.length
             home.toggleFavorite()
             home.applySetting("reset", 0)
             compare(CompanionClient.forgets, forgets + 1)
+            // LOG-01 : chaque PC est marqué pour SystemStatus avant sa suppression.
+            compare(SystemStatus.removals.length, removals + 1)
+            compare(JSON.stringify(SystemStatus.removals[removals]), JSON.stringify({ row: 0, name: "Djinger", rows: 1 }))
             verify(!home.setupDone)
             compare(home.favoriteNames().length, 0)
             var setup = find(home, "firstStep")
             tryVerify(function() { return setup.shown && setup.step === "hello" && setup.activeFocus })
             verify(screen.launching)
+            verify(!SystemStatus.removalPending(ComputerManager))   // PC retirés : plus rien en attente
             // (le PC de démo revient, pour la suite)
             home.computerModel.initialize(ComputerManager)
             home.setupDone = true
@@ -2233,6 +2237,25 @@ Item {
                 CompanionClient.hostAddress = ""
                 home.preferredHost = preference
             }
+        }
+
+        // LOG-01 : « Oublier ce PC » marque l'hôte pour SystemStatus (qui ne le lira plus) avant de
+        // supprimer sa ligne ; le PC actif n'est choisi à nouveau qu'une fois l'hôte retiré.
+        function test_9y_oubliMarqueLHoteAvantSaSuppression() {
+            var pc = home.computerModel, removals = SystemStatus.removals.length
+            pc.append({ name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
+            home.pickActiveComputer()
+            compare(home.activeHostName, "Djinger")
+            ComputerManager.lingering = ["Djinger"]     // le fil de travail ne l'a pas encore retiré
+            home.forgetHost()
+            compare(SystemStatus.removals.length, removals + 1)
+            compare(JSON.stringify(SystemStatus.removals[removals]), JSON.stringify({ row: 0, name: "Djinger", rows: 2 }))
+            wait(300)
+            compare(home.appModel, null)
+            ComputerManager.lingering = []
+            tryCompare(home, "activeHostName", "Salon")
+            verify(home.appModel !== null)
+            q1RestoreDjinger()
         }
     }
 }
