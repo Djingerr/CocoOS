@@ -199,6 +199,9 @@ private:
 
     // Réseau (TLS auto-signé → pinning TOFU sur le SHA-256 du cert DER)
     QNetworkAccessManager* m_nam = nullptr;
+    bool m_infoInFlight = false;
+    bool m_libraryInFlight = false;
+    bool m_libraryRefreshPending = false;
     QString m_pinnedFingerprint;              // vide tant que pas appairé (TOFU non figé)
 
     // Découverte mDNS — calquée sur ComputerManager/MdnsPendingComputer (backend/)
