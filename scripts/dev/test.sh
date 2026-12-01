@@ -16,6 +16,7 @@ mkdir -p "$root/.dev/tests"
 
 harness="$root/docs/ui/ambiant/harness"
 idle="$root/app/gui/console/idle/tests"
+cocoos="$root/docs/ui/cocoos/harness"
 pass=0; fail=0; failed=()
 tmpbase=/tmp
 if [ -n "${TMPDIR:-}" ] && [ -d "$TMPDIR" ] && [ -w "$TMPDIR" ] && [ -x "$TMPDIR" ]; then
@@ -51,6 +52,8 @@ run_one() { # $1 = dossier, $2 = fichier, $3.. = options en plus
 
 for f in "$harness"/tst_*.qml; do [ -e "$f" ] && run_one "$harness" "$(basename "$f")" -import stubs; done
 for f in "$idle"/tst_*.qml;    do [ -e "$f" ] && run_one "$idle"    "$(basename "$f")"; done
+# Harnais de la refonte CocoOS : ses tests lisent ../mock/*.json et ../sounds/manifest.json en local.
+for f in "$cocoos"/tst_*.qml;  do [ -e "$f" ] && QML_XHR_ALLOW_FILE_READ=1 run_one "$cocoos" "$(basename "$f")" -import ../../ambiant/harness/stubs; done
 
 total=$((pass+fail))
 [ $total -eq 0 ] && { echo "TESTS BLOCKED : aucun test ne correspond à « $filter »"; exit 2; }

@@ -64,7 +64,11 @@ TestCase {
             compare(bank.loops.indexOf(s.id) >= 0, s.loop && !ambiance, s.id)
             verify(!ambiance || s.loop, s.id)
         })
-        compare(bank.preloaded.length, manifest.filter(function(s) { return s.id.indexOf("amb_") !== 0 }).length)
+        // Sons maison ajoutés hors du pack de la refonte (interface Micro, docs/design/micro).
+        var extras = ["mic_on", "mic_off"]
+        extras.forEach(function(id) { verify(bank.oneShots.indexOf(id) >= 0, id) })
+        compare(bank.preloaded.length,
+                manifest.filter(function(s) { return s.id.indexOf("amb_") !== 0 }).length + extras.length)
         bank.destroy()
     }
 
