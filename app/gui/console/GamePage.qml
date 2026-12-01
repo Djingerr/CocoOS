@@ -37,14 +37,19 @@ FocusScope {
     signal uninstallRequested()
 
     property bool onButton: false        // « Désinstaller » a le focus (sinon la description)
+    // A enfoncé sur la fiche : le bouton en focus s'écrase ; A valide au relâché.
+    property bool pressing: false
     // Défilement voulu de la description : la cible, pas la valeur animée.
     property real scrollY: 0
     readonly property real lineHeight: Theme.ficheTextSize * Theme.ficheTextLineHeight
     readonly property bool hasButton: canUninstall || uninstalling
     readonly property real maxScroll: Math.max(0, body.contentHeight - textBox.height)
 
+    onHasButtonChanged: if (!hasButton) onButton = false
+
     function open() {
         onButton = false
+        pressing = false
         scrollY = 0
         shown = true
         Sounds.play("fiche_open")
@@ -52,6 +57,7 @@ FocusScope {
     function close() {
         if (!shown) return
         pad.stop()
+        pressing = false
         shown = false
         Sounds.play("fiche_close")
     }
@@ -91,6 +97,7 @@ FocusScope {
         event.accepted = true            // fiche ouverte : rien ne traverse vers l'accueil
         if (event.isAutoRepeat) return
         switch (event.key) {
+        case Qt.Key_Return: case Qt.Key_Enter: pressing = true; break
         case Qt.Key_Escape: close(); break
         case Qt.Key_Menu: favoriteRequested(); break             // X
         case Qt.Key_Hangup: case Qt.Key_Y: optionsRequested(); break
@@ -99,6 +106,8 @@ FocusScope {
     Keys.onReleased: function(event) {
         pad.release(event)
         if (event.isAutoRepeat || (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)) return
+        if (!pressing) return            // seul un appui fait ici valide (pas le relâché d'un A venu d'ailleurs)
+        pressing = false
         if (onButton) {
             if (canUninstall && !uninstalling) {
                 Sounds.play("select")
@@ -108,7 +117,7 @@ FocusScope {
             playRequested()
         }
     }
-    onActiveFocusChanged: if (!activeFocus) pad.stop()
+    onActiveFocusChanged: if (!activeFocus) { pad.stop(); pressing = false }
 
     // Un bloc qui arrive en cascade (cocoIn : de 18 px plus bas, flou, en fondu) et repart d'un coup.
     component Cascade: Item {
@@ -121,6 +130,9 @@ FocusScope {
         readonly property bool blurred: GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Software
                                         && !Theme.reducedMotion
         layer.enabled: blurred && opacity > 0 && opacity < 1
+        // (le canevas est mis à l'échelle : un calque à la taille de l'élément serait pixellisé)
+        layer.smooth: true
+        layer.textureSize: Qt.size(Math.ceil(width * Theme.scale), Math.ceil(height * Theme.scale))
         layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: (1 - block.opacity) * Theme.ficheInBlur / 16 }
         Connections {
             target: root
@@ -154,6 +166,8 @@ FocusScope {
         property string text
         property bool primary: false
         property bool focused: false
+        property bool held: false
+        down: held || pillMouse.pressed
         width: Theme.playPadLeft + pillRow.width + (primary ? Theme.playPadRight : Theme.optionsPadRight)
         height: Theme.playHeight
         hovered: pillMouse.containsMouse
@@ -403,6 +417,7 @@ FocusScope {
                 spacing: Theme.homeButtonsGap
                 PillButton {
                     primary: true; glyph: "A"; text: qsTr("Jouer")
+                    held: root.pressing && !root.onButton
                     onClicked: root.playRequested()
                 }
                 PillButton {
@@ -419,7 +434,8 @@ FocusScope {
                     glyph: "A"
                     text: root.uninstalling ? qsTr("Désinstallation…") : qsTr("Désinstaller")
                     focused: root.onButton && root.activeFocus
-                    onClicked: if (root.canUninstall && !root.uninstalling) root.uninstallRequested()
+                    held: root.pressing && root.onButton
+                    onClicked: if (root.canUninstall && !root.uninstalling) { Sounds.play("select"); root.uninstallRequested() }
                 }
             }
         }
