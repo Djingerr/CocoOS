@@ -156,6 +156,7 @@ private:
     quint64 m_volumeGen = 0;
 
     void finishProbe(int rttMs);
+    void cancelProbeSocket();
 
     QTimer m_probeTimer;
     QPointer<ComputerManager> m_probeManager;
@@ -163,6 +164,8 @@ private:
     QTcpSocket* m_probeSocket = nullptr;
     QElapsedTimer m_probeClock;
     QList<int> m_samples;
+    quint64 m_probeGeneration = 0;
+    int m_probeFailures = 0;
     int m_latencyMs = -1;
     int m_jitterMs = -1;
 };
