@@ -59,9 +59,12 @@ Item {
             compare(chosenSpy.count, 0)
             compare(closedSpy.count, 0)
 
+            tryVerify(function() { return menu.hold > 0 }, 500)
             verify(menu.releaseHold() === false)
             verify(!menu.holding)
-            menu.hold = 0
+            // VIS-D-8 : l'anneau ne retombe pas à 0 d'un coup au relâchement anticipé.
+            verify(menu.hold > 0)
+            tryCompare(menu, "hold", 0, Theme.powerChipFade + 300)
         }
 
         function test_02_openAcceptsClickAndIgnoresFadeOutClick() {
@@ -84,6 +87,60 @@ Item {
             mouseClick(menu, cx, cy)
             compare(chosenSpy.count, 1)
             wait(Theme.powerOut + 50)
+        }
+
+        function test_03_noHeaderShiftsItemsAndShrinksCard() {
+            chosenSpy.clear()
+            closedSpy.clear()
+
+            var savedHeader = menu.header
+            menu.header = ""
+            try {
+                var card = find(menu, function(i) { return i.radius === Theme.powerRadius })
+                verify(card !== null)
+                var expectedShift = Theme.powerItemsTop - Theme.powerPadTop
+                compare(card.height, Theme.powerHeight - expectedShift)
+                compare(card.y, Theme.powerTop + Math.round(expectedShift / 2))
+
+                menu.open()
+                verify(menu.opened)
+                wait(Theme.powerSpring + 50)
+
+                // Clic sur la pastille centrale (reboot) à sa position remontée sans en-tête.
+                var cx = menu.width / 2
+                var cy = card.y + Theme.powerPadTop + Theme.powerDisc / 2
+                mouseClick(menu, cx, cy)
+                compare(chosenSpy.count, 1)
+                compare(chosenSpy.signalArguments[0][0], "reboot")
+                verify(!menu.opened)
+                wait(Theme.powerOut + 50)
+            } finally {
+                menu.header = savedHeader
+            }
+        }
+
+        function test_04_reducedMotion() {
+            var prev = Theme.reducedMotion
+            Theme.reducedMotion = true
+            try {
+                menu.open()
+                menu.move(1)
+                wait(Theme.reducedSpring.duration + 50)
+
+                var card = find(menu, function(i) { return i.radius === Theme.powerRadius })
+                verify(card !== null)
+                compare(card.scale, 1)
+
+                var disc = find(card, function(i) { return i.radius === Theme.powerDisc / 2 && Qt.colorEqual(i.color, Theme.ink) })
+                verify(disc !== null)
+                compare(disc.scale, 1)
+
+                menu.close(false)
+                wait(Theme.reducedSpring.duration + 50)
+                compare(card.scale, 1)
+            } finally {
+                Theme.reducedMotion = prev
+            }
         }
     }
 }
