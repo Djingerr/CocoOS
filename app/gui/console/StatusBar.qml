@@ -70,8 +70,15 @@ Item {
                                     : hoveredKey !== "" ? hoveredKey : activeFocus ? selected : ""
     onActiveFocusChanged: {
         aHeld = false
-        if (keys.indexOf(selected) < 0) selected = keys.length > 0 ? keys[keys.length - 1] : ""
+        reconcile()
     }
+    // L'icône choisie a disparu (le Wi-Fi tombe…) : la sélection se rabat sur la dernière.
+    function reconcile() {
+        if (keys.indexOf(selected) >= 0) return
+        aHeld = false
+        selected = keys.length > 0 ? keys[keys.length - 1] : ""
+    }
+    onKeysChanged: reconcile()
     function move(dir) {
         var next = keys.indexOf(selected) + dir
         if (next < 0 || next >= keys.length) {
@@ -83,6 +90,7 @@ Item {
         Sounds.play("move")
     }
     function activate(key) {
+        if (keys.indexOf(key) < 0) return
         if (key === "battery" || key === "wifi" && !wifiChangeable) Sounds.play("edge")
         else if (key === "host") { Sounds.play("select"); activated(key) }
         else activated(key)
@@ -130,7 +138,9 @@ Item {
         if (!notificationsAllowed) return
         Sounds.play(n.sound || "notify")
         holdTimer.restart()
-        if (islandOpen && islandContentShown) {
+        if (swapTimer.running) {
+            nextNotification = n                // un remplacement est en cours : la plus récente l'emporte
+        } else if (islandOpen && islandContentShown) {
             islandContentShown = false
             nextNotification = n
             swapTimer.restart()
@@ -182,6 +192,7 @@ Item {
                 && (was.battery >= Theme.batteryLow || was.charging))
             notify({ icon: "battery", accent: true, title: qsTr("Batterie faible"), text: qsTr("Branchez la console"),
                      value: qsTr("%1 %").arg(now.battery) })
+        if (now.host !== was.host) hostLost = false      // la perte était celle de l'autre PC
         if (now.host !== "" && now.host === was.host) {
             if (was.connected && !now.connected) {
                 hostLost = true
@@ -515,10 +526,21 @@ Item {
 
     implicitHeight: Theme.topBarY + Theme.topBarHeight
 
+    // Le nom du PC, élidé à la même largeur partout dans la pastille (« Réveil de … » compris :
+    // le nom seul est raccourci, le reste de la phrase reste lisible).
+    TextMetrics {
+        id: hostMetrics
+        text: root.hostName
+        elide: Text.ElideRight
+        elideWidth: Theme.hostNameMaxWidth
+        font.family: Theme.fontUi; font.pixelSize: Theme.hostNameSize; font.weight: Font.DemiBold
+    }
+
+    // Un réveil par minute, à la minute juste (l'horloge n'affiche que HH:mm).
     Timer {
         id: clock
         property date now: new Date()
-        interval: 1000; running: true; repeat: true
+        interval: 60000 - now.getTime() % 60000 + 20; running: true; repeat: true
         onTriggered: now = new Date()
     }
 
@@ -725,6 +747,8 @@ Item {
                     id: hostLabel
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.hostName
+                    width: Math.min(implicitWidth, Theme.hostNameMaxWidth)
+                    elide: Text.ElideRight
                     color: Theme.ink
                     font.family: Theme.fontUi; font.pixelSize: Theme.hostNameSize; font.weight: Font.DemiBold
                 }
@@ -756,7 +780,7 @@ Item {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Réveil de %1…").arg(root.hostName)
+                    text: qsTr("Réveil de %1…").arg(hostMetrics.elidedText)
                     color: Theme.ink
                     font.family: Theme.fontUi; font.pixelSize: Theme.hostNameSize; font.weight: Font.DemiBold
                 }
@@ -778,7 +802,7 @@ Item {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("%1 est en ligne").arg(root.hostName)
+                    text: qsTr("%1 est en ligne").arg(hostMetrics.elidedText)
                     color: Theme.ink
                     font.family: Theme.fontUi; font.pixelSize: Theme.hostNameSize; font.weight: Font.DemiBold
                 }

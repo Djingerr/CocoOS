@@ -9,6 +9,7 @@ Item {
     width: Theme.canvasWidth; height: 200
 
     StatusBar { id: bar; width: parent.width; hostName: "Djinger"; connected: true }
+    SignalSpy { id: activations; target: bar; signalName: "activated" }
     Image { id: islandShadow; source: "../../../../app/gui/console/shadows/island.png" }
 
     TestCase {
@@ -21,6 +22,8 @@ Item {
             tryCompare(bar, "islandOpen", false, 1000)
             bar.notificationsAllowed = false
             bar.connected = true; bar.hostLost = false
+            bar.hostName = "Djinger"; bar.hostState = ""
+            bar.signalStrength = -1; bar.wifiChangeable = false
             bar.controllerCount = 0; bar.controllerBattery = -1
             bar.batteryPercent = 80; bar.charging = false
             wait(50)
@@ -77,6 +80,63 @@ Item {
             bar.batteryPercent = 15
             tryVerify(function() { return bar.islandContentShown && bar.notification.title === "Batterie faible" }, 500)
             compare(bar.notification.value, "15 %")
+        }
+
+        // Trois alertes d'affilée : la dernière arrivée reste, l'ancienne ne la réécrase pas.
+        function test_latestNotificationWinsDuringSwap() {
+            bar.notify({ icon: "pad", title: "A" })
+            wait(500)
+            bar.notify({ icon: "pad", title: "B" })            // le remplacement de A par B commence
+            bar.notify({ icon: "host", title: "C" })
+            tryCompare(bar, "islandContentShown", true, Theme.islandSwap + 300)
+            compare(bar.notification.title, "C")
+            wait(Theme.islandSwap + 100)
+            compare(bar.notification.title, "C")
+        }
+
+        // « retrouvé » ne parle que du PC dont la perte a été vue.
+        function test_foundIsAboutTheLostHost() {
+            bar.connected = false
+            tryVerify(function() { return bar.islandContentShown && bar.notification.title === "Djinger perdu" }, 500)
+            bar.dismiss()
+            tryCompare(bar, "islandOpen", false, Theme.islandCloseDelay + 500)
+            bar.hostName = "Bureau"                             // un autre PC, lui aussi hors ligne
+            wait(100)
+            bar.connected = true
+            wait(300)
+            verify(!bar.islandOpen, "« Bureau retrouvé » sans qu'il ait été perdu")
+        }
+
+        // Le Wi-Fi disparaît pendant qu'il est choisi : la sélection se rabat, A n'agit pas dessus.
+        function test_selectionFollowsTheIcons() {
+            bar.signalStrength = 3; bar.wifiChangeable = true
+            bar.selected = "wifi"
+            activations.clear()
+            bar.signalStrength = -1
+            compare(bar.keys.indexOf(bar.selected) >= 0, true)
+            compare(bar.selected, "settings")
+            bar.activate("wifi")
+            compare(activations.count, 0)
+        }
+
+        function findTexts(item, prefix, out) {
+            if (item.text !== undefined && String(item.text).indexOf(prefix) === 0) out.push(item)
+            var kids = item.children || []
+            for (var i = 0; i < kids.length; i++) findTexts(kids[i], prefix, out)
+            return out
+        }
+
+        // Un nom de PC démesuré est élidé, y compris dans « Réveil de … » : la phrase reste lisible.
+        function test_longHostNameIsElided() {
+            bar.hostName = "Le-PC-de-Jean-Christophe-au-rez-de-chaussee-XYZ"
+            bar.hostState = "waking"
+            var t = findTexts(bar, "Réveil de", [])
+            compare(t.length, 1)
+            verify(t[0].text.indexOf("…") > 0 && t[0].text.indexOf("XYZ") < 0)
+            verify(t[0].implicitWidth < Theme.hostNameMaxWidth + 120, "texte : " + t[0].implicitWidth)
+            var label = findTexts(bar, "Le-PC", [])
+            verify(label.length > 0)
+            verify(label[0].width <= Theme.hostNameMaxWidth)
         }
 
         function test_nothingWhenNotAllowed() {
