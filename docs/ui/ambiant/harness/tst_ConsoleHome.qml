@@ -2087,5 +2087,26 @@ Item {
             CompanionClient.hostAddress = ""
             CompanionClient.hostName = "Djinger"
         }
+
+        // LOG-08 : « Fermer et jouer » avec le Companion : le jeu en cours est fermé, puis le
+        // lancement passe par POST /v1/launch → READY, comme un lancement normal.
+        function test_9y_q1QuitAndLaunchGoesThroughTheCompanion() {
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            CompanionClient.launched = ""
+            var apps = home.appModel, before = stackView.pushes, quits = apps.quits
+            apps.runningAppId = 101; apps.runningName = "Elden Ring"
+            home.quitAndLaunch(home.currentTile().appIndex)     // Minecraft
+            compare(apps.quits, quits + 1)
+            compare(stackView.pushes, before)       // pas de lancement direct par QuitSegue
+            compare(CompanionClient.launched, "")   // le jeu d'abord fermé
+            apps.runningAppId = 0; apps.runningName = ""
+            ComputerManager.quitAppCompleted(undefined)
+            compare(CompanionClient.launched, "game-0")
+            tryCompare(launchScreen, "active", true, 1000)
+            verify(launchScreen.cancellable)
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 2000)
+            compare(stackView.pushes, before)
+        }
     }
 }
