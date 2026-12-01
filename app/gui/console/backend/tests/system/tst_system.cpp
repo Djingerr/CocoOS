@@ -26,6 +26,22 @@ QImage StreamPainter::paintMicPreview(const QVariantMap&) { return QImage(); }
 #include <QThreadPool>
 #include <QUrl>
 
+#include <csignal>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+// Faux kill() (QProcess::kill passe par celui de la libc) : quand g_softKill est vrai, SIGKILL
+// devient SIGTERM, que le faux wpctl met du temps à traiter : un processus tué qui ne se
+// termine pas tout de suite.
+static bool g_softKill = false;
+extern "C" int kill(pid_t pid, int sig) noexcept
+{
+    if (g_softKill && sig == SIGKILL) {
+        sig = SIGTERM;
+    }
+    return int(::syscall(SYS_kill, pid, sig));
+}
+
 namespace {
 
 void writeSysFile(const QString& dir, const QString& name, const QString& content)
@@ -526,6 +542,75 @@ private slots:
         mgr.m_computers = { &salon };
         QVERIFY(!sys.isKnownComputer(&mgr, QStringLiteral("Bureau")));
         QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Salon")), 0);
+    }
+
+    // 13b64686 : wpctl expire puis met plus de 100 ms à se terminer une fois tué. La commande
+    // suivante attend sa fin effective : jamais deux wpctl en même temps (verrou du faux wpctl).
+    void volumeTimeoutWaitsForTheKilledCommand()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString stateFile = dir.filePath(QStringLiteral("vol"));
+        const QString lockFile = dir.filePath(QStringLiteral("wpctl.lock"));
+        const QString overlapFile = dir.filePath(QStringLiteral("overlap"));
+        const QString hangRead = dir.filePath(QStringLiteral("hang_read"));
+        const QString hangWrite = dir.filePath(QStringLiteral("hang_write"));
+        const QString started = dir.filePath(QStringLiteral("started"));
+        const QString script = dir.filePath(QStringLiteral("wpctl.sh"));
+        writeSysFile(dir.path(), QStringLiteral("vol"), QStringLiteral("0.50"));
+        {
+            QFile f(script);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            // Bloqué : attend (sans tenir le verrou dans le sleep) ; SIGTERM : encore 300 ms
+            // avec le verrou, puis fin.
+            const QByteArray body = QStringLiteral(
+                "#!/bin/sh\n"
+                "exec 9>\"%1\"\n"
+                "if ! flock -n 9; then echo \"overlap $1\" >> \"%2\"; exit 1; fi\n"
+                "hang() { : > \"%3\"; trap 'kill $! 2>/dev/null; sleep 0.3 ; exit 1' TERM; sleep 5 9>&- & wait $!; }\n"
+                "if [ \"$1\" = \"get-volume\" ]; then\n"
+                "  if [ -f \"%4\" ]; then rm -f \"%4\"; hang; fi\n"
+                "  printf 'Volume: %s\\n' \"$(cat \"%6\")\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "if [ \"$1\" = \"set-volume\" ]; then\n"
+                "  if [ -f \"%5\" ]; then rm -f \"%5\"; hang; fi\n"
+                "  printf '%s\\n' \"$3\" > \"%6\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "exit 1\n"
+            ).arg(lockFile, overlapFile, started, hangRead, hangWrite, stateFile).toUtf8();
+            f.write(body);
+            QVERIFY(f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        }
+
+        SystemStatus sys;
+        sys.setWpctlProgram(script, 150);
+        sys.readVolume();
+        QTRY_COMPARE_WITH_TIMEOUT(sys.volume(), 50, 1000);
+        g_softKill = true;
+
+        // Lecture bloquée, un volume demandé entre-temps : l'écriture attend la fin de la lecture.
+        writeSysFile(dir.path(), QStringLiteral("hang_read"), QStringLiteral("1"));
+        sys.readVolume();
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(started), 1000);
+        QFile::remove(started);
+        sys.setVolume(75);
+        QTRY_VERIFY_WITH_TIMEOUT([&] {
+            QFile sf(stateFile);
+            return sf.open(QIODevice::ReadOnly) && QString::fromUtf8(sf.readAll()).trimmed() == QLatin1String("0.75");
+        }(), 2000);
+        QVERIFY2(!QFile::exists(overlapFile), "wpctl lancé avant la fin de la lecture expirée");
+
+        // Écriture bloquée : la relecture qui suit le délai attend la fin de l'écriture.
+        QTest::qWait(100);
+        writeSysFile(dir.path(), QStringLiteral("hang_write"), QStringLiteral("1"));
+        sys.setVolume(30);
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(started), 1000);
+        QTest::qWait(700);
+        g_softKill = false;
+        QVERIFY2(!QFile::exists(overlapFile), "wpctl lancé avant la fin de l'écriture expirée");
+        QCOMPARE(sys.volume(), 75);     // relu après l'écriture avortée
     }
 };
 
