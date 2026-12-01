@@ -265,16 +265,22 @@ FocusScope {
     }
 
     onActiveComputerIndexChanged: rebuildAppModel()
+    // (l'objet du PC choisi peut ne pas exister encore à ce moment-là : son nom arrive ensuite)
+    onActiveHostNameChanged: if (!appModel) rebuildAppModel()
     onActiveHostPairedChanged: maybeStartPairing()
 
     function rebuildAppModel() {
         var previous = appModel
-        if (activeComputerIndex >= 0) {
+        // AppModel.initialize() indexe ComputerManager.getComputers() (trié par nom), pas le
+        // ComputerModel : l'index y est retrouvé par le nom du PC (LOG-01).
+        var host = activeComputerIndex >= 0 ? hostScanner.objectAt(activeComputerIndex) : null
+        var index = host ? SystemStatus.computerIndex(ComputerManager, host.hostName) : -1
+        if (index >= 0) {
             // Même contrainte que pour computerModel : initialiser AVANT
             // d'assigner, sinon les vues se lient à un modèle "vide".
             var m = Qt.createQmlObject(
                 'import AppModel 1.0; AppModel {}', home, '')
-            m.initialize(ComputerManager, activeComputerIndex, false)
+            m.initialize(ComputerManager, index, false)
             appModel = m
         } else {
             appModel = null
@@ -2474,24 +2480,38 @@ FocusScope {
     }
 
     // Oublier ce PC : son appairage Moonlight ET celui du Companion.
-    // LOG-01 : l'AppModel pointe sur l'hôte que deleteComputer() détruit, et le PC restant peut
-    // glisser au même index (pas de changement d'index, donc pas de reconstruction). Le modèle
-    // est lâché AVANT (index -1), puis le PC actif choisi à nouveau au tour suivant.
+    // LOG-01 : l'AppModel pointe sur l'hôte que deleteComputer() détruit. Le modèle est lâché
+    // AVANT (index -1) ; deleteComputer() retire la ligne tout de suite, mais ComputerManager ne
+    // retire l'hôte de sa liste que dans un fil de travail (DeferredHostDeletionTask) : le PC
+    // actif n'est choisi à nouveau qu'une fois l'hôte sorti de getComputers() (forgetPoll).
     property bool forgettingHost: false
+    property string forgottenHost: ""
     function forgetHost() {
         CompanionClient.forgetHost()
         var index = home.activeComputerIndex
         if (index < 0) return
+        var host = hostScanner.objectAt(index)
+        forgottenHost = host ? host.hostName : ""
         forgettingHost = true
         activeComputerIndex = -1            // rebuildAppModel() : plus de modèle sur cet hôte
         home.computerModel.deleteComputer(index)
-        // ponytail: ComputerManager retire l'hôte de sa liste dans un fil de travail
-        // (DeferredHostDeletionTask) ; un tour de boucle suffit en pratique, sans garantie.
-        // Correction de fond : AppModel initialisé par l'identité de l'hôte (couture, §B).
-        Qt.callLater(function() {
+        forgetPoll.waited = 0
+        forgetPoll.restart()
+    }
+    Timer {
+        id: forgetPoll
+        property int waited: 0
+        interval: Theme.forgetPollInterval
+        repeat: true
+        onTriggered: {
+            waited += interval
+            var gone = !SystemStatus.isKnownComputer(ComputerManager, home.forgottenHost)
+            if (!gone && waited < Theme.forgetMaxWait) return
+            stop()
             home.forgettingHost = false
-            home.pickActiveComputer()
-        })
+            if (gone) home.pickActiveComputer()
+            else console.warn("[console-ui] \"" + home.forgottenHost + "\" toujours connu de ComputerManager : aucun PC actif")
+        }
     }
 
     // --- Réglages plein écran (« Tous les réglages » des options) ---

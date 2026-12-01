@@ -672,6 +672,27 @@ QString SystemStatus::hostAddress(QObject* computerManager, const QString& hostN
     return QString();
 }
 
+int SystemStatus::computerIndex(QObject* computerManager, const QString& name) const
+{
+    ComputerManager* manager = qobject_cast<ComputerManager*>(computerManager);
+    if (manager == nullptr) {
+        return -1;
+    }
+    const QVector<NvComputer*> computers = manager->getComputers();
+    for (int i = 0; i < computers.count(); i++) {
+        QReadLocker lock(&computers[i]->lock);
+        if (computers[i]->name == name) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+bool SystemStatus::isKnownComputer(QObject* computerManager, const QString& name) const
+{
+    return computerIndex(computerManager, name) >= 0;
+}
+
 QStringList SystemStatus::qrRows(const QString& text) const
 {
     const qrcodegen::QrCode qr = qrcodegen::QrCode::encodeText(text.toUtf8().constData(),

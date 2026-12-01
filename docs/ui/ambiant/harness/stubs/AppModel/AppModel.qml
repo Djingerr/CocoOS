@@ -11,6 +11,7 @@ ListModel {
     property string runningName: ""
     property int quits: 0
     property var lastSession: null
+    property int computerIndex: -1      // index reçu par initialize() (dans getComputers())
     property Component session: Component {
         QtObject {
             signal stageStarting(string stage)
@@ -21,7 +22,8 @@ ListModel {
         }
     }
 
-    function initialize(manager, computerIndex, showHidden) {
+    function initialize(manager, index, showHidden) {
+        computerIndex = index
         for (var i = 0; i < demo.count; i++)
             append({ name: demo.get(i).name, running: false, appid: 100 + i, boxart: demo.get(i).boxart })
         append({ name: "Desktop", running: false, appid: 99, boxart: "qrc:/res/no_app_image.png" })

@@ -92,6 +92,11 @@ public:
     Q_INVOKABLE void stopProbing();
     // Adresse (sans port) du PC `hostName` connu de `computerManager` ; vide s'il n'en a pas.
     Q_INVOKABLE QString hostAddress(QObject* computerManager, const QString& hostName) const;
+    // Le PC `name` figure encore dans ComputerManager::getComputers() (un PC oublié en sort plus
+    // tard, par un fil de travail) ; son index dans cette liste, celui qu'attend
+    // AppModel::initialize() (-1 s'il n'y est pas).
+    Q_INVOKABLE bool isKnownComputer(QObject* computerManager, const QString& name) const;
+    Q_INVOKABLE int computerIndex(QObject* computerManager, const QString& name) const;
     // Code QR de `text` : une chaîne de « 0 » / « 1 » par ligne de modules (correction M).
     Q_INVOKABLE QStringList qrRows(const QString& text) const;
 

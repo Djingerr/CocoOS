@@ -504,6 +504,29 @@ private slots:
         QCOMPARE(sys.latencyMs(), -1);
         QCOMPARE(sys.jitterMs(), -1);
     }
+
+    // LOG-01 : index d'un PC dans ComputerManager::getComputers(), celui d'AppModel::initialize().
+    void computerIndexFollowsTheManagerList()
+    {
+        NvComputer bureau, salon;
+        bureau.name = QStringLiteral("Bureau");
+        salon.name = QStringLiteral("Salon");
+        ComputerManager mgr;
+        mgr.m_computers = { &bureau, &salon };
+
+        SystemStatus sys;
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Salon")), 1);
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Bureau")), 0);
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Absent")), -1);
+        QCOMPARE(sys.computerIndex(nullptr, QStringLiteral("Salon")), -1);
+        QVERIFY(sys.isKnownComputer(&mgr, QStringLiteral("Salon")));
+        QVERIFY(!sys.isKnownComputer(&mgr, QStringLiteral("Absent")));
+
+        // Le fil de travail de ComputerManager a retiré Bureau : Salon passe à l'index 0.
+        mgr.m_computers = { &salon };
+        QVERIFY(!sys.isKnownComputer(&mgr, QStringLiteral("Bureau")));
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Salon")), 0);
+    }
 };
 
 QTEST_MAIN(TstSystem)
