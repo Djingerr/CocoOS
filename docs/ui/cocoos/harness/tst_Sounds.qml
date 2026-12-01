@@ -82,4 +82,69 @@ TestCase {
         Sounds.played.disconnect(record)
         compare(heard, ["nav_edge", "nav_move"])
     }
+
+    // Sounds D-007 : l'ambiance demandée avant activation du son (ou avant un couper/rétablir)
+    // doit démarrer dès que la banque est chargée.
+    function test_ambianceSurvivesEnableToggle() {
+        Sounds.enabled = false
+        Sounds.ambiance("")
+        Sounds.ambiance("amb_appairage")
+        Sounds.enabled = true
+        verify(Sounds.bank.item !== null)
+        compare(Sounds.bank.item.currentAmbiance, "amb_appairage")
+        verify(Sounds.bank.item.current !== null)
+
+        Sounds.enabled = false
+        compare(Sounds.bank.item, null)
+        Sounds.enabled = true
+        verify(Sounds.bank.item !== null)
+        compare(Sounds.bank.item.currentAmbiance, "amb_appairage")
+        verify(Sounds.bank.item.current !== null)
+
+        Sounds.ambiance("")
+        Sounds.enabled = false
+    }
+
+    // SoundBank D-008 : arrêter puis relancer l'ambiance avant la fin du fondu sortant ne doit
+    // ni laisser l'ancien fondu stopper le lecteur actif, ni faire diverger son volume.
+    function test_rapidAmbianceRestartIsNotStoppedByFadeOut() {
+        var bank = Qt.createComponent(consoleDir + "SoundBank.qml").createObject(null)
+        verify(bank)
+        var anims = []
+        for (var i = 0; i < bank.resources.length; i++) {
+            var item = bank.resources[i]
+            if (item && item.property === "volume") anims.push(item)
+        }
+        var fadeOut = anims.find(function(a) { return a.duration === Theme.ambianceFadeOut })
+        verify(fadeOut)
+
+        bank.ambiance("amb_appairage")
+        var first = bank.current
+        verify(first !== null)
+        wait(50)
+        bank.ambiance("")
+        wait(50)
+        bank.ambiance("amb_appairage")
+        verify(bank.current !== null)
+        verify(!(fadeOut.running && fadeOut.target === bank.current),
+               "fadeOut ne doit pas cibler le lecteur courant")
+        verify(bank.current !== first)
+        wait(Theme.ambianceFadeOut + 200)
+        compare(bank.currentAmbiance, "amb_appairage")
+        verify(bank.current !== null)
+        verify(bank.current.volume > 0)
+
+        // Deuxième enchaînement rapide (deux lecteurs déjà sollicités) : jamais de conflit.
+        bank.ambiance("")
+        wait(50)
+        bank.ambiance("amb_appairage")
+        verify(bank.current !== null)
+        verify(!(fadeOut.running && fadeOut.target === bank.current))
+        wait(Theme.ambianceFadeOut + 200)
+        compare(bank.currentAmbiance, "amb_appairage")
+        verify(bank.current.volume > 0)
+
+        bank.ambiance("")
+        bank.destroy()
+    }
 }

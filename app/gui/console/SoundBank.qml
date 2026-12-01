@@ -73,18 +73,24 @@ Item {
     // --- Ambiances : boucles sans couture, en fondu croisé entre deux lecteurs ---
     property string currentAmbiance: ""
     property SoundEffect current: null
+    property SoundEffect fading: null
     SoundEffect { id: ambA; loops: SoundEffect.Infinite; volume: 0 }
     SoundEffect { id: ambB; loops: SoundEffect.Infinite; volume: 0 }
     NumberAnimation { id: fadeIn; property: "volume"; duration: Theme.ambianceFadeIn; easing.type: Easing.InOutSine }
     NumberAnimation {
         id: fadeOut; property: "volume"; to: 0; duration: Theme.ambianceFadeOut; easing.type: Easing.InOutSine
-        onFinished: if (target) target.stop()
+        onFinished: if (bank.fading && bank.fading !== bank.current) bank.fading.stop()
     }
 
     function ambiance(name) {
         if (name === currentAmbiance)
             return
         if (current) {
+            if (fadeIn.running && fadeIn.target === current)
+                fadeIn.stop()
+            if (fadeOut.running && fading && fading !== current)
+                fading.stop()
+            fading = current
             fadeOut.target = current
             fadeOut.from = current.volume
             fadeOut.restart()
@@ -94,7 +100,11 @@ Item {
             current = null
             return
         }
-        var next = current === ambA ? ambB : ambA
+        var next = (current === ambA || (fadeOut.running && fading === ambA)) ? ambB : ambA
+        if (fadeOut.running && fading === next) {
+            fadeOut.stop()
+            fading = null
+        }
         next.source = "sounds/" + name + ".wav"
         next.volume = 0
         next.play()
