@@ -2005,6 +2005,7 @@ Item {
             WifiSetup.currentNetwork = current
             home.refreshSettings()
             verify(rowsOf().every(function(r) { return r.key !== "none" }))
+        }
 
         // --- Lot SUITE-Q1 (avant test_9z, qui supprime le PC) ---
         // Le PC du faux modèle remis seul, actif.
