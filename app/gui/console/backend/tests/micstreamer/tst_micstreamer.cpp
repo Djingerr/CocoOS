@@ -17,6 +17,7 @@
 #include <QSslCertificate>
 #include <QSslConfiguration>
 #include <QSslKey>
+#include <QTcpServer>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThread>
@@ -848,6 +849,32 @@ private slots:
         system.setProgram(pactl.script);
         system.start();
         QTRY_VERIFY_WITH_TIMEOUT(pactl.count(QStringLiteral("subscribe")) >= 2, 4000);
+    }
+
+    // SEC-C-13 : le serveur n'a aucune donnée à envoyer ; un gros message coupe la connexion.
+    void socket_grosMessageEntrantRompt()
+    {
+        m_closeWith = 0;
+        connect(m_server.get(), &QWebSocketServer::newConnection, this, [this] {
+            m_clients.last()->sendBinaryMessage(QByteArray(200000, 'x'));
+        });
+        startStreamer();
+        QTRY_VERIFY_WITH_TIMEOUT(m_clients.size() >= 2, 4000);  // coupé puis reconnecté
+    }
+
+    // SEC-C-13 : un host qui accepte la connexion sans jamais répondre ne bloque pas en « connexion ».
+    void socket_hostMuetALOuverture_repliParRetry()
+    {
+        QTcpServer silent;
+        QVERIFY(silent.listen(QHostAddress::LocalHost));
+        int accepted = 0;
+        connect(&silent, &QTcpServer::newConnection, this, [&] {
+            accepted++;
+            silent.nextPendingConnection()->setParent(&silent);     // jamais de réponse
+        });
+        m_streamer->setOpenTimeout(300);
+        m_streamer->start(QStringLiteral("127.0.0.1"), silent.serverPort(), QStringLiteral("jeton-test"), m_fingerprint);
+        QTRY_VERIFY_WITH_TIMEOUT(accepted >= 2, 4000);
     }
 
 private:
