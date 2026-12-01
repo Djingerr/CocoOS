@@ -267,6 +267,15 @@ Item {
             tryCompare(curtain, "active", false, 3000)
         }
 
+        function test_5b_ambiguousCompanionNames() {
+            CompanionClient.extraGames = [{ id: "duplicate", name: "Minecraft", isInstalled: true }]
+            home.refreshCompanionGames()
+            compare(home.companionGames["minecraft"], null)
+            compare(CompanionClient.gameIdForName("Minecraft"), "")
+            CompanionClient.extraGames = []
+            home.refreshCompanionGames()
+        }
+
         // Le flux ne démarre pas : l'écran de lancement le dit, à la place du dialog d'origine,
         // et A relance le même jeu (MotionEchec).
         function test_5c_streamFailureAndRetry() {

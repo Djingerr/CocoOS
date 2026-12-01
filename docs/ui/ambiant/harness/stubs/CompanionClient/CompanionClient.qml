@@ -101,8 +101,8 @@ QtObject {
         return list.concat(extraGames)
     }
     function gameIdForName(name) {
-        var found = games().filter(function(g) { return g.name === name })
-        return found.length > 0 ? found[0].id : ""
+        var found = games().filter(function(g) { return g.name.toLowerCase() === name.toLowerCase() })
+        return found.length === 1 ? found[0].id : ""
     }
     function startPairing(deviceName) {}
     function confirmPairing(code) { confirmedCode = code }

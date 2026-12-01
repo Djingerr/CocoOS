@@ -819,11 +819,15 @@ void CompanionClient::uninstall(const QString& gameId)
 
 QString CompanionClient::gameIdForName(const QString& appName) const
 {
+    QString found;
+    bool matched = false;
     for (const QJsonValue& v : m_libraryGames) {
         const QJsonObject g = v.toObject();
         if (g.value(QStringLiteral("name")).toString().compare(appName, Qt::CaseInsensitive) == 0) {
-            return g.value(QStringLiteral("id")).toString();
+            if (matched) return QString();
+            matched = true;
+            found = g.value(QStringLiteral("id")).toString();
         }
     }
-    return QString();
+    return found;
 }
