@@ -158,12 +158,15 @@ FocusScope {
 
     // --- Croix : touche voisine ; haut / bas, la plus proche dans la rangée voisine ---
     function keyX(r, c) {
+        // Le globe est collé au bord droit de la rangée (cf. `x` de la touche), pas à la suite des autres.
+        if (keys[r][c].cmd === "globe") return Theme.kbWidth - 2 * Theme.kbPad - keyWidth(keys[r][c])
         var x = 0
         for (var i = 0; i < c; i++) x += keyWidth(keys[r][i]) + Theme.kbGap
         return x
     }
     function keyWidth(k) {
-        return k.w !== undefined ? k.w : k.cmd === "globe" ? 0 : Math.ceil(chipFont.advanceWidth(k.t)) + 2 * Theme.kbChipPad
+        return k.w !== undefined ? k.w : k.cmd === "globe" ? Math.ceil(globeFont.advanceWidth(k.label)) + Theme.legendGlyphGapCoco + 15 + 2 * Theme.kbChipPad
+            : Math.ceil(chipFont.advanceWidth(k.t)) + 2 * Theme.kbChipPad
     }
     function moveRow(dir) {
         var next = row + dir
@@ -291,6 +294,10 @@ FocusScope {
     }
     onActiveFocusChanged: if (!activeFocus) { pad.stop(); holdTimer.stop(); pressing = holding = false; accent = -1 }
 
+    FontMetrics {
+        id: globeFont
+        font.family: Theme.fontUi; font.pixelSize: Theme.listSectionSize; font.weight: Font.DemiBold
+    }
     FontMetrics {
         id: chipFont
         font.family: Theme.fontUi; font.pixelSize: Theme.kbChipSize; font.weight: Font.Medium
