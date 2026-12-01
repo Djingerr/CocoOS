@@ -271,6 +271,7 @@ FocusScope {
     onActiveHostPairedChanged: maybeStartPairing()
 
     function rebuildAppModel() {
+        afterQuitAppId = -1
         var previous = appModel
         // AppModel.initialize() indexe ComputerManager.getComputers() (trié par nom), pas le
         // ComputerModel : l'index y est retrouvé par le nom du PC (LOG-01).
@@ -1105,6 +1106,7 @@ FocusScope {
         }
     }
 
+    property int afterQuitAppId: -1    // jeu à lancer sur le modèle courant après confirmation du PC
     function quitRunningGame() {
         if (!appModel) return
         homeScreen.toast(qsTr("Fermeture de %1…").arg(appModel.getRunningAppName()))
@@ -1114,8 +1116,18 @@ FocusScope {
         target: ComputerManager
         function onQuitAppCompleted(error) {
             if (streamCurtain.waiting) streamCurtain.dismiss()
-            if (error !== undefined && error !== null)
+            if (error !== undefined && error !== null) {
+                home.afterQuitAppId = -1
                 homeScreen.toast(qsTr("Le jeu n'a pas pu être fermé."))
+                return
+            }
+            if (home.afterQuitAppId < 0 || !home.appModel || home.appModel.getRunningAppId() !== 0) return
+            var id = home.afterQuitAppId
+            home.afterQuitAppId = -1
+            for (var i = 0; i < appViewer.count; i++) {
+                var app = appViewer.objectAt(i)
+                if (app && app.appid === id) return home.launchApp(i)
+            }
         }
     }
 
@@ -1190,6 +1202,7 @@ FocusScope {
         maybeStartPairing()
         Qt.callLater(rebuildShelf)          // les jeux à télécharger suivent l'état du PC
         if (!activeHostOnline) {
+            afterQuitAppId = -1
             if (launchIndex >= 0 && !launchWaking) launchFailed("")
             return
         }
@@ -1362,7 +1375,7 @@ FocusScope {
     }
 
     function launchApp(index) {
-        if (!appModel) return
+        if (!appModel || afterQuitAppId >= 0) return
         if (launchIndex >= 0 || launchScreen.active) return   // un lancement est déjà en cours
         if (micReady && !mic.introShown) {
             micIntroIndex = index
@@ -1414,10 +1427,14 @@ FocusScope {
         // (équivalent console du quitAppDialog de AppView.qml). Chemin direct.
         var runningId = appModel.getRunningAppId()
         if (runningId !== 0 && runningId !== item.appid) {
+            var confirmedModel = appModel
             confirmDialog.ask(qsTr("Un jeu est déjà en cours"),
                               qsTr("%1 est en cours sur votre PC. Le fermer et lancer %2 ? Toute progression non sauvegardée sera perdue.")
                                   .arg(appModel.getRunningAppName()).arg(item.name),
-                              qsTr("Fermer et jouer"), function() { home.quitAndLaunch(index) }, qsTr("C'est parti"))
+                              qsTr("Fermer et jouer"), function() {
+                                  if (home.appModel === confirmedModel && item && appViewer.objectAt(index) === item
+                                          && confirmedModel.getRunningAppId() === runningId) home.quitAndLaunch(index)
+                              }, qsTr("C'est parti"))
             return
         }
 
@@ -1700,50 +1717,14 @@ FocusScope {
         }
     }
 
-    // Ferme le jeu en cours puis enchaîne sur le nouveau, via le QuitSegue
-    // upstream (gère le quit côté host et le chaînage nextSession).
+    // Le signal du PC reprend launchApp : même profil, même rideau et même attente
+    // de READY que pour un lancement depuis l'étagère.
     function quitAndLaunch(nextIndex) {
-        if (!appModel) return
+        if (!appModel || !activeHostOnline || afterQuitAppId >= 0) return
         var item = appViewer.objectAt(nextIndex)
-        // LOG-08 : jeu connu du Companion : le jeu en cours est fermé, puis le lancement habituel
-        // (POST /v1/launch → READY) ; le lancement direct par QuitSegue, seulement sans lui.
-        if (item && CompanionClient.paired && CompanionClient.eventsConnected
-                && CompanionClient.gameIdForName(item.name) !== "") {
-            var model = appModel, appid = item.appid
-            var next = function(error) {
-                ComputerManager.quitAppCompleted.disconnect(next)
-                if ((error !== undefined && error !== null) || home.appModel !== model) return
-                for (var i = 0; i < appViewer.count; i++) {
-                    var app = appViewer.objectAt(i)
-                    if (app && app.appid === appid) return home.launchApp(i)
-                }
-            }
-            ComputerManager.quitAppCompleted.connect(next)
-            quitRunningGame()
-            return
-        }
-        if (item) {
-            markPlayed(item.name)
-            applyGameProfile(item.name)     // (remis au retour sur l'accueil)
-        }
-        prepareStreamMenu(item ? item.name : "")
-        var streamHost = activeHostName
-        var streamAddress = SystemStatus.hostAddress(ComputerManager, streamHost)
-        var session = item ? appModel.createSessionForApp(nextIndex) : null
-        if (session) {
-            session.connectionStarted.connect(function() {
-                home.streamStarted = true
-                micDuringStream(session, streamHost, streamAddress)
-                keepHomeUnderStream(session)
-            })
-        }
-        var component = Qt.createComponent("qrc:/gui/QuitSegue.qml")
-        stackView.push(component.createObject(stackView, {
-            "appName": appModel.getRunningAppName(),
-            "quitRunningAppFn": function() { appModel.quitRunningApp() },
-            "nextAppName": item ? item.name : null,
-            "nextSession": session
-        }))
+        if (!item) return
+        afterQuitAppId = item.appid
+        quitRunningGame()
     }
 
     // --- Options (bouton Y) : onglets Flux et Console ---

@@ -2184,5 +2184,23 @@ Item {
             }
             verify(!panel.shown)
         }
+
+        function test_9y_fermerEtJouerSansCompanion() {
+            var apps = home.appModel, before = stackView.pushes, quits = apps.quits
+            apps.runningAppId = 101; apps.runningName = "Elden Ring"
+            var index = home.currentTile().appIndex
+            home.quitAndLaunch(index)
+            compare(stackView.pushes, before)
+            compare(apps.quits, quits + 1)
+            home.quitAndLaunch(index)   // une seule fermeture en vol
+            compare(apps.quits, quits + 1)
+            apps.runningAppId = 0; apps.runningName = ""
+            ComputerManager.quitAppCompleted(undefined)
+            tryCompare(stackView, "pushes", before + 1, 3000)
+            apps.lastSession.connectionStarted()
+            compare(curtain.title, "Minecraft")
+            apps.lastSession.sessionFinished(0)
+            home.returnedHome()
+        }
     }
 }
