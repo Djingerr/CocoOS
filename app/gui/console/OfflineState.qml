@@ -16,6 +16,22 @@ Item {
 
     function refuse() { wake.refuse() }
 
+    // Le titre tient dans la colonne centrale : le nom du PC seul est raccourci (« … »), la
+    // fin de la phrase reste lisible.
+    TextMetrics {
+        id: suffixMetrics
+        text: qsTr("%1 est hors ligne").arg("")
+        font: nameMetrics.font
+    }
+    TextMetrics {
+        id: nameMetrics
+        text: root.hostName
+        elide: Text.ElideRight
+        elideWidth: Theme.homeTitleWidth - suffixMetrics.width
+        font.family: Theme.fontUi; font.pixelSize: Theme.offlineTitleSize; font.weight: Font.DemiBold
+        font.letterSpacing: -0.03 * Theme.offlineTitleSize
+    }
+
     // L'écran barré, dans un disque de verre, sur la jaquette centrale.
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -45,7 +61,7 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: qsTr("%1 est hors ligne").arg(root.hostName)
+            text: qsTr("%1 est hors ligne").arg(nameMetrics.elidedText)
             color: Theme.ink
             font.family: Theme.fontUi; font.pixelSize: Theme.offlineTitleSize; font.weight: Font.DemiBold
             font.letterSpacing: -0.03 * Theme.offlineTitleSize
@@ -86,6 +102,7 @@ Item {
         onTriggered: function(glyph) {
             if (glyph === "A") root.wakeRequested()
             else if (glyph === "Y") root.pickRequested()
+            else if (glyph === "≡") root.networkRequested()
         }
     }
 }
