@@ -61,6 +61,60 @@ SystemStatus::SystemStatus(QObject* parent)
 {
     connect(&m_probeTimer, &QTimer::timeout, this, &SystemStatus::probe);
     connect(&m_timer, &QTimer::timeout, this, &SystemStatus::refresh);
+
+    m_volumeReadTimer.setSingleShot(true);
+    connect(&m_volumeReadTimer, &QTimer::timeout, this, [this] {
+        if (m_volumeReadProc == nullptr) {
+            return;
+        }
+        qWarning("SystemStatus: wpctl get-volume timeout");
+        QProcess* proc = m_volumeReadProc;
+        m_volumeReadProc = nullptr;
+        proc->disconnect(this);
+        proc->kill();
+        proc->waitForFinished(100);
+        proc->deleteLater();
+    });
+
+    m_volumeWriteTimer.setSingleShot(true);
+    connect(&m_volumeWriteTimer, &QTimer::timeout, this, [this] {
+        if (m_volumeWriteProc == nullptr) {
+            return;
+        }
+        qWarning("SystemStatus: wpctl set-volume timeout");
+        QProcess* proc = m_volumeWriteProc;
+        m_volumeWriteProc = nullptr;
+        proc->disconnect(this);
+        proc->kill();
+        proc->waitForFinished(100);
+        proc->deleteLater();
+        if (m_pendingVolume >= 0) {
+            const int next = m_pendingVolume;
+            m_pendingVolume = -1;
+            startSetVolume(next);
+        }
+        else {
+            readVolume();
+        }
+    });
+}
+
+SystemStatus::~SystemStatus()
+{
+    m_volumeReadTimer.stop();
+    m_volumeWriteTimer.stop();
+    if (m_volumeReadProc != nullptr) {
+        m_volumeReadProc->disconnect(this);
+        m_volumeReadProc->kill();
+        m_volumeReadProc->waitForFinished(200);
+        m_volumeReadProc = nullptr;
+    }
+    if (m_volumeWriteProc != nullptr) {
+        m_volumeWriteProc->disconnect(this);
+        m_volumeWriteProc->kill();
+        m_volumeWriteProc->waitForFinished(200);
+        m_volumeWriteProc = nullptr;
+    }
 }
 
 void SystemStatus::start()
@@ -246,22 +300,55 @@ void SystemStatus::setBrightness(int percent)
     });
 }
 
+int SystemStatus::parseWpctlVolume(const QByteArray& output)
+{
+    // « Volume: 0.55 » (suivi de « [MUTED] » si coupé)
+    const QRegularExpressionMatch match = QRegularExpression(QStringLiteral("Volume: ([0-9.]+)"))
+                                              .match(QString::fromLatin1(output));
+    if (!match.hasMatch()) {
+        return -1;
+    }
+    bool ok = false;
+    const double value = match.captured(1).toDouble(&ok);
+    if (!ok || !std::isfinite(value) || value < 0.0) {
+        return -1;
+    }
+    return qBound(0, qRound(qMin(value, 10.0) * 100.0), 100);
+}
+
 void SystemStatus::readVolume()
 {
+    if (m_volumeReadProc != nullptr || m_volumeWriteProc != nullptr || m_pendingVolume >= 0) {
+        return;
+    }
     QProcess* wpctl = new QProcess(this);
-    connect(wpctl, &QProcess::finished, this, [this, wpctl] {
-        // « Volume: 0.55 » (suivi de « [MUTED] » si coupé)
-        QRegularExpressionMatch match = QRegularExpression(QStringLiteral("Volume: ([0-9.]+)"))
-                                            .match(QString::fromLatin1(wpctl->readAllStandardOutput()));
-        int volume = match.hasMatch() ? qRound(match.captured(1).toDouble() * 100) : -1;
+    m_volumeReadProc = wpctl;
+    const quint64 gen = m_volumeGen;
+    connect(wpctl, &QProcess::finished, this, [this, wpctl, gen](int exitCode, QProcess::ExitStatus exitStatus) {
+        if (m_volumeReadProc != wpctl) {
+            return;
+        }
+        m_volumeReadTimer.stop();
+        m_volumeReadProc = nullptr;
+        const int volume = (exitStatus == QProcess::NormalExit && exitCode == 0)
+                               ? parseWpctlVolume(wpctl->readAllStandardOutput())
+                               : -1;
         wpctl->deleteLater();
-        if (volume != m_volume) {
+        if (gen == m_volumeGen && volume != m_volume) {
             m_volume = volume;
             emit changed();
         }
     });
-    connect(wpctl, &QProcess::errorOccurred, wpctl, &QObject::deleteLater);   // pas de wpctl
-    wpctl->start(QStringLiteral("wpctl"), { QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@") });
+    connect(wpctl, &QProcess::errorOccurred, this, [this, wpctl] {
+        if (m_volumeReadProc != wpctl) {
+            return;
+        }
+        m_volumeReadTimer.stop();
+        m_volumeReadProc = nullptr;
+        wpctl->deleteLater();
+    });
+    m_volumeReadTimer.start(m_wpctlTimeoutMs);
+    wpctl->start(m_wpctlProgram, { QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@") });
 }
 
 void SystemStatus::setVolume(int percent)
@@ -270,12 +357,57 @@ void SystemStatus::setVolume(int percent)
         return;
     }
     percent = qBound(0, percent, 100);
-    QProcess::startDetached(QStringLiteral("wpctl"), { QStringLiteral("set-volume"),
-                            QStringLiteral("@DEFAULT_AUDIO_SINK@"), QString::number(percent / 100.0) });
+    ++m_volumeGen;
     if (percent != m_volume) {
         m_volume = percent;
         emit changed();
     }
+    if (m_volumeWriteProc != nullptr) {
+        m_pendingVolume = percent;
+        return;
+    }
+    startSetVolume(percent);
+}
+
+void SystemStatus::startSetVolume(int percent)
+{
+    if (m_volumeReadProc != nullptr) {
+        m_volumeReadTimer.stop();
+        QProcess* readProc = m_volumeReadProc;
+        m_volumeReadProc = nullptr;
+        readProc->disconnect(this);
+        readProc->kill();
+        readProc->deleteLater();
+    }
+    QProcess* wpctl = new QProcess(this);
+    m_volumeWriteProc = wpctl;
+    auto onDone = [this, wpctl](bool ok) {
+        if (m_volumeWriteProc != wpctl) {
+            return;
+        }
+        m_volumeWriteTimer.stop();
+        m_volumeWriteProc = nullptr;
+        wpctl->deleteLater();
+        if (m_pendingVolume >= 0) {
+            const int next = m_pendingVolume;
+            m_pendingVolume = -1;
+            startSetVolume(next);
+            return;
+        }
+        if (!ok) {
+            qWarning("SystemStatus: wpctl set-volume failed");
+        }
+        readVolume();
+    };
+    connect(wpctl, &QProcess::finished, this, [onDone](int exitCode, QProcess::ExitStatus exitStatus) {
+        onDone(exitStatus == QProcess::NormalExit && exitCode == 0);
+    });
+    connect(wpctl, &QProcess::errorOccurred, this, [onDone] {
+        onDone(false);
+    });
+    m_volumeWriteTimer.start(m_wpctlTimeoutMs);
+    wpctl->start(m_wpctlProgram, { QStringLiteral("set-volume"),
+                 QStringLiteral("@DEFAULT_AUDIO_SINK@"), QString::number(percent / 100.0) });
 }
 
 int SystemStatus::readBattery(const QString& powerSupplyDir, bool* charging, QVariantMap* details)

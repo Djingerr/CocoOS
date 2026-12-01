@@ -120,6 +120,89 @@ private slots:
         QCOMPARE(SystemStatus::readBrightnessPercent(root.path()), 50);
     }
 
+    void volumeSingleFlightTimeoutAndCoalesce()
+    {
+        QCOMPARE(SystemStatus::parseWpctlVolume("Volume: 0.55\n"), 55);
+        QCOMPARE(SystemStatus::parseWpctlVolume("Volume: 0.00 [MUTED]\n"), 0);
+        QCOMPARE(SystemStatus::parseWpctlVolume("Volume: 1.50\n"), 100);
+        QCOMPARE(SystemStatus::parseWpctlVolume("Volume: 999999999999999999999\n"), 100);
+        QCOMPARE(SystemStatus::parseWpctlVolume("invalid"), -1);
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString stateFile = dir.filePath(QStringLiteral("vol"));
+        const QString logFile = dir.filePath(QStringLiteral("log"));
+        const QString failFlag = dir.filePath(QStringLiteral("fail"));
+        const QString hangFlag = dir.filePath(QStringLiteral("hang"));
+        const QString script = dir.filePath(QStringLiteral("wpctl.sh"));
+        writeSysFile(dir.path(), QStringLiteral("vol"), QStringLiteral("0.50"));
+        {
+            QFile f(script);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            const QByteArray body = QStringLiteral(
+                "#!/bin/sh\n"
+                "echo \"$1:$3\" >> \"%1\"\n"
+                "if [ -f \"%2\" ]; then sleep 2; exit 0; fi\n"
+                "if [ \"$1\" = \"get-volume\" ]; then\n"
+                "  printf 'Volume: %s\\n' \"$(cat \"%3\")\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "if [ \"$1\" = \"set-volume\" ]; then\n"
+                "  sleep 0.05\n"
+                "  if [ -f \"%4\" ]; then exit 1; fi\n"
+                "  printf '%s\\n' \"$3\" > \"%3\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "exit 1\n"
+            ).arg(logFile, hangFlag, stateFile, failFlag).toUtf8();
+            f.write(body);
+            QVERIFY(f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        }
+
+        SystemStatus sys;
+        sys.setWpctlProgram(script, 150);
+
+        // 1) Deux readVolume() simultanés ne lancent qu'une seule commande.
+        sys.readVolume();
+        sys.readVolume();
+        QTRY_COMPARE_WITH_TIMEOUT(sys.volume(), 50, 1000);
+        {
+            QFile lf(logFile);
+            QVERIFY(lf.open(QIODevice::ReadOnly));
+            QCOMPARE(QString::fromUtf8(lf.readAll()).split('\n', Qt::SkipEmptyParts).count(), 1);
+        }
+
+        // 2) Rafale de setVolume() : les pas intermédiaires fusionnent vers le dernier.
+        sys.setVolume(30);
+        sys.setVolume(40);
+        sys.setVolume(65);
+        QCOMPARE(sys.volume(), 65);
+        QTest::qWait(250);
+        QCOMPARE(sys.volume(), 65);
+        {
+            QFile sf(stateFile);
+            QVERIFY(sf.open(QIODevice::ReadOnly));
+            QCOMPARE(QString::fromUtf8(sf.readAll()).trimmed(), QStringLiteral("0.65"));
+            QFile lf(logFile);
+            QVERIFY(lf.open(QIODevice::ReadOnly));
+            const QStringList lines = QString::fromUtf8(lf.readAll()).split('\n', Qt::SkipEmptyParts);
+            QVERIFY(!lines.contains(QStringLiteral("set-volume:0.4")));
+        }
+
+        // 3) Échec de setVolume() : la relecture rétablit la vraie valeur (65 %).
+        writeSysFile(dir.path(), QStringLiteral("fail"), QStringLiteral("1"));
+        sys.setVolume(90);
+        QTRY_COMPARE_WITH_TIMEOUT(sys.volume(), 65, 1000);
+        QFile::remove(failFlag);
+
+        // 4) Timeout de readVolume() : le processus bloqué est tué sans bloquer ni écraser le volume.
+        writeSysFile(dir.path(), QStringLiteral("hang"), QStringLiteral("1"));
+        sys.readVolume();
+        QTest::qWait(250);
+        QCOMPARE(sys.volume(), 65);
+        QFile::remove(hangFlag);
+    }
+
     void probeHostSwitchDiscardsPreviousSocket()
     {
         // Hôte A : écoute et accepte lentement (ou ne répond qu'après qu'on ait basculé sur B)
