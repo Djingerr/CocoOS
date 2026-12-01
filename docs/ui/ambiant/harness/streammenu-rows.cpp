@@ -133,6 +133,12 @@ int main(int argc, char* argv[])
     }
     StreamPainter::setIconRoot(QStringLiteral("../../../../app/gui/console/icons/"));
     int failures = 0;
+    QImage empty;
+    if (StreamPainter::paintFrame(StreamPainter::Frame(), empty)
+        || !StreamPainter::paintMicBehind(StreamPainter::Frame(), QSize()).isNull()) {
+        std::printf("Une image vide ne doit pas produire de rendu\n");
+        failures++;
+    }
     for (QSize screen : { QSize(1280, 720), QSize(1920, 1080), QSize(1280, 800) }) {
         failures += check(screen);
     }
