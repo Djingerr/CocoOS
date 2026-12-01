@@ -51,6 +51,7 @@ FocusScope {
         intro.stop(); shrink.stop(); outro.stop()
         error = ""; errorTitle = ""; frozen = false
         ready = false; loaderShown = false; leaving = false
+        aDown = false; shake.stop(); ringBox.shakeProgress = 1
         content.opacity = 1
         grow = frame.fromThumb ? 0 : 1
         art = frame.fromThumb ? 0 : 1
@@ -71,6 +72,7 @@ FocusScope {
         intro.stop()
         Sounds.stop("connecting_loop")
         leaving = true
+        aDown = false
         if (animated && frame.fromThumb) {
             loaderShown = false
             shrink.restart()
@@ -84,6 +86,7 @@ FocusScope {
     onLoaderShownChanged: if (loaderShown && !failed && !ready) Sounds.play("connecting_loop")
     onFailedChanged: {
         if (failed) {
+            loaderShown = true   // un échec précoce se voit tout de suite, pas dans une colonne encore invisible
             Sounds.stop("connecting_loop")
             Sounds.play("host_unreachable")
             shake.restart()
@@ -94,9 +97,11 @@ FocusScope {
 
     // Tout est avalé : l'accueil, dessous, ne doit pas réagir. A agit au relâché.
     property bool aDown: false
+    onActiveFocusChanged: if (!activeFocus) aDown = false
+    // (il retourne à la jaquette : B, A et Y n'ont plus d'effet, ni leur doublon par la souris)
     Keys.onPressed: function(event) {
         event.accepted = true
-        if (event.isAutoRepeat) return
+        if (event.isAutoRepeat || leaving) return
         if (event.key === Qt.Key_Escape && (cancellable || failed))
             cancelRequested()
         else if (failed && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter))
@@ -106,7 +111,7 @@ FocusScope {
     }
     Keys.onReleased: function(event) {
         event.accepted = true
-        if (event.isAutoRepeat) return
+        if (event.isAutoRepeat || leaving) return
         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && aDown) {
             aDown = false
             if (failed) {
@@ -128,7 +133,7 @@ FocusScope {
         }
         SequentialAnimation {
             PauseAnimation { duration: Theme.launchArtDelay }
-            NumberAnimation { target: root; property: "art"; to: 1; duration: Theme.launchArtFade }
+            NumberAnimation { target: root; property: "art"; to: 1; duration: Theme.motion(Theme.launchArtFade, Theme.curveMain).duration }
         }
         SequentialAnimation {
             PauseAnimation { duration: Theme.launchLoaderAt }
@@ -141,7 +146,7 @@ FocusScope {
     }
     SequentialAnimation {
         id: outro
-        NumberAnimation { target: content; property: "opacity"; to: 0; duration: Theme.returnArtFade }
+        NumberAnimation { target: content; property: "opacity"; to: 0; duration: Theme.motion(Theme.returnArtFade, Theme.curveMain).duration }
         ScriptAction { script: root.active = false }
     }
     // Retour (annulation, échec) : comme au retour d'un jeu (MotionQuitter).
@@ -158,7 +163,7 @@ FocusScope {
             }
             SequentialAnimation {
                 PauseAnimation { duration: Theme.returnArtDelay }
-                NumberAnimation { target: root; property: "art"; to: 0; duration: Theme.returnThumbFade }
+                NumberAnimation { target: root; property: "art"; to: 0; duration: Theme.motion(Theme.returnThumbFade, Theme.curveMain).duration }
             }
         }
         ScriptAction { script: root.active = false }
@@ -203,7 +208,7 @@ FocusScope {
             visible: opacity > 0
             scale: exiting ? Theme.launchLoaderExitScale : root.loaderShown ? 1 : Theme.launchLoaderFrom
             transformOrigin: Item.Top
-            Behavior on opacity { NumberAnimation { duration: Theme.launchLoaderFade } }
+            Behavior on opacity { NumberAnimation { duration: Theme.motion(Theme.launchLoaderFade, Theme.curveMain).duration } }
             Behavior on scale {
                 enabled: !Theme.reducedMotion
                 NumberAnimation {
@@ -341,16 +346,16 @@ FocusScope {
                     primary: true; glyph: "A"; label: qsTr("Réessayer")
                     labelSize: Theme.failPrimarySize
                     held: root.aDown
-                    onClicked: { Sounds.play("select"); root.retryRequested() }
+                    onClicked: if (!root.leaving) { Sounds.play("select"); root.retryRequested() }
                 }
                 PillButton {
                     visible: root.canWake
                     glyph: "Y"; label: qsTr("Réveiller le PC")
-                    onClicked: root.wakeRequested()
+                    onClicked: if (!root.leaving) root.wakeRequested()
                 }
                 PillButton {
                     glyph: "B"; label: qsTr("Annuler")
-                    onClicked: root.cancelRequested()
+                    onClicked: if (!root.leaving) root.cancelRequested()
                 }
             }
             }
