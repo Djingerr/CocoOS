@@ -62,6 +62,9 @@ private:
     IOverlayRenderer* m_Renderer;
     QByteArray m_FontData;
     QReadWriteLock m_OverlayRendererLock;
+#ifdef CONSOLE_UI
+    SDL_atomic_t m_ConsoleDebugEnabled = {};
+#endif
 };
 
 }
