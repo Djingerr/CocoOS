@@ -37,6 +37,10 @@ FocusScope {
     Keys.onPressed: function(event) { event.accepted = true }
     Keys.onReleased: function(event) { event.accepted = true }
 
+    // « Réduire les animations » : mêmes étapes, dans le même ordre, mais en fondus de 200 ms,
+    // sans glissement ni écartement (cf. SwapBox / CoverFlow).
+    function dur(ms) { return Theme.reducedMotion ? Theme.reducedSpring.duration : ms }
+
     readonly property real cx: content.width / 2
     readonly property real ringSize: Theme.ringSize
     // Le O : au centre du mot « CocoOS » (le mot est centré sur l'écran).
@@ -86,6 +90,15 @@ FocusScope {
             font.family: Theme.fontUi; font.pixelSize: Theme.shutdownStatusSize; font.weight: Font.Medium
         }
 
+        // La lueur du point, derrière lui et hors de son découpage (`hero.clip`).
+        Glow {
+            id: dotGlow
+            x: hero.x + (hero.width - width) / 2; y: hero.y + (hero.height - height) / 2
+            width: Theme.sleepGlow; height: width
+            opacity: hero.opacity
+            visible: hero.width < Theme.ringSize / 2
+            color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.sleepGlowAlpha * 0.6)
+        }
         // La jaquette, puis l'anneau (trait orange), puis le point.
         Rectangle {
             id: hero
@@ -96,13 +109,6 @@ FocusScope {
                 source: root.cover
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: false
-            }
-            Glow {
-                anchors.centerIn: parent
-                width: Theme.sleepGlow; height: width
-                visible: hero.width < Theme.ringSize / 2
-                color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.sleepGlowAlpha * 0.6)
-                z: -1
             }
         }
         // L'arc qui se vide, par-dessus la piste (le contour de `hero`, passé à 30 %).
@@ -120,7 +126,7 @@ FocusScope {
         id: move
         property point center
         property real side
-        property int ms: Theme.shutdownMove
+        property int ms: root.dur(Theme.shutdownMove)
         NumberAnimation { target: hero; property: "x"; to: move.center.x - move.side / 2; duration: move.ms; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
         NumberAnimation { target: hero; property: "y"; to: move.center.y - move.side / 2; duration: move.ms; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
         NumberAnimation { target: hero; property: "width"; to: move.side; duration: move.ms; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
@@ -132,14 +138,14 @@ FocusScope {
         id: sequence
         // L'accueil se replie (HomeScreen), le noir monte.
         ParallelAnimation {
-            NumberAnimation { target: black; property: "opacity"; to: 1; duration: Theme.shutdownBlack }
+            NumberAnimation { target: black; property: "opacity"; to: 1; duration: root.dur(Theme.shutdownBlack) }
             SequentialAnimation {
                 PauseAnimation { duration: Theme.shutdownCollapse }
                 // La jaquette devient l'anneau, au centre…
                 ParallelAnimation {
                     Move { center: Qt.point(root.cx, Theme.shutdownRingY); side: root.ringSize }
-                    NumberAnimation { target: hero; property: "border.width"; to: Theme.ringStroke; duration: Theme.shutdownMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
-                    NumberAnimation { target: art; property: "opacity"; to: 0; duration: Theme.shutdownArtFade }
+                    NumberAnimation { target: hero; property: "border.width"; to: Theme.ringStroke; duration: root.dur(Theme.shutdownMove); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
+                    NumberAnimation { target: art; property: "opacity"; to: 0; duration: root.dur(Theme.shutdownArtFade) }
                 }
             }
         }
@@ -148,28 +154,28 @@ FocusScope {
             Move { center: root.oCenter; side: root.ringSize }
             SequentialAnimation {
                 PauseAnimation { duration: Theme.shutdownWordDelay }
-                NumberAnimation { target: word; property: "opacity"; to: 1; duration: Theme.shutdownWordFade }
+                NumberAnimation { target: word; property: "opacity"; to: 1; duration: root.dur(Theme.shutdownWordFade) }
             }
         }
         // L'anneau se vide : sa piste pâlit, l'arc orange se retire.
         ScriptAction { script: { ring.opacity = 1; hero.border.color = Theme.ringTrack } }
         PauseAnimation { duration: Theme.shutdownUnwindDelay }
         NumberAnimation {
-            target: ring; property: "fill"; to: 0; duration: Theme.shutdownUnwind
+            target: ring; property: "fill"; to: 0; duration: root.dur(Theme.shutdownUnwind)
             easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveUnwind
         }
         // Le mot s'écarte en s'effaçant ; l'anneau se resserre en un point.
         ScriptAction { script: { ring.opacity = 0; hero.color = Theme.accent; hero.border.color = Theme.accent } }
         ParallelAnimation {
-            NumberAnimation { target: word; property: "opacity"; to: 0; duration: Theme.shutdownWordFade }
-            NumberAnimation { target: word; property: "spread"; to: Theme.shutdownSpread; duration: Theme.shutdownSpreadMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
-            Move { center: root.oCenter; side: Theme.shutdownDot; ms: Theme.shutdownDotMove }
-            NumberAnimation { target: hero; property: "border.width"; to: 0; duration: Theme.shutdownDotMove }
+            NumberAnimation { target: word; property: "opacity"; to: 0; duration: root.dur(Theme.shutdownWordFade) }
+            NumberAnimation { target: word; property: "spread"; to: Theme.shutdownSpread * Theme.move; duration: root.dur(Theme.shutdownSpreadMove); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
+            Move { center: root.oCenter; side: Theme.shutdownDot; ms: root.dur(Theme.shutdownDotMove) }
+            NumberAnimation { target: hero; property: "border.width"; to: 0; duration: root.dur(Theme.shutdownDotMove) }
         }
         // Le point s'éteint.
         ParallelAnimation {
-            NumberAnimation { target: hero; property: "opacity"; to: 0; duration: Theme.shutdownDotFade }
-            Move { center: root.oCenter; side: Theme.shutdownDotEnd; ms: Theme.shutdownDotFade }
+            NumberAnimation { target: hero; property: "opacity"; to: 0; duration: root.dur(Theme.shutdownDotFade) }
+            Move { center: root.oCenter; side: Theme.shutdownDotEnd; ms: root.dur(Theme.shutdownDotFade) }
         }
         PauseAnimation { duration: Theme.shutdownBlackHold }
         ScriptAction { script: root.finished() }
