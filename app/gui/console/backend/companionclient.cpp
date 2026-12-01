@@ -20,6 +20,7 @@
 #include <QWebSocket>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QDebug>
@@ -136,6 +137,20 @@ QString CompanionClient::baseUrl() const
     return url.toString();
 }
 
+// SEC-A-11 : le fichier des réglages (jeton, clé Moonlight) lisible par son seul propriétaire,
+// AVANT d'y écrire un secret ; créé vide s'il n'existe pas. QSaveFile, qui le réécrit, garde ses droits.
+static void makeSettingsPrivate(const QString& path)
+{
+    const QFileDevice::Permissions owner = QFileDevice::ReadOwner | QFileDevice::WriteOwner;
+    QFile file(path);
+    if (!file.exists() && QDir().mkpath(QFileInfo(path).absolutePath())) {
+        (void)file.open(QIODevice::WriteOnly | QIODevice::NewOnly, owner);   // échec : signalé ci-dessous
+    }
+    if (!QFile::setPermissions(path, owner)) {
+        qWarning() << "CompanionClient: droits du fichier des réglages non restreints :" << path;
+    }
+}
+
 void CompanionClient::loadPersisted()
 {
     QSettings settings;
@@ -146,9 +161,7 @@ void CompanionClient::loadPersisted()
     const QString addr  = settings.value(kKeyHostAddress).toString();
     m_port              = static_cast<quint16>(settings.value(kKeyHostPort, 47920).toUInt());
     settings.endGroup();
-    // SEC-A-11 : le jeton (et la clé Moonlight) dans ce fichier, lisible par son seul propriétaire.
-    // QSaveFile, qui le réécrit, garde ses droits.
-    if (!m_token.isEmpty()) QFile::setPermissions(settings.fileName(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    if (!m_token.isEmpty()) makeSettingsPrivate(settings.fileName());   // consoles déjà appairées
 
     if (!addr.isEmpty()) {
         m_hostAddress = QHostAddress(addr);
@@ -175,6 +188,7 @@ void CompanionClient::loadPersisted()
 void CompanionClient::persist()
 {
     QSettings settings;
+    makeSettingsPrivate(settings.fileName());
     settings.beginGroup(kSettingsGroup);
     settings.setValue(kKeyToken, m_token);
     settings.setValue(kKeyFingerprint, m_pinnedFingerprint);
@@ -183,7 +197,9 @@ void CompanionClient::persist()
     settings.setValue(kKeyHostPort, m_port);
     settings.endGroup();
     settings.sync();
-    QFile::setPermissions(settings.fileName(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);   // SEC-A-11
+    if (settings.status() != QSettings::NoError) {
+        qWarning() << "CompanionClient: appairage non enregistré :" << settings.status() << settings.fileName();
+    }
 }
 
 // ---------------------------------------------------------------------------
