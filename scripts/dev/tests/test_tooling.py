@@ -456,7 +456,7 @@ fi
         self.run_cmd('bash', 'scripts/dev/i18n.sh', '--check')
         self.write('app/moonlight', '#!/bin/sh\necho "[console-ui] started"\n', executable=True)
         self.fake('unshare', 'shift; exec "$@"\n')
-        self.fake('timeout', 'shift; "$@"; exit 124\n')
+        self.fake('timeout', 'if [ "$1" = -k ]; then shift 2; fi; shift; "$@"; exit 124\n')
         self.run_cmd('bash', 'scripts/dev/smoke.sh', '1')
         choices = (self.root / 'temp-choices').read_text().splitlines()
         for kind in ('hook', 'test', 'i18n', 'smoke'):

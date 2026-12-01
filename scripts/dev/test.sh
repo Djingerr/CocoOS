@@ -25,11 +25,17 @@ elif [ -d /tmp/opencode ] && [ -w /tmp/opencode ] && [ -x /tmp/opencode ]; then
   tmpbase=/tmp/opencode
 fi
 
+current_cfg=
+trap '[ -z "$current_cfg" ] || rm -rf -- "$current_cfg"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 run_one() { # $1 = dossier, $2 = fichier, $3.. = options en plus
   local dir=$1 file=$2; shift 2
   local name; name=$(basename "$file" .qml)
   if [ -n "$filter" ] && ! echo "$name" | grep -qiF -- "$filter"; then return; fi
   local cfg; cfg=$(mktemp -d "$tmpbase/cocoos-test.XXXXXX") || exit 2
+  current_cfg=$cfg
   local log="$root/.dev/tests/$name.log"
   # ConsoleHome assemble toute l'application et ses temporisations : environ 4 min à lui seul.
   local limit=180
@@ -37,7 +43,8 @@ run_one() { # $1 = dossier, $2 = fichier, $3.. = options en plus
   (cd "$dir" && XDG_CONFIG_HOME="$cfg" QT_QPA_PLATFORM=offscreen timeout "$limit" \
      "$runner" "$@" -input "$file") >"$log" 2>&1
   local rc=$?
-  rm -rf "$cfg"
+  rm -rf -- "$cfg"
+  current_cfg=
   local totals; totals=$(grep -E '^Totals:' "$log" | tail -1)
   if [ $rc -eq 0 ] && [ -n "$totals" ] && grep -qE '^Totals: [1-9][0-9]* passed, 0 failed' "$log"; then
     pass=$((pass+1)); printf 'PASS %-28s %s\n' "$name" "${totals#Totals: }"
