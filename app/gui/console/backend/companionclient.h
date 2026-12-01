@@ -153,6 +153,7 @@ signals:
     void discovered(const QString& hostName, const QString& address);
     void pairingStarted(int expiresInSec);
     void pairingSucceeded();                  // confirm réussi (≠ propriété `paired`)
+    void moonlightPinFailed(const QString& pin);
     // PAIR_CODE_INVALID | PAIR_EXPIRED | PAIR_RATE_LIMITED (retryAfterSec : délai du host, 429)
     void pairingFailed(const QString& code, int retryAfterSec = 0);
     void errorOccurred(const QString& message);

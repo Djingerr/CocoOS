@@ -2162,5 +2162,27 @@ Item {
             pc.setProperty(0, "online", true)
             q1RestoreDjinger()
         }
+
+        function test_9y_pinMoonlightManuelApresRefusDuCompanion() {
+            CompanionClient.paired = true
+            home.computerModel.setProperty(0, "paired", false)
+            tryCompare(home, "pairingInFlight", true, 5000)
+            var pin = home.pairingPin
+            var panel = Array.from(screen.stage.children).find(function(item) { return item.code === pin })
+            verify(panel !== undefined && pin !== "")
+            try {
+                verify(!panel.shown)
+                CompanionClient.moonlightPinFailed("autre")
+                verify(!panel.shown)
+                CompanionClient.moonlightPinFailed(pin)
+                verify(panel.shown)
+                compare(panel.code, pin)
+            } finally {
+                home.computerModel.setProperty(0, "paired", true)
+                home.handlePairingCompleted(null)
+                CompanionClient.paired = false
+            }
+            verify(!panel.shown)
+        }
     }
 }

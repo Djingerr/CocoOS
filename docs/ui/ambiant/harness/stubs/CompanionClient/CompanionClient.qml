@@ -77,6 +77,7 @@ QtObject {
     signal libraryChanged()
     signal pairingFailed(string code, int retryAfterSec)
     signal pairingSucceeded()
+    signal moonlightPinFailed(string pin)
     signal launchStateChanged(string sessionId, string gameId, string state)
     signal updateRequired(string sessionId, string gameId, double sizeBytes)
     signal updateProgress(string sessionId, int pct, double bytesDone, double bytesTotal)
