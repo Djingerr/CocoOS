@@ -85,7 +85,10 @@ FocusScope {
     // Mise en veille (MotionVeille) : l'accueil recule et s'efface, un point s'allume au centre
     // puis s'éteint. Au réveil, `napping` repasse à faux et l'accueil revient (`launching`).
     property bool napping: false
-    onNappingChanged: if (napping && !Theme.reducedMotion) sleepDot.restart()
+    onNappingChanged: {
+        if (napping && !Theme.reducedMotion) sleepDot.restart()
+        else if (dot.opacity === 0) sleepDot.stop()     // veille annulée avant que le point ne s'allume
+    }
     readonly property alias offline: offlineState
     property alias latencyMs: status.latencyMs
     property alias jitterMs: status.jitterMs
