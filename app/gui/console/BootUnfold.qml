@@ -57,6 +57,7 @@ Item {
             id: hero
             color: "transparent"
             border.color: Theme.accent
+            border.pixelAligned: false      // le trait varie sans sauts d'un pixel entier
             clip: true
             Image {
                 id: art
