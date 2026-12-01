@@ -2,7 +2,8 @@
 # Capture une vue du harnais avec le vrai rendu GPU (OpenGL), sans rien afficher
 # à l'écran : un compositeur mutter « headless » tourne le temps de la capture.
 #
-#   ./shot.sh /tmp/a.png view=HomeDemo focus=0 drift=0
+#   QT_FORCE_STDERR_LOGGING=1 ./shot.sh /tmp/a.png view=HomeDemo focus=0 drift=0
+# Ce préfixe affiche les journaux Qt sur stderr lorsqu’ils partent dans journald.
 #
 # Sans mutter, utiliser le rendu logiciel (moins fidèle sur les détails fins) :
 #   QT_QPA_PLATFORM=offscreen qml-qt6 Harness.qml -- view=HomeDemo out=/tmp/a.png
