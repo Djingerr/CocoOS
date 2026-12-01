@@ -334,7 +334,7 @@ void CompanionClient::setStreamActive(bool active)
 void CompanionClient::updateMic()
 {
     MicController* control = MicController::instance();
-    if ((m_micSession || m_streamActive) && control->sending() && control->supported() && paired()) {
+    if (m_streamActive && control->sending() && control->supported() && paired()) {
         QMetaObject::invokeMethod(m_mic, "start", Qt::QueuedConnection,
                                   Q_ARG(QString, m_hostAddress.toString()),
                                   Q_ARG(quint16, m_port),
