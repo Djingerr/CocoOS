@@ -943,7 +943,7 @@ MicLayout micLayout(qreal width, bool footer)
 void drawSwitch(QPainter& p, const QRectF& box, qreal on)
 {
     p.setPen(Qt::NoPen);
-    p.setBrush(mix(MIC_SWITCH_OFF, ACCENT, on));
+    p.setBrush(mix(MIC_SWITCH_OFF, ACCENT, qBound<qreal>(0, on, 1)));
     p.drawRoundedRect(box, box.height() / 2, box.height() / 2);
     p.setBrush(Qt::white);
     p.drawEllipse(QRectF(box.x() + 2 + 20 * on, box.y() + 2, 27, 27));
@@ -1544,7 +1544,13 @@ int StreamPainter::micRowAt(QSize screen, QPointF pos, bool footer, qreal* gain)
 
 QImage StreamPainter::paintMicBehind(const Frame& frame, QSize screen)
 {
+    if (screen.isEmpty()) {
+        return QImage();
+    }
     QImage image(screen, QImage::Format_ARGB32_Premultiplied);
+    if (image.isNull()) {
+        return QImage();
+    }
     image.setDotsPerMeterX(2835);
     image.setDotsPerMeterY(2835);
     image.fill(Qt::transparent);
@@ -1563,12 +1569,15 @@ QImage StreamPainter::paintMicBehind(const Frame& frame, QSize screen)
     }
     // Réduite puis agrandie, lissée : un flou d'une dizaine de pixels, sans coût ensuite.
     // (tout reste en petit : agrandir une seule fois, en dessinant, évite un à-coup à l'ouverture)
-    const QImage soft = image.scaled(screen / MIC_BEHIND_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-    const QImage glass = soft.scaled(screen / MIC_GLASS_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                             .scaled(screen / MIC_BEHIND_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const auto reduced = [screen](int divisor) {
+        return QSize(qMax(1, screen.width() / divisor), qMax(1, screen.height() / divisor));
+    };
+    const QImage soft = image.scaled(reduced(MIC_BEHIND_BLUR_DIVISOR), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const QImage glass = soft.scaled(reduced(MIC_GLASS_BLUR_DIVISOR), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                             .scaled(reduced(MIC_BEHIND_BLUR_DIVISOR), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 
     const MicLayout l = micLayout(canvasWidth(screen), frame.mic.footer);
-    QImage shadow(screen / MIC_SHADOW_RASTER_DIVISOR, QImage::Format_ARGB32_Premultiplied);
+    QImage shadow(reduced(MIC_SHADOW_RASTER_DIVISOR), QImage::Format_ARGB32_Premultiplied);
     shadow.fill(Qt::transparent);
     {
         QPainter p(&shadow);
@@ -1577,8 +1586,8 @@ QImage StreamPainter::paintMicBehind(const Frame& frame, QSize screen)
         p.setBrush(QColor(0, 0, 0, qRound(MIC_SHADOW_OPACITY * 255)));
         p.drawRoundedRect(l.panel.translated(0, MIC_SHADOW_OFFSET), MIC_PANEL_RADIUS, MIC_PANEL_RADIUS);
     }
-    shadow = shadow.scaled(screen / MIC_SHADOW_BLUR_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                   .scaled(screen / MIC_SHADOW_RASTER_DIVISOR, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    shadow = shadow.scaled(reduced(MIC_SHADOW_BLUR_DIVISOR), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                   .scaled(reduced(MIC_SHADOW_RASTER_DIVISOR), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 
     // Tout est cuit en une image : le redessin à 30 Hz du panneau n'a plus aucun flou à calculer.
     QImage baked(screen, QImage::Format_ARGB32_Premultiplied);
@@ -1644,6 +1653,9 @@ int StreamPainter::powerAt(const Power& power, QSize screen, QPointF pos)
 
 bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
 {
+    if (image.isNull()) {
+        return false;
+    }
     const QSize screen = image.size();
     image.setDotsPerMeterX(2835);   // 72 ppp, comme canvasImage
     image.setDotsPerMeterY(2835);
