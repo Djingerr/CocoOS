@@ -58,12 +58,14 @@ FocusScope {
         if (!opened) return
         opened = false
         pressing = false
+        holdFill.reset()                // le rebond d'un appui maintenu ne confirme plus rien
         Sounds.play("close")
         closed()
     }
 
     // `silent` : le son est déjà joué (« confirm » d'un appui maintenu).
     function activate(silent) {
+        pressing = false
         if (actions.length > 0) {
             opened = false
             Sounds.play("select")
@@ -114,11 +116,14 @@ FocusScope {
         case Qt.Key_Escape:
             if (!event.isAutoRepeat) close()
             break
-        case Qt.Key_Hangup:
-        case Qt.Key_Menu:
+        case Qt.Key_Hangup:                     // Y (et Start : indiscernable ici) ; X ne fait rien
             if (!event.isAutoRepeat && yKey !== "") {
+                opened = false
+                pressing = false
+                holdFill.reset()
+                Sounds.play("select")
                 chosen(yKey)
-                close()
+                closed()
             }
             break
         }
@@ -126,12 +131,13 @@ FocusScope {
     // Seul un appui fait ici valide : le relâché d'un A qui a ouvert ce panneau ne fait rien.
     Keys.onReleased: function(event) {
         event.accepted = true
+        if (!opened) return
         if (pressing && !event.isAutoRepeat && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
             pressing = false
             if (!holdFocused) activate()            // (un choix à maintenir se vide s'il est lâché trop tôt)
         }
     }
-    onActiveFocusChanged: if (!activeFocus) pressing = false
+    onActiveFocusChanged: if (!activeFocus) { pressing = false; if (opened) holdFill.reset() }
 
     Item {
         width: root.width / Theme.scale
