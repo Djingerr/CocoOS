@@ -68,6 +68,8 @@ bool interceptQuit();
 
 // Fil du décodeur (ffmpeg.cpp). updateStats : chaque seconde (les avis s'en servent).
 bool wantsStats();
+// updateWindow : la fenêtre d'une seconde qui vient de finir (le graphique de débogage), juste avant updateStats.
+void updateWindow(const _VIDEO_STATS& window);
 void updateStats(const _VIDEO_STATS& stats, int videoFormat, int width, int height, double megabitsPerSec);
 void offerFrame(const AVFrame* frame);
 // Copie de la dernière image à réafficher pour que l'overlay apparaisse, si le menu a
