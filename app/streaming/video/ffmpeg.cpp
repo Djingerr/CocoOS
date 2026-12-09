@@ -2161,6 +2161,7 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
 #ifdef CONSOLE_UI
         // Console: the in-game stats panel (StreamMenu) replaces the stock text
         if (StreamMenu::wantsStats()) {
+            StreamMenu::updateWindow(m_ActiveWndVideoStats);
             VIDEO_STATS lastTwoWndStats = {};
             addVideoStats(m_LastWndVideoStats, lastTwoWndStats);
             addVideoStats(m_ActiveWndVideoStats, lastTwoWndStats);

@@ -98,18 +98,24 @@ const qreal POWER_FROM = 0.96;           // la carte arrive d'une échelle de 0,
 const qreal POWER_RECEDE = 0.7;          // derrière elle, le centre de contrôle s'estompe d'autant
 const qreal LEGEND_BOTTOM = 34;          // légende de la carte : centrée en bas
 
-// Statistiques (StatsOverlay) : une carte de verre sombre de 300 px, ou une pastille.
+// Statistiques détaillées : panneau de débogage façon F3 (police à chasse fixe, un fond noir par
+// ligne, pas de verre) ; et la pastille compacte (StatsOverlay).
 const qreal STATS_MARGIN = 24;
-const qreal STATS_WIDTH = 300;
-const qreal STATS_PAD_X = 18;
-const qreal STATS_PAD_Y = 16;
-const qreal STATS_RADIUS = 22;
-const qreal STATS_GAP = 12;
-const QColor STATS_FILL(20, 20, 22, qRound(0.62 * 255));
+const qreal STATS_WIDTH = 440;
+const int STATS_HISTORY_POINTS = 60;      // le graphique : les 60 dernières secondes (StreamMenu en garde autant)
 const QColor STATS_EDGE(255, 255, 255, qRound(0.12 * 255));
-const qreal STATS_ROW = 16.5;            // Sora 13
-const qreal STATS_ROW_GAP = 7;
-const qreal STATS_SPARK = 30;
+const qreal DBG_PAD = 8;
+const qreal DBG_TITLE = 18;
+const qreal DBG_KEYS = 46;
+const qreal DBG_LEGEND = 15;
+const qreal DBG_GRAPH = 100;
+const qreal DBG_NOTE = 15;
+const qreal DBG_ROW = 15;
+const QColor DBG_FILL(0, 0, 0, 150);
+const QColor DBG_GRAPH_FILL(0, 0, 0, 120);
+const QColor DBG_GRID(255, 255, 255, 40);
+const QColor DBG_DROP(255, 69, 58, 210);
+const QColor DBG_STALL(242, 128, 42, 120);
 const qreal COMPACT_HEIGHT = 34;
 const qreal COMPACT_PAD = 14;
 const qreal COMPACT_GAP = 14;
@@ -285,6 +291,23 @@ void drawGlyph(QPainter& p, QPointF topLeft, const QString& button, const QStrin
     }
 }
 
+// Police à chasse fixe du panneau de débogage (taille en points = pixels du canevas).
+QFont mono(qreal size, bool bold = false)
+{
+    QFont font(QStringLiteral("monospace"));
+    font.setStyleHint(QFont::Monospace);
+    font.setFixedPitch(true);
+    font.setPointSizeF(size);
+    font.setBold(bold);
+    font.setHintingPreference(QFont::PreferNoHinting);
+    return font;
+}
+
+QColor levelColor(int level)
+{
+    return level >= 2 ? POOR : level == 1 ? FAIR : OK;
+}
+
 // Taille des statistiques, en pixels du canevas.
 QSizeF statsSize(const StreamPainter::Stats& stats, QPaintDevice* device)
 {
@@ -300,8 +323,87 @@ QSizeF statsSize(const StreamPainter::Stats& stats, QPaintDevice* device)
     for (const QString& label : stats.labels) {
         label.isEmpty() ? rules++ : rows++;
     }
-    const qreal grid = rows * STATS_ROW + (rows + rules - 1) * STATS_ROW_GAP + rules;
-    return QSizeF(STATS_WIDTH, 2 * STATS_PAD_Y + 15 + STATS_GAP + 46 + STATS_GAP + STATS_SPARK + STATS_GAP + grid);
+    return QSizeF(STATS_WIDTH, DBG_TITLE + DBG_KEYS + DBG_LEGEND + DBG_GRAPH + DBG_NOTE + (rows + rules) * DBG_ROW + 2 * DBG_PAD);
+}
+
+// Le graphique : toutes les courbes en ms sur une même échelle (le haut = la plus grande valeur
+// vue, arrondie), les images perdues en barres rouges depuis le bas, un gel du flux en bande
+// orange, les images par seconde en pointillé blanc (échelle propre, 0 → max).
+void drawDebugGraph(QPainter& p, const StreamPainter::Stats& stats, const QRectF& box)
+{
+    p.fillRect(box, DBG_GRAPH_FILL);
+    qreal top = 10;
+    int count = 0;
+    for (const StreamPainter::Stats::Curve& curve : stats.curves) {
+        count = qMax(count, int(curve.v.size()));
+        for (qreal v : curve.v) top = qMax(top, v);
+    }
+    count = qMax(count, int(stats.fps.size()));
+    if (count < 2) {
+        return;
+    }
+    // Échelle : 10, 20, 50, 100, 200… (suite 1-2-5) pour que les repères restent lisibles d'une seconde à l'autre.
+    qreal scale = 10;
+    for (qreal decade = 10; scale < top * 1.05; decade *= 10) {
+        for (qreal step : { 1.0, 2.0, 5.0 }) {
+            scale = decade * step;
+            if (scale >= top * 1.05) break;
+        }
+    }
+    const auto xAt = [&](int i, int n) { return box.right() - box.width() * (n - 1 - i) / (STATS_HISTORY_POINTS - 1); };
+    const auto yAt = [&](qreal v) { return box.bottom() - 2 - (box.height() - 4) * qMin(v, scale) / scale; };
+
+    p.setFont(mono(9));
+    for (int step = 1; step <= 3; step++) {   // repères : 1/4, 1/2, 3/4
+        const qreal y = box.bottom() - box.height() * step / 4;
+        p.fillRect(QRectF(box.left(), y, box.width(), 1), DBG_GRID);
+    }
+    for (int i = 0; i < stats.stalls.size(); i++) {
+        if (stats.stalls[i] > 0) {
+            const qreal x = xAt(i, stats.stalls.size());
+            p.fillRect(QRectF(x - 2.5, box.top(), 5, box.height()), DBG_STALL);
+        }
+    }
+    qreal maxDrop = 1;
+    for (qreal v : stats.drops) maxDrop = qMax(maxDrop, v);
+    for (int i = 0; i < stats.drops.size(); i++) {
+        if (stats.drops[i] > 0) {
+            const qreal x = xAt(i, stats.drops.size());
+            const qreal h = 10 + (box.height() * 0.55 - 10) * qMin(stats.drops[i], 5.0) / 5.0;
+            p.fillRect(QRectF(x - 1.5, box.bottom() - h, 3, h), DBG_DROP);
+        }
+    }
+    if (stats.fps.size() > 1) {
+        qreal fpsTop = 1;
+        for (qreal v : stats.fps) fpsTop = qMax(fpsTop, v);
+        QPainterPath path;
+        for (int i = 0; i < stats.fps.size(); i++) {
+            const QPointF pt(xAt(i, stats.fps.size()), box.bottom() - 2 - (box.height() - 4) * 0.85 * stats.fps[i] / fpsTop);
+            i == 0 ? path.moveTo(pt) : path.lineTo(pt);
+        }
+        QPen dashed(QColor(255, 255, 255, 150), 1, Qt::DashLine);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(dashed);
+        p.drawPath(path);
+    }
+    for (const StreamPainter::Stats::Curve& curve : stats.curves) {
+        if (curve.v.size() < 2) {
+            continue;
+        }
+        QPainterPath path;
+        for (int i = 0; i < curve.v.size(); i++) {
+            const QPointF pt(xAt(i, curve.v.size()), yAt(curve.v[i]));
+            i == 0 ? path.moveTo(pt) : path.lineTo(pt);
+        }
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(curve.color, 1.4, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
+        p.drawPath(path);
+    }
+    p.setPen(QColor(255, 255, 255, 170));
+    p.setFont(mono(9));
+    p.drawText(QRectF(box.left() + 3, box.top() + 1, 80, 11), Qt::AlignLeft | Qt::AlignVCenter,
+               QStringLiteral("%1 ms").arg(scale));
+    p.drawText(QRectF(box.left() + 3, box.bottom() - 12, 20, 11), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("0"));
 }
 
 void drawStats(QPainter& p, const StreamPainter::Stats& stats, qreal opacity)
@@ -340,69 +442,60 @@ void drawStats(QPainter& p, const StreamPainter::Stats& stats, qreal opacity)
         return;
     }
 
-    p.setBrush(STATS_FILL);
-    p.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), STATS_RADIUS, STATS_RADIUS);
-    const qreal x = box.x() + STATS_PAD_X, width = box.width() - 2 * STATS_PAD_X;
-    qreal y = box.y() + STATS_PAD_Y;
-    // « LATENCE TOTALE », le PC
-    text(QRectF(x, y, width, 15), Qt::AlignLeft | Qt::AlignVCenter, QCoreApplication::translate("StreamMenu", "Latence totale").toUpper(),
-         sora(12, QFont::DemiBold, 0.72), QColor(245, 245, 247, qRound(0.55 * 255)));
-    text(QRectF(x, y, width, 15), Qt::AlignRight | Qt::AlignVCenter, stats.host, sora(11, QFont::Medium),
-         QColor(245, 245, 247, qRound(0.45 * 255)));
-    y += 15 + STATS_GAP;
-    // 11 ms, et la qualité
-    const QFont big = sora(38, QFont::DemiBold, -1.14);
-    const QString number = QString::number(stats.total);
-    const qreal numberWidth = QFontMetricsF(big, p.device()).horizontalAdvance(number);
-    text(QRectF(x, y + 3, numberWidth + 2, 46), Qt::AlignLeft | Qt::AlignVCenter, number, big, INK);
-    text(QRectF(x + numberWidth + 6, y + 11, 40, 46), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("ms"),
-         sora(15, QFont::Medium), ink2);
-    if (!stats.quality.isEmpty()) {
-        const QFont chip = sora(11, QFont::Bold);
-        const qreal w = QFontMetricsF(chip, p.device()).horizontalAdvance(stats.quality) + 18;
-        const QRectF r(x + width - w, y + 29 - 11, w, 22);
-        p.setPen(Qt::NoPen);
-        p.setBrush(ACCENT_SOFT);
-        p.drawRoundedRect(r, 11, 11);
-        text(r, Qt::AlignCenter, stats.quality, chip, ACCENT);
-    }
-    y += 46 + STATS_GAP;
-    // La courbe de la latence (la dernière valeur à droite, pointée).
-    if (stats.history.size() > 1) {
-        qreal top = 1;
-        for (qreal v : stats.history) top = qMax(top, v);
-        QPainterPath line;
-        for (int i = 0; i < stats.history.size(); i++) {
-            const QPointF pt(x + width * i / (stats.history.size() - 1), y + STATS_SPARK - 22 * stats.history[i] / top);
-            i == 0 ? line.moveTo(pt) : line.lineTo(pt);
+    // Détaillées : un fond noir par bloc, comme les lignes du F3 de Minecraft.
+    p.setPen(Qt::NoPen);
+    p.setBrush(Qt::NoBrush);
+    const qreal x = box.x() + DBG_PAD, width = box.width() - 2 * DBG_PAD;
+    qreal y = box.y();
+    p.fillRect(QRectF(box.x(), y, box.width(), DBG_TITLE), DBG_FILL);
+    text(QRectF(x, y, width, DBG_TITLE), Qt::AlignLeft | Qt::AlignVCenter, stats.title, mono(11, true), QColor(255, 255, 85));
+    y += DBG_TITLE;
+
+    // Les chiffres clés, en gros, colorés selon leur gravité.
+    p.fillRect(QRectF(box.x(), y, box.width(), DBG_KEYS), DBG_FILL);
+    if (!stats.keys.isEmpty()) {
+        const qreal cell = width / stats.keys.size();
+        for (int i = 0; i < stats.keys.size(); i++) {
+            const StreamPainter::Stats::Key& key = stats.keys[i];
+            const QRectF r(x + i * cell, y, cell, DBG_KEYS);
+            text(r.adjusted(0, 4, 0, 0), Qt::AlignLeft | Qt::AlignTop, key.label, mono(10), QColor(170, 170, 170));
+            text(r.adjusted(0, 17, 0, 0), Qt::AlignLeft | Qt::AlignTop, key.value, mono(19, true), levelColor(key.level));
         }
-        QPainterPath area = line;
-        area.lineTo(x + width, y + STATS_SPARK);
-        area.lineTo(x, y + STATS_SPARK);
-        area.closeSubpath();
-        p.setPen(Qt::NoPen);
-        p.setBrush(ACCENT_SOFT);
-        p.drawPath(area);
-        p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(ACCENT, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        p.drawPath(line);
-        p.setPen(Qt::NoPen);
-        p.setBrush(ACCENT);
-        p.drawEllipse(line.currentPosition(), 2.6, 2.6);
     }
-    y += STATS_SPARK + STATS_GAP;
-    // Le détail.
-    const QFont row = sora(13, QFont::Medium);
+    y += DBG_KEYS;
+
+    // La légende (une pastille de couleur et la dernière valeur par courbe), puis le graphique.
+    p.fillRect(QRectF(box.x(), y, box.width(), DBG_LEGEND), DBG_FILL);
+    qreal lx = x;
+    const QFont legend = mono(10);
+    for (const StreamPainter::Stats::Curve& curve : stats.curves) {
+        const QString label = curve.name + QLatin1Char(' ') + curve.value;
+        const qreal w = QFontMetricsF(legend, p.device()).horizontalAdvance(label);
+        p.fillRect(QRectF(lx, y + 5, 8, 5), curve.color);
+        text(QRectF(lx + 11, y, w + 2, DBG_LEGEND), Qt::AlignLeft | Qt::AlignVCenter, label, legend, QColor(230, 230, 230));
+        lx += w + 21;
+    }
+    y += DBG_LEGEND;
+    drawDebugGraph(p, stats, QRectF(box.x(), y, box.width(), DBG_GRAPH));
+    y += DBG_GRAPH;
+    p.fillRect(QRectF(box.x(), y, box.width(), DBG_NOTE), DBG_FILL);
+    text(QRectF(x, y, width, DBG_NOTE), Qt::AlignLeft | Qt::AlignVCenter, stats.graphNote, mono(9), QColor(150, 150, 150));
+    y += DBG_NOTE;
+
+    // Le détail, une ligne par mesure, la valeur alignée à droite.
+    const QFont row = mono(11);
     for (int i = 0; i < stats.labels.size(); i++) {
+        p.fillRect(QRectF(box.x(), y, box.width(), DBG_ROW), DBG_FILL);
         if (stats.labels[i].isEmpty()) {
-            p.fillRect(QRectF(x, y, width, 1), QColor(255, 255, 255, qRound(0.08 * 255)));
-            y += 1 + STATS_ROW_GAP;
-            continue;
+            p.fillRect(QRectF(x, y + DBG_ROW / 2, width, 1), QColor(255, 255, 255, 50));
         }
-        text(QRectF(x, y, width, STATS_ROW), Qt::AlignLeft | Qt::AlignVCenter, stats.labels[i], row, ink2);
-        text(QRectF(x, y, width, STATS_ROW), Qt::AlignRight | Qt::AlignVCenter, stats.values.value(i), row, INK);
-        y += STATS_ROW + STATS_ROW_GAP;
+        else {
+            text(QRectF(x, y, width, DBG_ROW), Qt::AlignLeft | Qt::AlignVCenter, stats.labels[i], row, QColor(170, 170, 170));
+            text(QRectF(x, y, width, DBG_ROW), Qt::AlignRight | Qt::AlignVCenter, stats.values.value(i), row, QColor(255, 255, 255));
+        }
+        y += DBG_ROW;
     }
+    p.fillRect(QRectF(box.x(), y, box.width(), DBG_PAD), DBG_FILL);
     p.restore();
 }
 

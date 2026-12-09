@@ -27,6 +27,7 @@
 #include <QThreadPool>
 #include <QtMath>
 
+#include <algorithm>
 #include <atomic>
 
 extern "C" {
@@ -93,7 +94,8 @@ const int BRIGHTNESS_MIN = 5;       // SystemStatus.setBrightness : jamais tout 
 const int POOR_SECONDS = 10;        // réseau « mauvais » (Format.networkQuality) aussi longtemps : un avis
 const int POOR_RTT = 50;            // au-delà : mauvais (ms), comme la pastille de l'accueil
 const int POOR_VARIANCE = 15;
-const int STATS_HISTORY = 24;       // la courbe de la latence : les 24 dernières secondes
+const int STATS_HISTORY = 60;       // le graphique des statistiques détaillées : les 60 dernières secondes
+const double STALL_SECONDS = 1.5;   // une fenêtre de mesure aussi longue : le flux s'est figé
 // Appui maintenu des confirmations (Theme.hold*, HoldFill.qml) : plein en HOLD_DURATION,
 // affiché progression^HOLD_CURVE, vidé en HOLD_DRAIN si on lâche ; plein, la coche arrive en
 // HOLD_SWAP, puis l'action part après HOLD_FINISH.
@@ -224,7 +226,16 @@ int s_battery = -1;
 QString s_batteryLife;                  // « environ 3 h 10 » (carte d'alimentation)
 QString s_batteryShort;                 // « 3 h 10 » (statistiques)
 std::atomic<int> s_stats { 0 };         // statistiques : StreamPainter::Stats::Mode (réglage mémorisé)
-QVector<qreal> s_latencyHistory;        // latence totale, une valeur par seconde (la courbe)
+// Une seconde de flux (fenêtre de mesure de Moonlight), pour le graphique de débogage.
+struct Sample {
+    double rtt = 0, jitter = 0;             // ENet (ms) : le RTT lissé et sa variance
+    double encodeAvg = 0, encodeMax = 0;    // encodage sur le PC (ms)
+    double reassembly = 0, decode = 0, queue = 0, render = 0;   // moyennes par image (ms)
+    double receivedFps = 0, decodedFps = 0, renderedFps = 0;
+    int droppedNet = 0, droppedPacer = 0;   // images perdues pendant la seconde
+    double window = 1;                      // durée réelle de la fenêtre (s) ; ≥ STALL_SECONDS : gel
+};
+QVector<Sample> s_samples;              // les STATS_HISTORY dernières secondes
 StreamPainter::Stats s_statsView;       // les dernières reçues
 std::atomic<bool> s_wantFrame { false };    // le menu attend une image du jeu
 QImage s_backdrop;                      // l'image du jeu floutée, à la taille de l'écran
@@ -2080,44 +2091,107 @@ StreamPainter::Stats statsView(const VIDEO_STATS& stats, int videoFormat, int he
         return view;
     }
     view.total = qRound(network + encode + decode);
-    // Les seuils de la pastille de l'accueil (Format.networkQuality).
-    const bool good = stats.lastRtt <= 20 && stats.lastRttVariance <= 5;
-    const bool fair = stats.lastRtt <= 50 && stats.lastRttVariance <= 15;
-    view.quality = (good ? Text::tr("Excellent") : fair ? Text::tr("Correct") : Text::tr("Faible")).toUpper();
-    s_latencyHistory.append(view.total);
-    while (s_latencyHistory.size() > STATS_HISTORY) {
-        s_latencyHistory.removeFirst();
-    }
-    view.history = s_latencyHistory;
-
     const QString ms = Text::tr("%1 ms");
-    view.labels.append(Text::tr("Réseau"));
-    view.values.append(ms.arg(stats.lastRtt));
-    if (encode > 0) {
-        view.labels.append(Text::tr("Encodage sur le PC"));
-        view.values.append(ms.arg(number(encode)));
+    view.title = QStringLiteral("CocoOS debug · ") + s_host;
+
+    // Le graphique : les courbes en ms sur une même échelle, les pertes et les gels en repères.
+    using Curve = StreamPainter::Stats::Curve;
+    Curve rttCurve { QStringLiteral("RTT"), QString(), QColor(85, 255, 255), {} };
+    Curve jitterCurve { Text::tr("Gigue"), QString(), QColor(255, 255, 85), {} };
+    Curve encodeCurve { Text::tr("EncMax"), QString(), QColor(255, 85, 255), {} };
+    Curve decodeCurve { Text::tr("Déc"), QString(), QColor(85, 255, 85), {} };
+    Curve queueCurve { Text::tr("File"), QString(), QColor(150, 150, 255), {} };
+    double rttSum = 0, rttMin = 1e9, rttMax = 0, jitterMax = 0;
+    int rttCount = 0, dropsNet = 0, dropsPacer = 0, dropSeconds = 0, stalls = 0;
+    for (const Sample& sample : s_samples) {
+        rttCurve.v.append(sample.rtt);
+        jitterCurve.v.append(sample.jitter);
+        encodeCurve.v.append(sample.encodeMax);
+        decodeCurve.v.append(sample.decode);
+        queueCurve.v.append(sample.queue);
+        view.drops.append(sample.droppedNet + sample.droppedPacer);
+        view.stalls.append(sample.window >= STALL_SECONDS ? 1 : 0);
+        view.fps.append(sample.decodedFps);
+        if (sample.rtt > 0) {
+            rttSum += sample.rtt;
+            rttMin = qMin(rttMin, sample.rtt);
+            rttMax = qMax(rttMax, sample.rtt);
+            rttCount++;
+        }
+        jitterMax = qMax(jitterMax, sample.jitter);
+        dropsNet += sample.droppedNet;
+        dropsPacer += sample.droppedPacer;
+        dropSeconds += sample.droppedNet + sample.droppedPacer > 0;
+        stalls += sample.window >= STALL_SECONDS;
     }
-    if (decode > 0) {
-        view.labels.append(Text::tr("Décodage"));
-        view.values.append(ms.arg(number(decode)));
+    const Sample last = s_samples.isEmpty() ? Sample() : s_samples.last();
+    const double rttMean = rttCount != 0 ? rttSum / rttCount : 0;
+    double variance = 0;
+    for (const Sample& sample : s_samples) {
+        variance += sample.rtt > 0 ? (sample.rtt - rttMean) * (sample.rtt - rttMean) : 0;
     }
-    view.labels.append(QString());
-    view.values.append(QString());
+    const double sigma = rttCount > 1 ? qSqrt(variance / rttCount) : 0;
+    // Un pic : un RTT à plus de 3 écarts-types de la moyenne, et d'au moins 10 ms au-dessus.
+    int spikes = 0;
+    for (const Sample& sample : s_samples) {
+        spikes += sample.rtt > 0 && sample.rtt - rttMean >= qMax(10.0, 3 * sigma);
+    }
+    rttCurve.value = QString::number(last.rtt, 'f', 0);
+    jitterCurve.value = QString::number(last.jitter, 'f', 0);
+    encodeCurve.value = number(last.encodeMax);
+    decodeCurve.value = number(last.decode);
+    queueCurve.value = number(last.queue);
+    view.curves = { rttCurve, jitterCurve, encodeCurve, decodeCurve, queueCurve };
+    view.graphNote = Text::tr("%1 s · rouge : images perdues · orange : gel · pointillé : i/s").arg(s_samples.size());
+
+    // Les chiffres clés : PING, GIGUE, i/s (le plus bas des 10 dernières secondes contre la médiane), pertes.
+    QVector<double> fpsSorted;
+    for (const Sample& sample : s_samples) fpsSorted.append(sample.decodedFps);
+    std::sort(fpsSorted.begin(), fpsSorted.end());
+    const double fpsMedian = fpsSorted.isEmpty() ? 0 : fpsSorted[fpsSorted.size() / 2];
+    double fpsLow = last.decodedFps;
+    for (int i = qMax(0, int(s_samples.size()) - 10); i < s_samples.size(); i++) {
+        fpsLow = qMin(fpsLow, s_samples[i].decodedFps);
+    }
+    using Key = StreamPainter::Stats::Key;
+    const int drops = dropsNet + dropsPacer;
+    view.keys = {
+        Key { Text::tr("PING"), ms.arg(stats.lastRtt), stats.lastRtt <= 20 ? 0 : stats.lastRtt <= 50 ? 1 : 2 },
+        Key { Text::tr("GIGUE"), ms.arg(stats.lastRttVariance), stats.lastRttVariance <= 5 ? 0 : stats.lastRttVariance <= 15 ? 1 : 2 },
+        Key { Text::tr("IMAGES/S"), QString::number(qRound(last.decodedFps)),
+              fpsLow >= 0.9 * fpsMedian ? 0 : fpsLow >= 0.7 * fpsMedian ? 1 : 2 },
+        Key { Text::tr("PERTES 60 s"), QString::number(drops), drops == 0 ? 0 : drops <= 3 ? 1 : 2 },
+        Key { Text::tr("TOTAL"), ms.arg(view.total), view.total <= 40 ? 0 : view.total <= 90 ? 1 : 2 },
+    };
+
+    const auto line = [&](const QString& label, const QString& value) {
+        view.labels.append(label);
+        view.values.append(value);
+    };
+    const auto rule = [&] { line(QString(), QString()); };
+    line(Text::tr("RTT act. / moy. / min / max"), Text::tr("%1 / %2 / %3 / %4 ms").arg(stats.lastRtt).arg(number(rttMean))
+         .arg(rttCount != 0 ? number(rttMin) : QStringLiteral("-")).arg(number(rttMax)));
+    line(Text::tr("RTT écart-type (%1 s)").arg(s_samples.size()), ms.arg(number(sigma)));
+    line(Text::tr("Gigue ENet act. / max"), Text::tr("%1 / %2 ms").arg(stats.lastRttVariance).arg(number(jitterMax)));
+    line(Text::tr("Pics de RTT · gels du flux"), QStringLiteral("%1 · %2").arg(spikes).arg(stalls));
+    rule();
+    line(Text::tr("Encodage PC moy. / max"), Text::tr("%1 / %2 ms").arg(number(last.encodeAvg)).arg(number(last.encodeMax)));
+    line(Text::tr("Réception d'une image"), ms.arg(number(last.reassembly)));
+    line(Text::tr("Décodage"), ms.arg(number(last.decode)));
+    line(Text::tr("File d'attente avant affichage"), ms.arg(number(last.queue)));
+    line(Text::tr("Rendu"), ms.arg(number(last.render)));
+    rule();
+    line(Text::tr("i/s reçues / décodées / affichées"), QStringLiteral("%1 / %2 / %3")
+         .arg(qRound(last.receivedFps)).arg(qRound(last.decodedFps)).arg(qRound(last.renderedFps)));
+    line(Text::tr("Perdues réseau / affichage"), QStringLiteral("%1 / %2").arg(dropsNet).arg(dropsPacer));
+    line(Text::tr("Secondes avec pertes"), QStringLiteral("%1 / %2").arg(dropSeconds).arg(s_samples.size()));
+    rule();
     const QString codec = codecName(videoFormat);
-    view.labels.append(Text::tr("Image"));
-    view.values.append(Text::tr("%1p · %2 i/s").arg(height).arg(qRound(stats.decodedFps))
-                       + (codec.isEmpty() ? QString() : QStringLiteral(" · ") + codec));
-    view.labels.append(Text::tr("Débit"));
-    view.values.append(Text::tr("%1 Mb/s").arg(number(megabitsPerSec)));
-    if (stats.totalFrames != 0) {
-        view.labels.append(Text::tr("Images perdues"));
-        view.values.append(Text::tr("%1 %").arg(number(100.0 * (stats.networkDroppedFrames + stats.pacerDroppedFrames)
-                                                       / stats.totalFrames)));
-    }
+    line(Text::tr("Image"), Text::tr("%1p").arg(height) + (codec.isEmpty() ? QString() : QStringLiteral(" · ") + codec));
+    line(Text::tr("Débit"), Text::tr("%1 Mb/s").arg(number(megabitsPerSec)));
     if (s_battery >= 0) {
-        view.labels.append(Text::tr("Batterie"));
-        view.values.append(s_batteryShort.isEmpty() ? percent(s_battery)
-                                                    : Text::tr("%1 % · %2").arg(s_battery).arg(s_batteryShort));
+        line(Text::tr("Batterie"), s_batteryShort.isEmpty() ? percent(s_battery)
+                                                            : Text::tr("%1 % · %2").arg(s_battery).arg(s_batteryShort));
     }
     view.compact = QStringList { ms.arg(view.total), Text::tr("%1 i/s").arg(qRound(stats.decodedFps)),
                                  Text::tr("%1 Mb/s").arg(qRound(megabitsPerSec)) };
@@ -2259,7 +2333,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_powerMix.set(0);
     micLeave();
     s_stats = readStatsMode();
-    s_latencyHistory.clear();
+    s_samples.clear();
     s_statsView = StreamPainter::Stats();
     s_statsFade.set(0);   // les statistiques apparaissent avec les premiers chiffres
     s_soundsOn = QSettings().value(SOUNDS_SETTING, true).toBool();
@@ -2667,6 +2741,39 @@ void StreamMenu::toggleStats()
 bool StreamMenu::wantsStats()
 {
     return true;   // chaque seconde : les avis (réseau, manette), même statistiques masquées
+}
+
+void StreamMenu::updateWindow(const VIDEO_STATS& window)
+{
+    Sample sample;
+    const double elapsed = window.measurementStartUs != 0
+                         ? double(LiGetMicroseconds() - window.measurementStartUs) / 1e6 : 1.0;
+    sample.window = elapsed;
+    const double seconds = elapsed > 0.2 ? elapsed : 1.0;
+    uint32_t rtt = 0, variance = 0;
+    if (LiGetEstimatedRttInfo(&rtt, &variance)) {
+        sample.rtt = rtt;
+        sample.jitter = variance;
+    }
+    if (window.framesWithHostProcessingLatency != 0) {
+        sample.encodeAvg = window.totalHostProcessingLatency / 10.0 / window.framesWithHostProcessingLatency;
+    }
+    sample.encodeMax = window.maxHostProcessingLatency / 10.0;
+    sample.reassembly = window.receivedFrames != 0 ? window.totalReassemblyTimeUs / 1000.0 / window.receivedFrames : 0;
+    sample.decode = window.decodedFrames != 0 ? window.totalDecodeTimeUs / 1000.0 / window.decodedFrames : 0;
+    sample.queue = window.renderedFrames != 0 ? window.totalPacerTimeUs / 1000.0 / window.renderedFrames : 0;
+    sample.render = window.renderedFrames != 0 ? window.totalRenderTimeUs / 1000.0 / window.renderedFrames : 0;
+    sample.receivedFps = window.receivedFrames / seconds;
+    sample.decodedFps = window.decodedFrames / seconds;
+    sample.renderedFps = window.renderedFrames / seconds;
+    sample.droppedNet = int(window.networkDroppedFrames);
+    sample.droppedPacer = int(window.pacerDroppedFrames);
+
+    QMutexLocker locker(&s_lock);
+    s_samples.append(sample);
+    while (s_samples.size() > STATS_HISTORY) {
+        s_samples.removeFirst();
+    }
 }
 
 void StreamMenu::updateStats(const VIDEO_STATS& stats, int videoFormat, int width, int height, double megabitsPerSec)

@@ -17,15 +17,33 @@
 
 namespace StreamPainter {
 
-// Statistiques du flux, en haut à gauche (StatsOverlay) : détaillées (latence totale, sa
-// courbe, son détail, l'image, le débit…) ou compactes (une pastille).
+// Statistiques du flux, en haut à gauche : détaillées (panneau de débogage façon F3 : chiffres
+// clés, un graphique de plusieurs courbes, puis le détail en police à chasse fixe) ou compactes
+// (une pastille).
 struct Stats {
     enum Mode { Hidden, Detailed, Compact };
+    // Une courbe du graphique (toutes en ms, sur la même échelle) ; v : une valeur par seconde.
+    struct Curve {
+        QString name;           // « RTT »
+        QString value;          // la dernière valeur, dans la légende
+        QColor color;
+        QVector<qreal> v;
+    };
+    // Un chiffre clé, en gros ; level : 0 bon, 1 à surveiller, 2 mauvais.
+    struct Key {
+        QString label, value;
+        int level = 0;
+    };
     Mode mode = Detailed;
     QString host;           // « PC-Salon »
     int total = -1;         // latence totale (ms) ; < 0 : pas encore mesurée
-    QString quality;        // « EXCELLENT »
-    QVector<qreal> history; // latence totale, une valeur par seconde (la courbe)
+    QString title;          // « CocoOS debug · PC-Salon · 720p HEVC »
+    QVector<Key> keys;
+    QVector<Curve> curves;
+    QVector<qreal> drops;   // images perdues pendant chaque seconde (barres rouges)
+    QVector<qreal> stalls;  // 1 : seconde allongée, le flux s'est figé (bande orange)
+    QVector<qreal> fps;     // images décodées par seconde (pointillé blanc, échelle propre)
+    QString graphNote;      // sous le graphique : « 60 s · échelle 0-40 ms · barres rouges : images perdues »
     QStringList labels;     // lignes du détail ; "" : un filet
     QStringList values;
     QStringList compact;    // la pastille : latence, i/s, débit, batterie

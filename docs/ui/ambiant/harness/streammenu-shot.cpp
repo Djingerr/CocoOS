@@ -153,10 +153,39 @@ int main(int argc, char* argv[])
                                                                            : StreamPainter::Stats::Detailed;
     stats.host = QStringLiteral("PC-Salon");
     stats.total = int(number("latency", 11));
-    stats.quality = QStringLiteral("EXCELLENT");
-    stats.history = { 8, 9, 7, 10, 9, 11, 8, 10, 9, 22, 12, 9, 10, 8, 9, 10, 9, 8, 10, 9, 9 };
-    stats.labels = QStringList { "Réseau", "Encodage sur le PC", "Décodage", "", "Image", "Débit", "Images perdues", "Batterie" };
-    stats.values = QStringList { "4 ms", "3,8 ms", "3,1 ms", "", "720p · 60 i/s · HEVC", "18,4 Mb/s", "0,1 %", "82 % · 3 h 10" };
+    stats.title = QStringLiteral("CocoOS debug · PC-Salon");
+    using Curve = StreamPainter::Stats::Curve;
+    using Key = StreamPainter::Stats::Key;
+    const bool bad = opt.value(QStringLiteral("bad")) == QLatin1String("1");   // bad=1 : un flux qui accroche
+    QVector<qreal> rtt, jitter, encode, decode, queue, drops, stalls, fps;
+    for (int i = 0; i < 60; i++) {
+        const bool spike = bad && (i == 20 || i == 21 || i == 44);
+        rtt.append(spike ? 78 + i % 7 : 9 + (i * 7) % 5);
+        jitter.append(spike ? 21 : 2 + i % 3);
+        encode.append(spike && i == 44 ? 38 : 6 + i % 4);
+        decode.append(3 + (i % 2) * 0.4);
+        queue.append(1.5 + (i % 5) * 0.2);
+        drops.append(bad && (i == 21 || i == 22) ? 4 + i % 3 : 0);
+        stalls.append(bad && i == 44 ? 1 : 0);
+        fps.append(bad && (i == 21 || i == 44) ? 41 : 60);
+    }
+    stats.curves = { Curve { "RTT", "11", QColor(85, 255, 255), rtt }, Curve { "Gigue", "3", QColor(255, 255, 85), jitter },
+                     Curve { "EncMax", "9,0", QColor(255, 85, 255), encode }, Curve { "Déc", "3,1", QColor(85, 255, 85), decode },
+                     Curve { "File", "1,6", QColor(150, 150, 255), queue } };
+    stats.drops = drops;
+    stats.stalls = stalls;
+    stats.fps = fps;
+    stats.keys = { Key { "PING", "11 ms", 0 }, Key { "GIGUE", "3 ms", 0 }, Key { "IMAGES/S", "60", 0 },
+                   Key { "PERTES 60 s", bad ? "10" : "0", bad ? 2 : 0 }, Key { "TOTAL", "18 ms", 0 } };
+    stats.graphNote = QStringLiteral("60 s · rouge : images perdues · orange : gel · pointillé : i/s");
+    stats.labels = QStringList { "RTT act. / moy. / min / max", "RTT écart-type (60 s)", "Gigue ENet act. / max", "Pics de RTT · gels du flux", "",
+                                 "Encodage PC moy. / max", "Réception d'une image", "Décodage", "File d'attente avant affichage", "Rendu", "",
+                                 "i/s reçues / décodées / affichées", "Perdues réseau / affichage", "Secondes avec pertes", "",
+                                 "Image", "Débit", "Batterie" };
+    stats.values = QStringList { "11 / 12,3 / 8 / 41 ms", "4,2 ms", "3 / 9 ms", "0 · 0", "",
+                                 "4,1 / 9,0 ms", "0,9 ms", "3,1 ms", "1,6 ms", "0,7 ms", "",
+                                 "60 / 60 / 60", "0 / 0", "0 / 60", "",
+                                 "720p · HEVC", "18,4 Mb/s", "82 % · 3 h 10" };
     stats.compact = QStringList { "11 ms", "60 i/s", "18 Mb/s", "82 %" };
 
     const QSize screen(size.value(0).toInt(), size.value(1).toInt());
