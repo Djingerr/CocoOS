@@ -1,28 +1,27 @@
 # Prochaines étapes
 
 <!-- memory:current:start -->
-## État courant — 2026-12-01
+## État courant — 2026-12-11
 
-Portée : `console-ui` (branche principale), après fusion de `feat/cocoos-ui` (`f8d22c2f`) puis de
-`feat/micro-ui` (`8b39d31c`) le 2026-12-01. Raccourci du bureau de Coco (`~/Desktop/CocoOS.desktop`)
-repointé sur `CONSOLE DIY/CocoOS/app/moonlight` (ce checkout). Host de test : DJINGER (Windows,
-Tailscale `pc-djinger`), piloté en SSH depuis le Fedora (HostCompanion `docs/micro-djinger.md`).
+Portée : `console-ui` jusqu'à `0817bb38`, poussée sur `origin`. Raccourci du bureau de Coco
+(`~/Desktop/CocoOS.desktop`) : ce checkout. Host : DJINGER (`ssh djing@pc-djinger`), HostCompanion
+`45fcaf9` déployé par `tools/deploy-djinger.ps1`. Passation : `docs/ai/HANDOFF.md`.
 Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À vérifier.
 
 | Chantier | Statut | Preuve / prochaine porte |
 |---|---|---|
-| Micro console → PC (interface `feat/micro-ui` + client Opus) | Terminée sur Fedora ↔ DJINGER | 2026-12-01 : voix entendue par Coco dans CS2 et Discord (« Virtual Display »), tampon PC ~50 ms. Micro envoyé pendant TOUT flux (`setStreamActive`, `7a55a49f`). Host : `/v1/mic` Opus (HostCompanion `9105512`, `22d77aa`) |
-| Companion E2E (Fedora via Tailscale) | Terminée en grande partie | Repli `connectToHost` sur l'IP du PC Moonlight quand mDNS échoue (`73ed3283`), appairage + `429` affiché, carrousel, lancement, sortie : PASS avec Coco le 2026-11-30. NON EXÉCUTÉ : mDNS sur le même Wi-Fi, PIN Moonlight absorbé (Fedora déjà appairé) |
-| Reste de la branche micro | À faire | Touche micro en jeu (SDL2 scancode 0, piste evdev KEY_MICMUTE), défauts de revue de `docs/ai/HANDOFF.md`, île qui recouvre les onglets, blocage de `smoke.sh` |
-| Branches à recaler sur `console-ui` | À faire | `fix/beta-*`, `feat/discord-web` (worktrees `CONSOLE DIY-worktrees/`) partent d'avant les deux fusions |
-| Téléchargement / désinstallation à distance (CocoOS ↔ host) | À vérifier | Prochaine étape proposée : petit jeu Steam gratuit sur DJINGER. Bouton A corrigé une fois le téléchargement fini (`5d35fc11`) |
-| Build/tests Fedora | Terminée à `7a55a49f` | `scripts/dev/test.sh` 19/19 PASS (ConsoleHome 66, Micro 16) à `8b39d31c` ; ConsoleHome 66 PASS à `7a55a49f` ; `test-mic.sh` 45 PASS + 1 SKIP ; build embedded PASS |
-| Plugin sous-agents / téléphone | Bloquée | Inchangé (voir historique) |
+| Statistiques détaillées façon F3 | À vérifier | `46a1093e` ; rendu harnais + build. Retour de Coco : « très bien » ; courbes pendant des à-coups réels non commentées |
+| Téléchargement / désinstallation à distance | Terminée | Coco, 2026-12-10 : installer, désinstaller, barre qui avance (Brawlhalla, Worms) |
+| Pourcentage calé sur « Installation » de Steam, après pause | À vérifier | Host `45fcaf9`, tests rejoués ; pas d'essai réel avec pause depuis |
+| QUEUED, STEAM_ACCOUNT_MISMATCH | À vérifier | Tests seulement |
+| Reconnexion après veille (ping WebSocket) | À vérifier | Test relais gelé PASS ; pas revue après une vraie veille |
+| Audit de nuit `audit/suite-blocs-1-2` | À faire | Essais manette puis fusion |
+| Micro en jeu (touche), défauts de revue | À faire | `docs/ai/HANDOFF.md` |
 | Veille/netteté/format, kiosk RK3588S, optimisation du flux | À vérifier / À faire | Orange Pi pas encore disponible |
-| Fonctions liées au PC (fermeture après inactivité, reprise, …) | À faire, après HostCompanion | « Plus tard » ci-dessous |
+| Fonctions liées au PC (fermeture après inactivité, reprise, mélangeur…) | À faire | « Plus tard » ci-dessous |
 
-Prochaine action : téléchargement à distance d'un petit jeu Steam gratuit depuis CocoOS vers DJINGER,
-puis le reste de la branche micro. Décisions : `docs/ai/decisions/README.md`. Passation : `docs/ai/HANDOFF.md`.
+Prochaine action : au prochain téléchargement réel, mettre en pause puis reprendre et comparer à
+Steam ; ensuite l'audit de nuit. Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
 
