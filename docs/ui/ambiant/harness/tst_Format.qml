@@ -113,4 +113,20 @@ TestCase {
         compare(Format.networkQuality(80, 3), "poor")
         compare(Format.networkQuality(15, 30), "poor")
     }
+
+    // STEAM_ACCOUNT_MISMATCH : deux noms, un seul, aucun ; jamais de « < » du PC dans le texte.
+    function test_steamAccountMismatch() {
+        compare(Format.steamAccountMismatch({ libraryAccount: "Alex", steamAccount: "Sam" }),
+                "Steam est connecté avec le compte « Sam » sur le PC. Connectez-vous avec le compte « Alex » pour télécharger ce jeu.")
+        compare(Format.steamAccountMismatch({ steamAccount: "Sam" }),
+                "Steam est connecté avec le compte « Sam » sur le PC. Connectez-vous avec le compte de votre bibliothèque pour télécharger ce jeu.")
+        compare(Format.steamAccountMismatch({ libraryAccount: "Alex" }),
+                "Steam est connecté avec un autre compte sur le PC. Connectez-vous avec le compte « Alex » pour télécharger ce jeu.")
+        var generic = "Steam est connecté avec un autre compte sur le PC. Connectez-vous avec le compte de votre bibliothèque pour télécharger ce jeu."
+        compare(Format.steamAccountMismatch({}), generic)
+        compare(Format.steamAccountMismatch(undefined), generic)
+        verify(Format.steamAccountMismatch({ libraryAccount: "<img src=x>Al", steamAccount: "S<b>" }).indexOf("<") < 0)
+        compare(Format.steamAccountMismatch({ libraryAccount: "<b>Alex" }),
+                "Steam est connecté avec un autre compte sur le PC. Connectez-vous avec le compte « bAlex » pour télécharger ce jeu.")
+    }
 }

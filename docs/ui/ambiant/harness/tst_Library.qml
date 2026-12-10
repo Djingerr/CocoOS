@@ -50,6 +50,18 @@ TestCase {
 
     // Catégories : favoris seuls, récents du plus récent au plus ancien ; « Tout » et
     // « Favoris » toujours proposés, « Récents » et « Apps » s'ils ont quelque chose.
+    // Désinstallés mais retéléchargeables : leur app Moonlight en retard ne doit plus s'afficher.
+    function test_removedNames() {
+        var gone = Library.removedNames([
+            { name: "Brawlhalla", isInstalled: false, downloadable: true },
+            { name: "Fortnite", isInstalled: false, downloadable: false },     // non retéléchargeable : l'app reste
+            { name: "GTA", isInstalled: false, downloadable: true },
+            { name: "gta", isInstalled: true, downloadable: false },           // homonyme installé : l'app reste
+            { name: "Celeste", isInstalled: true }
+        ])
+        compare(Object.keys(gone), ["brawlhalla"])
+    }
+
     function test_collections() {
         var items = [ { name: "A", favorite: true }, { name: "B", favorite: false }, { name: "C", favorite: false } ]
         var dates = { B: 100, C: 300 }

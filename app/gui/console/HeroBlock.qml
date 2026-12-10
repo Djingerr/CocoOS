@@ -21,6 +21,12 @@ Item {
     property var meta: []
     property string pegi: ""         // « PEGI 7 » ; vide = pas de pastille
     property string updateNote       // mise à jour ou téléchargement en cours : remplace la méta
+    // Téléchargement à distance : la barre sous la méta. -1 : pas de barre ; 0..1 : l'avancement
+    // (0 : piste vide, en attente sur le PC). `downloadBusy` : le PC y travaille mais n'a encore
+    // rien mesuré (Steam redémarre, petit jeu) : un trait qui va et vient plutôt qu'un 0 % figé.
+    property real downloadFraction: -1
+    property bool downloadBusy: false
+    property string downloadText: ""      // l'état en toutes lettres, à côté de la barre
     property bool running: false     // le jeu tourne déjà : « Reprendre »
     property string playLabel: ""    // autre libellé du bouton A (jeu à télécharger) ; vide = Jouer
     property bool waking: false      // le PC se réveille : roue et « Réveil du PC… » (MotionReveilPC)
@@ -193,6 +199,17 @@ Item {
                 }
             }
         }
+    }
+
+    // Le téléchargement à distance, dans l'espace entre la méta et les boutons : rien ne bouge quand
+    // il apparaît. L'état est ici et non dans la note : la note s'anime à chaque changement, et ces
+    // chiffres changent chaque seconde.
+    DownloadBar {
+        y: titleBox.height + (Theme.homeActionsTop - height) / 2
+        anchors.horizontalCenter: parent.horizontalCenter
+        fraction: root.downloadFraction
+        busy: root.downloadBusy
+        text: root.downloadText
     }
 
     component PlayText: Text {

@@ -107,6 +107,8 @@ public:
     // GET /v1/library (Bearer + If-None-Match). 200 → maj du cache + libraryChanged ;
     // 304 → rien. Appelé automatiquement après appairage et sur LIBRARY_UPDATED.
     Q_INVOKABLE void refreshLibrary();
+    // Réveil de la console : liaisons mortes abandonnées, WebSocket rouvert, bibliothèque relue.
+    Q_INVOKABLE void resync();
 
     // Snapshot courant : liste de GameInfo (QVariantMap) telle que protocol.md §4, plus
     // `background` et `logo` : URL file:// de l'image de fond 16:9 (média `bg`) et du
@@ -168,9 +170,12 @@ signals:
     void launchFailed(const QString& sessionId, const QString& code, const QString& message);
     void gameStarted(const QString& gameId);
     void gameStopped(const QString& gameId, int playtimeSessionSec);
-    // DOWNLOAD_STATE : state ∈ DOWNLOADING | PAUSED | DONE | CANCELLED (bytesTotal 0 = taille inconnue).
+    // DOWNLOAD_STATE : state ∈ QUEUED | DOWNLOADING | PAUSED | DONE | CANCELLED (un état inconnu arrive
+    // comme DOWNLOADING ; bytesTotal 0 = taille inconnue, QUEUED toujours).
     void downloadStateChanged(const QString& gameId, const QString& state, double bytesDone, double bytesTotal);
-    void downloadFailed(const QString& gameId, const QString& code); // SESSION_ACTIVE, STEAM_UNAVAILABLE…
+    // SESSION_ACTIVE, STEAM_UNAVAILABLE, STEAM_ACCOUNT_MISMATCH… ; `details` : pour ce dernier,
+    // libraryAccount et steamAccount (noms affichés, chacun absent s'il est inconnu).
+    void downloadFailed(const QString& gameId, const QString& code, const QVariantMap& details);
     // UNINSTALL_STATE : state ∈ UNINSTALLING | DONE | FAILED ; un refus REST émet uninstallFailed.
     void uninstallStateChanged(const QString& gameId, const QString& state);
     void uninstallFailed(const QString& gameId, const QString& code);
@@ -216,6 +221,7 @@ private:
     // WebSocket /v1/events + reconnexion à backoff (1s → 2s → 5s, plafond 5s)
     QWebSocket* m_ws = nullptr;
     QTimer* m_reconnectTimer = nullptr;
+    QTimer* m_libraryTimer = nullptr;   // relevé de secours de la bibliothèque (voir onWsConnected)
     bool m_eventsConnected = false;
     bool m_wantEvents = false;                // on souhaite rester connecté (pilote la reco)
     int m_reconnectDelayMs = 1000;

@@ -174,6 +174,7 @@ FocusScope {
             homeGuardUntil = Date.now() + Theme.homeGuard   // Home peut être encore enfoncé
         }
         endLaunch()
+        if (fromGame) CompanionClient.refreshLibrary()   // on a pu installer ou retirer un jeu sur le PC
         refreshOptions()   // (la résolution « native » n'est connue qu'une fois à l'écran)
         homeScreen.forceActiveFocus()
         homeScreen.wake()
@@ -335,14 +336,21 @@ FocusScope {
     // sélection repart du premier.
     function rebuildShelf(switching) {
         var apps = []
+        // Désinstallé du PC : son app traîne encore dans la liste de Moonlight, on ne l'affiche plus.
+        var removed = activeHostOnline && consoleConfig.showUninstalled ? Library.removedNames(companionList) : {}
         for (var i = 0; i < appViewer.count; i++) {
             var it = appViewer.objectAt(i)
-            if (!it) continue
+            if (!it || removed[it.name.toLowerCase()] === true && !it.running) continue
             var art = it.boxart.toString()
             // (Moonlight donne une icône générique aux apps sans jaquette : l'étagère
             // dessine plutôt son propre repli.)
             apps.push({ name: it.name, appIndex: i, boxart: art === "qrc:/res/no_app_image.png" ? "" : art })
         }
+        // Son app est arrivée : le téléchargement fini a fait son office.
+        apps.forEach(function(a) {
+            var i = companionGames[a.name.toLowerCase()]
+            if (i && i.isInstalled && downloads[i.id] && downloads[i.id].state === "DONE") forgetDownload(i.id)
+        })
         var favorites = favoriteNames()
         var recent = Library.parse(consoleConfig.recentGames, {})
         var ordered = Library.order(apps, function(name) { return home.lastPlayedTime(name, recent) })
@@ -618,6 +626,13 @@ FocusScope {
         var games = CompanionClient.games()
         for (var i = 0; i < games.length; i++)
             byName[(games[i].name || "").toLowerCase()] = games[i]
+        // Installé puis retiré (d'ici ou sur le PC) : le « téléchargement fini » d'avant ne vaut plus.
+        companionList.forEach(function(old) {
+            var d = downloads[old.id]
+            var now = byName[(old.name || "").toLowerCase()]
+            if (d && d.state === "DONE" && old.isInstalled === true && now && now.isInstalled === false)
+                forgetDownload(old.id)
+        })
         // La bibliothèque arrive alors que l'accueil est déjà là (MotionJaquettes) : son signal.
         if (games.length > 0 && companionList.length === 0 && homeScreen.entered)
             Sounds.play("library_ready")
@@ -631,6 +646,12 @@ FocusScope {
     // le jeu soit installé : sa vignette disparaît alors, son app arrive (~30 s au plus).
     property var downloads: ({})
 
+    function forgetDownload(gameId) {
+        var all = Object.assign({}, downloads)
+        delete all[gameId]
+        downloads = all
+    }
+
     function setDownload(gameId, state, bytesDone, bytesTotal) {
         var all = Object.assign({}, downloads)
         if (state === "") delete all[gameId]
@@ -639,15 +660,37 @@ FocusScope {
         Qt.callLater(rebuildShelf)
     }
 
-    // Avancement 0..1 (barre de la vignette) ; -1 : pas de téléchargement en cours.
+    // Avancement 0..1 (barre de la vignette) ; -1 : pas de téléchargement en cours. En attente
+    // (QUEUED) ou taille encore inconnue : barre vide, jamais de division par zéro.
     function downloadFraction(gameId) {
         var d = downloads[gameId]
         if (!d || d.state === "DONE") return -1
-        return d.bytesTotal > 0 ? d.bytesDone / d.bytesTotal : 0
+        return d.state !== "QUEUED" && d.bytesTotal > 0 ? d.bytesDone / d.bytesTotal : 0
+    }
+
+    // Le PC télécharge mais n'a encore rien mesuré (Steam redémarre, ou un petit jeu dont la taille
+    // n'est pas encore écrite) : la barre va et vient au lieu de rester figée à 0 %.
+    function downloadBusy(gameId) {
+        var d = downloads[gameId]
+        return !!d && d.state === "DOWNLOADING" && !(d.bytesDone > 0 && d.bytesTotal > 0)
+    }
+
+    // L'état d'un téléchargement en toutes lettres, à côté de la barre : « 42 % · 504 Mo / 1,2 Go »,
+    // « En pause · 42 % … », « En attente », « Préparation… ».
+    function downloadText(gameId) {
+        var d = downloads[gameId]
+        if (!d || d.state === "DONE") return ""
+        if (d.state === "QUEUED") return qsTr("En attente")
+        var known = d.bytesTotal > 0 && d.bytesDone > 0
+        var amount = known ? qsTr("%1 % · %2 / %3").arg(Math.floor(100 * Math.min(1, d.bytesDone / d.bytesTotal)))
+                                                   .arg(humanSize(d.bytesDone)).arg(humanSize(d.bytesTotal))
+                   : d.bytesTotal > 0 ? qsTr("0 % · %1").arg(humanSize(d.bytesTotal)) : ""
+        if (d.state === "PAUSED") return amount !== "" ? qsTr("En pause · %1").arg(amount) : qsTr("En pause")
+        return amount !== "" ? amount : qsTr("Préparation…")
     }
 
     function downloadPercent(d) {
-        return d.bytesTotal > 0 ? qsTr("%1 % de %2").arg(Math.floor(100 * d.bytesDone / d.bytesTotal))
+        return d.state !== "QUEUED" && d.bytesTotal > 0 ? qsTr("%1 % de %2").arg(Math.floor(100 * d.bytesDone / d.bytesTotal))
                                                     .arg(humanSize(d.bytesTotal)) : ""
     }
 
@@ -656,8 +699,11 @@ FocusScope {
     function pendingNote(gameId, info) {
         var d = downloads[gameId]
         if (info && info.isInstalled || d && d.state === "DONE") return qsTr("Installé — prêt dans un instant")
-        if (!d) return qsTr("Non installé")
-        return d.state === "PAUSED" ? qsTr("Téléchargement en pause") : qsTr("Téléchargement en cours")
+        if (!d) return info && info.installSizeBytes > 0 ? qsTr("Non installé · %1").arg(humanSize(info.installSizeBytes))
+                                                         : qsTr("Non installé")
+        return d.state === "PAUSED" ? qsTr("Téléchargement en pause")
+             : d.state === "QUEUED" ? qsTr("En attente — Steam termine d'autres téléchargements")
+             : qsTr("Téléchargement en cours")
     }
 
     // A sur un jeu pas encore installé : le télécharger tout de suite (zéro friction), ou
@@ -677,11 +723,13 @@ FocusScope {
             return
         }
         var paused = d.state === "PAUSED"
+        var queued = d.state === "QUEUED"
         var amount = downloadPercent(d)
         downloadMenu.gameId = gameId
         downloadMenu.title = name
         downloadMenu.message = paused
             ? (amount !== "" ? qsTr("En pause à %1.").arg(amount) : qsTr("En pause."))
+            : queued ? qsTr("En attente : Steam termine d'autres téléchargements sur le PC.")
             : (amount !== "" ? qsTr("Téléchargement : %1.").arg(amount) : qsTr("Le PC prépare le téléchargement."))
         downloadMenu.actions = [
             paused ? { label: qsTr("Reprendre"), key: "resume" } : { label: qsTr("Mettre en pause"), key: "pause" },
@@ -756,7 +804,10 @@ FocusScope {
     }
     Connections {
         target: SystemStatus
-        function onResumed() { homeScreen.napping ? home.wakeConsole() : home.playWake() }
+        function onResumed() {
+            CompanionClient.resync()    // la liaison avec le PC n'a pas survécu à la veille
+            homeScreen.napping ? home.wakeConsole() : home.playWake()
+        }
     }
 
     // --- Animation de démarrage : l'accueil sait-il quoi montrer ? ---
@@ -2043,9 +2094,13 @@ FocusScope {
         playLabel: tile && Library.isUtility(tile.name) ? qsTr("Ouvrir")
                  : !pending || info && info.isInstalled ? ""
                  : !home.downloads[tile.gameId] ? qsTr("Télécharger")
-                 : home.downloads[tile.gameId].state === "DONE" ? "" : qsTr("Téléchargement")
+                 : home.downloads[tile.gameId].state === "DONE" ? ""
+                 : home.downloads[tile.gameId].state === "PAUSED" ? qsTr("Reprendre / Annuler") : qsTr("Pause / Annuler")
         updateNote: pending ? home.pendingNote(tile.gameId, info)
                   : info && home.uninstalls[info.id] ? qsTr("Désinstallation en cours") : ""
+        downloadFraction: pending ? home.downloadFraction(tile.gameId) : -1
+        downloadBusy: pending && home.downloadBusy(tile.gameId)
+        downloadText: pending ? home.downloadText(tile.gameId) : ""
         favorite: tile ? home.favoriteNames().indexOf(tile.name) >= 0 : false
         source: info ? Format.sourceName(info.source) : ""
         lastPlayed: info ? Format.lastPlayed(info.lastPlayed, new Date()) : ""
@@ -2113,7 +2168,7 @@ FocusScope {
         detailOpen: gamePage.shown
         panelOpen: confirmDialog.opened || homeMenu.opened || settingsScreen.opened || findScreen.opened
                    || hostPicker.opened || powerMenu.opened
-                   || downloadMenu.opened || micIntro.opened || micPreview.opened || micSourceMenu.opened
+                   || downloadMenu.opened || accountDialog.opened || micIntro.opened || micPreview.opened || micSourceMenu.opened
 
         onLaunchRequested: function(index) {
             if (home.hostOffline) return home.wakeFromOffline()
@@ -2121,14 +2176,18 @@ FocusScope {
             var info = home.companionGames[tile.name.toLowerCase()]
             if (tile.appIndex < 0)
                 home.pendingAction(tile.gameId, tile.name)
-            else if (info && info.isInstalled === false)    // désinstallé : l'app part au prochain relevé (~30 s)
+            else if (info && info.isInstalled === false) {   // désinstallé : l'app part au prochain relevé (~30 s)
+                CompanionClient.refreshLibrary()    // ou la console a raté la mise à jour de sa bibliothèque
                 homeScreen.toast(qsTr("%1 n'est plus installé").arg(tile.name))
-            else
+            } else
                 home.launchApp(tile.appIndex)
         }
         // Bas sur l'étagère : la fiche, si le Companion connaît le jeu.
         onDetailsRequested: {
-            if (info) gamePage.open()
+            if (info) {
+                CompanionClient.refreshLibrary()    // la fiche dit « installé » ou non : à jour
+                gamePage.open()
+            }
             else Sounds.play("edge")
         }
         onFavoriteRequested: home.toggleFavorite()
@@ -2939,6 +2998,15 @@ FocusScope {
         onClosed: if (!confirmDialog.opened) homeScreen.forceActiveFocus()
     }
 
+    // --- Téléchargement refusé : Steam du PC connecté à un autre compte (STEAM_ACCOUNT_MISMATCH) ---
+    ConsoleDialog {
+        id: accountDialog
+        anchors.fill: parent
+        title: qsTr("Autre compte Steam sur le PC")
+        actions: [{ label: qsTr("OK"), key: "ok" }]
+        onClosed: if (!confirmDialog.opened) homeScreen.forceActiveFocus()
+    }
+
     // --- Au-dessus de la pile d'écrans de Moonlight ---
     // L'écran de lancement doit rester visible pendant que la page de connexion
     // d'origine (StreamSegue) travaille : lui et le dialog de mise à jour vivent
@@ -3129,6 +3197,10 @@ FocusScope {
         credits: info ? Format.credits(info) : ""
         canUninstall: info ? info.uninstallable === true : false
         uninstalling: info ? home.uninstalls[info.id] === "UNINSTALLING" : false
+        playLabel: homeScreen.playLabel                 // « Télécharger », « Pause / Annuler »… comme l'accueil
+        downloadFraction: homeScreen.downloadFraction
+        downloadBusy: homeScreen.downloadBusy
+        downloadText: homeScreen.downloadText
         banner: homeScreen.favoriteBanner
         onUninstallRequested: home.confirmUninstall(info)
         onFavoriteRequested: home.toggleFavorite()
@@ -3184,6 +3256,7 @@ FocusScope {
         function onUninstallStateChanged(gameId, state) {
             home.setUninstall(gameId, state === "UNINSTALLING" ? state : "")
             if (state === "DONE") {
+                home.forgetDownload(gameId)     // un ancien « téléchargement fini » ne vaut plus
                 homeScreen.toast(qsTr("%1 a été désinstallé").arg(home.gameName(gameId)))
                 if (gamePage.info && gamePage.info.id === gameId) gamePage.close()
             } else if (state === "FAILED") {
@@ -3200,12 +3273,18 @@ FocusScope {
         function onDownloadStateChanged(gameId, state, bytesDone, bytesTotal) {
             home.setDownload(gameId, state === "CANCELLED" ? "" : state, bytesDone, bytesTotal)
         }
-        function onDownloadFailed(gameId, code) {
+        function onDownloadFailed(gameId, code, details) {
             var name = home.gameName(gameId)
             // Rien côté PC : on oublie le téléchargement supposé (A le relancera).
             if (code === "NO_DOWNLOAD") home.setDownload(gameId, "", 0, 0)
             else if (!home.downloads[gameId] || home.downloads[gameId].bytesTotal === 0)
                 home.setDownload(gameId, "", 0, 0)
+            if (code === "STEAM_ACCOUNT_MISMATCH") {
+                // Pas un toast : l'utilisateur doit agir sur le PC. Pas de nouvelle tentative automatique.
+                accountDialog.message = Format.steamAccountMismatch(details)
+                accountDialog.open()
+                return
+            }
             homeScreen.toast(code === "SESSION_ACTIVE" ? qsTr("Impossible pendant le lancement d'un jeu")
                            : code === "STEAM_UNAVAILABLE" ? qsTr("Steam est introuvable sur %1").arg(home.activeHostName)
                            : qsTr("Le téléchargement de %1 a échoué").arg(name))

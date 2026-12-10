@@ -54,6 +54,7 @@ QtObject {
     property int forgets: 0
     property string confirmedCode: ""
     property var updateAnswers: []
+    property int libraryRefreshes: 0   // refreshLibrary() appelé (relevé de secours)
     property var downloadCalls: []      // « download:<id> », « pause:<id> », « cancel:<id> »
     // Jeux du PC hors démo (non installés…) : { id, name, isInstalled, downloadable, cover }
     property var extraGames: []
@@ -83,7 +84,7 @@ QtObject {
     signal launchReady(string sessionId, string apolloAppId)
     signal launchFailed(string sessionId, string code, string message)
     signal downloadStateChanged(string gameId, string state, double bytesDone, double bytesTotal)
-    signal downloadFailed(string gameId, string code)
+    signal downloadFailed(string gameId, string code, var details)
     signal uninstallStateChanged(string gameId, string state)
     signal uninstallFailed(string gameId, string code)
 
@@ -98,7 +99,9 @@ QtObject {
                                       background: backgrounds["game-" + i] || "",
                                       logo: logos["game-" + i] || "" }, details["game-" + i] || {}))
         }
-        return list.concat(extraGames)
+        // Un jeu de `extraGames` remplace son homonyme de démo (le vrai host n'a qu'une entrée par jeu).
+        var replaced = extraGames.map(function(g) { return g.name })
+        return list.filter(function(g) { return replaced.indexOf(g.name) < 0 }).concat(extraGames)
     }
     function gameIdForName(name) {
         var found = games().filter(function(g) { return g.name === name })
@@ -113,6 +116,8 @@ QtObject {
     function cancelLaunch() { cancels++ }
     property bool streamActive: false
     function setStreamActive(active) { streamActive = active }
+    function refreshLibrary() { libraryRefreshes++ }
+    function resync() { libraryRefreshes++ }
     function download(gameId) { downloadCalls = downloadCalls.concat(["download:" + gameId]) }
     function pauseDownload(gameId) { downloadCalls = downloadCalls.concat(["pause:" + gameId]) }
     function cancelDownload(gameId) { downloadCalls = downloadCalls.concat(["cancel:" + gameId]) }
