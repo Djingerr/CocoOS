@@ -1424,10 +1424,25 @@ Item {
             keyClick(Qt.Key_Return)
             compare(lastCall(), "download:dl-1")
             verify(!screen.launching)                       // pas d'écran de lancement
-            compare(screen.playLabel, "Téléchargement")
+            compare(screen.playLabel, "Pause / Annuler")    // dit ce que A ouvre
+            compare(screen.downloadText, "Préparation…")
+            compare(screen.downloadFraction, 0)             // demandé : la barre est là, le PC prépare
+            verify(screen.downloadBusy)
             CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 1, 4)
             tryCompare(screen, "updateNote", "Téléchargement en cours")
             compare(home.downloadFraction("dl-1"), 0.25)
+            compare(screen.downloadFraction, 0.25)         // la barre suit l'avancement
+            verify(screen.downloadText.indexOf("25 %") === 0)       // l'état en chiffres : « 25 % · 1 o / 4 o »
+            verify(screen.downloadText.indexOf("/") > 0)
+            keyClick(Qt.Key_Down)                           // la fiche dit la même chose que l'accueil
+            var fiche = find(home, "uninstalling")
+            tryCompare(fiche, "shown", true)
+            compare(fiche.playLabel, "Pause / Annuler")
+            compare(fiche.downloadFraction, 0.25)
+            compare(fiche.downloadText, screen.downloadText)
+            keyClick(Qt.Key_Escape)
+            tryCompare(fiche, "shown", false)
+            verify(!screen.downloadBusy)
 
             keyClick(Qt.Key_Return)                         // le menu du téléchargement
             verify(dialog("Celeste"))
@@ -1435,6 +1450,10 @@ Item {
             compare(lastCall(), "pause:dl-1")
             CompanionClient.downloadStateChanged("dl-1", "PAUSED", 1, 4)
             tryCompare(screen, "updateNote", "Téléchargement en pause")
+            compare(screen.downloadFraction, 0.25)         // en pause : la barre reste où elle est
+            verify(screen.downloadText.indexOf("En pause · 25 %") === 0)
+            compare(screen.playLabel, "Reprendre / Annuler")
+            verify(!screen.downloadBusy)
 
             keyClick(Qt.Key_Return)
             verify(dialog("Celeste"))
@@ -1447,6 +1466,7 @@ Item {
 
             // Fini sur le PC, avant que sa bibliothèque ne le sache : plus « Téléchargement ».
             CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4)
+            compare(screen.downloadFraction, -1)           // plus de barre
             tryCompare(screen, "updateNote", "Installé — prêt dans un instant")
             compare(screen.playLabel, "")
             CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
@@ -1456,6 +1476,135 @@ Item {
             CompanionClient.libraryChanged()
             tryCompare(screen, "updateNote", "Installé — prêt dans un instant")
             compare(screen.playLabel, "")
+            CompanionClient.extraGames = []
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 10)
+        }
+
+        // En file d'attente sur le PC (QUEUED) : « En attente », barre vide, ni « 0 % » ni division par zéro ;
+        // puis la progression. Steam du PC sur un autre compte : un dialogue qui reste, pas un toast.
+        function test_9q2_downloadQueuedThenAccountMismatch() {
+            var lastCall = function() { return CompanionClient.downloadCalls[CompanionClient.downloadCalls.length - 1] }
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            CompanionClient.extraGames = [{ id: "dl-1", name: "Celeste", isInstalled: false, downloadable: true, cover: "" }]
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 11)
+            screen.currentIndex = 10
+            compare(screen.title, "Celeste")
+
+            keyClick(Qt.Key_Return)
+            compare(lastCall(), "download:dl-1")
+            CompanionClient.downloadStateChanged("dl-1", "QUEUED", 0, 0)
+            tryCompare(screen, "updateNote", "En attente — Steam termine d'autres téléchargements")
+            compare(screen.playLabel, "Pause / Annuler")
+            compare(screen.downloadText, "En attente")
+            compare(home.downloadFraction("dl-1"), 0)
+            compare(home.downloadPercent(home.downloads["dl-1"]), "")      // jamais « 0 % »
+            compare(screen.downloadFraction, 0)            // piste vide, immobile
+            verify(!screen.downloadBusy)
+            keyClick(Qt.Key_Return)                         // le menu : les mêmes actions, rien pour passer en tête
+            var menu = dialog("Celeste")
+            verify(menu)
+            compare(menu.message, "En attente : Steam termine d'autres téléchargements sur le PC.")
+            compare(menu.actions.map(function(a) { return a.key }), ["pause", "cancel"])
+            keyClick(Qt.Key_Escape)
+
+            // Commencé, taille connue mais rien de reçu : 0 %, pas NaN ; taille inconnue : pas de pourcentage.
+            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 0, 4)
+            tryCompare(screen, "updateNote", "Téléchargement en cours")
+            compare(home.downloadFraction("dl-1"), 0)
+            verify(screen.downloadBusy)                    // Steam a commencé mais rien de reçu : trait mobile
+            verify(screen.downloadText.indexOf("0 % · ") === 0)     // la taille totale est déjà connue
+            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 0, 0)
+            compare(home.downloadFraction("dl-1"), 0)
+            verify(screen.downloadBusy)
+            compare(screen.downloadText, "Préparation…")
+            compare(home.downloadPercent(home.downloads["dl-1"]), "")
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
+            tryCompare(screen, "playLabel", "Télécharger")
+
+            // Mauvais compte Steam : le PC refuse avant de toucher à Steam ; le jeu reste téléchargeable.
+            keyClick(Qt.Key_Return)
+            compare(lastCall(), "download:dl-1")
+            CompanionClient.downloadFailed("dl-1", "STEAM_ACCOUNT_MISMATCH", { libraryAccount: "Alex", steamAccount: "Sam" })
+            var mismatch = dialog("Autre compte Steam sur le PC")
+            verify(mismatch)
+            compare(mismatch.message, "Steam est connecté avec le compte « Sam » sur le PC. Connectez-vous avec le compte « Alex » pour télécharger ce jeu.")
+            compare(screen.playLabel, "Télécharger")
+            keyClick(Qt.Key_Return)                         // OK
+            verify(!dialog("Autre compte Steam sur le PC"))
+            compare(CompanionClient.downloadCalls.filter(function(c) { return c === "download:dl-1" }).length, 2)   // pas de nouvel essai
+
+            // Un autre refus 409 reste un simple avis.
+            keyClick(Qt.Key_Return)
+            CompanionClient.downloadFailed("dl-1", "SESSION_ACTIVE", {})
+            verify(!dialog("Autre compte Steam sur le PC"))
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
+            CompanionClient.extraGames = []
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 10)
+        }
+
+        // Un jeu fini de télécharger alors que la console a gardé une bibliothèque périmée (« non installé ») :
+        // A ne lance pas, prévient, et redemande tout de suite la bibliothèque au lieu d'attendre.
+        function test_9q3_staleLibraryIsRefreshedBeforeSayingNotInstalled() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            var before = CompanionClient.libraryRefreshes
+            CompanionClient.extraGames = [{ id: "stale-1", name: "Elden Ring", isInstalled: false, downloadable: false, cover: "" }]
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 10)
+            for (var i = 0; i < screen.count && screen.title !== "Elden Ring"; i++) screen.currentIndex = i
+            compare(screen.title, "Elden Ring")
+            keyClick(Qt.Key_Return)
+            compare(CompanionClient.libraryRefreshes, before + 1)
+            verify(!screen.launching)
+            CompanionClient.extraGames = []
+            CompanionClient.libraryChanged()
+        }
+
+        // Désinstallé du PC alors que Moonlight liste encore son app : la vignette passe tout de suite à
+        // « Télécharger », sans attendre le prochain relevé des apps.
+        function test_9q4_removedGameIsOfferedForDownloadAtOnce() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            CompanionClient.extraGames = [{ id: "gone-1", name: "Elden Ring", isInstalled: false, downloadable: true, cover: "" }]
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 10)                 // l'app cède la place à la vignette à télécharger
+            for (var i = 0; i < screen.count && screen.title !== "Elden Ring"; i++) screen.currentIndex = i
+            tryCompare(screen, "playLabel", "Télécharger")
+            compare(screen.updateNote.indexOf("Non installé"), 0)
+            CompanionClient.extraGames = []
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "playLabel", "")
+        }
+
+        // Téléchargé, installé, puis retiré : la vignette redevient « Télécharger » au lieu de rester sur
+        // « Installé — prêt dans un instant », que ce soit retiré d'ici (UNINSTALL_STATE) ou sur le PC.
+        function test_9q5_downloadedThenRemovedCanBeDownloadedAgain() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            var celeste = function(installed) {
+                CompanionClient.extraGames = [{ id: "dl-1", name: "Celeste", isInstalled: installed, downloadable: !installed, cover: "" }]
+                CompanionClient.libraryChanged()
+            }
+            celeste(false)
+            tryCompare(screen, "count", 11)
+            screen.currentIndex = 10
+            compare(screen.title, "Celeste")
+            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4)
+            celeste(true)
+            tryCompare(screen, "updateNote", "Installé — prêt dans un instant")
+
+            celeste(false)                                  // retiré sur le PC
+            tryCompare(screen, "playLabel", "Télécharger")
+            compare(screen.updateNote, "Non installé")
+
+            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4)
+            CompanionClient.uninstallStateChanged("dl-1", "DONE")   // retiré d'ici
+            tryCompare(screen, "playLabel", "Télécharger")
+
             CompanionClient.extraGames = []
             CompanionClient.libraryChanged()
             tryCompare(screen, "count", 10)

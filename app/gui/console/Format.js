@@ -176,3 +176,19 @@ function decimal(value) {
     // Séparateur décimal (anglais : un point).
     return String(rounded).replace(".", qsTr(","))
 }
+
+// STEAM_ACCOUNT_MISMATCH (HostCompanion protocol.md §2, /v1/downloads) : le client Steam du PC est
+// connecté à un autre compte que celui de la bibliothèque. Les noms (affichés par Steam, facultatifs)
+// viennent du PC : sans « < » ni « > », que le texte du dialogue prendrait pour du texte riche.
+function steamAccountMismatch(details) {
+    var clean = function(name) { return name ? String(name).replace(/[<>]/g, "").trim() : "" }
+    var library = clean(details && details.libraryAccount)
+    var steam = clean(details && details.steamAccount)
+    if (steam && library)
+        return qsTr("Steam est connecté avec le compte « %1 » sur le PC. Connectez-vous avec le compte « %2 » pour télécharger ce jeu.").arg(steam).arg(library)
+    if (steam)
+        return qsTr("Steam est connecté avec le compte « %1 » sur le PC. Connectez-vous avec le compte de votre bibliothèque pour télécharger ce jeu.").arg(steam)
+    if (library)
+        return qsTr("Steam est connecté avec un autre compte sur le PC. Connectez-vous avec le compte « %1 » pour télécharger ce jeu.").arg(library)
+    return qsTr("Steam est connecté avec un autre compte sur le PC. Connectez-vous avec le compte de votre bibliothèque pour télécharger ce jeu.")
+}

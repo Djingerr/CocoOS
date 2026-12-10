@@ -25,6 +25,9 @@ FocusScope {
     property alias lastPlayed: hero.lastPlayed
     property alias playtime: hero.playtime
     property alias updateNote: hero.updateNote
+    property alias downloadFraction: hero.downloadFraction   // barre du téléchargement à distance ; -1 : aucune
+    property alias downloadBusy: hero.downloadBusy
+    property alias downloadText: hero.downloadText
     property alias running: hero.running
     property alias runningGame: shelf.runningName   // son point sur l'étagère
     property alias playLabel: hero.playLabel        // « Télécharger »… ; vide = Jouer

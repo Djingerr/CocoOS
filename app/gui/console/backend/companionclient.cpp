@@ -1,5 +1,7 @@
 #include "companionclient.h"
 #include "micstreamer.h"
+#include "downloadprotocol.h"
+#include "wskeepalive.h"
 
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
@@ -45,6 +47,12 @@ CompanionClient::CompanionClient(QObject* parent)
     // TLS auto-signé du host → on gère la confiance nous-mêmes (TOFU) dans onSslErrors.
     connect(m_nam, &QNetworkAccessManager::sslErrors, this, &CompanionClient::onSslErrors);
 
+    // Filet de sécurité : LIBRARY_UPDATED perdu (WebSocket coupé, GET échoué pendant que le PC est
+    // occupé) laissait la console sur une bibliothèque périmée, par exemple un jeu fini de
+    // télécharger encore « non installé ». Le GET est conditionnel (If-None-Match) : 304 s'il n'a rien changé.
+    m_libraryTimer = new QTimer(this);
+    m_libraryTimer->setInterval(20000);
+    connect(m_libraryTimer, &QTimer::timeout, this, &CompanionClient::refreshLibrary);
     // Reconnexion WebSocket à backoff (protocol.md §3 : 1s → 2s → 5s, plafond 5s).
     m_reconnectTimer = new QTimer(this);
     m_reconnectTimer->setSingleShot(true);
@@ -430,6 +438,7 @@ void CompanionClient::refreshLibrary()
         return;
     }
     QNetworkRequest req = authedRequest(QStringLiteral("/v1/library"));
+    req.setTransferTimeout(15000);      // une liaison morte ne doit pas retenir le relevé
     if (!m_libraryEtag.isEmpty()) {
         req.setRawHeader("If-None-Match", m_libraryEtag.toUtf8());
     }
@@ -466,6 +475,16 @@ void CompanionClient::refreshLibrary()
         emit libraryChanged();
         qInfo() << "CompanionClient: library updated," << m_libraryGames.size() << "games";
     });
+}
+
+void CompanionClient::resync()
+{
+    // Après une veille, les connexions gardées ouvertes sont mortes sans le dire.
+    m_nam->clearConnectionCache();
+    if (m_ws && m_eventsConnected) {
+        m_ws->abort();      // disconnected → reconnexion ; le PC rejoue son dernier état
+    }
+    refreshLibrary();
 }
 
 QVariantList CompanionClient::games() const
@@ -562,6 +581,7 @@ void CompanionClient::connectEvents()
         m_ws = new QWebSocket(QString(), QWebSocketProtocol::VersionLatest, this);
         connect(m_ws, &QWebSocket::connected, this, &CompanionClient::onWsConnected);
         connect(m_ws, &QWebSocket::disconnected, this, &CompanionClient::onWsDisconnected);
+        keepWebSocketAlive(m_ws, 10000);   // liaison morte détectée en 30 s au plus
         connect(m_ws, &QWebSocket::textMessageReceived, this, &CompanionClient::onWsTextMessage);
         // Même confiance TOFU que le REST.
         connect(m_ws, &QWebSocket::sslErrors, this, [this](const QList<QSslError>& errors) {
@@ -610,6 +630,7 @@ void CompanionClient::onWsConnected()
 {
     m_eventsConnected = true;
     m_reconnectDelayMs = 1000; // reset du backoff
+    m_libraryTimer->start();
     emit eventsConnectedChanged();
     qInfo() << "CompanionClient: events connected";
 }
@@ -620,6 +641,7 @@ void CompanionClient::onWsDisconnected()
     // reconnexion redira son état si elle dure toujours.
     m_micSession = false;
     updateMic();
+    m_libraryTimer->stop();
     const bool was = m_eventsConnected;
     m_eventsConnected = false;
     if (was) {
@@ -670,8 +692,8 @@ void CompanionClient::onWsTextMessage(const QString& message)
         emit gameStopped(p.value("gameId").toString(),
                          p.value("playtimeSessionSec").toInt());
     } else if (type == QLatin1String("DOWNLOAD_STATE")) {
-        emit downloadStateChanged(p.value("gameId").toString(), p.value("state").toString(),
-                                  p.value("bytesDone").toDouble(), p.value("bytesTotal").toDouble());
+        const DownloadProtocol::State download = DownloadProtocol::parseState(p);
+        emit downloadStateChanged(download.gameId, download.state, download.bytesDone, download.bytesTotal);
     } else if (type == QLatin1String("UNINSTALL_STATE")) {
         emit uninstallStateChanged(p.value("gameId").toString(), p.value("state").toString());
     } else if (type == QLatin1String("LIBRARY_UPDATED")) {
@@ -780,7 +802,7 @@ void CompanionClient::cancelDownload(const QString& gameId) { downloadRequest(ga
 void CompanionClient::downloadRequest(const QString& gameId, bool cancel, const QString& suffix)
 {
     if (m_token.isEmpty()) {
-        emit downloadFailed(gameId, QStringLiteral("UNAUTHORIZED"));
+        emit downloadFailed(gameId, QStringLiteral("UNAUTHORIZED"), QVariantMap());
         return;
     }
     const QNetworkRequest req = authedRequest(QStringLiteral("/v1/downloads/") + gameId + suffix);
@@ -790,10 +812,8 @@ void CompanionClient::downloadRequest(const QString& gameId, bool cancel, const 
         if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 202) {
             return;
         }
-        const QString code = QJsonDocument::fromJson(reply->readAll()).object()
-                                 .value(QStringLiteral("error")).toObject()
-                                 .value(QStringLiteral("code")).toString(QStringLiteral("DOWNLOAD_REJECTED"));
-        emit downloadFailed(gameId, code);
+        const DownloadProtocol::Failure failure = DownloadProtocol::parseFailure(reply->readAll());
+        emit downloadFailed(gameId, failure.code, failure.details);
     });
 }
 

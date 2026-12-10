@@ -119,3 +119,17 @@ function parse(json, fallback) {
         return fallback
     }
 }
+
+// Noms (en minuscules) des jeux que le PC n'a plus mais qu'il peut retélécharger : la liste d'apps
+// de Moonlight garde encore leur app jusqu'à 30 s, l'étagère les montre tout de suite « à
+// télécharger ». Un homonyme installé (autre boutique) suffit à garder l'app.
+function removedNames(games) {
+    var gone = {}, kept = {}
+    games.forEach(function(g) {
+        var key = (g.name || "").toLowerCase()
+        if (g.isInstalled !== false) kept[key] = true
+        else if (g.downloadable) gone[key] = true
+    })
+    Object.keys(kept).forEach(function(key) { delete gone[key] })
+    return gone
+}

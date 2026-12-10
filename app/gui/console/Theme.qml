@@ -369,6 +369,12 @@ QtObject {
     readonly property int pegiSize: 11               // Sora 600
     readonly property color pegiStroke: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.35)
     readonly property int homeActionsTop: 26         // des boutons sous la méta
+    // Barre d'un téléchargement à distance, dans cet espace entre la méta et les boutons.
+    readonly property int homeDownloadWidth: 200
+    readonly property int homeDownloadHeight: 4
+    readonly property int homeDownloadGap: 10        // entre la barre et son pourcentage
+    readonly property int homeDownloadSize: 12       // pourcentage : Sora 500
+    readonly property color homeDownloadTrack: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.2)
     readonly property int homeButtonsGap: 12
     readonly property int optionsPadRight: 22        // bouton Options (verre)
     readonly property int optionsGlyphSize: 28

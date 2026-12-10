@@ -27,6 +27,10 @@ FocusScope {
     property bool favorite: false
     property bool canUninstall: false
     property bool uninstalling: false    // désinstallation en cours sur le PC
+    property string playLabel: ""        // autre libellé du bouton A (jeu à télécharger) ; vide = Jouer
+    property real downloadFraction: -1   // téléchargement à distance (DownloadBar) ; -1 : aucun
+    property bool downloadBusy: false
+    property string downloadText: ""
     // (Ambiant : faits et studios en une ligne ; gardés pour les tests et l'appelant.)
     property string facts
     property string credits
@@ -397,12 +401,19 @@ FocusScope {
             }
         }
         Item { width: 1; height: Theme.ficheButtonsTop }
+        // Le téléchargement en cours, juste au-dessus des boutons (absent : aucune place prise).
+        DownloadBar {
+            fraction: root.downloadFraction
+            busy: root.downloadBusy
+            text: root.downloadText
+        }
+        Item { width: 1; height: Theme.ficheButtonsTop; visible: root.downloadFraction >= 0 }
         Cascade {
             order: 6
             Row {
                 spacing: Theme.homeButtonsGap
                 PillButton {
-                    primary: true; glyph: "A"; text: qsTr("Jouer")
+                    primary: true; glyph: "A"; text: root.playLabel !== "" ? root.playLabel : qsTr("Jouer")
                     onClicked: root.playRequested()
                 }
                 PillButton {
