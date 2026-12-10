@@ -104,6 +104,7 @@ const int HOLD_DRAIN = 280;
 const qreal HOLD_CURVE = 1.4;
 const int HOLD_SWAP = 300;
 const int HOLD_FINISH = 613;        // Theme.springBouncy.duration (le rebond de HoldFill)
+const int BANNER_LIVE_MS = 200;     // l'île « Réseau instable » relit le ping et la gigue 5 fois par seconde au plus
 const int FRAME_MS = 16;            // une image toutes les 16 ms pendant une animation
 // Micro (docs/design/micro/tokens.json) : appui maintenu, tuile → panneau, redessin du niveau.
 const int MIC_LEVEL_MS = 33;        // 30 Hz, tant qu'un niveau est à l'écran
@@ -265,6 +266,8 @@ bool s_dragSlider = false;              // la souris tient un curseur
 StreamPainter::Banner s_banner;         // la bannière en cours, en haut
 Anim s_bannerIn, s_bannerOut;
 SDL_TimerID s_bannerTimer = 0;
+bool s_bannerLive = false;              // la bannière « Réseau instable » : ping et gigue en direct
+Uint32 s_bannerLiveAt = 0;
 int s_pads = 0;                         // manettes branchées à la dernière seconde
 bool s_paused = false;                  // la carte « Manette déconnectée » est là
 Anim s_pauseShow, s_pauseBack, s_pauseBackdrop;
@@ -553,6 +556,35 @@ StreamPainter::Frame frame(Uint32 now)
     return frame;
 }
 
+QString networkSub(uint32_t rtt, uint32_t jitter)
+{
+    return Text::tr("Latence %1 ms · gigue %2 ms").arg(rtt).arg(jitter);
+}
+
+// L'île de réseau instable est à l'écran (elle arrive, reste, repart).
+bool bannerLive(Uint32 now)
+{
+    return s_bannerLive && s_bannerOut.at(now) < 1;
+}
+
+// Pendant qu'elle est à l'écran : le ping et la gigue d'ENet, relus au plus toutes les BANNER_LIVE_MS
+// (la mesure ne change qu'environ une fois par seconde, mais l'île ne montre plus un chiffre figé).
+void refreshBanner(Uint32 now)
+{
+    if (!bannerLive(now) || (Sint32)(now - s_bannerLiveAt) < BANNER_LIVE_MS) {
+        return;
+    }
+    s_bannerLiveAt = now;
+    uint32_t rtt = 0, jitter = 0;
+    if (LiGetEstimatedRttInfo(&rtt, &jitter) && rtt != 0) {
+        const QString sub = networkSub(rtt, jitter);
+        if (sub != s_banner.sub) {
+            s_banner.sub = sub;
+            s_dirty = true;
+        }
+    }
+}
+
 bool animating(Uint32 now)
 {
     for (const Anim* anim : { &s_openMs, &s_closing, &s_veil, &s_blurMix, &s_swap, &s_statsFade, &s_curtain,
@@ -580,6 +612,9 @@ bool animating(Uint32 now)
     }
     if (s_micReminderAt != 0 && (Sint32)(now - s_micReminderAt - MIC_REMINDER_HOLD) < 0) {
         return true;
+    }
+    if (bannerLive(now)) {
+        return true;    // le texte de l'île se relit pendant tout son affichage
     }
     return s_paused && s_pauseBack.at(now) < 1;   // la roue d'attente tourne
 }
@@ -784,6 +819,7 @@ Uint32 tick(Uint32, void*)
             repeatStep(now);
         }
         holdStep(now);
+        refreshBanner(now);
         // Rien n'a changé (une direction est tenue, entre deux pas ; une confirmation
         // maintenue attend son départ) : pas d'image, mais le minuteur continue.
         const bool moving = animating(now);
@@ -1616,6 +1652,7 @@ Uint32 hideBanner(Uint32, void*)
 
 void showBanner(StreamPainter::Banner::Icon icon, bool alert, bool accent, const QString& title, const QString& sub)
 {
+    s_bannerLive = false;
     const Uint32 now = SDL_GetTicks();
     s_banner.icon = icon;
     s_banner.alert = alert;
@@ -2001,7 +2038,9 @@ void checkHealth(const VIDEO_STATS& stats)
             s_poorNoticed = true;
             play("network_unstable");
             showBanner(StreamPainter::Banner::Network, false, false, Text::tr("Réseau instable"),
-                       Text::tr("Latence %1 ms · gigue %2 ms").arg(stats.lastRtt).arg(stats.lastRttVariance));
+                       networkSub(stats.lastRtt, stats.lastRttVariance));
+            s_bannerLive = true;
+            s_bannerLiveAt = SDL_GetTicks();
         }
         if (s_goodSeconds >= POOR_SECONDS) {
             s_poorNoticed = false;
@@ -2286,6 +2325,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_brightnessAnim.set(s_brightness);
     s_dragSlider = false;
     s_banner = StreamPainter::Banner();
+    s_bannerLive = false;
     s_bannerIn.set(0);
     s_bannerOut.set(0);
     s_hudShow.set(0);
