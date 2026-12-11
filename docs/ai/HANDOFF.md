@@ -12,6 +12,9 @@ DJINGER) lisible et fiable.
 
 ## Termine
 
+- Audit de nuit fusionné dans `console-ui` (`d409b60f`, 2026-12-11) : 40/40 suites, build, fumée,
+  i18n PASS ; essai rapide de Coco sans manette (« semble bien marcher »). À vérifier à la manette.
+  Reste à trancher : le garde-fou durci et `captures/` à la racine.
 - Phase 1, actions 1 à 3 : résolution native (`28d1ee5f`), journal CSV dans
   `~/.local/share/Moonlight Game Streaming Project/Moonlight/stats/` (`caf95e18`), « Vidéo ≈ »
   (`64774467`) ; carte de gel à la bonne taille (`ffd93554`). Suite 19/19 ; journal et résolution
