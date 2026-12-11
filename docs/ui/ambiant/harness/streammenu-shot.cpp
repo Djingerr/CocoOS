@@ -169,16 +169,16 @@ int main(int argc, char* argv[])
         stalls.append(bad && i == 44 ? 1 : 0);
         fps.append(bad && (i == 21 || i == 44) ? 41 : 60);
     }
-    stats.curves = { Curve { "RTT", "11", QColor(85, 255, 255), rtt }, Curve { "Gigue", "3", QColor(255, 255, 85), jitter },
+    stats.curves = { Curve { "RTT", "11", QColor(85, 255, 255), rtt }, Curve { "Var.", "3", QColor(255, 255, 85), jitter },
                      Curve { "EncMax", "9,0", QColor(255, 85, 255), encode }, Curve { "Déc", "3,1", QColor(85, 255, 85), decode },
                      Curve { "File", "1,6", QColor(150, 150, 255), queue } };
     stats.drops = drops;
     stats.stalls = stalls;
     stats.fps = fps;
-    stats.keys = { Key { "PING", "11 ms", 0 }, Key { "GIGUE", "3 ms", 0 }, Key { "IMAGES/S", "60", 0 },
-                   Key { "PERTES 60 s", bad ? "10" : "0", bad ? 2 : 0 }, Key { "TOTAL", "18 ms", 0 } };
+    stats.keys = { Key { "PING", "11 ms", 0 }, Key { "VAR. RTT", "3 ms", 0 }, Key { "IMAGES/S", "60", 0 },
+                   Key { "PERTES 60 s", bad ? "10" : "0", bad ? 2 : 0 }, Key { "VIDÉO ≈", "18 ms", 0 } };
     stats.graphNote = QStringLiteral("60 s · rouge : images perdues · orange : gel · pointillé : i/s");
-    stats.labels = QStringList { "RTT act. / moy. / min / max", "RTT écart-type (60 s)", "Gigue ENet act. / max", "Pics de RTT · gels du flux", "",
+    stats.labels = QStringList { "RTT act. / moy. / min / max", "RTT écart-type (60 s)", "Variation RTT act. / max", "Pics de RTT · gels du flux", "",
                                  "Encodage PC moy. / max", "Réception d'une image", "Décodage", "File d'attente avant affichage", "Rendu", "",
                                  "i/s reçues / décodées / affichées", "Perdues réseau / affichage", "Secondes avec pertes", "",
                                  "Image", "Débit", "Batterie" };
