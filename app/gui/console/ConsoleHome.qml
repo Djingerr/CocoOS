@@ -1628,6 +1628,9 @@ FocusScope {
         var streamAddress = SystemStatus.hostAddress(ComputerManager, streamHost)
         var failure = ""
         var startedAt = 0
+        // Les gestionnaires ci-dessous retiennent la session : sans cela, elle ne serait jamais
+        // libérée (une de plus par partie, avec son overlay et SDL_ttf).
+        session.readyForDeletion.connect(function() { session.destroy() })
         session.stageStarting.connect(function() { launchScreen.frozen = false })
         session.stageFailed.connect(function(stage, errorCode) {
             failure = qsTr("La connexion au flux a échoué (%1, erreur %2).").arg(stage).arg(errorCode)

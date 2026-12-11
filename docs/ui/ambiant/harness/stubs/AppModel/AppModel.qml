@@ -11,6 +11,7 @@ ListModel {
     property string runningName: ""
     property int quits: 0
     property var lastSession: null
+    property int freed: 0               // sessions détruites
     property int computerIndex: -1      // index reçu par initialize() (dans getComputers())
     property Component session: Component {
         QtObject {
@@ -19,6 +20,7 @@ ListModel {
             signal displayLaunchError(string text)
             signal connectionStarted()
             signal sessionFinished(int portTestResult)
+            signal readyForDeletion()
         }
     }
 
@@ -33,6 +35,8 @@ ListModel {
     function getRunningAppName() { return runningName }
     function createSessionForApp(index) {
         lastSession = session.createObject(null)
+        var model = this
+        lastSession.Component.destruction.connect(function() { model.freed++ })
         return lastSession
     }
     function quitRunningApp() { quits++ }
