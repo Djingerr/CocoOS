@@ -319,10 +319,9 @@ bool s_wasAnimating = false;            // la dernière image dessinée était e
 SDL_TimerID s_timer = 0;
 bool s_dirty = false;                   // une image est demandée (requestRender)
 
-// Dernière image décodée, gardée pendant que le menu est à l'écran pour être
-// réaffichée (frameToRepeat). Fil du décodeur seulement.
+// Dernière image décodée, toujours gardée : pendant un gel, le menu et les avis n'ont
+// qu'elle pour s'afficher (frameToRepeat). Fil du décodeur seulement.
 AVFrame* s_lastFrame = nullptr;
-std::atomic<bool> s_keepFrames { false };
 std::atomic<bool> s_repeat { false };       // l'overlay a changé depuis la dernière image
 std::atomic<Uint32> s_lastFrameTicks { 0 };
 
@@ -918,7 +917,6 @@ Uint32 tick(Uint32, void*)
 
     // Si le PC n'envoie rien, le décodeur réaffiche la dernière image pour que
     // l'overlay apparaisse (FFmpegVideoDecoder::decoderThreadProc, frameToRepeat).
-    s_keepFrames = surface != nullptr;
     s_repeat = true;
     if (SDL_GetTicks() - s_lastFrameTicks >= REPEAT_AFTER_MS) {
         LiWakeWaitForVideoFrame();
@@ -2847,9 +2845,7 @@ void StreamMenu::offerFrame(const AVFrame* frame)
     s_lastFrameTicks = SDL_GetTicks();
     s_repeat = false;
     av_frame_free(&s_lastFrame);
-    if (s_keepFrames) {
-        s_lastFrame = av_frame_clone(frame);
-    }
+    s_lastFrame = av_frame_clone(frame);
     // Première image du flux : elle sort du noir, comme le flux y rentre en partant.
     if (!s_fadedIn.exchange(true)) {
         QMutexLocker locker(&s_lock);
