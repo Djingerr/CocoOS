@@ -2911,6 +2911,9 @@ void StreamMenu::offerFrame(const AVFrame* frame)
     if (!s_fadedIn.exchange(true)) {
         QMutexLocker locker(&s_lock);
         attach();   // le minuteur qui surveille aussi les gels (micWatchTick)
+        // La taille de la fenêtre du flux, en pixels : sans elle, la carte d'un gel prendrait le
+        // mode d'affichage (en points sous un bureau à l'échelle : les deux tiers de l'écran).
+        s_screen = screenSize();
         if (!s_reducedMotion) {
             const Uint32 now = SDL_GetTicks();
             s_curtain.set(1);
