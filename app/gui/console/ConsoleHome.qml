@@ -113,6 +113,7 @@ FocusScope {
     }
 
     Component.onCompleted: {
+        StreamingPreferences.connectionWarnings = false     // la bannière « Réseau instable » le dit déjà
         micSeenMuted = !!mic && mic.muted
         micSeenHeadset = !!mic && mic.headset
         micSeenReceiving = mic ? mic.hostReceiving : 0
