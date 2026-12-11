@@ -10,6 +10,8 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 
 | Chantier | Statut | Preuve / prochaine porte |
 |---|---|---|
+| Coupure et gel du flux : écran, reconnexion, menu (`docs/perf/diagnostic.md`) | À vérifier | `88b38576`…`a43506ef` ; suite 19/19 ; coupure réelle (H6) à faire |
+| Latence : phase 0 (H1-H3) puis phase 1 (résolution d'abord) | À faire | plan validé par Coco, 2026-12-11 |
 | Statistiques détaillées façon F3 | À vérifier | `46a1093e` ; rendu harnais + build. Retour de Coco : « très bien » ; courbes pendant des à-coups réels non commentées |
 | Téléchargement / désinstallation à distance | Terminée | Coco, 2026-12-10 : installer, désinstaller, barre qui avance (Brawlhalla, Worms) |
 | Pourcentage calé sur « Installation » de Steam, après pause | À vérifier | Host `45fcaf9`, tests rejoués ; pas d'essai réel avec pause depuis |
