@@ -11,6 +11,7 @@ Row {
 
     property int lit: 0
     signal searchRequested()
+    signal optionsRequested()
     spacing: Theme.helpGap
 
     // Flèche au trait dans un cercle ; `angle` 0 : vers la droite.
@@ -54,6 +55,29 @@ Row {
             Arrow { on: root.lit > 0 }
         }
         Label { text: qsTr("Parcourir") }
+    }
+    Row {
+        spacing: Theme.helpInnerGap
+        ButtonGlyph {
+            anchors.verticalCenter: parent.verticalCenter
+            label: "A"; size: Theme.helpGlyphSize; ink: Theme.helpGlyphStroke
+        }
+        Label { text: qsTr("Jouer") }
+    }
+    Item {
+        anchors.verticalCenter: parent.verticalCenter
+        width: options.width; height: options.height
+        Row {
+            id: options
+            spacing: Theme.helpInnerGap
+            ButtonGlyph {
+                anchors.verticalCenter: parent.verticalCenter
+                label: "Y"; size: Theme.helpGlyphSize
+                ink: optionsArea.containsMouse ? Theme.ink : Theme.helpGlyphStroke
+            }
+            Label { text: qsTr("Options"); color: optionsArea.containsMouse ? Theme.ink : Theme.helpInk }
+        }
+        HoverArea { id: optionsArea; anchors.fill: parent; onClicked: root.optionsRequested() }
     }
     Row {
         spacing: Theme.helpInnerGap

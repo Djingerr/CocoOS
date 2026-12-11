@@ -237,8 +237,8 @@ QtObject {
     readonly property int backdropInset: 100         // l'image déborde de l'écran (inset : -100px)
     // Copie réduite de l'image (écran + débord, 1480 × 1000 → 1/10), floutée une fois : le
     // blur(100px) de la maquette y vaut une dizaine de pixels.
-    readonly property size backdropBlurSize: Qt.size(960, 600)    // assez grand pour reconnaître la photo du jeu
-    readonly property int backdropBlurMax: 16
+    readonly property size backdropBlurSize: Qt.size(148, 100)    // la nappe de couleurs, sous le texte
+    readonly property int backdropBlurMax: 32
     // Dérive lente (cocoBgPan) : de backdropPanScaleFrom à To et décalage (px), aller-retour.
     readonly property real backdropPanScaleFrom: 1.25
     readonly property real backdropPanScaleTo: 1.34
@@ -246,7 +246,14 @@ QtObject {
     readonly property int driftDuration: 60000       // un aller, InOutSine
     // Vignettage radial vers le noir (ellipse à 50 % 40 %) et grain en « overlay ».
     readonly property real vignetteIn: 0.25
-    readonly property real vignetteOut: 0.78
+    // La photo du jeu, nette, en haut de l'accueil (BackdropLayer) : sa part de l'écran, où elle
+    // commence à s'effacer vers le bas, le voile qu'elle garde et celui de la barre haute.
+    readonly property real backdropArtHeight: 0.72
+    readonly property real backdropArtFade: 0.45
+    readonly property real backdropArtDim: 0.18
+    readonly property real backdropArtBar: 0.55
+    readonly property real backdropArtRatio: 1.5     // en dessous (jaquette, capture 4:3), pas de photo
+    readonly property real vignetteOut: 0.85
     readonly property real vignetteOutEmpty: 0.9     // état vide (EtatFavorisVide)
     readonly property point vignetteAt: Qt.point(0.5, 0.4)       // centre (ellipse à 50 % 40 %)
     readonly property point vignetteAtFiche: Qt.point(0.26, 0.5) // fiche : vers la jaquette
@@ -261,9 +268,9 @@ QtObject {
     readonly property var coverSlots: [[240, 340, 0, 1], [190, 269, 250, 0.6], [160, 227, 430, 0.38],
                                        [140, 198, 580, 0.2], [140, 198, 720, 0.2]]
     readonly property var coverAngles: [0, 38, 44, 50, 56]
-    readonly property int coverFloor: 436            // bas des jaquettes, px du canevas
+    readonly property int coverFloor: 550            // bas des jaquettes, px du canevas (carrousel au milieu de l'écran)
     readonly property int coverPerspective: 900
-    readonly property int coverAreaHeight: 560       // hauteur du carrousel (fondus des bords)
+    readonly property int coverAreaHeight: 674       // hauteur du carrousel (fondus des bords)
     readonly property int coverEdgeFade: 160         // fondus noirs des bords…
     readonly property real coverEdgeFadeAlpha: 0.75  // …à 75 % contre le bord
     // Déplacement d'un cran : ressort léger ; maintenu (pas de navFastStep), plus vif et sans rebond.
@@ -345,7 +352,7 @@ QtObject {
     readonly property int tabsGlyphFade: 150
 
     // --- Bloc titre de l'accueil (HeroBlock ; AccueilCarrousel, CasLimites) ---
-    readonly property int homeTitleTop: 516          // haut du titre, px du canevas
+    readonly property int homeTitleTop: 594          // haut du titre, px du canevas
     readonly property int homeTitleSize: 48          // Sora 600 (la planche ; tokens.json dit 40)
     readonly property int homeTitleSmallSize: 36     // titre trop long même sur deux lignes
     readonly property real homeTitleSpacing: -0.04   // em
@@ -383,7 +390,7 @@ QtObject {
     readonly property color optionsGlyphInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.5)
 
     // --- Aide en bas de l'accueil (HomeHelp) ---
-    readonly property int helpBottom: 40             // du bas du canevas au bas de la rangée
+    readonly property int helpBottom: 24             // du bas du canevas au bas de la rangée
     readonly property int helpGap: 28
     readonly property int helpInnerGap: 8
     readonly property int helpArrowGap: 8
@@ -745,7 +752,7 @@ QtObject {
     readonly property int driftIdleTimeout: 10000
 
     // --- Message bref (Toast), centré au-dessus de l'étagère ---
-    readonly property int toastTop: 571              // sur le haut de l'étagère
+    readonly property int toastTop: 150              // au-dessus de l'étagère
     readonly property int toastMaxWidth: 760
     readonly property int toastPadH: 20
     readonly property int toastPadV: 12
