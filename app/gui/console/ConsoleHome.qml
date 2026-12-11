@@ -173,19 +173,25 @@ FocusScope {
             Sounds.play("back")
             homeGuardUntil = Date.now() + Theme.homeGuard   // Home peut être encore enfoncé
         }
-        // Un échec dit pendant que la page de flux était au-dessus reste à l'écran.
-        var keptFailure = launchScreen.covering && launchScreen.failed
-        if (!keptFailure) endLaunch()
+        // Ce que le menu en jeu a demandé en partant ; sinon, un flux coupé est relancé.
+        var exit = InputStatus.takeStreamExit()
+        var reconnect = streamLost && exit === ""
+        streamLost = false
+        if (exit !== "") reconnectTries = 0
+        // Un échec dit (ou une nouvelle tentative) pendant que la page de flux était au-dessus
+        // reste à l'écran.
+        var keptScreen = reconnect || reconnectTries > 0 || launchScreen.covering && launchScreen.failed
+        if (!keptScreen) endLaunch()
+        if (reconnect) reconnectLater()
         if (fromGame) CompanionClient.refreshLibrary()   // on a pu installer ou retirer un jeu sur le PC
         refreshOptions()   // (la résolution « native » n'est connue qu'une fois à l'écran)
-        if (keptFailure) launchScreen.forceActiveFocus()   // A Réessayer, B Retour
+        if (keptScreen) launchScreen.forceActiveFocus()    // A Réessayer, B Annuler
         else homeScreen.forceActiveFocus()
         homeScreen.wake()
         rearmSleep()
         // Retour d'un jeu : le rideau CocoOS, posé au début du flux, couvre l'accueil.
         // Il fait la suite de l'action choisie dans le menu en jeu (StreamMenu), puis
         // se lève et l'accueil rentre (« Retour à l'accueil » : le jeu tourne encore).
-        var exit = InputStatus.takeStreamExit()
         if (!fromGame || !streamCurtain.covering) {
             if (fromGame && exit === "quit") quitRunningGame()
             else if (fromGame && SystemStatus.powerActions.indexOf(exit) >= 0) SystemStatus.power(exit)
@@ -1241,6 +1247,8 @@ FocusScope {
     property bool launchReady: false     // l'hôte est prêt
     property bool launchOpened: false    // LaunchScreen couvre l'écran
     property bool streamStarted: false   // le flux a démarré : au retour, son de retour
+    property bool streamLost: false      // …et il a été coupé : au retour, on relance
+    property int reconnectTries: 0       // > 0 : reconnexion en cours
     property bool launchWaking: false    // le PC dormait : le lancement attend son réveil
     property int lastLaunchIndex: -1     // dernier jeu lancé (Réessayer après un échec)
 
@@ -1518,30 +1526,7 @@ FocusScope {
         // Moonlight fige l'interface pendant qu'il prépare son décodeur : l'écran
         // de lancement reste immobile jusqu'à la première étape de connexion.
         launchScreen.frozen = true
-        // Un échec avant le flux : l'écran de lancement le dit (MotionEchec), à la place du
-        // dialog d'erreur de la page d'origine (élément « bureau »), dont on vide le texte.
-        var failure = ""
-        session.stageStarting.connect(function() { launchScreen.frozen = false })
-        session.stageFailed.connect(function(stage, errorCode) {
-            failure = qsTr("La connexion au flux a échoué (%1, erreur %2).").arg(stage).arg(errorCode)
-        })
-        session.displayLaunchError.connect(function(text) { failure = text })
-        session.connectionStarted.connect(function() {
-            home.streamStarted = true
-            micDuringStream(session)
-            launchScreen.complete()
-            Sounds.play("ready")
-            keepHomeUnderStream(session)
-            launchScreen.close(false)
-        })
-        session.sessionFinished.connect(function() {
-            if (failure !== "" && !home.streamStarted && launchScreen.active) {
-                streamSegueErrorDialog.text = ""
-                home.launchFailed(failure)
-            } else {
-                home.endLaunch()
-            }
-        })
+        watchSession(session)
 
         var component = Qt.createComponent("qrc:/gui/StreamSegue.qml")
         stackView.push(component.createObject(stackView, {
@@ -1549,6 +1534,42 @@ FocusScope {
             "session": session,
             "isResume": launchResume
         }))
+    }
+
+    // Une session de flux, d'où qu'elle vienne. Ses erreurs s'affichent chez nous : avant le
+    // flux, l'écran de lancement les dit (MotionEchec) ; en pleine partie, on relance.
+    function watchSession(session) {
+        var failure = ""
+        var startedAt = 0
+        session.stageStarting.connect(function() { launchScreen.frozen = false })
+        session.stageFailed.connect(function(stage, errorCode) {
+            failure = qsTr("La connexion au flux a échoué (%1, erreur %2).").arg(stage).arg(errorCode)
+        })
+        session.displayLaunchError.connect(function(text) { failure = text })
+        session.connectionStarted.connect(function() {
+            home.streamStarted = true
+            startedAt = Date.now()
+            micDuringStream(session)
+            if (launchScreen.active) {
+                launchScreen.complete()
+                Sounds.play("ready")
+            }
+            keepHomeUnderStream(session)
+            launchScreen.close(false)
+        })
+        session.sessionFinished.connect(function() {
+            if (failure === "") {                   // fin voulue
+                home.endLaunch()
+                return
+            }
+            streamSegueErrorDialog.text = ""        // pas de dialogue « bureau »
+            if (!home.streamStarted) {
+                home.launchFailed(failure)          // (pendant une reconnexion : on réessaie)
+                return
+            }
+            if (Date.now() - startedAt >= Theme.reconnectSteady) home.reconnectTries = 0
+            home.streamLost = true                  // returnedHome() relance le jeu
+        })
     }
 
     // Le flux démarre. La page d'origine (StreamSegue) cachait la fenêtre dès la connexion,
@@ -1594,6 +1615,8 @@ FocusScope {
 
     // Retour à l'accueil : fin du jeu, échec, annulation.
     function endLaunch() {
+        reconnectTimer.stop()
+        reconnectTries = 0
         restoreCommonSettings()
         launchPress.stop()
         companionWait.stop()
@@ -1614,10 +1637,17 @@ FocusScope {
         launchWaking = false
         launchIndex = -1
         restoreCommonSettings()
+        if (reconnectTries > 0 && reconnectTries < Theme.reconnectTries) return reconnectLater()
+        var lost = reconnectTries > 0
+        reconnectTries = 0
+        reconnectTimer.stop()
         if (!launchScreen.covering) launchScreen.open()
         launchScreen.cancellable = false
         launchScreen.canWake = !activeHostOnline && activeHostWakeable
-        if (!activeHostOnline) {
+        if (lost) {
+            launchScreen.errorTitle = qsTr("Connexion perdue")
+            launchScreen.error = qsTr("Impossible de rejoindre %1.\nLe jeu reste ouvert sur le PC.").arg(activeHostName)
+        } else if (!activeHostOnline) {
             launchScreen.errorTitle = qsTr("%1 ne répond pas").arg(activeHostName)
             launchScreen.error = qsTr("Vérifiez que le PC est allumé et relié au même réseau,\nou réveillez-le à distance.")
         } else {
@@ -1625,6 +1655,30 @@ FocusScope {
             launchScreen.error = reason
         }
     }
+    // Flux coupé : l'écran de lancement revient, et le même jeu est relancé dès que le PC répond.
+    function reconnectLater() {
+        reconnectTries++
+        if (!launchScreen.covering) launchScreen.open()
+        launchScreen.steps = [qsTr("Reconnexion à %1…").arg(activeHostName)]
+        launchScreen.step = 0
+        launchScreen.progress = -1
+        launchScreen.frozen = false
+        launchScreen.cancellable = true
+        reconnectTimer.restart()
+    }
+    Timer {
+        id: reconnectTimer
+        interval: Theme.reconnectDelay
+        onTriggered: {
+            if (home.activeHostOnline && appViewer.objectAt(home.lastLaunchIndex)) {
+                home.launchOpened = true
+                home.beginLaunch(home.lastLaunchIndex, false, true)
+            } else {
+                home.launchFailed("")       // compte la tentative, ou abandonne
+            }
+        }
+    }
+
     // PC hors ligne, sans réveil possible : « Connexion à PC-Salon… », « Nouvelle tentative… »,
     // puis l'échec s'il ne répond toujours pas ; s'il répond, le lancement reprend.
     function reachHost(index) {
@@ -1704,13 +1758,7 @@ FocusScope {
         }
         prepareStreamMenu(item ? item.name : "")
         var session = item ? appModel.createSessionForApp(nextIndex) : null
-        if (session) {
-            session.connectionStarted.connect(function() {
-                home.streamStarted = true
-                micDuringStream(session)
-                keepHomeUnderStream(session)
-            })
-        }
+        if (session) watchSession(session)
         lastLaunchIndex = nextIndex
         var component = Qt.createComponent("qrc:/gui/QuitSegue.qml")
         var segue = component.createObject(stackView, {
@@ -3145,7 +3193,8 @@ FocusScope {
             id: streamCurtain
             anchors.fill: parent
             z: 3
-            onLifted: homeScreen.forceActiveFocus()
+            // (sauf coupure : l'écran de reconnexion, dessous, garde la manette)
+            onLifted: if (!launchScreen.covering) homeScreen.forceActiveFocus()
         }
 
         // Veille de l'écran : par-dessus tout le reste.

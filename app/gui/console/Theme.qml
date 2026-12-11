@@ -768,6 +768,10 @@ QtObject {
     readonly property int wakeTimeout: 90000         // …puis abandon s'il ne répond pas (démarrage à froid)
     readonly property int companionWait: 8000        // PC réveillé : délai laissé au Companion pour se reconnecter
     readonly property int reachRetry: 1300           // PC injoignable : « Nouvelle tentative… », puis l'échec
+    // --- Reconnexion après une coupure en pleine partie ---
+    readonly property int reconnectDelay: 4000       // entre deux tentatives
+    readonly property int reconnectTries: 15         // puis « Connexion perdue » (une minute au moins)
+    readonly property int reconnectSteady: 30000     // un flux qui a tenu ce temps remet le compte à zéro
 
     readonly property int wifiRescan: 10000          // liste des réseaux rafraîchie pendant qu'elle est ouverte
 
