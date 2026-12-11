@@ -2877,7 +2877,7 @@ static void logSecond(double megabitsPerSec)
     row.height = s_frameHeight;
     row.megabits = megabitsPerSec;
     row.rtt = s.rtt;
-    row.rttMax = s_rttPeak;
+    row.rttMax = qMax(double(s_rttPeak), s.rtt);   // (relevé après la dernière image)
     row.rttVariance = s.jitter;
     row.encode = s.encodeAvg;
     row.encodeMax = s.encodeMax;
