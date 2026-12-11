@@ -440,6 +440,21 @@ Item {
             SystemProperties.panel = Qt.rect(0, 0, 0, 0)
         }
 
+        // Une partie finie ne laisse pas sa session derrière elle.
+        function test_5c8_finishedSessionIsFreed() {
+            var before = stackView.pushes, freed = home.appModel.freed
+            ignoreWarning(/.*/)
+            keyClick(Qt.Key_Return)
+            tryCompare(stackView, "pushes", before + 1, 3000)
+            var session = home.appModel.lastSession
+            session.connectionStarted()
+            session.sessionFinished(0)
+            session.readyForDeletion()
+            home.returnedHome()
+            tryCompare(home.appModel, "freed", freed + 1, 2000)
+            tryCompare(curtain, "active", false, 3000)
+        }
+
         // PC pas encore trouvé (état inconnu), sans réveil possible : « Connexion à … », « Nouvelle
         // tentative… », puis « … ne répond pas » ; s'il revient pendant l'attente, le lancement reprend.
         function test_5d_unreachablePc() {
