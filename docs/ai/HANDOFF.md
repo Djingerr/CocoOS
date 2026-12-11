@@ -12,6 +12,8 @@ DJINGER) lisible et fiable.
 
 ## Termine
 
+- Fin de la phase 1 du diagnostic (2026-12-11) : overlays recadrés sur la bande du haut, session de
+  flux libérée, avertissement Moonlight en double désactivé. Suite 40/40 ; pas d'essai en flux réel.
 - Audit de nuit fusionné dans `console-ui` (`d409b60f`, 2026-12-11) : 40/40 suites, build, fumée,
   i18n PASS ; essai rapide de Coco sans manette (« semble bien marcher »). À vérifier à la manette.
   Reste à trancher : le garde-fou durci et `captures/` à la racine.
