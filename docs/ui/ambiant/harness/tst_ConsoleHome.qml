@@ -27,7 +27,15 @@ Item {
         function push(item) { pushes++ }
     }
     // …et y affiche les erreurs de lancement de StreamSegue (vidé par ConsoleHome).
-    QtObject { id: streamSegueErrorDialog; property string text: "" }
+    QtObject {
+        id: streamSegueErrorDialog
+        property string text: ""
+        property real opacity: 1
+        property bool dim: true
+        property int closed: 0
+        signal aboutToShow()
+        function close() { closed++; text = "" }
+    }
 
     ConsoleHome { id: home; anchors.fill: parent; focus: true }
 
@@ -291,6 +299,37 @@ Item {
             verify(launchScreen.error !== "")
             keyClick(Qt.Key_Escape)                     // B : Annuler
             verify(!screen.launching)
+            tryCompare(launchScreen, "active", false, 3000)
+        }
+
+        // Au retour de StreamSegue (pile dépilée), l'écran d'échec reste, et garde la manette.
+        function test_5c2_failureStaysAfterTheReturn() {
+            var before = stackView.pushes
+            ignoreWarning(/.*/)
+            keyClick(Qt.Key_Return)
+            tryCompare(stackView, "pushes", before + 1, 3000)
+            home.appModel.lastSession.stageFailed("RTSP handshake", 10060, "")
+            home.appModel.lastSession.sessionFinished(0)
+            home.returnedHome()
+            verify(launchScreen.covering)
+            verify(launchScreen.failed)
+            verify(launchScreen.activeFocus)            // A et B vont à l'écran, pas à l'accueil
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 3000)
+        }
+
+        // Une erreur que StreamSegue montrerait sans passer par la session (décodeur refusé) :
+        // le dialogue « bureau » n'apparaît pas, notre écran la dit.
+        function test_5c3_upstreamDialogIsNeverShown() {
+            var closed = streamSegueErrorDialog.closed
+            streamSegueErrorDialog.text = "Unable to initialize video decoder."
+            streamSegueErrorDialog.aboutToShow()
+            compare(streamSegueErrorDialog.opacity, 0)
+            verify(!streamSegueErrorDialog.dim)
+            tryCompare(streamSegueErrorDialog, "closed", closed + 1)
+            verify(launchScreen.covering)
+            compare(launchScreen.error, "Unable to initialize video decoder.")
+            keyClick(Qt.Key_Escape)
             tryCompare(launchScreen, "active", false, 3000)
         }
 

@@ -173,10 +173,13 @@ FocusScope {
             Sounds.play("back")
             homeGuardUntil = Date.now() + Theme.homeGuard   // Home peut être encore enfoncé
         }
-        endLaunch()
+        // Un échec dit pendant que la page de flux était au-dessus reste à l'écran.
+        var keptFailure = launchScreen.covering && launchScreen.failed
+        if (!keptFailure) endLaunch()
         if (fromGame) CompanionClient.refreshLibrary()   // on a pu installer ou retirer un jeu sur le PC
         refreshOptions()   // (la résolution « native » n'est connue qu'une fois à l'écran)
-        homeScreen.forceActiveFocus()
+        if (keptFailure) launchScreen.forceActiveFocus()   // A Réessayer, B Retour
+        else homeScreen.forceActiveFocus()
         homeScreen.wake()
         rearmSleep()
         // Retour d'un jeu : le rideau CocoOS, posé au début du flux, couvre l'accueil.
@@ -1611,7 +1614,7 @@ FocusScope {
         launchWaking = false
         launchIndex = -1
         restoreCommonSettings()
-        if (!launchScreen.active) launchScreen.open()
+        if (!launchScreen.covering) launchScreen.open()
         launchScreen.cancellable = false
         launchScreen.canWake = !activeHostOnline && activeHostWakeable
         if (!activeHostOnline) {
@@ -1675,6 +1678,21 @@ FocusScope {
         }
     }
 
+    // Un dialogue d'erreur d'origine (élément « bureau ») n'est jamais montré, quel que soit le
+    // chemin qui l'ouvre (décodeur refusé, fermeture refusée) : son texte va à notre écran.
+    function swallowDialog(dialog) {
+        var text = dialog.text
+        dialog.opacity = 0
+        dialog.dim = false
+        Qt.callLater(function() { dialog.close() })
+        launchFailed(text)
+    }
+    Connections {
+        target: streamSegueErrorDialog          // main.qml
+        ignoreUnknownSignals: true
+        function onAboutToShow() { home.swallowDialog(streamSegueErrorDialog) }
+    }
+
     // Ferme le jeu en cours puis enchaîne sur le nouveau, via le QuitSegue
     // upstream (gère le quit côté host et le chaînage nextSession).
     function quitAndLaunch(nextIndex) {
@@ -1693,13 +1711,22 @@ FocusScope {
                 keepHomeUnderStream(session)
             })
         }
+        lastLaunchIndex = nextIndex
         var component = Qt.createComponent("qrc:/gui/QuitSegue.qml")
-        stackView.push(component.createObject(stackView, {
+        var segue = component.createObject(stackView, {
             "appName": appModel.getRunningAppName(),
             "quitRunningAppFn": function() { appModel.quitRunningApp() },
             "nextAppName": item ? item.name : null,
             "nextSession": session
-        }))
+        })
+        // QuitSegue a son propre dialogue d'erreur : même sort.
+        var children = segue && segue.data ? segue.data : []
+        for (var i = 0; i < children.length; i++) {
+            var child = children[i]
+            if (child && child.helpUrl !== undefined)
+                child.aboutToShow.connect(home.swallowDialog.bind(home, child))
+        }
+        stackView.push(segue)
     }
 
     // --- Options (bouton Y) : onglets Flux et Console ---
