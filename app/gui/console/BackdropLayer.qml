@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Effects
 
 // Fond CocoOS : l'art du jeu sélectionné, très flouté, en plein écran, sous un
@@ -151,6 +152,50 @@ Item {
             readonly property var source: blurred
             readonly property var grainMap: grainImage   // (pas « noise » : mot réservé en GLSL)
             fragmentShader: "shaders/Backdrop.frag.qsb"
+        }
+
+        // La photo nette (les paysages seulement), qui se fond vers le bas dans la nappe floutée.
+        Image {
+            id: art
+            width: parent.width; height: parent.height * Theme.backdropArtHeight
+            visible: false
+            source: picture.source
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            smooth: true
+            sourceSize.height: height * Screen.devicePixelRatio
+            layer.enabled: true
+        }
+        Rectangle {
+            id: artMask
+            width: art.width; height: art.height
+            visible: false
+            layer.enabled: true
+            gradient: Gradient {
+                GradientStop { position: Theme.backdropArtFade; color: "white" }
+                GradientStop { position: 1; color: "transparent" }
+            }
+        }
+        MultiEffect {
+            width: art.width; height: art.height
+            visible: art.status === Image.Ready
+                     && art.implicitWidth >= art.implicitHeight * Theme.backdropArtRatio
+            opacity: root.vignette          // la recherche n'en veut pas
+            source: art
+            autoPaddingEnabled: false
+            maskEnabled: true
+            maskSource: artMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1
+            brightness: -Theme.backdropArtDim
+        }
+        Rectangle {                         // la barre haute reste lisible sur une image claire
+            width: parent.width; height: parent.height * 0.2
+            visible: art.status === Image.Ready
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(0, 0, 0, Theme.backdropArtBar * root.vignette) }
+                GradientStop { position: 1; color: "transparent" }
+            }
         }
 
         NumberAnimation {

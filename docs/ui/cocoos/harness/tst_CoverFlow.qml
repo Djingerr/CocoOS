@@ -40,7 +40,7 @@ Item {
             var half = flow.slotAt(0.5)                 // entre deux : interpolé
             compare(half.w, 215)
             compare(half.angle, 19)
-            compare(flow.activeRect, Qt.rect(520, 96, 240, 340))
+            compare(flow.activeRect, Qt.rect(520, 210, 240, 340))       // au milieu de l'écran
         }
 
         // Le reflet qui balaie la jaquette centrale ne tourne pas tant que le carrousel est caché
