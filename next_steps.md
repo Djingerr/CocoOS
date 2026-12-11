@@ -17,7 +17,7 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Pourcentage calé sur « Installation » de Steam, après pause | À vérifier | Host `45fcaf9`, tests rejoués ; pas d'essai réel avec pause depuis |
 | QUEUED, STEAM_ACCOUNT_MISMATCH | À vérifier | Tests seulement |
 | Reconnexion après veille (ping WebSocket) | À vérifier | Test relais gelé PASS ; pas revue après une vraie veille |
-| Audit de nuit `audit/suite-blocs-1-2` | À faire | Essais manette puis fusion |
+| Audit de nuit `audit/suite-blocs-1-2` | À vérifier | Fusionné `d409b60f`, 40/40 ; essais à la manette à faire |
 | Micro en jeu (touche), défauts de revue | À faire | `docs/ai/HANDOFF.md` |
 | Veille/netteté/format, kiosk RK3588S, optimisation du flux | À vérifier / À faire | Orange Pi pas encore disponible |
 | Fonctions liées au PC (fermeture après inactivité, reprise, mélangeur…) | À faire | « Plus tard » ci-dessous |
