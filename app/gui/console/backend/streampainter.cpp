@@ -124,6 +124,7 @@ const QColor COMPACT_FILL(20, 20, 22, qRound(0.55 * 255));
 QColor ACCENT_SOFT(242, 128, 42, qRound(0.22 * 255));   // accent à 22 % (pastille, courbe)
 // Bannière en haut (MotionAlertes : 64 px ; MotionReseau : 56), carte de la manette, capture.
 const qreal BANNER_TOP = 22;
+const qreal TOP_STRIP = 180;             // la bande du haut : bannières, volume, île, ombres comprises
 const QColor BANNER_FILL(28, 28, 30, qRound(0.8 * 255));
 const QColor BANNER_DISC(255, 255, 255, qRound(0.1 * 255));
 const qreal BANNER_SHIFT = 24;           // elle descend d'autant en arrivant…
@@ -2368,8 +2369,11 @@ QImage StreamPainter::paintOverlay(const Overlay& o, QSize screen)
         return QImage();
     }
     const qreal scale = screen.height() / CANVAS_HEIGHT;
-    const bool statsOnly = o.hudShow <= 0 && !(o.bannerIn > 0 && o.bannerOut < 1) && o.pauseShow <= 0 && o.backdropShow <= 0
-                        && o.flash <= 0 && (o.shot.image.isNull() || o.shotOut >= 1) && o.shotLabel <= 0
+    // Rien au milieu ni en bas : on ne peint que ce qu'il faut (en 4K, une image plein écran
+    // pèse 33 Mo, à peindre et envoyer à chaque pas d'animation).
+    const bool topOnly = o.pauseShow <= 0 && o.backdropShow <= 0 && o.flash <= 0
+                      && (o.shot.image.isNull() || o.shotOut >= 1) && o.shotLabel <= 0;
+    const bool statsOnly = topOnly && o.hudShow <= 0 && !(o.bannerIn > 0 && o.bannerOut < 1)
                         && o.islandOpen <= 0 && o.micReminder <= 0;
     QImage image = canvasImage(QSize(1, 1));
     if (statsOnly) {   // juste le coin des statistiques et de la pastille
@@ -2382,6 +2386,11 @@ QImage StreamPainter::paintOverlay(const Overlay& o, QSize screen)
             bottom += (stats ? 12 + 34 : 18 + 34) + MIC_BADGE_SHADOW_DY + MIC_BADGE_SHADOW_BLUR;
         }
         image = canvasImage(QSize(qCeil((right + 2) * scale), qCeil((bottom + 2) * scale)));
+    }
+    else if (topOnly) {   // la bande du haut, sur toute la largeur (plus haute sous les statistiques)
+        const bool stats = o.stats.mode != Stats::Hidden && o.stats.total >= 0 && o.statsOpacity > 0;
+        const qreal bottom = qMax(TOP_STRIP, stats ? STATS_MARGIN + statsSize(o.stats, &image).height() + 2 : 0.0);
+        image = canvasImage(QSize(screen.width(), qMin(screen.height(), qCeil(bottom * scale))));
     }
     else {
         image = canvasImage(screen);
