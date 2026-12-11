@@ -72,6 +72,7 @@ const Uint32 BANNER_HOLD = 3600;
 const int PAUSE_IN = 560;
 const int PAUSE_OUT = 260;
 const Uint32 PAUSE_RESUME = 1300;   // « Manette reconnectée », le temps de le lire
+const Sint32 FREEZE_MS = 2000;      // sans image : le flux est gelé (un écran fixe en envoie encore)
 const int SHOT_FLASH = 380;
 const int SHOT_FLY = 640;
 const int SHOT_OUT = 420;
@@ -273,6 +274,8 @@ bool s_paused = false;                  // la carte « Manette déconnectée » 
 Anim s_pauseShow, s_pauseBack, s_pauseBackdrop;
 SDL_TimerID s_pauseTimer = 0;
 QImage s_pauseImage;                    // l'image du jeu floutée, sous la carte
+bool s_frozen = false;                  // plus d'image du PC : la même carte, côté réseau
+bool s_cardNetwork = false;             // ses textes, jusqu'à la fin de son fondu
 std::atomic<bool> s_wantPauseFrame { false };
 QImage s_shotImage;                     // la dernière capture, réduite (sa vignette)
 QString s_shotTitle;
@@ -615,7 +618,7 @@ bool animating(Uint32 now)
     if (bannerLive(now)) {
         return true;    // le texte de l'île se relit pendant tout son affichage
     }
-    return s_paused && s_pauseBack.at(now) < 1;   // la roue d'attente tourne
+    return s_frozen || (s_paused && s_pauseBack.at(now) < 1);   // la roue d'attente tourne
 }
 
 // Arrête toutes les animations là où elles en sont.
@@ -859,6 +862,12 @@ Uint32 tick(Uint32, void*)
         overlay.pause.backTitle = Text::tr("Manette reconnectée");
         overlay.pause.backBody = Text::tr("Reprise du jeu…");
         overlay.pause.waiting = Text::tr("Recherche de la manette…");
+        if (s_cardNetwork) {
+            overlay.pause.network = true;
+            overlay.pause.title = Text::tr("Connexion interrompue");
+            overlay.pause.body = Text::tr("%1 n'envoie plus d'image. Le jeu reste ouvert.").arg(s_host);
+            overlay.pause.waiting = Text::tr("Reconnexion en cours…");
+        }
         overlay.pauseShow = s_pauseShow.at(now);
         overlay.pauseBack = s_pauseBack.at(now);
         overlay.backdrop = s_pauseImage;
@@ -1267,6 +1276,31 @@ void micUpdateBadge(Uint32 now)
 }
 
 // Tous les dixièmes de seconde pendant le jeu : la touche du système, la voix, le casque, le PC.
+// Gel du flux : au bout de FREEZE_MS sans image, la carte « Connexion interrompue » sur la
+// dernière image floutée, jusqu'au retour des images. La carte de la manette, déjà posée,
+// garde la place. s_lock tenu.
+void setFrozen(bool frozen, Uint32 now)
+{
+    if (frozen == s_frozen || (frozen && s_paused)) {
+        return;
+    }
+    s_frozen = frozen;
+    if (frozen) {
+        play("network_unstable");
+        s_cardNetwork = true;
+        s_pauseImage = QImage();
+        s_pauseBack.set(0);
+        s_pauseShow.go(1, PAUSE_IN, now, QEasingCurve::Linear, 150);
+        s_pauseBackdrop.go(1, PAUSE_IN, now);
+        s_wantPauseFrame = true;
+    }
+    else {
+        s_pauseShow.go(0, PAUSE_OUT, now);
+        s_pauseBackdrop.go(0, PAUSE_OUT, now, QEasingCurve::Linear, 200);
+    }
+    requestRender();
+}
+
 Uint32 micWatchTick(Uint32, void*)
 {
     QMutexLocker locker(&s_lock);
@@ -1288,6 +1322,8 @@ Uint32 micWatchTick(Uint32, void*)
         requestRender();
     }
     micUpdateBadge(now);
+    // (signé : une image peut arriver entre `now` et cette lecture)
+    setFrozen(s_fadedIn && s_leaving.isEmpty() && (Sint32)(now - s_lastFrameTicks) >= FREEZE_MS, now);
 
     if (s_open) {
         // Le menu montre déjà tout (SPEC §5.3) ; à sa fermeture, on repart de là.
@@ -1687,6 +1723,7 @@ void padsChanged(int count)
     if (count == 0 && s_pads > 0 && !s_open) {
         play("controller_disconnected");
         s_paused = true;
+        s_cardNetwork = false;
         s_pauseBack.set(0);
         s_pauseShow.go(1, PAUSE_IN, now, QEasingCurve::Linear, 150);
         s_pauseBackdrop.go(1, PAUSE_IN, now);
@@ -2343,6 +2380,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_pauseBack.set(0);
     s_pauseBackdrop.set(0);
     s_pauseImage = QImage();
+    s_paused = s_frozen = s_cardNetwork = false;
     s_wantPauseFrame = false;
     s_shotImage = QImage();
     s_flash.set(0);
@@ -2838,6 +2876,29 @@ void StreamMenu::updateStats(const VIDEO_STATS& stats, int videoFormat, int widt
     requestRender();
 }
 
+// La carte (manette déconnectée, gel du flux) : l'image floutée sous elle. Fil du décodeur.
+static void capturePauseBackdrop(const AVFrame* frame)
+{
+    if (!s_wantPauseFrame.exchange(false)) {
+        return;
+    }
+    QSize screen;
+    {
+        QMutexLocker locker(&s_lock);
+        if (!s_screen.isValid()) {
+            s_screen = screenSize();
+        }
+        screen = s_screen;
+    }
+    const QImage small = snapshot(frame, 8);
+    if (!small.isNull() && !screen.isEmpty()) {
+        const QImage backdrop = StreamPainter::blurred(small, screen);
+        QMutexLocker locker(&s_lock);
+        s_pauseImage = backdrop;
+        requestRender();
+    }
+}
+
 void StreamMenu::offerFrame(const AVFrame* frame)
 {
     captureIfWanted(frame);
@@ -2849,8 +2910,8 @@ void StreamMenu::offerFrame(const AVFrame* frame)
     // Première image du flux : elle sort du noir, comme le flux y rentre en partant.
     if (!s_fadedIn.exchange(true)) {
         QMutexLocker locker(&s_lock);
+        attach();   // le minuteur qui surveille aussi les gels (micWatchTick)
         if (!s_reducedMotion) {
-            attach();
             const Uint32 now = SDL_GetTicks();
             s_curtain.set(1);
             s_curtain.go(0, STREAM_FADE_IN, now, QEasingCurve::OutCubic);
@@ -2858,24 +2919,7 @@ void StreamMenu::offerFrame(const AVFrame* frame)
         }
     }
 
-    // Manette déconnectée : l'image floutée sous sa carte.
-    if (s_wantPauseFrame.exchange(false)) {
-        QSize screen;
-        {
-            QMutexLocker locker(&s_lock);
-            if (!s_screen.isValid()) {
-                s_screen = screenSize();
-            }
-            screen = s_screen;
-        }
-        const QImage small = snapshot(frame, 8);
-        if (!small.isNull() && !screen.isEmpty()) {
-            const QImage backdrop = StreamPainter::blurred(small, screen);
-            QMutexLocker locker(&s_lock);
-            s_pauseImage = backdrop;
-            requestRender();
-        }
-    }
+    capturePauseBackdrop(frame);
 
     if (!s_wantFrame || !s_wantFrame.exchange(false)) {
         return;
@@ -2906,6 +2950,9 @@ void StreamMenu::offerFrame(const AVFrame* frame)
 
 AVFrame* StreamMenu::frameToRepeat()
 {
+    if (s_lastFrame != nullptr) {
+        capturePauseBackdrop(s_lastFrame);   // gel : pas d'autre image à flouter
+    }
     if (s_shotWanted) {
         captureIfWanted(s_lastFrame);   // le PC n'envoie rien : la dernière image fera l'affaire
     }

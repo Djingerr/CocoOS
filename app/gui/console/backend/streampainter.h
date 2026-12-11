@@ -67,6 +67,7 @@ struct Pause {
     QString title, body;            // déconnectée
     QString backTitle, backBody;    // reconnectée
     QString waiting;                // « Recherche de la manette… »
+    bool network = false;           // gel du flux : l'icône du réseau, pas la manette
 };
 
 // Capture d'écran (MotionCapture) : un flash, l'image qui se réduit en vignette en bas à
