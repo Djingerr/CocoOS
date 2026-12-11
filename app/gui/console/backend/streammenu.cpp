@@ -24,6 +24,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
+#include "streamlog.h"
 #include <QThreadPool>
 #include <QtMath>
 
@@ -239,6 +240,13 @@ struct Sample {
 };
 QVector<Sample> s_samples;              // les STATS_HISTORY dernières secondes
 StreamPainter::Stats s_statsView;       // les dernières reçues
+
+// Journal CSV et ce qu'on relève à chaque image. Fil du décodeur seulement.
+StreamLog::Writer s_log;
+QVector<double> s_gaps;                 // intervalles entre images de la seconde (ms)
+uint64_t s_lastFrameUs = 0;
+uint32_t s_rttPeak = 0;
+int s_frameWidth = 0, s_frameHeight = 0;
 std::atomic<bool> s_wantFrame { false };    // le menu attend une image du jeu
 QImage s_backdrop;                      // l'image du jeu floutée, à la taille de l'écran
 
@@ -2852,10 +2860,49 @@ void StreamMenu::updateWindow(const VIDEO_STATS& window)
     }
 }
 
+// Une ligne du journal pour la seconde écoulée (statistiques affichées ou non). s_lock tenu.
+static void logSecond(double megabitsPerSec)
+{
+    if (s_samples.isEmpty()
+            || (!s_log.isOpen() && !s_log.open(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
+                                               + QStringLiteral("/stats")))) {
+        return;
+    }
+    const Sample& s = s_samples.last();
+    StreamLog::Row row;
+    row.width = s_frameWidth;
+    row.height = s_frameHeight;
+    row.megabits = megabitsPerSec;
+    row.rtt = s.rtt;
+    row.rttMax = s_rttPeak;
+    row.rttVariance = s.jitter;
+    row.encode = s.encodeAvg;
+    row.encodeMax = s.encodeMax;
+    row.reassembly = s.reassembly;
+    row.decode = s.decode;
+    row.queue = s.queue;
+    row.render = s.render;
+    row.receivedFps = s.receivedFps;
+    row.decodedFps = s.decodedFps;
+    row.renderedFps = s.renderedFps;
+    row.droppedNet = s.droppedNet;
+    row.droppedDisplay = s.droppedPacer;
+    row.window = s.window;
+    std::sort(s_gaps.begin(), s_gaps.end());
+    if (!s_gaps.isEmpty()) {
+        row.gapP95 = s_gaps[(s_gaps.size() - 1) * 95 / 100];
+        row.gapMax = s_gaps.last();
+    }
+    s_log.write(row);
+    s_gaps.clear();
+    s_rttPeak = 0;
+}
+
 void StreamMenu::updateStats(const VIDEO_STATS& stats, int videoFormat, int width, int height, double megabitsPerSec)
 {
     Q_UNUSED(width);
     QMutexLocker locker(&s_lock);
+    logSecond(megabitsPerSec);
     attach();
     checkHealth(stats);
     if (stats.lastRtt != 0) {
@@ -2902,6 +2949,17 @@ static void capturePauseBackdrop(const AVFrame* frame)
 void StreamMenu::offerFrame(const AVFrame* frame)
 {
     captureIfWanted(frame);
+    const uint64_t nowUs = LiGetMicroseconds();
+    if (s_lastFrameUs != 0) {
+        s_gaps.append((nowUs - s_lastFrameUs) / 1000.0);
+    }
+    s_lastFrameUs = nowUs;
+    s_frameWidth = frame->width;
+    s_frameHeight = frame->height;
+    uint32_t rtt = 0, variance = 0;
+    if (LiGetEstimatedRttInfo(&rtt, &variance)) {
+        s_rttPeak = qMax(s_rttPeak, rtt);
+    }
     // Cette image portera l'overlay en cours : rien à réafficher.
     s_lastFrameTicks = SDL_GetTicks();
     s_repeat = false;
@@ -2972,4 +3030,8 @@ AVFrame* StreamMenu::frameToRepeat()
 void StreamMenu::releaseFrame()
 {
     av_frame_free(&s_lastFrame);
+    s_log.close();             // la session suivante aura son fichier
+    s_gaps.clear();
+    s_lastFrameUs = 0;
+    s_rttPeak = 0;
 }
