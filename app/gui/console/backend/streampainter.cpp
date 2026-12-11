@@ -1962,7 +1962,12 @@ void drawPause(QPainter& p, const StreamPainter::Overlay& o, qreal width)
     p.drawRoundedRect(card.adjusted(0.5, 0.5, -0.5, -0.5), PAUSE_RADIUS, PAUSE_RADIUS);
     // La manette, et la pastille orange cochée quand elle revient.
     const QPointF pad(card.center().x(), card.y() + 32 + 2 + 30.5);
-    drawIcon(p, QStringLiteral("game-pad"), pad, QSizeF(84, 61), INK);
+    if (pause.network) {
+        drawIcon(p, QStringLiteral("game-wifi"), pad, QSizeF(68, 50), INK);
+    }
+    else {
+        drawIcon(p, QStringLiteral("game-pad"), pad, QSizeF(84, 61), INK);
+    }
     if (back > 0) {
         const QPointF badge(pad.x() + 42 + 6 - 15, card.y() + 32 + 64 + 6 - 15);
         const qreal s = 0.3 + 0.7 * curve(back, QPointF(0.3, 1.7), QPointF(0.4, 1));

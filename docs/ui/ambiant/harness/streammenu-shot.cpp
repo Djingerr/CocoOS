@@ -235,6 +235,12 @@ int main(int argc, char* argv[])
         overlay.pause = { QStringLiteral("Manette déconnectée"), QStringLiteral("Reconnectez la manette pour reprendre."),
                           QStringLiteral("Manette reconnectée"), QStringLiteral("Reprise du jeu…"),
                           QStringLiteral("Recherche de la manette…") };
+        if (number("network", 0) > 0) {
+            overlay.pause.network = true;
+            overlay.pause.title = QStringLiteral("Connexion interrompue");
+            overlay.pause.body = QStringLiteral("PC-Salon n'envoie plus d'image. Le jeu reste ouvert.");
+            overlay.pause.waiting = QStringLiteral("Reconnexion en cours…");
+        }
         overlay.pauseShow = number("pause", 0);
         overlay.pauseBack = number("back", 0);
         overlay.spin = 0.3;
