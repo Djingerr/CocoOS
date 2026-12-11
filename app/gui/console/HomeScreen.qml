@@ -517,7 +517,6 @@ FocusScope {
                 returnMove: root.ret.BarMove
                 HomeHelp {
                     onSearchRequested: root.searchRequested()
-                    onOptionsRequested: sheet.open()
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Theme.canvasHeight - Theme.helpBottom - height
                     lit: shelf.heldDirection

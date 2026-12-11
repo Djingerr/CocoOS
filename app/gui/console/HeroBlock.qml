@@ -276,11 +276,8 @@ Item {
         }
 
         // --- Boutons ---
-        // Au repos, « A Jouer · Y Options » sont dans la légende du bas : les boutons ne paraissent
-        // que pour ce qu'elle ne dit pas (partie en cours, téléchargement, réveil du PC).
         Row {
             id: actions
-            visible: root.running || root.waking || root.playLabel !== ""
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: Theme.homeButtonsGap
             opacity: root.actionsShown ? 1 : 0
