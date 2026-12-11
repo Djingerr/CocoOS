@@ -12,6 +12,10 @@ DJINGER) lisible et fiable.
 
 ## Termine
 
+- Phase 1, actions 1 à 3 : résolution native (`28d1ee5f`), journal CSV dans
+  `~/.local/share/Moonlight Game Streaming Project/Moonlight/stats/` (`caf95e18`), « Vidéo ≈ »
+  (`64774467`) ; carte de gel à la bonne taille (`ffd93554`). Suite 19/19 ; journal et résolution
+  pas encore relus sur un vrai flux. Test du journal : `backend/tests/streamlog/main.cpp`.
 - Priorité 1 du diagnostic (`docs/perf/diagnostic.md`) : menu visible pendant un gel (`88b38576`),
   écran « Connexion interrompue » (`d6ac9d7a`), plus de dialogue de bureau (`fc72225a`),
   reconnexion automatique (`a43506ef`). 2026-12-11 : suite 19/19, build embedded et test de fumée
