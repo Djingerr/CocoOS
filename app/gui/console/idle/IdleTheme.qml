@@ -10,9 +10,10 @@ QtObject {
     // Échelle de la grille de référence à l'écran (posée par IdleScreen), puis rapport des pixels
     // logiques aux pixels de l'écran. Les couches (layer) et les SVG sont rendus à `textureScale`,
     // sinon la mise à l'échelle de la grille les agrandirait comme des images (texte pixellisé).
+    // `Theme.scale` : la veille est posée sur le canevas de l'accueil, déjà mis à l'échelle de l'écran.
     property real scale: 1
     property real pixelRatio: 1
-    readonly property real textureScale: scale * pixelRatio
+    readonly property real textureScale: scale * pixelRatio * Theme.scale
 
     // Couleurs
     readonly property color background: "#000000"
@@ -90,8 +91,9 @@ QtObject {
     readonly property var easeInOut: [0.42, 0, 0.58, 1, 1, 1]
     // Flou d'entrée (le poste le plus coûteux) : désactivable, opacité + translation gardent
     // l'essentiel de l'effet.
-    property bool entryBlur: true
-    readonly property int entryShift: 18
+    // « Réduire les animations » : ni flou, ni montée, ni zoom de sortie ; des fondus de 200 ms.
+    property bool entryBlur: !Theme.reducedMotion
+    readonly property int entryShift: 18 * Theme.move
     readonly property real entryBlurCssPx: 8
     readonly property int entryDuration: 1000
     readonly property var entryDelays: ({
@@ -110,9 +112,9 @@ QtObject {
     readonly property int barSheenPeriod: 2400
     readonly property int restGlowPeriod: 14000
     readonly property int batteryRingDelay: 600
-    readonly property int batteryRingDuration: 1600
+    readonly property int batteryRingDuration: Theme.reducedMotion ? Theme.reducedSpring.duration : 1600
     readonly property int progressUpdate: 1000
-    readonly property int stateCrossfade: 600
-    readonly property int exitDuration: 320
-    readonly property real exitScale: 1.02
+    readonly property int stateCrossfade: Theme.reducedMotion ? Theme.reducedSpring.duration : 600
+    readonly property int exitDuration: Theme.reducedMotion ? Theme.reducedSpring.duration : 320
+    readonly property real exitScale: 1 + 0.02 * Theme.move
 }

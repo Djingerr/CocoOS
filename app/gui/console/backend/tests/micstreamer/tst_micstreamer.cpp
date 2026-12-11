@@ -6,19 +6,23 @@
 #include "micsystem.h"
 
 #include <QCryptographicHash>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QSemaphore>
 #include <QSignalSpy>
 #include <QSslCertificate>
 #include <QSslConfiguration>
 #include <QSslKey>
+#include <QTcpServer>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThread>
+#include <QTimer>
 #include <QWebSocket>
 #include <QWebSocketServer>
 #include <QtMath>
@@ -87,6 +91,8 @@ private slots:
     void init()
     {
         MicController* mic = MicController::instance();
+        mic->setSending(true);
+        mic->setSupported(true);
         mic->systemMuteApplied(mic->muteRevision()); // aucun système réel dans les tests ordinaires
         m_server.reset(new QWebSocketServer(QStringLiteral("test"), QWebSocketServer::SecureMode));
         QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
@@ -298,6 +304,38 @@ private slots:
         QCOMPARE(MicController::instance()->status(), MicController::Inactive);
         thread.quit();
         QVERIFY(thread.wait(3000));
+    }
+
+    void streamer_envoiDesactivePendantRetardDuFil()
+    {
+        QThread thread;
+        QSemaphore entered, resume;
+        auto* streamer = new MicStreamer;
+        streamer->setCaptureCommand(QStringLiteral("/bin/sh"),
+                                    { QStringLiteral("-c"), QStringLiteral("while :; do head -c 1920 /dev/zero; sleep 0.02; done") });
+        streamer->moveToThread(&thread);
+        connect(&thread, &QThread::finished, streamer, &QObject::deleteLater);
+        const quint16 port = m_server->serverPort();
+        const QString fingerprint = m_fingerprint;
+        thread.start();
+        QMetaObject::invokeMethod(streamer, [streamer, port, fingerprint] {
+            streamer->start(QStringLiteral("127.0.0.1"), port, QStringLiteral("jeton-test"), fingerprint);
+        }, Qt::QueuedConnection);
+        QTRY_VERIFY_WITH_TIMEOUT(!m_frames.isEmpty(), 5000);
+        QMetaObject::invokeMethod(streamer, [&] { entered.release(); resume.acquire(); }, Qt::QueuedConnection);
+        QVERIFY(entered.tryAcquire(1, 3000));
+        QTest::qWait(200); // vider les trames déjà confiées au réseau avant la désactivation
+        const int before = m_frames.size();
+        MicController::instance()->setSending(false);
+        resume.release();
+        QTest::qWait(300); // la capture tourne encore, stop() n'a pas été exécuté
+        const int after = m_frames.size();
+        QMetaObject::invokeMethod(streamer, "stop", Qt::BlockingQueuedConnection);
+        thread.quit();
+        const bool finished = thread.wait(3000);
+        MicController::instance()->setSending(true);
+        QVERIFY(finished);
+        QCOMPARE(after, before);
     }
 
     void streamer_programmeAbsent_AucunMicro()
@@ -762,7 +800,189 @@ private slots:
         mic->setObserved(false);
     }
 
+    // CPP-01 / SEC-C-03 : un relevé des sources qui échoue ne dit rien du micro, jamais « ouvert ».
+    void systeme_releveIncompletNeRouvrePasLeMicro()
+    {
+        MicController* mic = MicController::instance();
+        FakePactl pactl(this);
+        QVERIFY(pactl.valid());
+        pactl.touch(QStringLiteral("subscribe-sleep"));
+        MicSystem system;
+        system.setProgram(pactl.script);
+        system.start();
+        QTRY_VERIFY_WITH_TIMEOUT(pactl.count(QStringLiteral("--format=json list sources")) >= 1, 3000);
+
+        mic->setMuted(true);
+        QTRY_COMPARE_WITH_TIMEOUT(pactl.muteState(), QStringLiteral("1"), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(!mic->systemMutePending(), 3000);
+
+        pactl.touch(QStringLiteral("no-sources"));
+        const int before = pactl.count(QStringLiteral("--format=json list sources"));
+        emit mic->sourceChanged();      // provoque un nouveau relevé
+        QTRY_VERIFY_WITH_TIMEOUT(pactl.count(QStringLiteral("--format=json list sources")) > before, 3000);
+        QTest::qWait(300);
+        QVERIFY(mic->muted());
+    }
+
+    void systeme_releveIncompletSansMute_resteInconnu()
+    {
+        const QByteArray info = R"({"default_sink_name":"s","default_source_name":"src"})";
+        QVERIFY(!MicSnapshot::parse(info, "[]", "[]").defaultSourceMuteKnown);
+        QVERIFY(!MicSnapshot::parse(info, "[]", R"([{"name":"src"}])").defaultSourceMuteKnown);
+        QVERIFY(MicSnapshot::parse(info, "[]", R"([{"name":"src","mute":false}])").defaultSourceMuteKnown);
+        QVERIFY(!MicSnapshot::parse(info, "[]", "[]").headsetKnown);
+        QVERIFY(MicSnapshot::parse(info, R"([{"name":"s"}])", "[]").headsetKnown);
+    }
+
+    // CPP-11 / SEC-C-06 : un pactl lent ne fige pas le fil du micro.
+    void systeme_pactlLentNeBloquePasLeFil()
+    {
+        FakePactl pactl(this);
+        QVERIFY(pactl.valid());
+        pactl.touch(QStringLiteral("subscribe-sleep"));
+        pactl.touch(QStringLiteral("slow-info"));
+        MicSystem system;
+        system.setProgram(pactl.script);
+        QElapsedTimer elapsed;
+        elapsed.start();
+        system.start();
+        QVERIFY2(elapsed.elapsed() < 500, qPrintable(QString::number(elapsed.elapsed())));
+        int ticks = 0;
+        QTimer timer;
+        connect(&timer, &QTimer::timeout, this, [&ticks] { ticks++; });
+        timer.start(20);
+        QTest::qWait(500);
+        QVERIFY(ticks >= 10);
+    }
+
+    // Deux demandes de coupure rapprochées : la dernière gagne, jamais l'ordre inverse.
+    void systeme_coupuresRapprocheesLaDerniereGagne()
+    {
+        MicController* mic = MicController::instance();
+        FakePactl pactl(this);
+        QVERIFY(pactl.valid());
+        pactl.touch(QStringLiteral("subscribe-sleep"));
+        MicSystem system;
+        system.setProgram(pactl.script);
+        system.start();
+        QTRY_VERIFY_WITH_TIMEOUT(pactl.count(QStringLiteral("--format=json list sources")) >= 1, 3000);
+
+        mic->setMuted(true);
+        mic->setMuted(false);
+        mic->setMuted(true);
+        QTRY_VERIFY_WITH_TIMEOUT(!mic->systemMutePending(), 3000);
+        QCOMPARE(pactl.muteState(), QStringLiteral("1"));
+        QVERIFY(mic->muted());
+    }
+
+    void systeme_coupureEchoueUneFoisPuisReessaieSansEvenement()
+    {
+        MicController* mic = MicController::instance();
+        FakePactl pactl(this);
+        QVERIFY(pactl.valid());
+        pactl.touch(QStringLiteral("subscribe-sleep"));
+        pactl.touch(QStringLiteral("fail-mute-once"));
+        MicSystem system;
+        system.setProgram(pactl.script);
+        system.start();
+        QTRY_VERIFY_WITH_TIMEOUT(pactl.count(QStringLiteral("--format=json list sources")) >= 1, 3000);
+        mic->setMuted(true);
+        QTRY_COMPARE_WITH_TIMEOUT(pactl.muteState(), QStringLiteral("1"), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(!mic->systemMutePending(), 1000);
+        QCOMPARE(pactl.count(QStringLiteral("set-source-mute src 1"))
+                 + pactl.count(QStringLiteral("set-source-mute @DEFAULT_SOURCE@ 1")), 2);
+    }
+
+    // CPP-12 / SEC-C-07 : l'abonnement mort repart.
+    void systeme_abonnementMortRepart()
+    {
+        FakePactl pactl(this);
+        QVERIFY(pactl.valid());
+        MicSystem system;
+        system.setProgram(pactl.script);
+        system.start();
+        QTRY_VERIFY_WITH_TIMEOUT(pactl.count(QStringLiteral("subscribe")) >= 2, 4000);
+    }
+
+    // SEC-C-13 : le serveur n'a aucune donnée à envoyer ; un gros message coupe la connexion.
+    void socket_grosMessageEntrantRompt()
+    {
+        m_closeWith = 0;
+        connect(m_server.get(), &QWebSocketServer::newConnection, this, [this] {
+            m_clients.last()->sendBinaryMessage(QByteArray(200000, 'x'));
+        });
+        startStreamer();
+        QTRY_VERIFY_WITH_TIMEOUT(m_clients.size() >= 2, 4000);  // coupé puis reconnecté
+    }
+
+    // SEC-C-13 : un host qui accepte la connexion sans jamais répondre ne bloque pas en « connexion ».
+    void socket_hostMuetALOuverture_repliParRetry()
+    {
+        QTcpServer silent;
+        QVERIFY(silent.listen(QHostAddress::LocalHost));
+        int accepted = 0;
+        connect(&silent, &QTcpServer::newConnection, this, [&] {
+            accepted++;
+            silent.nextPendingConnection()->setParent(&silent);     // jamais de réponse
+        });
+        m_streamer->setOpenTimeout(300);
+        m_streamer->start(QStringLiteral("127.0.0.1"), silent.serverPort(), QStringLiteral("jeton-test"), m_fingerprint);
+        QTRY_VERIFY_WITH_TIMEOUT(accepted >= 2, 4000);
+    }
+
 private:
+    // Faux pactl : journalise ses arguments, garde l'état de la coupure dans un fichier.
+    struct FakePactl {
+        explicit FakePactl(QObject*)
+        {
+            if (!dir.isValid()) return;
+            script = dir.filePath(QStringLiteral("pactl"));
+            log = dir.filePath(QStringLiteral("log"));
+            QFile file(script);
+            if (!file.open(QIODevice::WriteOnly)) return;
+            file.write("#!/bin/sh\n");
+            file.write(R"(D=${0%/pactl}
+echo "$*" >> "$D/log"
+case "$*" in
+  subscribe)
+    [ -f "$D/subscribe-sleep" ] && exec sleep 30
+    exit 0 ;;
+  *" info")
+    [ -f "$D/slow-info" ] && sleep 3
+    echo '{"default_sink_name":"s","default_source_name":"src"}' ;;
+  *"list sinks") echo '[{"name":"s","properties":{"device.bus":"pci"}}]' ;;
+  *"list sources")
+    [ -f "$D/no-sources" ] && exit 1
+    m=false; v=; { read v < "$D/mute"; } 2>/dev/null; [ "$v" = 1 ] && m=true
+    printf '[{"name":"src","mute":%s,"properties":{"device.bus":"pci"}}]\n' $m ;;
+  set-source-mute*)
+    if [ -f "$D/fail-mute-once" ] && [ ! -f "$D/mute-failed" ]; then
+      : > "$D/mute-failed"; exit 1
+    fi
+    echo "$3" > "$D/mute" ;;
+esac
+)");
+            file.close();
+            file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        }
+        bool valid() const { return QFileInfo(script).isExecutable(); }
+        void touch(const QString& name) const { QFile file(dir.filePath(name)); QVERIFY(file.open(QIODevice::WriteOnly)); }
+        int count(const QString& line) const
+        {
+            QFile file(log);
+            if (!file.open(QIODevice::ReadOnly)) return 0;
+            return file.readAll().split('\n').count(line.toUtf8());
+        }
+        QString muteState() const
+        {
+            QFile file(dir.filePath(QStringLiteral("mute")));
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()).trimmed() : QString();
+        }
+        QTemporaryDir dir;
+        QString script;
+        QString log;
+    };
+
     void startStreamer()
     {
         m_streamer->start(QStringLiteral("127.0.0.1"), m_server->serverPort(), QStringLiteral("jeton-test"), m_fingerprint);

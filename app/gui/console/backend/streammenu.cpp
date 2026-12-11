@@ -12,6 +12,7 @@
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <QFile>
+#include <QFileInfo>
 #include <QHash>
 #include <QLocale>
 #include <QMutex>
@@ -30,6 +31,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <climits>
+#include <cmath>
 
 extern "C" {
 #include <libavutil/frame.h>
@@ -277,10 +280,12 @@ Anim s_bannerIn, s_bannerOut;
 SDL_TimerID s_bannerTimer = 0;
 bool s_bannerLive = false;              // la bannière « Réseau instable » : ping et gigue en direct
 Uint32 s_bannerLiveAt = 0;
+quintptr s_bannerGen = 0;
 int s_pads = 0;                         // manettes branchées à la dernière seconde
 bool s_paused = false;                  // la carte « Manette déconnectée » est là
 Anim s_pauseShow, s_pauseBack, s_pauseBackdrop;
 SDL_TimerID s_pauseTimer = 0;
+quintptr s_pauseGen = 0;
 QImage s_pauseImage;                    // l'image du jeu floutée, sous la carte
 bool s_frozen = false;                  // plus d'image du PC : la même carte, côté réseau
 bool s_cardNetwork = false;             // ses textes, jusqu'à la fin de son fondu
@@ -289,6 +294,7 @@ QImage s_shotImage;                     // la dernière capture, réduite (sa vi
 QString s_shotTitle;
 Anim s_flash, s_shotFly, s_shotLabel, s_shotOut;
 SDL_TimerID s_shotTimer = 0;
+quintptr s_shotGen = 0;
 bool s_batteryLow = false;              // batterie de la console très faible : déjà dit
 Uint32 s_criticalAt = 0;                // …depuis (0 : non) ; la veille au bout de BATTERY_SLEEP_MS
 // Volume (MotionHud) : la capsule en haut, aux touches de volume de la console.
@@ -296,14 +302,18 @@ Anim s_hudShow, s_hudExpand, s_hudBump;
 bool s_hudBumpRight = true;
 int s_hudPosition = 0;                  // réglage ConsoleUi/volumeHud : left, center, right
 SDL_TimerID s_hudTimer = 0;
+quintptr s_hudGen = 0;
 std::atomic<bool> s_shotWanted { false };   // une capture d'écran attend la prochaine image
 QString s_shotSub;                      // sous-titre de la tuile Capture (« Capture… »…) ; vide : l'habituel
+quint64 s_streamGen = 0;                // génération du flux courant : invalide les retours d'un ancien flux
+quint64 s_shotReqId = 0;                // identifiant de la dernière demande de capture
 int s_poorSeconds = 0;                  // réseau mauvais depuis… (s), bon depuis…
 int s_goodSeconds = 0;
 bool s_poorNoticed = false;
 bool s_batteryNoticed = false;
 Anim s_hold, s_holdDone;                // appui maintenu sur Quitter le jeu, puis sa coche
 bool s_holding = false;                 // A (ou le clic) tenu sur la tuile à maintenir
+bool s_pointerHold = false;             // maintien de Quitter le jeu déclenché par le clic souris
 bool s_micHolding = false;              // A tenu sur la tuile du micro : réglages, ou coupure si lâché avant
 Anim s_micHold, s_micPress, s_micSlash, s_micRound, s_micChip;
 bool s_micPanel = false;                // panneau ouvert
@@ -317,6 +327,7 @@ bool s_micSeenMuted = false;            // dernier état affiché : une touche d
 bool s_micStoppedListening = false;     // « Activé · retour arrêté », jusqu'au prochain changement
 Uint32 s_micToastAt = 0;                // la pilule « M'écouter s'est arrêté » paraît à cet instant
 SDL_TimerID s_micWatch = 0;             // surveille le micro pendant le jeu
+quintptr s_micWatchGen = 0;
 StreamPainter::MicIsland s_micIsland;   // l'île en cours ; une seule à la fois, la plus récente
 Anim s_islandOpen, s_islandContent, s_islandSlash, s_islandPop, s_islandBounce, s_micBadge, s_micBadgeOut;
 Uint32 s_islandCloseAt = 0;             // elle se referme à cet instant ; 0 : déjà en train
@@ -1309,9 +1320,12 @@ void setFrozen(bool frozen, Uint32 now)
     requestRender();
 }
 
-Uint32 micWatchTick(Uint32, void*)
+Uint32 micWatchTick(Uint32, void* param)
 {
     QMutexLocker locker(&s_lock);
+    if (reinterpret_cast<quintptr>(param) != s_micWatchGen) {
+        return 0;
+    }
     if (Session::get() == nullptr || Session::get() != s_session) {
         s_micWatch = 0;
         return 0;
@@ -1420,10 +1434,11 @@ void attach()
         s_islandCloseAt = 0;
         s_micBadge.set(0);
         s_micBadgeOut.set(0);
+        ++s_micWatchGen;
         if (s_micWatch != 0) {
             SDL_RemoveTimer(s_micWatch);
         }
-        s_micWatch = session != nullptr ? SDL_AddTimer(MIC_WATCH_MS, micWatchTick, nullptr) : 0;
+        s_micWatch = session != nullptr ? SDL_AddTimer(MIC_WATCH_MS, micWatchTick, reinterpret_cast<void*>(s_micWatchGen)) : 0;
     }
 }
 
@@ -1562,6 +1577,7 @@ void resetHold()
         SDL_ClearQueuedAudio(s_audio);   // le son de l'appui s'arrête avec lui
     }
     s_holding = false;
+    s_pointerHold = false;
     s_hold.set(0);
     s_holdDone.set(0);
     s_holdDoneAt = 0;
@@ -1585,6 +1601,7 @@ void releaseHold()
     }
     const Uint32 now = SDL_GetTicks();
     s_holding = false;
+    s_pointerHold = false;
     s_hold.go(0, int(s_hold.at(now) * HOLD_DRAIN), now);
     if (s_audio != 0) {
         SDL_ClearQueuedAudio(s_audio);   // le son de l'appui s'arrête avec lui
@@ -1605,6 +1622,7 @@ void holdStep(Uint32 now)
     if (s_holdDoneAt != 0 && s_leaving.isEmpty() && now - s_holdDoneAt >= (Uint32)HOLD_FINISH) {
         beginLeave(QStringLiteral("quit"));
         s_holding = false;
+        s_pointerHold = false;
         s_holdDoneAt = 0;   // un seul départ : finishLeave vide s_leaving, il ne doit pas repartir
         SDL_Event quit;
         quit.type = SDL_QUIT;
@@ -1683,9 +1701,12 @@ void repeatStep(Uint32 now)
 
 // Une bannière en haut (MotionAlertes, MotionReseau) : elle arrive, reste BANNER_HOLD, repart.
 // Une nouvelle remplace celle qui est là.
-Uint32 hideBanner(Uint32, void*)
+Uint32 hideBanner(Uint32, void* param)
 {
     QMutexLocker locker(&s_lock);
+    if (reinterpret_cast<quintptr>(param) != s_bannerGen) {
+        return 0;
+    }
     s_bannerTimer = 0;
     s_bannerOut.go(1, BANNER_OUT, SDL_GetTicks());
     requestRender();
@@ -1707,15 +1728,18 @@ void showBanner(StreamPainter::Banner::Icon icon, bool alert, bool accent, const
     if (s_bannerTimer != 0) {
         SDL_RemoveTimer(s_bannerTimer);
     }
-    s_bannerTimer = SDL_AddTimer(BANNER_HOLD, hideBanner, nullptr);
+    s_bannerTimer = SDL_AddTimer(BANNER_HOLD, hideBanner, reinterpret_cast<void*>(++s_bannerGen));
     requestRender();
 }
 
 // Manette déconnectée : la carte paraît sur l'image du jeu floutée (offerFrame la prépare) ;
 // revenue, « Manette reconnectée », puis tout s'efface.
-Uint32 endPause(Uint32, void*)
+Uint32 endPause(Uint32, void* param)
 {
     QMutexLocker locker(&s_lock);
+    if (reinterpret_cast<quintptr>(param) != s_pauseGen) {
+        return 0;
+    }
     const Uint32 now = SDL_GetTicks();
     s_pauseTimer = 0;
     s_paused = false;
@@ -1736,6 +1760,7 @@ void padsChanged(int count)
         s_pauseShow.go(1, PAUSE_IN, now, QEasingCurve::Linear, 150);
         s_pauseBackdrop.go(1, PAUSE_IN, now);
         s_wantPauseFrame = true;
+        ++s_pauseGen;
         if (s_pauseTimer != 0) {
             SDL_RemoveTimer(s_pauseTimer);
             s_pauseTimer = 0;
@@ -1745,20 +1770,23 @@ void padsChanged(int count)
     else if (count > 0 && s_paused && s_pauseTimer == 0) {
         play("controller_connected");
         s_pauseBack.go(1, PAUSE_IN, now);
-        s_pauseTimer = SDL_AddTimer(PAUSE_RESUME, endPause, nullptr);
+        s_pauseTimer = SDL_AddTimer(PAUSE_RESUME, endPause, reinterpret_cast<void*>(++s_pauseGen));
         requestRender();
     }
     s_pads = count;
 }
 
 // Volume : sans appui pendant HUD_HOLD, la capsule s'amincit, puis part.
-Uint32 hudStep(Uint32, void*)
+Uint32 hudStep(Uint32, void* param)
 {
     QMutexLocker locker(&s_lock);
+    if (reinterpret_cast<quintptr>(param) != s_hudGen) {
+        return 0;
+    }
     const Uint32 now = SDL_GetTicks();
     if (s_hudExpand.to > 0) {
         s_hudExpand.go(0, HUD_COLLAPSE, now, QEasingCurve::OutCubic);
-        s_hudTimer = SDL_AddTimer(HUD_LINGER, hudStep, nullptr);
+        s_hudTimer = SDL_AddTimer(HUD_LINGER, hudStep, reinterpret_cast<void*>(++s_hudGen));
     }
     else {
         s_hudTimer = 0;
@@ -1786,15 +1814,18 @@ void hudPress(int direction, bool limit)
     if (s_hudTimer != 0) {
         SDL_RemoveTimer(s_hudTimer);
     }
-    s_hudTimer = SDL_AddTimer(HUD_HOLD, hudStep, nullptr);
+    s_hudTimer = SDL_AddTimer(HUD_HOLD, hudStep, reinterpret_cast<void*>(++s_hudGen));
     requestRender();
 }
 
 // Capture d'écran (MotionCapture) : un flash, l'image se réduit en vignette en bas à gauche,
 // l'étiquette paraît ; plus tard, la vignette part à gauche.
-Uint32 endShot(Uint32, void*)
+Uint32 endShot(Uint32, void* param)
 {
     QMutexLocker locker(&s_lock);
+    if (reinterpret_cast<quintptr>(param) != s_shotGen) {
+        return 0;
+    }
     const Uint32 now = SDL_GetTicks();
     s_shotTimer = 0;
     s_shotLabel.go(0, 200, now);
@@ -1819,7 +1850,7 @@ void showShot(const QImage& image)
     if (s_shotTimer != 0) {
         SDL_RemoveTimer(s_shotTimer);
     }
-    s_shotTimer = SDL_AddTimer(SHOT_HOLD, endShot, nullptr);
+    s_shotTimer = SDL_AddTimer(SHOT_HOLD, endShot, reinterpret_cast<void*>(++s_shotGen));
     requestRender();
 }
 
@@ -1838,6 +1869,7 @@ void swapSub(int tile, const QString& from)
 // prise par le décodeur (captureIfWanted).
 void requestShot()
 {
+    ++s_shotReqId;
     s_shotWanted = true;
     if (s_open) {
         const QString from = control().tiles[SHOT].sub;
@@ -2013,9 +2045,12 @@ QImage snapshot(const AVFrame* frame, int divisor)
 }
 
 // La capture est enregistrée (ou pas) : la ligne du menu le dit, sinon un avis.
-void shotDone(bool saved)
+void shotDone(bool saved, quint64 streamGen, quint64 shotId)
 {
     QMutexLocker locker(&s_lock);
+    if (streamGen != s_streamGen || shotId != s_shotReqId) {
+        return;
+    }
     if (s_open) {
         const QString from = control().tiles[SHOT].sub;
         s_shotSub = saved ? Text::tr("Enregistrée") : Text::tr("Échec");
@@ -2031,6 +2066,24 @@ void shotDone(bool saved)
     }
 }
 
+bool reserveUniquePng(const QString& dir, const QString& stem, QFile& outFile)
+{
+    if (!QDir().mkpath(dir)) {
+        return false;
+    }
+    for (int n = 0; n < 1000; n++) {
+        const QString suffix = n == 0 ? QStringLiteral(".png") : QStringLiteral("-%1.png").arg(n);
+        outFile.setFileName(dir + QLatin1Char('/') + stem + suffix);
+        if (outFile.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+            return true;
+        }
+        if (!QFileInfo::exists(outFile.fileName())) {
+            return false;
+        }
+    }
+    return false;
+}
+
 // Fil du décodeur : une capture est demandée, voici l'image. Elle est convertie ici, puis
 // enregistrée à part (un PNG en 4K prend son temps) dans Images/CocoOS, au nom du jeu.
 void captureIfWanted(const AVFrame* frame)
@@ -2039,34 +2092,69 @@ void captureIfWanted(const AVFrame* frame)
         return;
     }
     QString game;
+    quint64 streamGen = 0;
+    quint64 shotId = 0;
     {
         QMutexLocker locker(&s_lock);
         game = s_game;
+        streamGen = s_streamGen;
+        shotId = s_shotReqId;
     }
     const QImage image = snapshot(frame, 1);
     if (image.isNull()) {
-        shotDone(false);
+        shotDone(false, streamGen, shotId);
         return;
     }
     // Hors du menu : le flash et la vignette tout de suite, l'enregistrement suit.
     {
         const QImage thumbnail = image.scaledToWidth(qMin(640, image.width()), Qt::SmoothTransformation);
         QMutexLocker locker(&s_lock);
-        if (!s_open) {
+        if (streamGen == s_streamGen && shotId == s_shotReqId && !s_open) {
             showShot(thumbnail);
         }
     }
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + QStringLiteral("/CocoOS");
-    const QString name = (game.isEmpty() ? QStringLiteral("CocoOS") : game)
-                             .replace(QRegularExpression(QStringLiteral("[/\\:*?\"<>|]")), QStringLiteral(" "));
-    const QString path = dir + QLatin1Char('/') + name + QLatin1Char(' ')
-                       + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH.mm.ss")) + QStringLiteral(".png");
-    QThreadPool::globalInstance()->start([image, dir, path] {
-        const bool saved = QDir().mkpath(dir) && image.save(path);
+    QString name = (game.isEmpty() ? QStringLiteral("CocoOS") : game)
+                       .replace(QRegularExpression(QStringLiteral("[/\\:*?\"<>|]")), QStringLiteral(" "))
+                       .trimmed();
+    if (name.isEmpty() || name == QLatin1String(".") || name == QLatin1String("..")) {
+        name = QStringLiteral("CocoOS");
+    }
+    const QString stem = name + QLatin1Char(' ')
+                       + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH.mm.ss"));
+    QThreadPool::globalInstance()->start([image, dir, stem, streamGen, shotId] {
+        QFile file;
+        bool saved = reserveUniquePng(dir, stem, file);
+        if (saved) {
+            saved = image.save(&file, "PNG") && file.flush();
+            file.close();
+            if (!saved) {
+                file.remove();
+            }
+        }
+        const QString path = file.fileName().isEmpty() ? dir + QLatin1Char('/') + stem + QStringLiteral(".png") : file.fileName();
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "[console-ui] Capture d'écran %s : %s",
                     saved ? "enregistrée" : "impossible", qPrintable(path));
-        shotDone(saved);
+        shotDone(saved, streamGen, shotId);
     });
+}
+
+// Ordre des verrous : s_lock -> s_rumbleLock -> SDL_LockJoysticks() (évite la fermeture
+// d'une manette sur le fil principal pendant son parcours).
+template <typename Fn>
+void forEachGameController(Fn fn)
+{
+    if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
+        return;
+    }
+    SDL_LockJoysticks();
+    for (int i = 0; i < SDL_NumJoysticks(); i++) {
+        SDL_GameController* gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
+        if (gc != nullptr) {
+            fn(gc);
+        }
+    }
+    SDL_UnlockJoysticks();
 }
 
 // Chaque seconde (fil du décodeur) : le réseau, mauvais depuis POOR_SECONDS, et la manette,
@@ -2091,16 +2179,11 @@ void checkHealth(const VIDEO_STATS& stats)
     }
     bool low = false;
     int pads = 0;
-    if (SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
-        for (int i = 0; i < SDL_NumJoysticks(); i++) {
-            SDL_GameController* gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
-            if (gc != nullptr) {
-                pads++;
-                const SDL_JoystickPowerLevel level = SDL_JoystickCurrentPowerLevel(SDL_GameControllerGetJoystick(gc));
-                low |= level == SDL_JOYSTICK_POWER_LOW || level == SDL_JOYSTICK_POWER_EMPTY;
-            }
-        }
-    }
+    forEachGameController([&](SDL_GameController* gc) {
+        pads++;
+        const SDL_JoystickPowerLevel level = SDL_JoystickCurrentPowerLevel(SDL_GameControllerGetJoystick(gc));
+        low |= level == SDL_JOYSTICK_POWER_LOW || level == SDL_JOYSTICK_POWER_EMPTY;
+    });
     padsChanged(pads);
     // La batterie de la console (SDL), très faible et hors charge : une bannière, une fois ; puis,
     // toujours pas branchée, la veille au bout de BATTERY_SLEEP_MS (le flux se ferme d'abord).
@@ -2149,6 +2232,14 @@ QString codecName(int videoFormat)
     return codec;
 }
 
+int boundedRound(double value, int maxVal, int fallback = -1)
+{
+    if (!std::isfinite(value) || value < 0) {
+        return fallback;
+    }
+    return int(qRound64(qMin<double>(value, maxVal)));   // borné avant l'arrondi : jamais hors plage
+}
+
 // Les chiffres de Moonlight (ffmpeg.cpp, stringifyVideoStats) pour la carte (StatsOverlay) :
 // latence totale (réseau, encodage sur le PC, décodage), sa courbe, l'image, le débit, les
 // images perdues, la batterie ; et la pastille compacte. s_lock tenu.
@@ -2164,18 +2255,22 @@ StreamPainter::Stats statsView(const VIDEO_STATS& stats, int videoFormat, int he
     StreamPainter::Stats view;
     view.mode = StreamPainter::Stats::Mode(s_stats.load());
     view.host = s_host;
-    const double encode = stats.framesWithHostProcessingLatency != 0
-                        ? stats.totalHostProcessingLatency / 10.0 / stats.framesWithHostProcessingLatency : 0;
-    const double decode = stats.decodedFrames != 0 ? stats.totalDecodeTimeUs / 1000.0 / stats.decodedFrames : 0;
-    if (stats.lastRtt == 0) {
-        view.total = -1;   // pas encore de mesure du réseau
-        return view;
-    }
+    const double network = stats.lastRtt;
+    const double rawEncode = stats.framesWithHostProcessingLatency != 0
+                           ? stats.totalHostProcessingLatency / 10.0 / stats.framesWithHostProcessingLatency : 0;
+    const double rawDecode = stats.decodedFrames != 0 ? stats.totalDecodeTimeUs / 1000.0 / stats.decodedFrames : 0;
+    const double encode = std::isfinite(rawEncode) && rawEncode >= 0 && rawEncode <= 999999.0 ? rawEncode : 0;
+    const double decode = std::isfinite(rawDecode) && rawDecode >= 0 && rawDecode <= 999999.0 ? rawDecode : 0;
     // Toutes les étapes, sur la même fenêtre (le rendu comprend l'attente de l'affichage).
-    view.total = qRound(StreamLog::videoLatencyMs(stats.lastRtt, encode,
+    const double total = StreamLog::videoLatencyMs(network, encode,
         stats.receivedFrames != 0 ? stats.totalReassemblyTimeUs / 1000.0 / stats.receivedFrames : 0, decode,
         stats.renderedFrames != 0 ? stats.totalPacerTimeUs / 1000.0 / stats.renderedFrames : 0,
-        stats.renderedFrames != 0 ? stats.totalRenderTimeUs / 1000.0 / stats.renderedFrames : 0));
+        stats.renderedFrames != 0 ? stats.totalRenderTimeUs / 1000.0 / stats.renderedFrames : 0);
+    if (stats.lastRtt == 0 || !std::isfinite(total) || total > 999999.0) {
+        view.total = -1;   // pas encore de mesure du réseau (ou valeur hors plage)
+        return view;
+    }
+    view.total = int(qRound64(total));
     const QString ms = Text::tr("%1 ms");
     view.title = QStringLiteral("CocoOS debug · ") + s_host;
 
@@ -2278,8 +2373,9 @@ StreamPainter::Stats statsView(const VIDEO_STATS& stats, int videoFormat, int he
         line(Text::tr("Batterie"), s_batteryShort.isEmpty() ? percent(s_battery)
                                                             : Text::tr("%1 % · %2").arg(s_battery).arg(s_batteryShort));
     }
-    view.compact = QStringList { ms.arg(view.total), Text::tr("%1 i/s").arg(qRound(stats.decodedFps)),
-                                 Text::tr("%1 Mb/s").arg(qRound(megabitsPerSec)) };
+    const int fps = boundedRound(stats.decodedFps, 9999), mbps = boundedRound(megabitsPerSec, 99999);
+    view.compact = QStringList { ms.arg(view.total), Text::tr("%1 i/s").arg(fps >= 0 ? QString::number(fps) : QStringLiteral("—")),
+                                 Text::tr("%1 Mb/s").arg(mbps >= 0 ? QString::number(mbps) : QStringLiteral("—")) };
     if (s_battery >= 0) {
         view.compact.append(percent(s_battery));
     }
@@ -2346,6 +2442,25 @@ void finishLeave()
     SDL_PushEvent(&quit);
 }
 
+void resetStreamAsync()
+{
+    ++s_streamGen;
+    s_shotWanted = false;
+    s_shotTitle.clear();
+    s_shotSub.clear();
+    ++s_bannerGen;
+    ++s_pauseGen;
+    ++s_shotGen;
+    ++s_hudGen;
+    ++s_micWatchGen;
+    for (SDL_TimerID* timer : { &s_bannerTimer, &s_pauseTimer, &s_shotTimer, &s_hudTimer, &s_micWatch }) {
+        if (*timer != 0) {
+            SDL_RemoveTimer(*timer);
+            *timer = 0;
+        }
+    }
+}
+
 }
 
 void StreamMenu::prepare(const QString& game, const QStringList& powerActions, const QString& buttonLayout,
@@ -2379,12 +2494,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_hudBump.set(1);
     const QString hud = QSettings().value(HUD_SETTING, QStringLiteral("left")).toString();
     s_hudPosition = hud == QLatin1String("center") ? 1 : hud == QLatin1String("right") ? 2 : 0;
-    for (SDL_TimerID* timer : { &s_bannerTimer, &s_pauseTimer, &s_shotTimer, &s_hudTimer }) {
-        if (*timer != 0) {
-            SDL_RemoveTimer(*timer);
-            *timer = 0;
-        }
-    }
+    resetStreamAsync();
     s_pads = 0;
     s_paused = false;
     s_pauseShow.set(0);
@@ -2400,7 +2510,6 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_shotOut.set(0);
     s_batteryLow = false;
     s_criticalAt = 0;
-    s_shotWanted = false;
     s_poorSeconds = s_goodSeconds = 0;
     s_poorNoticed = s_batteryNoticed = false;
     closeAudio();
@@ -2415,6 +2524,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_wantFrame = false;
     s_backdrop = QImage();
     s_veil.set(0);
+    s_curtain.set(0);
     s_closing.set(0);
     s_powerOpen = false;
     s_powerMix.set(0);
@@ -2435,6 +2545,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
 QString StreamMenu::takeExit()
 {
     QMutexLocker locker(&s_lock);
+    resetStreamAsync();
     micLeave();
     closeAudio();
     const QString exit = s_exit;
@@ -2627,6 +2738,9 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
         }
         else {
             const int hit = StreamPainter::tileAt(control(), s_screen, at);
+            if (s_pointerHold && hit != QUIT) {
+                releaseHold();
+            }
             if (hit >= 0 && hit != s_focus && enabled(hit) && !s_holding && !s_dragSlider) {
                 focusTile(hit);
             }
@@ -2648,11 +2762,13 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
                 // (un clic sur un curseur ne fait que le régler)
             }
             else if (button == SDL_BUTTON_LEFT && pressed) {
-                s_armed = hit >= 0 && !holdTile() && s_focus != MIC;
-                if (hit >= 0 && holdTile()) {
+                const bool usable = hit >= 0 && hit == s_focus && enabled(hit);
+                s_armed = usable && !holdTile() && s_focus != MIC;
+                if (usable && holdTile() && !s_holding) {
+                    s_pointerHold = true;
                     startHold();   // le clic se maintient, comme A
                 }
-                else if (hit == MIC && s_focus == MIC && enabled(MIC)) {
+                else if (usable && hit == MIC && !s_micHolding) {
                     micHoldStart(SDL_GetTicks());
                     requestRender();
                 }
@@ -2664,7 +2780,7 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
                 micHoldRelease(SDL_GetTicks());
                 requestRender();
             }
-            else if (button == SDL_BUTTON_LEFT && s_holding) {
+            else if (button == SDL_BUTTON_LEFT && s_pointerHold) {
                 releaseHold();
             }
             else if (button == SDL_BUTTON_LEFT && s_armed) {
@@ -2733,13 +2849,10 @@ const Uint32 RUMBLE_SLACK_MS = 20;   // chaque pas dure un peu plus : le suivant
 
 void setRumble(double low, double high, Uint32 ms)
 {
-    for (int i = 0; i < SDL_NumJoysticks(); i++) {
-        SDL_GameController* gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
-        if (gc != nullptr) {
-            SDL_GameControllerRumble(gc, Uint16(low * s_rumbleLevel * 0xFFFF),
-                                     Uint16(high * s_rumbleLevel * 0xFFFF), ms);
-        }
-    }
+    forEachGameController([&](SDL_GameController* gc) {
+        SDL_GameControllerRumble(gc, Uint16(low * s_rumbleLevel * 0xFFFF),
+                                 Uint16(high * s_rumbleLevel * 0xFFFF), ms);
+    });
 }
 
 // Joue le pas suivant (verrou pris) ; rend sa durée, 0 une fois le motif fini.
@@ -2908,7 +3021,7 @@ void StreamMenu::updateStats(const VIDEO_STATS& stats, int videoFormat, int widt
     logSecond(megabitsPerSec);
     attach();
     checkHealth(stats);
-    if (stats.lastRtt != 0) {
+    if (stats.lastRtt != 0 && stats.lastRtt <= 999999) {
         s_latency = int(stats.lastRtt);
     }
     if (s_stats == StreamPainter::Stats::Hidden) {

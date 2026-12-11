@@ -9,6 +9,7 @@ Item {
 
     ListModel { id: games }
     CoverFlow { id: flow; anchors.fill: parent; model: games; focus: true }
+    CoverFlow { id: hiddenFlow; width: 100; height: 100; model: games; visible: false }
     SignalSpy { id: launches; target: flow; signalName: "launchRequested" }
     SignalSpy { id: details; target: flow; signalName: "detailsRequested" }
 
@@ -18,7 +19,7 @@ Item {
 
         function fill(names) {
             games.clear()
-            names.forEach(function(n) { games.append({ name: n, boxart: "", cover: "" }) })
+            names.forEach(function(n) { games.append({ name: n, boxart: "", cover: "", publisher: "", loading: false }) })
             flow.currentIndex = 0
             flow.position = 0
             wait(0)                                     // (la sélection se borne après le remplissage)
@@ -40,6 +41,16 @@ Item {
             compare(half.w, 215)
             compare(half.angle, 19)
             compare(flow.activeRect, Qt.rect(520, 96, 240, 340))
+        }
+
+        // Le reflet qui balaie la jaquette centrale ne tourne pas tant que le carrousel est caché
+        // (veille) : il part dès qu'il réapparaît.
+        function test_sheenSleepsWhileHidden() {
+            compare(flow.sheen, -1.6)
+            compare(hiddenFlow.sheen, -2)
+            hiddenFlow.visible = true
+            tryCompare(hiddenFlow, "sheen", -1.6)
+            hiddenFlow.visible = false
         }
 
         // perspective(900px) rotateY : le bord le plus loin rétrécit, le centre ne bouge pas.
@@ -124,7 +135,7 @@ Item {
             compare(Qt.rect(central.x, central.y, central.width, central.height), Theme.ficheCover)
             compare(other.opacity, 0)
             flow.detailOpen = false
-            tryCompare(flow, "detail", 0, Theme.ficheClose + 200)
+            tryVerify(function() { return Math.abs(flow.detail) < 0.001 }, Theme.ficheClose + 200)
         }
 
         // Sans jeu (Favoris vide) : A et bas ne font rien.
@@ -134,6 +145,46 @@ Item {
             keyClick(Qt.Key_Down)
             compare(launches.count, 0)
             compare(details.count, 0)
+        }
+
+        function find(item, test) {
+            if (!item) return null
+            if (test(item)) return item
+            var kids = item.children || []
+            for (var i = 0; i < kids.length; i++) {
+                var r = find(kids[i], test)
+                if (r) return r
+            }
+            return null
+        }
+
+        // QML-1-12 : une image en erreur bascule vers la jaquette composée ; le shimmer dort caché.
+        function test_errorFallsBackToComposedCoverAndShimmerSleeps() {
+            games.clear()
+            games.append({ name: "Jeu cassé", boxart: "", cover: Qt.resolvedUrl("art/introuvable.png").toString(),
+                           publisher: "Studio Repli", loading: false })
+            flow.currentIndex = 0
+            flow.position = 0
+            tryVerify(function() {
+                return find(flow, function(i) { return i.text === "STUDIO REPLI" }) !== null
+            }, 3000)
+
+            // Rechargement vers une vraie jaquette : le repli cède la place à l'image.
+            games.setProperty(0, "loading", true)
+            flow.shown = false
+            var coverItem = null
+            tryVerify(function() {
+                coverItem = find(flow, function(i) { return i.shimmer !== undefined && i.reveal !== undefined })
+                return coverItem !== null
+            }, 3000)
+            var s0 = coverItem.shimmer
+            wait(120)
+            compare(coverItem.shimmer, s0)
+            flow.shown = true
+
+            games.setProperty(0, "cover", Qt.resolvedUrl("art/mc-cover.png").toString())
+            games.setProperty(0, "loading", false)
+            tryCompare(coverItem, "reveal", 1, Theme.coverRevealFade + 1500)
         }
     }
 }

@@ -30,7 +30,12 @@ function results(games, query) {
               : null
         if (r) found.push({ index: index, name: g.name, hit: r.hit, why: r.why, rank: r.rank })
     })
-    return found.sort(function(a, b) { return a.rank - b.rank || a.name.localeCompare(b.name) })
+    // Ordre indépendant de la locale du système (C.UTF-8 sur une image minimale trie autrement) :
+    // noms comparés sans accents ni casse.
+    return found.sort(function(a, b) {
+        var x = normalize(a.name), y = normalize(b.name)
+        return a.rank - b.rank || (x < y ? -1 : x > y ? 1 : 0)
+    })
 }
 
 // Suggestions pour compléter la recherche : les mots des titres qui commencent par elle, puis

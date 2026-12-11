@@ -90,6 +90,7 @@ CoverScreen {
         Row {
             spacing: 12
             ProgressRing {
+                id: downloadRing
                 progress: root.download.progress || 0
                 Behavior on progress { NumberAnimation { duration: IdleTheme.progressUpdate; easing.type: Easing.Linear } }
             }
@@ -97,12 +98,16 @@ CoverScreen {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.download.kind === "install" ? qsTr("Installation de %1").arg(root.download.title)
                                                         : qsTr("Mise à jour de %1").arg(root.download.title)
+                width: Math.min(implicitWidth, 660 - downloadRing.width - downloadPercent.implicitWidth - 2 * 12)
+                elide: Text.ElideRight
                 textStyle: IdleTheme.downloadRow
                 color: IdleTheme.textStatus
             }
             IdleText {
+                id: downloadPercent
                 anchors.verticalCenter: parent.verticalCenter
-                text: F.percent(root.download.progress || 0) + " · " + F.etaShort(root.download.etaSeconds || 0)
+                text: [F.percent(root.download.progress || 0), F.etaShort(root.download.etaSeconds || 0)]
+                          .filter(function(part) { return part !== "" }).join(" · ")
                 textStyle: IdleTheme.downloadRow
                 color: IdleTheme.textTertiary
                 tabular: true

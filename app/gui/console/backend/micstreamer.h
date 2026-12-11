@@ -70,6 +70,7 @@ public:
     // Avant start(), pour les tests.
     void setCaptureCommand(const QString& program, const QStringList& arguments);
     void setRetryDelays(const QVector<int>& delaysMs);
+    void setOpenTimeout(int ms) { m_openTimeoutMs = ms; }
     void setMonitorCommand(const QString& program, const QStringList& arguments);
 
 public slots:
@@ -109,6 +110,8 @@ private:
     MicSystem* m_system = nullptr;
     QTimer* m_retryTimer;
     QTimer* m_silenceTimer;
+    QTimer* m_openTimer;
+    int m_openTimeoutMs;
     QElapsedTimer m_connectedFor;
     MicFrameBuilder m_builder;
 

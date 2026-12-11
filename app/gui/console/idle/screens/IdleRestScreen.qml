@@ -73,15 +73,20 @@ Item {
         Column {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 1
+            // (un nom de PC ou de jeu très long est élidé : la capsule reste dans l'écran)
             IdleText {
                 text: segment.title
                 textStyle: IdleTheme.capsuleTitle
                 tabular: segment.tabular
+                width: Math.min(implicitWidth, 220)
+                elide: Text.ElideRight
             }
             IdleText {
                 text: segment.subtitle
                 textStyle: IdleTheme.capsuleSub
                 color: IdleTheme.textSecondary
+                width: Math.min(implicitWidth, 220)
+                elide: Text.ElideRight
             }
         }
     }

@@ -22,9 +22,43 @@
 #include <QWebSocket>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QDebug>
+#include <QBuffer>
+#include <QImageReader>
+#include <QFileInfoList>
+#include <QRegularExpression>
+
+// Réponses bornées même si le serveur ne termine jamais son transfert.
+class CompanionNetworkManager : public QNetworkAccessManager
+{
+public:
+    using QNetworkAccessManager::QNetworkAccessManager;
+protected:
+    QNetworkReply* createRequest(Operation op, const QNetworkRequest& original, QIODevice* data = nullptr) override
+    {
+        QNetworkRequest request(original);
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+        auto* reply = QNetworkAccessManager::createRequest(op, request, data);
+        const qint64 limit = request.url().path().startsWith(QLatin1String("/v1/media/"))
+                ? 16 * 1024 * 1024 : 32 * 1024 * 1024;
+        connect(reply, &QIODevice::readyRead, reply, [reply, limit]() {
+            if (reply->bytesAvailable() > limit) reply->abort();
+        });
+        QTimer::singleShot(60000, reply, [reply]() { if (!reply->isFinished()) reply->abort(); });
+        return reply;
+    }
+};
+
+// Identifiant distant devenu segment d'URL : GUID du contrat seulement, formats .NET « D »
+// (jeux Playnite) et « N » (pairingId, sessionId : Guid.ToString("N") côté HostCompanion).
+static bool validId(const QString& id)
+{
+    static const QRegularExpression guid(QStringLiteral("^[0-9A-Fa-f]{8}-?[0-9A-Fa-f]{4}-?[0-9A-Fa-f]{4}-?[0-9A-Fa-f]{4}-?[0-9A-Fa-f]{12}$"));
+    return guid.match(id).hasMatch();
+}
 
 // Clés QSettings (même convention que ConsoleUi/* côté QML console).
 static const char* kSettingsGroup   = "ConsoleUi/companion";
@@ -41,11 +75,20 @@ static const char* kLibraryFile     = "/library.json";
 
 CompanionClient::CompanionClient(QObject* parent)
     : QObject(parent),
-      m_nam(new QNetworkAccessManager(this)),
+      m_nam(new CompanionNetworkManager(this)),
       m_cacheDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/companion"))
 {
     // TLS auto-signé du host → on gère la confiance nous-mêmes (TOFU) dans onSslErrors.
     connect(m_nam, &QNetworkAccessManager::sslErrors, this, &CompanionClient::onSslErrors);
+    m_nam->setTransferTimeout(15000);
+    connect(m_nam, &QNetworkAccessManager::encrypted, this, [this](QNetworkReply* reply) {
+        const auto cert = reply->sslConfiguration().peerCertificate();
+        const QString fp = cert.isNull() ? QString() : QString::fromLatin1(cert.digest(QCryptographicHash::Sha256).toHex());
+        bool accepted = false;
+        pinTofu(fp, &accepted);
+        if (!accepted) reply->abort();
+        else m_peerCertificate = cert;
+    });
 
     // Filet de sécurité : LIBRARY_UPDATED perdu (WebSocket coupé, GET échoué pendant que le PC est
     // occupé) laissait la console sur une bibliothèque périmée, par exemple un jeu fini de
@@ -95,7 +138,27 @@ void CompanionClient::setState(State s)
 
 QString CompanionClient::baseUrl() const
 {
-    return QStringLiteral("https://%1:%2").arg(m_hostAddress.toString()).arg(m_port);
+    QUrl url;
+    url.setScheme(QStringLiteral("https"));
+    url.setHost(m_hostAddress.toString());
+    url.setPort(m_port);
+    return url.toString();
+}
+
+// SEC-A-11 : le fichier des réglages (jeton, clé Moonlight) lisible par son seul propriétaire,
+// AVANT d'y écrire un secret ; créé vide s'il n'existe pas. QSaveFile, qui le réécrit, garde ses droits.
+static bool makeSettingsPrivate(const QString& path)
+{
+    const QFileDevice::Permissions owner = QFileDevice::ReadOwner | QFileDevice::WriteOwner;
+    QFile file(path);
+    if (!file.exists() && QDir().mkpath(QFileInfo(path).absolutePath())) {
+        (void)file.open(QIODevice::WriteOnly | QIODevice::NewOnly, owner);   // échec : signalé ci-dessous
+    }
+    if (!QFile::setPermissions(path, owner)) {
+        qWarning() << "CompanionClient: droits du fichier des réglages non restreints :" << path;
+        return false;
+    }
+    return true;
 }
 
 void CompanionClient::loadPersisted()
@@ -108,6 +171,7 @@ void CompanionClient::loadPersisted()
     const QString addr  = settings.value(kKeyHostAddress).toString();
     m_port              = static_cast<quint16>(settings.value(kKeyHostPort, 47920).toUInt());
     settings.endGroup();
+    if (!m_token.isEmpty()) makeSettingsPrivate(settings.fileName());   // consoles déjà appairées
 
     if (!addr.isEmpty()) {
         m_hostAddress = QHostAddress(addr);
@@ -122,7 +186,7 @@ void CompanionClient::loadPersisted()
         // Bibliothèque du dernier passage : fiches et images de fond dès le premier
         // écran, sans attendre l'hôte (son etag rendra le prochain GET quasi gratuit).
         QFile file(m_cacheDir + QLatin1String(kLibraryFile));
-        if (file.open(QIODevice::ReadOnly)) {
+        if (file.size() <= 32 * 1024 * 1024 && file.open(QIODevice::ReadOnly)) {
             const QJsonObject saved = QJsonDocument::fromJson(file.readAll()).object();
             m_libraryGames = saved.value(QStringLiteral("games")).toArray();
             m_libraryEtag = saved.value(QStringLiteral("etag")).toString();
@@ -134,6 +198,12 @@ void CompanionClient::loadPersisted()
 void CompanionClient::persist()
 {
     QSettings settings;
+    // Sans droits privés, garder le nouvel appairage en mémoire seulement. L'oubli
+    // (jeton vide) doit toujours pouvoir effacer un ancien appairage du disque.
+    if (!makeSettingsPrivate(settings.fileName()) && !m_token.isEmpty()) {
+        qWarning() << "CompanionClient: appairage non enregistré";
+        return;
+    }
     settings.beginGroup(kSettingsGroup);
     settings.setValue(kKeyToken, m_token);
     settings.setValue(kKeyFingerprint, m_pinnedFingerprint);
@@ -141,6 +211,10 @@ void CompanionClient::persist()
     settings.setValue(kKeyHostAddress, m_hostAddress.toString());
     settings.setValue(kKeyHostPort, m_port);
     settings.endGroup();
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        qWarning() << "CompanionClient: appairage non enregistré :" << settings.status() << settings.fileName();
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -168,7 +242,7 @@ void CompanionClient::onServiceAdded(const QMdnsEngine::Service& service)
 {
     // On ne gère qu'un host à la fois (v1, mono-console). Le premier annoncé gagne ;
     // si on est déjà résolu/appairé sur une adresse, on ne ré-écrase pas inutilement.
-    if (m_resolver) {
+    if (m_resolver || targetLocked()) {
         return;
     }
     m_mdnsHostname = service.hostname();
@@ -190,7 +264,7 @@ void CompanionClient::onServiceAdded(const QMdnsEngine::Service& service)
 
 void CompanionClient::onAddressResolved(const QHostAddress& address)
 {
-    if (address.isNull()) {
+    if (address.isNull() || targetLocked()) {
         return;
     }
     // Préférence IPv4 pour la simplicité du proto v1 ; on garde la première trouvée sinon.
@@ -201,8 +275,17 @@ void CompanionClient::onAddressResolved(const QHostAddress& address)
     fetchInfo();
 }
 
+// Cible figée (SEC-A-1) : dès le premier certificat vu tant qu'on n'est pas appairé (l'appairage
+// ne change pas de PC en route), et appairé tant que le flux d'événements tient. Appairé et
+// déconnecté, mDNS peut suivre un changement d'adresse du PC : le pin protège alors le jeton.
+bool CompanionClient::targetLocked() const
+{
+    return paired() ? m_eventsConnected : !m_certFingerprint.isEmpty();
+}
+
 void CompanionClient::connectToHost(const QString& address, quint16 port)
 {
+    if (targetLocked()) return;
     m_hostAddress = QHostAddress(address);
     m_port = port;
     fetchInfo();
@@ -214,30 +297,38 @@ void CompanionClient::connectToHost(const QString& address, quint16 port)
 
 void CompanionClient::fetchInfo()
 {
-    if (m_hostAddress.isNull()) {
+    if (m_hostAddress.isNull() || m_infoInFlight) {
         return;
     }
-    QNetworkRequest req(QUrl(baseUrl() + QStringLiteral("/v1/info")));
+    m_infoInFlight = true;
+    const QString asked = baseUrl();
+    QNetworkRequest req(QUrl(asked + QStringLiteral("/v1/info")));
     QNetworkReply* reply = m_nam->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, asked]() {
+        m_infoInFlight = false;
         reply->deleteLater();
+        if (asked != baseUrl()) {
+            // Cible changée pendant la requête : la réponse ne vaut pas pour la nouvelle adresse.
+            QTimer::singleShot(0, this, &CompanionClient::fetchInfo);
+            return;
+        }
         if (reply->error() != QNetworkReply::NoError) {
             qWarning() << "CompanionClient: /v1/info failed:" << reply->errorString();
             return; // on reste dans l'état courant ; la découverte pourra réessayer
         }
         const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
-        m_hostName = obj.value(QStringLiteral("hostName")).toString(m_hostName);
-        MicController::instance()->setSupported(
-            obj.value(QStringLiteral("capabilities")).toArray().contains(QStringLiteral("mic")));
         const QString jsonFp = obj.value(QStringLiteral("certFingerprint")).toString();
         if (!jsonFp.isEmpty() && !m_certFingerprint.isEmpty()
                 && jsonFp.compare(m_certFingerprint, Qt::CaseInsensitive) != 0) {
             // Le fingerprint annoncé doit matcher le cert TLS réellement présenté.
             qWarning() << "CompanionClient: /v1/info fingerprint mismatch vs TLS cert";
+            return;
         }
-        if (m_certFingerprint.isEmpty()) {
-            m_certFingerprint = jsonFp;
-        }
+        if (m_certFingerprint.isEmpty()) return;
+        m_infoVerified = true;
+        m_hostName = obj.value(QStringLiteral("hostName")).toString(m_hostName);
+        MicController::instance()->setSupported(
+            obj.value(QStringLiteral("capabilities")).toArray().contains(QStringLiteral("mic")));
         setState(paired() ? Paired : Found);
         emit discovered(m_hostName, m_hostAddress.toString());
         qInfo() << "CompanionClient: host" << m_hostName << "ready, fp=" << m_certFingerprint;
@@ -252,7 +343,8 @@ void CompanionClient::fetchInfo()
 
 void CompanionClient::startPairing(const QString& deviceName)
 {
-    if (m_hostAddress.isNull()) {
+    if (m_hostAddress.isNull() || !m_infoVerified) {
+        emit pairingFailed(QStringLiteral("PAIR_FAILED"));
         emit errorOccurred(QStringLiteral("Aucun host joignable"));
         return;
     }
@@ -276,6 +368,7 @@ void CompanionClient::startPairing(const QString& deviceName)
         }
         const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
         m_pairingId = obj.value(QStringLiteral("pairingId")).toString();
+        if (!validId(m_pairingId)) { m_pairingId.clear(); emit pairingFailed(QStringLiteral("PAIR_FAILED")); return; }
         const int expires = obj.value(QStringLiteral("expiresInSec")).toInt(120);
         setState(Pairing);
         emit pairingStarted(expires);
@@ -301,9 +394,11 @@ void CompanionClient::confirmPairing(const QString& code)
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QByteArray payload = reply->readAll();
 
-        if (http == 200) {
+        if (http == 200 && reply->error() == QNetworkReply::NoError) {
             const QJsonObject obj = QJsonDocument::fromJson(payload).object();
-            m_token = obj.value(QStringLiteral("token")).toString();
+            const QString token = obj.value(QStringLiteral("token")).toString();
+            if (token.isEmpty() || m_certFingerprint.isEmpty()) { emit pairingFailed(QStringLiteral("PAIR_FAILED")); return; }
+            m_token = token;
             m_hostName = obj.value(QStringLiteral("hostName")).toString(m_hostName);
             // Fige le pin TOFU sur le fingerprint vu pendant le handshake de cette session.
             m_pinnedFingerprint = m_certFingerprint;
@@ -342,7 +437,7 @@ void CompanionClient::setStreamActive(bool active)
 void CompanionClient::updateMic()
 {
     MicController* control = MicController::instance();
-    if ((m_micSession || m_streamActive) && control->sending() && control->supported() && paired()) {
+    if (m_streamActive && control->sending() && control->supported() && paired()) {
         QMetaObject::invokeMethod(m_mic, "start", Qt::QueuedConnection,
                                   Q_ARG(QString, m_hostAddress.toString()),
                                   Q_ARG(quint16, m_port),
@@ -357,18 +452,46 @@ void CompanionClient::updateMic()
 void CompanionClient::forgetHost()
 {
     disconnectEvents();
+    if (m_ws) {
+        m_ws->disconnect(this);
+        m_ws->abort();
+        m_ws->deleteLater();
+        m_ws = nullptr;
+    }
+    if (m_eventsConnected) { m_eventsConnected = false; emit eventsConnectedChanged(); }
+    for (QNetworkReply* reply : m_nam->findChildren<QNetworkReply*>()) {
+        reply->disconnect(this);
+        reply->abort();
+        reply->deleteLater();
+    }
+    m_infoInFlight = false;
+    m_infoVerified = false;
+    m_libraryInFlight = false;
+    m_libraryRefreshPending = false;
+    m_mediaRequests.clear();
+    if (m_resolver) { delete m_resolver; m_resolver = nullptr; }
+    m_streamActive = false;
     m_micSession = false;
     MicController::instance()->setSupported(false);
     updateMic();
     m_token.clear();
     m_pinnedFingerprint.clear();
+    m_certFingerprint.clear();
+    m_peerCertificate = QSslCertificate();
+    m_hostAddress.clear();
+    m_hostName.clear();
+    m_port = 47920;
+    m_launchSessionId.clear();
+    m_launchInFlight = false;
+    m_earlyLaunchEvents.clear();
+    m_media.clear();
     m_pairingId.clear();
     m_libraryGames = QJsonArray();
     m_libraryEtag.clear();
     QFile::remove(m_cacheDir + QLatin1String(kLibraryFile));
     emit libraryChanged();
     persist();
-    setState(m_hostAddress.isNull() ? Idle : Found);
+    setState(Idle);
 }
 
 // ---------------------------------------------------------------------------
@@ -386,9 +509,9 @@ void CompanionClient::pinTofu(const QString& fingerprintHex, bool* ignore)
         return;
     }
     if (m_pinnedFingerprint.isEmpty()) {
-        // Premier contact (pas encore appairé) : TOFU — on accepte et on mémorise.
-        m_certFingerprint = fingerprintHex;
-        *ignore = true;
+        // Figer aussi le certificat provisoire entre info, start et confirm.
+        if (m_certFingerprint.isEmpty()) m_certFingerprint = fingerprintHex;
+        *ignore = fingerprintHex.compare(m_certFingerprint, Qt::CaseInsensitive) == 0;
         return;
     }
     if (fingerprintHex.compare(m_pinnedFingerprint, Qt::CaseInsensitive) == 0) {
@@ -437,6 +560,8 @@ void CompanionClient::refreshLibrary()
     if (m_hostAddress.isNull() || m_token.isEmpty()) {
         return;
     }
+    if (m_libraryInFlight) { m_libraryRefreshPending = true; return; }
+    m_libraryInFlight = true;
     QNetworkRequest req = authedRequest(QStringLiteral("/v1/library"));
     req.setTransferTimeout(15000);      // une liaison morte ne doit pas retenir le relevé
     if (!m_libraryEtag.isEmpty()) {
@@ -444,6 +569,11 @@ void CompanionClient::refreshLibrary()
     }
     QNetworkReply* reply = m_nam->get(req);
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        m_libraryInFlight = false;
+        if (m_libraryRefreshPending) {
+            m_libraryRefreshPending = false;
+            QTimer::singleShot(0, this, &CompanionClient::refreshLibrary);
+        }
         reply->deleteLater();
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (http == 304) {
@@ -453,7 +583,9 @@ void CompanionClient::refreshLibrary()
             qWarning() << "CompanionClient: /v1/library failed:" << reply->errorString();
             return;
         }
-        const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
+        const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
+        const QJsonObject obj = doc.object();
+        if (http != 200 || !doc.isObject() || !obj.value(QStringLiteral("games")).isArray()) return;
         m_libraryGames = obj.value(QStringLiteral("games")).toArray();
         // L'en-tête ETag (avec guillemets) sert le If-None-Match ; repli sur le corps.
         const QByteArray etagHeader = reply->rawHeader("ETag");
@@ -522,7 +654,7 @@ void CompanionClient::cacheMedia()
         const QString id = game.value(QStringLiteral("id")).toString();
         for (const auto& kind : kinds) {
             const QString hostPath = game.value(kind.second).toString();
-            if (id.isEmpty() || hostPath.isEmpty()) {
+            if (!validId(id) || hostPath.isEmpty()) {
                 continue;
             }
             const QString key = kind.first + QLatin1Char(':') + id;
@@ -534,7 +666,7 @@ void CompanionClient::cacheMedia()
                 continue;
             }
             if (!(game.value(QStringLiteral("isInstalled")).toBool() || game.value(QStringLiteral("downloadable")).toBool())
-                    || m_mediaRequests.contains(file)
+                    || m_mediaRequests.contains(file) || m_mediaRequests.size() >= 4
                     || m_hostAddress.isNull() || m_token.isEmpty()) {
                 continue;
             }
@@ -550,14 +682,27 @@ void CompanionClient::cacheMedia()
                     qWarning() << "CompanionClient:" << key << "failed:" << reply->errorString();
                     return;
                 }
+                const QByteArray bytes = reply->readAll();
+                QBuffer buffer;
+                buffer.setData(bytes);
+                buffer.open(QIODevice::ReadOnly);
+                QImageReader reader(&buffer);
+                const QSize size = reader.size();
+                if (!reader.canRead() || !size.isValid() || size.width() > 8192 || size.height() > 8192
+                        || qint64(size.width()) * size.height() > 32000000) return;
                 QDir().mkpath(m_cacheDir);
+                qint64 used = 0;
+                const auto files = QDir(m_cacheDir).entryInfoList(QDir::Files);
+                for (const auto& entry : files) used += entry.size();
+                if (used + bytes.size() > 256 * 1024 * 1024) return;
                 QSaveFile out(file);
-                if (!out.open(QIODevice::WriteOnly) || out.write(reply->readAll()) < 0 || !out.commit()) {
+                if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit()) {
                     qWarning() << "CompanionClient: cannot write" << file;
                     return;
                 }
                 m_media.insert(key, QUrl::fromLocalFile(file).toString());
                 emit libraryChanged();
+                QTimer::singleShot(0, this, &CompanionClient::cacheMedia);
             });
         }
     }
@@ -569,7 +714,7 @@ void CompanionClient::cacheMedia()
 
 void CompanionClient::connectEvents()
 {
-    if (m_hostAddress.isNull() || m_token.isEmpty()) {
+    if (m_hostAddress.isNull() || m_token.isEmpty() || m_peerCertificate.isNull()) {
         return;
     }
     m_wantEvents = true;
@@ -579,6 +724,8 @@ void CompanionClient::connectEvents()
     }
     if (!m_ws) {
         m_ws = new QWebSocket(QString(), QWebSocketProtocol::VersionLatest, this);
+        m_ws->setMaxAllowedIncomingFrameSize(1024 * 1024);
+        m_ws->setMaxAllowedIncomingMessageSize(1024 * 1024);
         connect(m_ws, &QWebSocket::connected, this, &CompanionClient::onWsConnected);
         connect(m_ws, &QWebSocket::disconnected, this, &CompanionClient::onWsDisconnected);
         keepWebSocketAlive(m_ws, 10000);   // liaison morte détectée en 30 s au plus
@@ -598,12 +745,17 @@ void CompanionClient::connectEvents()
             }
         });
     }
-    // Token en query (protocol.md §1/§3 : les WS navigateur n'envoient pas d'en-têtes).
-    QUrl url(QStringLiteral("wss://%1:%2/v1/events").arg(m_hostAddress.toString()).arg(m_port));
-    QUrlQuery q;
-    q.addQueryItem(QStringLiteral("token"), m_token);
-    url.setQuery(q);
-    m_ws->open(url);
+    QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
+    ssl.setCaCertificates({m_peerCertificate});
+    m_ws->setSslConfiguration(ssl);
+    QUrl url;
+    url.setScheme(QStringLiteral("wss"));
+    url.setHost(m_hostAddress.toString());
+    url.setPort(m_port);
+    url.setPath(QStringLiteral("/v1/events"));
+    QNetworkRequest request(url);
+    request.setRawHeader("Authorization", QByteArray("Bearer ") + m_token.toUtf8());
+    m_ws->open(request);
 }
 
 void CompanionClient::disconnectEvents()
@@ -656,6 +808,27 @@ void CompanionClient::onWsTextMessage(const QString& message)
     const QJsonObject env = QJsonDocument::fromJson(message.toUtf8()).object();
     const QString type = env.value(QStringLiteral("type")).toString();
     const QJsonObject p = env.value(QStringLiteral("payload")).toObject();
+
+    // Les deux transports sont indépendants : seul le 200 identifie la session.
+    static const QStringList launchEvents{ QStringLiteral("LAUNCH_STATE"), QStringLiteral("UPDATE_REQUIRED"),
+                                           QStringLiteral("UPDATE_PROGRESS"), QStringLiteral("READY"),
+                                           QStringLiteral("LAUNCH_ERROR") };
+    if (launchEvents.contains(type)) {
+        const QString sid = p.value(QStringLiteral("sessionId")).toString();
+        if (sid.isEmpty()) return;
+        if (m_launchInFlight) {
+            if (m_cancelledSerial == m_launchSerial) return;
+            // Un POST a un délai maximal ; borner aussi la mémoire jusqu'à sa réponse.
+            if (m_earlyLaunchEvents.size() >= 64 || message.size() > 16384) {
+                cancelLaunch();
+                emit launchFailed(QString(), QStringLiteral("LAUNCH_REJECTED"), QString());
+            } else {
+                m_earlyLaunchEvents.append(message);
+            }
+            return;
+        }
+        if (sid != m_launchSessionId) return;
+    }
 
     if (type == QLatin1String("LAUNCH_STATE")) {
         const QString st = p.value("state").toString();
@@ -719,16 +892,38 @@ void CompanionClient::launch(const QString& gameId)
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     QJsonObject body{ { QStringLiteral("gameId"), gameId } };
 
+    const int serial = ++m_launchSerial;
+    m_launchInFlight = true;
+    m_launchSessionId.clear();
+    m_earlyLaunchEvents.clear();
     QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, serial]() {
         reply->deleteLater();
+        // Annulé par B avant cette réponse, ou remplacé par un lancement plus récent.
+        const bool cancelled = serial <= m_cancelledSerial || serial != m_launchSerial;
+        if (serial == m_launchSerial) m_launchInFlight = false;
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
-        if (http == 200) {
-            m_launchSessionId = obj.value(QStringLiteral("sessionId")).toString();
-            emit launchStarted(m_launchSessionId);
-            return;
+        if (http == 200 && reply->error() == QNetworkReply::NoError) {
+            const QString sessionId = obj.value(QStringLiteral("sessionId")).toString();
+            if (validId(sessionId)) {
+                if (cancelled) {                        // l'annulation en attente part maintenant,
+                    sendLaunchCancel(sessionId);
+                    return;
+                }
+                m_launchSessionId = sessionId;
+                QStringList early;
+                early.swap(m_earlyLaunchEvents);
+                emit launchStarted(sessionId);
+                for (const QString& message : early) {
+                    if (serial != m_launchSerial || m_launchSessionId != sessionId) break;
+                    onWsTextMessage(message);   // même contrôle de session, ordre de réception conservé
+                }
+                return;
+            }
         }
+        if (cancelled) return;
+        m_earlyLaunchEvents.clear();
         const QString code = obj.value(QStringLiteral("error")).toObject()
                                  .value(QStringLiteral("code")).toString(QStringLiteral("LAUNCH_REJECTED"));
         emit launchFailed(QString(), code, QString());
@@ -751,15 +946,23 @@ void CompanionClient::respondUpdate(bool accept)
 void CompanionClient::cancelLaunch()
 {
     if (m_launchSessionId.isEmpty()) {
+        // B avant la réponse 200 (LOG-03) : envoyée dès que le sessionId arrive (launch()).
+        if (m_launchInFlight) {
+            m_cancelledSerial = m_launchSerial;
+            m_earlyLaunchEvents.clear();
+        }
         return;
     }
+    sendLaunchCancel(m_launchSessionId);
+    m_launchSessionId.clear();
+}
+
+void CompanionClient::sendLaunchCancel(const QString& sessionId)
+{
     QNetworkRequest req = authedRequest(
-        QStringLiteral("/v1/launch/") + m_launchSessionId + QStringLiteral("/cancel"));
+        QStringLiteral("/v1/launch/") + sessionId + QStringLiteral("/cancel"));
     QNetworkReply* reply = m_nam->post(req, QByteArray());
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
-        reply->deleteLater();
-        m_launchSessionId.clear();
-    });
+    connect(reply, &QNetworkReply::finished, reply, &QNetworkReply::deleteLater);
 }
 
 void CompanionClient::quitGame()
@@ -781,11 +984,12 @@ void CompanionClient::submitMoonlightPin(const QString& pin)
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     QJsonObject body{ { QStringLiteral("pin"), pin } };
     QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, this, [reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, pin]() {
         reply->deleteLater();
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (http != 204 && http != 200) {
+        if (reply->error() != QNetworkReply::NoError || (http != 204 && http != 200)) {
             qWarning() << "CompanionClient: moonlight-pin refusé par le host:" << http;
+            emit moonlightPinFailed(pin);
         }
     });
 }
@@ -805,6 +1009,7 @@ void CompanionClient::downloadRequest(const QString& gameId, bool cancel, const 
         emit downloadFailed(gameId, QStringLiteral("UNAUTHORIZED"), QVariantMap());
         return;
     }
+    if (!validId(gameId)) { emit downloadFailed(gameId, QStringLiteral("INVALID_ID"), QVariantMap()); return; }
     const QNetworkRequest req = authedRequest(QStringLiteral("/v1/downloads/") + gameId + suffix);
     QNetworkReply* reply = cancel ? m_nam->deleteResource(req) : m_nam->post(req, QByteArray());
     connect(reply, &QNetworkReply::finished, this, [this, reply, gameId]() {
@@ -823,6 +1028,7 @@ void CompanionClient::uninstall(const QString& gameId)
         emit uninstallFailed(gameId, QStringLiteral("UNAUTHORIZED"));
         return;
     }
+    if (!validId(gameId)) { emit uninstallFailed(gameId, QStringLiteral("INVALID_ID")); return; }
     QNetworkReply* reply = m_nam->post(
         authedRequest(QStringLiteral("/v1/games/") + gameId + QStringLiteral("/uninstall")), QByteArray());
     connect(reply, &QNetworkReply::finished, this, [this, reply, gameId]() {
@@ -839,11 +1045,15 @@ void CompanionClient::uninstall(const QString& gameId)
 
 QString CompanionClient::gameIdForName(const QString& appName) const
 {
+    QString found;
+    bool matched = false;
     for (const QJsonValue& v : m_libraryGames) {
         const QJsonObject g = v.toObject();
         if (g.value(QStringLiteral("name")).toString().compare(appName, Qt::CaseInsensitive) == 0) {
-            return g.value(QStringLiteral("id")).toString();
+            if (matched) return QString();
+            matched = true;
+            found = g.value(QStringLiteral("id")).toString();
         }
     }
-    return QString();
+    return found;
 }

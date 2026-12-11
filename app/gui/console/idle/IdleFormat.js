@@ -48,13 +48,16 @@ function rate(bytesPerSec) {
 }
 
 // Temps restant d'un téléchargement : minutes entamées, « 4 min », « 1 h 05 ».
+// Vide si la durée est inconnue (absente ou nulle) : on n'affiche pas « 0 min ».
 function etaShort(seconds) {
+    if (!(seconds > 0)) return ""
     var minutes = Math.ceil(seconds / 60)
     if (minutes < 60) return qsTr("%1 min").arg(minutes)
     return qsTr("%1 h %2").arg(Math.floor(minutes / 60)).arg(pad(minutes % 60))
 }
 // « environ 6 min », « moins d'une minute », « environ 1 h 05 »
 function eta(seconds) {
+    if (!(seconds > 0)) return ""
     if (seconds < 60) return qsTr("moins d'une minute")
     return qsTr("environ %1").arg(etaShort(seconds))
 }
@@ -76,7 +79,7 @@ function latency(ms) {
 // (au-delà d'une heure, arrondie à 10 min) ; en charge : « En charge » ; vide sans estimation.
 function autonomy(minutesLeft, charging) {
     if (charging) return qsTr("En charge")
-    if (minutesLeft === undefined || minutesLeft < 0) return ""
+    if (!(minutesLeft > 0)) return ""
     if (minutesLeft < 60) return qsTr("Environ %1 min").arg(Math.max(1, Math.round(minutesLeft)))
     var rounded = Math.round(minutesLeft / 10) * 10
     var h = Math.floor(rounded / 60), m = rounded % 60
@@ -99,7 +102,9 @@ function lastSession(then, now) {
 }
 
 // Qualité du Wi-Fi d'après le RSSI (dBm) : "excellent", "good", "fair", "poor".
+// Vide si le RSSI est inconnu (« undefined >= -55 » serait faux : « faible » à tort).
 function wifiQualityKey(rssiDbm) {
+    if (typeof rssiDbm !== "number" || !isFinite(rssiDbm)) return ""
     return rssiDbm >= -55 ? "excellent" : rssiDbm >= -67 ? "good" : rssiDbm >= -75 ? "fair" : "poor"
 }
 var QUALITY = { excellent: QT_TR_NOOP("Excellent"), good: QT_TR_NOOP("Bon"),

@@ -40,6 +40,7 @@ FocusScope {
         closed()
     }
     function move(delta) {
+        if (!opened) return
         var next = current + delta
         if (next < 0 || next >= actions.length) {
             Sounds.play("edge")
@@ -49,6 +50,7 @@ FocusScope {
         Sounds.play("move")
     }
     function confirm(index) {
+        if (!opened) return
         var key = actions[index]
         if (!key) return
         Sounds.play("select")
@@ -60,6 +62,8 @@ FocusScope {
     property real hold: 0
     property bool holding: false
     function startHold() {
+        holdDrain.stop()
+        chipLinger.stop()
         holding = true
         holdDone = false
         holdFill.restart()
@@ -69,7 +73,7 @@ FocusScope {
         holding = false
         holdFill.stop()
         var held = holdDone
-        if (!held) hold = 0
+        if (!held && hold > 0) holdDrain.restart()
         return held
     }
     property bool holdDone: false
@@ -78,14 +82,21 @@ FocusScope {
         target: root; property: "hold"; from: 0; to: 1; duration: Theme.powerHold
         onFinished: { root.holdDone = true; root.open(); chipLinger.restart() }
     }
-    Timer { id: chipLinger; interval: Theme.powerChipLinger; onTriggered: root.hold = 0 }
+    NumberAnimation {
+        id: holdDrain
+        target: root; property: "hold"; to: 0
+        duration: Theme.powerChipFade
+        easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveOut
+    }
+    Timer { id: chipLinger; interval: Theme.powerChipLinger; onTriggered: holdDrain.restart() }
 
     enabled: opened || holding
     visible: reveal > 0 || chip.opacity > 0
     property real reveal: opened ? 1 : 0
-    Behavior on reveal { NumberAnimation { duration: root.opened ? Theme.powerIn : Theme.powerOut } }
+    Behavior on reveal { NumberAnimation { duration: Theme.reducedMotion ? Theme.reducedSpring.duration : root.opened ? Theme.powerIn : Theme.powerOut } }
 
     Keys.onPressed: function(event) {
+        if (!opened) return
         // Tout est avalé (l'accueil, dessous, ne réagit pas), sauf les raccourcis (Ctrl + Alt…).
         event.accepted = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))
         if (event.isAutoRepeat) return
@@ -95,6 +106,7 @@ FocusScope {
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) aDown = true
     }
     Keys.onReleased: function(event) {
+        if (!opened) return
         event.accepted = true
         if (event.isAutoRepeat || event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter || !aDown) return
         aDown = false
@@ -104,18 +116,23 @@ FocusScope {
     // (l'accueil s'assombrit lui-même : HomeScreen.menuShown) ; un clic à côté : comme B.
     MouseArea { anchors.fill: parent; enabled: root.opened; onClicked: root.close(false) }
 
+    readonly property int headerShift: root.header !== "" ? 0 : Theme.powerItemsTop - Theme.powerPadTop
+
     Rectangle {
         id: card
         x: (parent.width - width) / 2
-        y: Theme.powerTop
-        width: Theme.powerWidth; height: Theme.powerHeight
+        y: Theme.powerTop + Math.round(root.headerShift / 2)
+        width: Theme.powerWidth; height: Theme.powerHeight - root.headerShift
         radius: Theme.powerRadius
         color: Theme.glassDialog
         border.color: Theme.hairline
+        enabled: root.opened
+        visible: opacity > 0
         opacity: root.opened ? 1 : 0
         scale: root.opened || Theme.reducedMotion ? 1 : root.leaving ? Theme.powerLeaveScale : Theme.powerFrom
-        Behavior on opacity { NumberAnimation { duration: root.opened ? Theme.powerFade : Theme.powerOut } }
+        Behavior on opacity { NumberAnimation { duration: Theme.reducedMotion ? Theme.reducedSpring.duration : root.opened ? Theme.powerFade : Theme.powerOut } }
         Behavior on scale {
+            enabled: !Theme.reducedMotion
             NumberAnimation {
                 duration: root.opened ? Theme.powerSpring : Theme.powerShrink
                 easing.type: Easing.BezierSpline; easing.bezierCurve: root.opened ? Theme.curveSpring : Theme.curveExit
@@ -138,7 +155,7 @@ FocusScope {
         }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Theme.powerItemsTop
+            y: Theme.powerItemsTop - root.headerShift
             spacing: Theme.powerGap
             Repeater {
                 model: root.actions
@@ -154,11 +171,11 @@ FocusScope {
                         width: Theme.powerDisc; height: width; radius: width / 2
                         color: item.focused ? Theme.ink : Theme.glassRaised
                         Behavior on color { ColorAnimation { duration: Theme.powerFocusFade } }
-                        scale: item.focused ? (root.aDown || discMouse.pressed ? Theme.powerPress : Theme.powerDiscFocus) : 1
+                        scale: item.focused ? (root.aDown || discMouse.pressed ? Theme.powerPress : Theme.reducedMotion ? 1 : Theme.powerDiscFocus) : 1
                         Behavior on scale {
                             NumberAnimation {
-                                duration: root.aDown ? Theme.pressDuration : Theme.powerFocusMove
-                                easing.type: Easing.BezierSpline; easing.bezierCurve: root.aDown ? Theme.curveOut : Theme.curvePowerFocus
+                                duration: Theme.reducedMotion ? Theme.reducedSpring.duration : root.aDown ? Theme.pressDuration : Theme.powerFocusMove
+                                easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.reducedMotion || root.aDown ? Theme.curveOut : Theme.curvePowerFocus
                             }
                         }
                         Image {
@@ -200,6 +217,8 @@ FocusScope {
     ControllerLegend {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Theme.canvasHeight - Theme.legendBottomCoco - height
+        enabled: root.opened
+        visible: opacity > 0
         opacity: root.reveal
         spacing: Theme.offlineLegendGap
         textSize: Theme.legendSizeCoco
@@ -217,8 +236,8 @@ FocusScope {
     Rectangle {
         id: chip
         x: parent.width - Theme.powerChipRight - width
-        y: Theme.powerChipTop - (shown ? 0 : Theme.powerChipShift)
-        readonly property bool shown: root.holding || root.hold > 0
+        y: Theme.powerChipTop - (shown ? 0 : Theme.powerChipShift * Theme.move)
+        readonly property bool shown: (root.holding && !root.holdDone) || chipLinger.running
         width: chipRow.width + Theme.powerChipPadLeft + Theme.powerChipPadRight
         height: Theme.powerChipHeight
         radius: height / 2

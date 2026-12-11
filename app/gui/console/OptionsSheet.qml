@@ -69,6 +69,7 @@ FocusScope {
     property int flashed: 0              // -1 : LB, +1 : RB
     Timer { id: flash; interval: Theme.optGlyphFlash; onTriggered: root.flashed = 0 }
     function switchTab(dir) {
+        if (dir === 0) return          // (un clic sur l'onglet déjà actif)
         var next = tab + dir
         if (next < 0 || next >= tabs.length) {
             Sounds.play("edge")
@@ -173,9 +174,19 @@ FocusScope {
                 visible: root.subtitle !== ""
                 width: Theme.hostDotSize; height: width; radius: width / 2
                 color: root.connected ? Theme.accent : Theme.ink3
+                // Connecté, il respire comme celui de la barre haute (cocoLive, 35 % à 100 %).
+                property real breath: 1
+                opacity: root.connected ? breath : 1
+                SequentialAnimation on breath {
+                    running: root.opened && root.connected && !Theme.reducedMotion
+                    loops: Animation.Infinite
+                    NumberAnimation { to: Theme.hostDotBreathMin; duration: Theme.hostDotBreath / 2; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 1; duration: Theme.hostDotBreath / 2; easing.type: Easing.InOutSine }
+                }
             }
             Text {
                 id: hostLabel
+                textFormat: Text.PlainText
                 text: root.subtitle
                 color: Theme.ink2
                 font.family: Theme.fontUi; font.pixelSize: Theme.optHostSize; font.weight: Font.Medium
@@ -298,7 +309,7 @@ FocusScope {
                                          ? qsTr("Maintenir") : qsTr("Modifier") } ]
             onTriggered: function(glyph) {
                 if (glyph === "B") root.close()
-                else if (root.list) root.list.activate()
+                else if (root.list) root.list.activate(true)
             }
         }
     }

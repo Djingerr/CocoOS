@@ -16,6 +16,9 @@ Règles d'or (rappel) :
 
 ## L'interface custom (direction artistique validée)
 
+> **Depuis la refonte CocoOS, les planches de `docs/ui/cocoos/reference/` (et `docs/ui/cocoos/SPEC.md`)
+> font foi** ; ce qui suit sur « Ambiant » reste valable pour ce qui n'a pas été refait.
+>
 > **Source de vérité de l'UI d'accueil : l'écran « Ambiant »** —
 > `docs/ui/ambiant/AMBIANT-BRIEF.md` et `docs/ui/ambiant/ambiant-prototype.html`
 > (version n° 2 « Ambiant », touche `2`). En cas de doute, le prototype gagne.
@@ -33,7 +36,7 @@ esthétiques arrêtés :
   agrandi et cerné d'un **anneau fixe** à gauche, sous lequel la piste défile (demande de Marco,
   2026-10-23) ; un reflet balaie la vignette active après chaque déplacement.
 - **Accent orange chaud** (`#F2802A`) pour le bouton Jouer et le soulignement ; fond noir pur.
-- **État de connexion au PC host affiché en permanence** en haut (pastille : point vert + nom
+- **État de connexion au PC host affiché en permanence** en haut (pastille : point — orange dans la planche actuelle `AccueilCarrousel.png` — + nom
   du host), pour que l'utilisateur voie d'un coup d'œil que tout marche — sans jamais voir
   d'IP ni de réglage réseau.
 - **Glyphes manette dans le bloc héros** (A Jouer · Y Options) ; ailleurs, une légende discrète
@@ -72,8 +75,8 @@ Fichiers (dans `app/gui/console/`) :
 - `BackdropLayer.qml` — fond en fondu croisé (deux calques) + voile + dérive lente
 - `HeroBlock.qml` — méta, titre, sous-titre, boutons Jouer / Options ; partie en cours, Reprendre /
   Quitter la partie à la manette (haut depuis l'étagère)
-- `GameShelf.qml` — l'étagère de vignettes en carrousel : anneau fixe, piste qui défile, focus,
-  répétition manette
+- `CoverFlow.qml` — le carrousel 3D de jaquettes (remplace l'ancienne étagère `GameShelf.qml`, supprimée) :
+  focus, défilement interruptible, répétition manette
 - `SwapBox.qml`, `Appear.qml`, `ButtonGlyph.qml` — remplacement de texte en glissant (et en se
   floutant, `blur`, rendu GPU seulement), apparition en fondu-glissé, glyphe de bouton
 - `Format.js` — mise en forme des données Companion (source, dernière session, temps de jeu)

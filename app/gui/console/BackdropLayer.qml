@@ -49,7 +49,6 @@ Item {
             deferred = true
             return
         }
-        hold.stop()
         pending = layers[front === 0 ? 1 : 0]
         pending.load(root.source)
     }
@@ -59,17 +58,15 @@ Item {
         pending = null
         var previous = front < 0 ? null : layers[front]
         front = layers.indexOf(layer)
+        if (previous)
+            previous.z = 0
         layer.show(previous === null)
-        if (previous) {
-            // Pas d'image à montrer : l'ancienne s'efface au lieu d'être recouverte.
-            if (layer.status !== Image.Ready)
-                previous.fadeOut()
-            hold.restart()
-        }
+        // Pas d'image à montrer : l'ancienne s'efface au lieu d'être recouverte.
+        if (previous && layer.status !== Image.Ready)
+            previous.fadeOut()
     }
 
     Timer { id: debounce; interval: Theme.backdropDebounce; onTriggered: root.swap() }
-    Timer { id: hold; interval: Theme.backdropHold; onTriggered: root.layers[1 - root.front].clear() }
 
     component Layer: Item {
         id: layer
@@ -97,6 +94,8 @@ Item {
         }
         function fadeOut() { fadeAway.start() }
         function clear() {
+            fade.stop()
+            fadeAway.stop()
             driftAnim.stop()
             opacity = 0
             z = 0
@@ -158,9 +157,13 @@ Item {
             id: fade
             target: layer; property: "opacity"; to: 1
             duration: Theme.backdropFade; easing.type: Easing.InOutQuad
-            onFinished: if (root.deferred) {
-                root.deferred = false
-                root.swap()
+            onFinished: {
+                if (root.front >= 0 && root.layers[root.front] === layer)
+                    root.layers[1 - root.front].clear()
+                if (root.deferred) {
+                    root.deferred = false
+                    root.swap()
+                }
             }
         }
         NumberAnimation {

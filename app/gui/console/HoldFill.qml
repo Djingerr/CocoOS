@@ -27,10 +27,13 @@ Item {
     function reset() {
         run.stop()
         finish.stop()
+        Sounds.stop("hold")
         progress = 0
         bump = 1
         done = false
     }
+
+    Component.onDestruction: Sounds.stop("hold")
 
     onHoldingChanged: {
         if (done) return

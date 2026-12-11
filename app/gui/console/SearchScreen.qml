@@ -142,24 +142,33 @@ FocusScope {
             sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
             opacity: 0.6
         }
-        Row {
+        Item {                               // la fenêtre du texte : il défile pour garder le curseur visible
+            id: queryView
             anchors.left: lens.right; anchors.leftMargin: Theme.listIconGap + 2
-            anchors.verticalCenter: parent.verticalCenter
-            QueryText { text: root.query.slice(0, panel.cursor) }
-            Rectangle {
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.srchFieldPadRight + Theme.srchClear + Theme.listIconGap
+            height: parent.height
+            clip: true
+            Row {
+                x: Math.min(0, queryView.width - queryBefore.width - caret.width)
                 anchors.verticalCenter: parent.verticalCenter
-                width: 2; height: Theme.srchCaret; radius: 1
-                color: Theme.accent
-                visible: root.zone === "keys"
-                SequentialAnimation on opacity {
-                    running: root.opened; loops: Animation.Infinite
-                    PropertyAction { value: 1 }
-                    PauseAnimation { duration: Theme.kbCaretBlink }
-                    PropertyAction { value: 0 }
-                    PauseAnimation { duration: Theme.kbCaretBlink }
+                QueryText { id: queryBefore; text: root.query.slice(0, panel.cursor) }
+                Rectangle {
+                    id: caret
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 2; height: Theme.srchCaret; radius: 1
+                    color: Theme.accent
+                    visible: root.zone === "keys"
+                    SequentialAnimation on opacity {
+                        running: root.opened && root.zone === "keys"; loops: Animation.Infinite
+                        PropertyAction { value: 1 }
+                        PauseAnimation { duration: Theme.kbCaretBlink }
+                        PropertyAction { value: 0 }
+                        PauseAnimation { duration: Theme.kbCaretBlink }
+                    }
                 }
+                QueryText { text: root.query.slice(panel.cursor) }
             }
-            QueryText { text: root.query.slice(panel.cursor) }
         }
         Rectangle {                          // effacer la recherche
             anchors.right: parent.right; anchors.rightMargin: Theme.srchFieldPadRight
@@ -184,6 +193,9 @@ FocusScope {
         visible: root.query.trim() !== ""
         Text {
             id: count
+            textFormat: Text.PlainText
+            width: Math.min(implicitWidth, Math.max(0, resultList.width - hint.implicitWidth - parent.spacing))
+            elide: Text.ElideRight
             text: root.found.length === 0 ? qsTr("Aucun jeu ne correspond à « %1 »").arg(root.query.trim())
                 : root.found.length === 1 ? qsTr("1 résultat") : qsTr("%1 résultats").arg(root.found.length)
             color: Theme.ink
@@ -191,6 +203,7 @@ FocusScope {
             font.letterSpacing: -0.02 * Theme.srchCountSize
         }
         Text {
+            id: hint
             anchors.baseline: count.baseline
             text: qsTr("titres, éditeurs et genres")
             color: Theme.ink3
@@ -199,9 +212,15 @@ FocusScope {
     }
     ListView {
         id: resultList
-        x: Theme.margin; y: Theme.srchResultsTop
-        width: root.width - x - Theme.margin - Theme.srchRecentWidth - Theme.srchColumnGap
-        height: Theme.srchCover.height + Theme.srchCaption
+        // La liste coupe (clip) : elle déborde de la place de l'anneau de focus (et du grossissement
+        // de la jaquette) à gauche et en haut, pour qu'il ne soit pas tranché ; les jaquettes restent
+        // où elles étaient.
+        readonly property real ringRoom: Theme.focusRingInset + Theme.focusRingWidth
+            + Math.ceil(Theme.srchCover.height * (Theme.srchFocusScale - 1) / 2)
+        x: Theme.margin - ringRoom; y: Theme.srchResultsTop - ringRoom
+        leftMargin: ringRoom
+        width: root.width - Theme.margin - Theme.srchRecentWidth - Theme.srchColumnGap - x
+        height: Theme.srchCover.height + Theme.srchCaption + ringRoom
         orientation: ListView.Horizontal
         spacing: Theme.srchGap
         clip: true
@@ -220,6 +239,7 @@ FocusScope {
             width: Theme.srchCover.width; height: resultList.height
             Item {
                 id: coverBox
+                y: resultList.ringRoom
                 width: Theme.srchCover.width; height: Theme.srchCover.height
                 scale: result.focused ? Theme.srchFocusScale : 1
                 Behavior on scale {
@@ -246,10 +266,13 @@ FocusScope {
                     layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
                     layer.effect: MultiEffect { maskEnabled: true; maskSource: coverMask }
                 }
-                FocusRing { anchors.fill: parent; shown: result.focused }
+                FocusRing {
+                    anchors.fill: parent; shown: result.focused
+                    radius: Theme.srchCoverRadius + Theme.focusRingInset + Theme.focusRingWidth
+                }
             }
             Text {
-                y: coverBox.height + Theme.srchCaptionGap
+                y: coverBox.y + coverBox.height + Theme.srchCaptionGap
                 width: parent.width
                 textFormat: Text.StyledText
                 // Le début trouvé, en orange.
@@ -264,7 +287,8 @@ FocusScope {
                 font.family: Theme.fontUi; font.pixelSize: Theme.optHostSize; font.weight: Font.Medium
             }
             Text {
-                y: coverBox.height + Theme.srchCaptionGap + Theme.srchWhyTop
+                textFormat: Text.PlainText
+                y: coverBox.y + coverBox.height + Theme.srchCaptionGap + Theme.srchWhyTop
                 width: parent.width
                 text: result.modelData.why
                 color: Theme.srchWhyInk
@@ -293,6 +317,7 @@ FocusScope {
         Repeater {
             model: root.recent
             Item {
+                id: entry
                 readonly property bool focused: root.zone === "recent" && root.recentIndex === index
                 width: parent.width; height: Theme.srchRecentRow
                 Rectangle {
@@ -313,9 +338,12 @@ FocusScope {
                         opacity: 0.5
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, entry.width - 14 - Theme.listIconGap)
+                        elide: Text.ElideRight
                         text: modelData
-                        color: parent.parent.focused ? Theme.ink : Theme.srchRecentInk
+                        color: entry.focused ? Theme.ink : Theme.srchRecentInk
                         font.family: Theme.fontUi; font.pixelSize: Theme.srchRecentSize; font.weight: Font.Medium
                     }
                 }
@@ -330,6 +358,9 @@ FocusScope {
     // La manette hors du clavier : les résultats ou les recherches récentes.
     FocusScope {
         id: zones
+        // Entrée enfoncée ici : sans cela, l'Entrée d'un vrai clavier qui a validé la saisie (et
+        // donné la main à cette zone) ouvrait le premier jeu en se relâchant.
+        property bool aDown: false
         PadRepeat {
             id: pad
             keys: [Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right]
@@ -356,14 +387,16 @@ FocusScope {
             event.accepted = true
             if (pad.press(event) || event.isAutoRepeat) return
             if (event.key === Qt.Key_Escape) root.toKeys()
+            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) aDown = true
         }
         Keys.onReleased: function(event) {
             pad.release(event)
-            if (event.isAutoRepeat || (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)) return
+            if (event.isAutoRepeat || (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) || !aDown) return
+            aDown = false
             if (root.zone === "results") root.choose(root.resultIndex)
             else { panel.setText(root.recent[root.recentIndex]); root.toKeys() }
         }
-        onActiveFocusChanged: if (!activeFocus) pad.stop()
+        onActiveFocusChanged: if (!activeFocus) { pad.stop(); aDown = false }
     }
 
     // --- Le clavier compact ---
@@ -388,6 +421,7 @@ FocusScope {
     }
 
     component QueryText: Text {
+        textFormat: Text.PlainText
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         color: Theme.ink
         font.family: Theme.fontUi; font.pixelSize: Theme.srchQuerySize; font.weight: Font.Medium

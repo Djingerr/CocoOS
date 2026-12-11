@@ -123,4 +123,17 @@ TestCase {
         compare(F.lastSession(m.lastGame.lastPlayedAt, m.now), "Il y a 2 h")
         compare(F.autonomy(m.battery.minutesLeft, m.battery.charging), "Environ 3 h")
     }
+
+    // VIS-D-6 : une donnée inconnue n'est pas affichée comme une valeur réelle.
+    function test_unknownValuesStayEmpty() {
+        compare(F.wifiQualityKey(undefined), "")
+        compare(F.wifiQualityKey(null), "")
+        compare(F.networkItem({ kind: "wifi" }, true), { icon: "wifi", text: "" })
+        compare(F.networkItem({ kind: "5g" }, true), { badge: "5G", text: "5G" })
+        compare(F.eta(0), "")
+        compare(F.eta(undefined), "")
+        compare(F.etaShort(0), "")
+        compare(F.autonomy(0, false), "")
+        compare(F.autonomy(undefined, false), "")
+    }
 }

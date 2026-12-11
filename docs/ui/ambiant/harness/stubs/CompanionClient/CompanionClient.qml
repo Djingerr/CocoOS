@@ -78,6 +78,7 @@ QtObject {
     signal libraryChanged()
     signal pairingFailed(string code, int retryAfterSec)
     signal pairingSucceeded()
+    signal moonlightPinFailed(string pin)
     signal launchStateChanged(string sessionId, string gameId, string state)
     signal updateRequired(string sessionId, string gameId, double sizeBytes)
     signal updateProgress(string sessionId, int pct, double bytesDone, double bytesTotal)
@@ -100,14 +101,15 @@ QtObject {
                                       logo: logos["game-" + i] || "" }, details["game-" + i] || {}))
         }
         // Un jeu de `extraGames` remplace son homonyme de démo (le vrai host n'a qu'une entrée par jeu).
-        var replaced = extraGames.map(function(g) { return g.name })
+        var replaced = extraGames.filter(function(g) { return !g.homonym }).map(function(g) { return g.name })
         return list.filter(function(g) { return replaced.indexOf(g.name) < 0 }).concat(extraGames)
     }
     function gameIdForName(name) {
-        var found = games().filter(function(g) { return g.name === name })
-        return found.length > 0 ? found[0].id : ""
+        var found = games().filter(function(g) { return g.name.toLowerCase() === name.toLowerCase() })
+        return found.length === 1 ? found[0].id : ""
     }
-    function startPairing(deviceName) {}
+    property int pairingStarts: 0       // POST /v1/pair/start demandés
+    function startPairing(deviceName) { pairingStarts++ }
     function confirmPairing(code) { confirmedCode = code }
     function forgetHost() { forgets++ }
     function submitMoonlightPin(pin) {}

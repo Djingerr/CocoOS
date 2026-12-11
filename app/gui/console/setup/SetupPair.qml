@@ -32,6 +32,8 @@ FocusScope {
         busy = false
         errorText = ""
         pressing = false
+        askTitle.snap()
+        doneTitle.snap()
         boxesIn.restart()
     }
 
@@ -40,6 +42,9 @@ FocusScope {
     readonly property var shownDigits: mode === "companion" ? digits : code.split("")
     readonly property int count: mode === "companion" ? 6 : Math.max(4, code.length)
     readonly property bool editing: mode === "companion" && !done && !busy
+
+    onDoneChanged: pressing = false
+    onActiveFocusChanged: if (!activeFocus) pressing = false
 
     function setDigit(i, v) {
         var d = digits.slice()
@@ -58,8 +63,10 @@ FocusScope {
     Keys.onPressed: function(event) {
         if (event.isAutoRepeat && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) return
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            pressing = true
-            event.accepted = true
+            if (done || editing) {
+                pressing = true
+                event.accepted = true
+            }
             return
         }
         if (!editing) return
@@ -116,18 +123,44 @@ FocusScope {
         opacity: 0
         transform: Translate { y: swap.shift * Theme.move }
         layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && opacity > 0 && opacity < 1
+        layer.smooth: true
+        layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio))),
+                                   Math.max(1, Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio))))
         layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: swap.blurPx / 16 }
-        states: State { name: "on"; when: swap.on; PropertyChanges { swap.opacity: 1; swap.shift: 0; swap.blurPx: 0 } }
-        transitions: Transition {
-            SequentialAnimation {
-                PauseAnimation { duration: Theme.pairSwapDelay }
-                ParallelAnimation {
-                    NumberAnimation { properties: "opacity,blurPx"; duration: Theme.pairSwapFade }
-                    NumberAnimation { property: "shift"; duration: Theme.pairSwapMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
-                }
+        function snap() {
+            enterAnim.stop(); leaveAnim.stop()
+            opacity = on ? 1 : 0
+            shift = on ? 0 : Theme.pairSwapShift
+            blurPx = on ? 0 : Theme.pairSwapBlur
+        }
+        Component.onCompleted: snap()
+        onOnChanged: {
+            enterAnim.stop(); leaveAnim.stop()
+            if (on) {
+                shift = Theme.pairSwapShift
+                blurPx = Theme.pairSwapBlur
+                enterAnim.restart()
+            } else {
+                leaveAnim.restart()
             }
         }
+        SequentialAnimation {
+            id: enterAnim
+            PauseAnimation { duration: Theme.pairSwapDelay }
+            ParallelAnimation {
+                NumberAnimation { target: swap; property: "opacity"; to: 1; duration: Theme.pairSwapFade }
+                NumberAnimation { target: swap; property: "blurPx"; to: 0; duration: Theme.pairSwapFade }
+                NumberAnimation { target: swap; property: "shift"; to: 0; duration: Theme.pairSwapMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
+            }
+        }
+        ParallelAnimation {
+            id: leaveAnim
+            NumberAnimation { target: swap; property: "opacity"; to: 0; duration: Theme.pairSwapFade }
+            NumberAnimation { target: swap; property: "blurPx"; to: Theme.pairSwapBlur; duration: Theme.pairSwapFade }
+            NumberAnimation { target: swap; property: "shift"; to: -Theme.pairSwapShift; duration: Theme.pairSwapMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
+        }
         Text {
+            textFormat: Text.PlainText
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: swap.title
@@ -136,6 +169,7 @@ FocusScope {
             font.letterSpacing: -0.03 * Theme.pairTitleSize
         }
         Text {
+            textFormat: Text.PlainText
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: swap.text
@@ -144,15 +178,15 @@ FocusScope {
         }
     }
     Swap {
+        id: askTitle
         on: !root.done
         // (sorti vers le haut, entré par le bas)
         title: qsTr("Associez votre PC")
         text: root.mode === "companion" ? qsTr("Saisissez le code à 6 chiffres affiché sur %1 :").arg(root.hostName)
                                         : qsTr("Dans Apollo, sur %1, saisissez ce code :").arg(root.hostName)
-        Component.onCompleted: shift = Theme.pairSwapShift
-        onOnChanged: if (!on) shift = -Theme.pairSwapShift
     }
     Swap {
+        id: doneTitle
         on: root.done
         title: qsTr("%1 est associé").arg(root.hostName)
         text: qsTr("Tout est prêt. Votre bibliothèque arrive.")
@@ -234,6 +268,9 @@ FocusScope {
                     font.letterSpacing: -0.03 * Theme.pairDigitSize
                     font.features: { "tnum": 1 }
                     layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && p > 0 && p < 1
+                    layer.smooth: true
+                    layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio))),
+                                               Math.max(1, Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio))))
                     layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: (1 - digit.opacity) * Theme.pairDigitBlur / 16 }
                 }
             }
@@ -250,6 +287,9 @@ FocusScope {
         opacity: 0
         scale: 1 - (1 - Theme.pairCheckFrom) * Theme.move
         layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && opacity > 0
+        layer.smooth: true
+        layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio))),
+                                   Math.max(1, Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio))))
         layer.effect: MultiEffect {
             shadowEnabled: true; shadowColor: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.pairCheckGlow / 100)
             shadowVerticalOffset: 20; shadowBlur: 1
@@ -277,20 +317,25 @@ FocusScope {
 
     // « En attente de … » (moonlight), « Vérification… » ou l'erreur (companion).
     Row {
+        id: waitRow
+        readonly property bool waiting: !root.done && (root.errorText !== ""
+            || (root.mode === "moonlight" ? boxes.entry * boxesIn.duration > Theme.pairWaitDelay : root.busy))
         anchors.horizontalCenter: parent.horizontalCenter
         y: Theme.pairWaitTop
         spacing: 10
-        opacity: root.done ? 0 : (root.mode === "moonlight" ? (boxes.entry * boxesIn.duration > Theme.pairWaitDelay ? 1 : 0)
-                                                            : (root.busy || root.errorText !== "" ? 1 : 0))
+        opacity: waiting ? 1 : 0
+        visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.pairWaitFade } }
         LoaderRing {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.errorText === ""
+            spinning: waitRow.waiting && root.errorText === ""
             width: Theme.pairWaitSpinner
             stroke: 2.5
             track: Theme.accentTrack
         }
         Text {
+            textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: root.errorText !== "" ? root.errorText
                 : root.mode === "companion" ? qsTr("Vérification…")
@@ -328,8 +373,9 @@ FocusScope {
         label: qsTr("Continuer")
         held: root.pressing && root.done
         opacity: 0
-        enabled: root.done
-        onClicked: if (root.done) { Sounds.play("select"); root.continued() }
+        visible: opacity > 0
+        enabled: root.done && opacity > 0
+        onClicked: if (root.done && opacity > 0) { Sounds.play("select"); root.continued() }
         states: State { name: "on"; when: root.done; PropertyChanges { cta.opacity: 1; cta.shift: 0 } }
         transitions: Transition {
             to: "on"

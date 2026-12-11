@@ -89,7 +89,7 @@ HomeScreen {
     controllerBattery: args.padbattery !== undefined ? Number(args.padbattery) : -1
     timeText: "21:30"
 
-    optionsHost: "Djinger"
+    optionsSubtitle: "Djinger · connecté · 4 ms"
     optionTabs: [
         { label: "Flux", rows: [
             profileRow,
@@ -156,7 +156,7 @@ HomeScreen {
         }
     }
     Timer {
-        interval: Theme.launchStep
+        interval: 680               // étape de démo (l'ancien jeton Theme.launchStep a été retiré)
         repeat: true
         running: launchScreen.active && launchScreen.loaderShown
         onTriggered: {

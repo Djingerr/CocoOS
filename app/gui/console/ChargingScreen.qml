@@ -13,16 +13,17 @@ Item {
 
     // Le câble est branché : l'écran s'allume, se remplit, puis s'éteint seul.
     function plug() {
-        fill = 0
+        if (!shown) fill = 0          // (déjà allumé : l'anneau repart de sa valeur, il ne retombe pas à zéro)
         shown = true
         fillAnim.restart()
         offTimer.restart()
     }
     property real fill: 0
+    readonly property real clamped: Math.max(0, Math.min(100, level))   // -1 = batterie absente
     NumberAnimation {
         id: fillAnim
-        target: root; property: "fill"; from: 0; to: root.level / 100
-        duration: Theme.chargeFill; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain
+        target: root; property: "fill"; to: root.clamped / 100
+        duration: Theme.reducedMotion ? Theme.reducedSpring.duration : Theme.chargeFill; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain
     }
     Timer { id: offTimer; interval: Theme.chargeShow; onTriggered: root.shown = false }
 
@@ -36,7 +37,7 @@ Item {
         scale: Theme.scale
         transformOrigin: Item.TopLeft
         opacity: root.shown ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: root.shown ? Theme.chargeIn : Theme.chargeOut } }
+        Behavior on opacity { NumberAnimation { duration: Theme.reducedMotion ? Theme.reducedSpring.duration : root.shown ? Theme.chargeIn : Theme.chargeOut } }
 
         Item {
             id: ring

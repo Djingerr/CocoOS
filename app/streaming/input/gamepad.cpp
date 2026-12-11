@@ -304,6 +304,31 @@ void SdlInputHandler::handleControllerButtonEvent(SDL_ControllerButtonEvent* eve
     // Console: Home opens or closes the in-game menu (StreamMenu) and is never sent
     // to the PC. Select+Home stays the PS clickpad. While the menu is open, the
     // buttons drive it and the PC sees a released gamepad.
+    if (event->button == SDL_CONTROLLER_BUTTON_GUIDE) {
+        if (event->state == SDL_PRESSED && !(state->buttons & BACK_FLAG)) {
+            state->guideIntercepted = true;
+            if (!StreamMenu::isOpen()) {
+                for (int i = 0; i < MAX_GAMEPADS; i++) {
+                    GamepadState* pad = &m_GamepadState[i];
+                    if (pad->controller != nullptr) {
+                        pad->buttons = 0;
+                        pad->lt = pad->rt = 0;
+                        pad->lsX = pad->lsY = pad->rsX = pad->rsY = 0;
+                        sendGamepadState(pad);
+                    }
+                }
+                raiseAllKeys();
+            }
+            StreamMenu::toggle();
+            syncStreamMenuMouse();
+            return;
+        }
+        if (event->state == SDL_RELEASED && state->guideIntercepted) {
+            state->guideIntercepted = false;
+            return;
+        }
+        goto console_after_legacy_guide;
+    }
     if (event->button == SDL_CONTROLLER_BUTTON_GUIDE && !(state->buttons & BACK_FLAG)) {
         if (event->state == SDL_PRESSED) {
             if (!StreamMenu::isOpen()) {
@@ -317,6 +342,7 @@ void SdlInputHandler::handleControllerButtonEvent(SDL_ControllerButtonEvent* eve
         }
         return;
     }
+console_after_legacy_guide:
     // Console: Share / Capture takes a screenshot (StreamMenu) and is not sent to the PC
     if (event->button == SDL_CONTROLLER_BUTTON_MISC1) {
         if (event->state == SDL_PRESSED) {

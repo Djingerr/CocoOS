@@ -88,7 +88,10 @@ FocusScope {
     // Mise en veille (MotionVeille) : l'accueil recule et s'efface, un point s'allume au centre
     // puis s'éteint. Au réveil, `napping` repasse à faux et l'accueil revient (`launching`).
     property bool napping: false
-    onNappingChanged: if (napping && !Theme.reducedMotion) sleepDot.restart()
+    onNappingChanged: {
+        if (napping && !Theme.reducedMotion) sleepDot.restart()
+        else if (dot.opacity === 0) sleepDot.stop()     // veille annulée avant que le point ne s'allume
+    }
     readonly property alias offline: offlineState
     property alias latencyMs: status.latencyMs
     property alias jitterMs: status.jitterMs
@@ -519,6 +522,7 @@ FocusScope {
                     lit: shelf.heldDirection
                     opacity: root.entered && !root.staged && !root.favoritesEmpty && !root.detailOpen
                              && !favBanner.shown && !root.hostOffline && !root.menuShown ? 1 : 0
+                    visible: opacity > 0     // effacée : ni cliquable (« Rechercher »), ni animée
                     Behavior on opacity { NumberAnimation { duration: Theme.entryTextFade } }
                 }
             }

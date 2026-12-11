@@ -5,16 +5,24 @@
 #include "backend/computermanager.h"
 
 #include <algorithm>
+#include <climits>
+#include <cmath>
 
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
+#include <QDBusMessage>
 #include <QDBusObjectPath>
+#include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDBusReply>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QStorageInfo>
 #include <QSysInfo>
 #include <QTcpSocket>
@@ -25,6 +33,7 @@ const int REFRESH_INTERVAL_MS = 10000;
 const int PROBE_INTERVAL_MS = 3000;
 const int PROBE_TIMEOUT_MS = 1500;
 const int PROBE_SAMPLES = 8;            // fenêtre glissante des mesures
+const int PROBE_FAIL_THRESHOLD = 3;     // échecs consécutifs avant expiration de l'affichage
 // Un NetworkManager qui ne répond pas ne doit pas figer l'interface.
 const int DBUS_TIMEOUT_MS = 300;
 
@@ -57,6 +66,53 @@ SystemStatus::SystemStatus(QObject* parent)
 {
     connect(&m_probeTimer, &QTimer::timeout, this, &SystemStatus::probe);
     connect(&m_timer, &QTimer::timeout, this, &SystemStatus::refresh);
+
+    if (qGuiApp != nullptr) {
+        connect(qGuiApp, &QGuiApplication::primaryScreenChanged,
+                this, &SystemStatus::bindPrimaryScreen);
+        bindPrimaryScreen(qGuiApp->primaryScreen());
+    }
+
+    m_volumeReadTimer.setSingleShot(true);
+    connect(&m_volumeReadTimer, &QTimer::timeout, this, [this] {
+        if (m_volumeReadProc == nullptr) {
+            return;
+        }
+        qWarning("SystemStatus: wpctl get-volume timeout");
+        // Tué, pas forcément terminé : il reste la commande en cours jusqu'à son `finished`,
+        // qui lance la suivante (13b64686) ; son résultat est ignoré (génération périmée).
+        ++m_volumeGen;
+        m_volumeReadProc->kill();
+    });
+
+    m_volumeWriteTimer.setSingleShot(true);
+    connect(&m_volumeWriteTimer, &QTimer::timeout, this, [this] {
+        if (m_volumeWriteProc == nullptr) {
+            return;
+        }
+        qWarning("SystemStatus: wpctl set-volume timeout");
+        // Idem : la suite (volume en attente ou relecture) part à la fin effective.
+        m_volumeWriteProc->kill();
+    });
+}
+
+SystemStatus::~SystemStatus()
+{
+    m_volumeReadTimer.stop();
+    m_volumeWriteTimer.stop();
+    if (m_volumeReadProc != nullptr) {
+        m_volumeReadProc->disconnect(this);
+        m_volumeReadProc->kill();
+        m_volumeReadProc->waitForFinished(200);
+        m_volumeReadProc = nullptr;
+    }
+    if (m_volumeWriteProc != nullptr) {
+        m_volumeWriteProc->disconnect(this);
+        m_volumeWriteProc->kill();
+        m_volumeWriteProc->waitForFinished(200);
+        m_volumeWriteProc = nullptr;
+    }
+    cancelProbeSocket();
 }
 
 void SystemStatus::start()
@@ -104,29 +160,57 @@ QStringList SystemStatus::readPowerActions()
 // (verrou « block » tenu par m_powerKeyLock, rendu à sa fermeture).
 void SystemStatus::holdPowerKey()
 {
-    QDBusInterface manager(LOGIN_SERVICE, LOGIN_PATH, LOGIN_MANAGER, QDBusConnection::systemBus());
-    const QDBusReply<QDBusUnixFileDescriptor> reply =
-        manager.call(QStringLiteral("Inhibit"), QStringLiteral("handle-power-key:handle-suspend-key"),
-                     QStringLiteral("CocoOS"), QStringLiteral("La console gère la touche power"), QStringLiteral("block"));
-    if (reply.isValid()) {
-        m_powerKeyLock = reply.value();
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected()) {
+        return;
     }
-    else {
-        qInfo("SystemStatus: touche power laissée à logind (%s)", qPrintable(reply.error().message()));
-    }
+    QDBusMessage msg = QDBusMessage::createMethodCall(LOGIN_SERVICE, LOGIN_PATH, LOGIN_MANAGER,
+                                                      QStringLiteral("Inhibit"));
+    msg << QStringLiteral("handle-power-key:handle-suspend-key")
+        << QStringLiteral("CocoOS")
+        << QStringLiteral("La console gère la touche power")
+        << QStringLiteral("block");
+    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg, DBUS_TIMEOUT_MS), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        QDBusPendingReply<QDBusUnixFileDescriptor> reply(*watcher);
+        watcher->deleteLater();
+        if (reply.isValid()) {
+            m_powerKeyLock = reply.value();
+        }
+        else {
+            qInfo("SystemStatus: touche power laissée à logind (%s)", qPrintable(reply.error().message()));
+        }
+    });
 }
 
 void SystemStatus::power(const QString& action)
 {
     for (const auto& power : POWER_METHODS) {
         if (action == QLatin1String(power.action) && m_powerActions.contains(action)) {
+            QDBusConnection bus = QDBusConnection::systemBus();
+            if (!bus.isConnected()) {
+                qWarning("SystemStatus: %s failed (system D-Bus disconnected)", power.method);
+                emit powerFailed(action, QStringLiteral("system D-Bus disconnected"));
+                return;
+            }
             qInfo("SystemStatus: %s", power.method);
-            QDBusInterface manager(LOGIN_SERVICE, LOGIN_PATH, LOGIN_MANAGER, QDBusConnection::systemBus());
-            manager.asyncCall(QLatin1String(power.method), false);   // false : jamais de demande interactive
+            QDBusMessage msg = QDBusMessage::createMethodCall(LOGIN_SERVICE, LOGIN_PATH, LOGIN_MANAGER,
+                                                              QLatin1String(power.method));
+            msg << false;   // false : jamais de demande interactive
+            auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg, 3000), this);
+            connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, action] {
+                watcher->deleteLater();
+                if (watcher->isError()) {
+                    const QString err = watcher->error().message();
+                    qWarning("SystemStatus: %s refused (%s)", qPrintable(action), qPrintable(err));
+                    emit powerFailed(action, err);
+                }
+            });
             return;
         }
     }
     qWarning("SystemStatus: unavailable power action %s", qPrintable(action));
+    emit powerFailed(action, QStringLiteral("unavailable"));
 }
 
 void SystemStatus::refresh()
@@ -143,14 +227,7 @@ void SystemStatus::refresh()
     }
     const QVariantMap wifiInfo = readWifi();
     int wifi = wifiInfo.isEmpty() ? -1 : barsForStrength(wifiInfo.value(QStringLiteral("strength")).toInt());
-    int brightness = -1;
-    const QString backlight = backlightDir();
-    if (!backlight.isEmpty()) {
-        int max = readLine(backlight + QStringLiteral("/max_brightness")).toInt();
-        if (max > 0) {
-            brightness = qRound(100.0 * readLine(backlight + QStringLiteral("/brightness")).toInt() / max);
-        }
-    }
+    const int brightness = m_brightnessInFlight ? m_brightness : readBrightnessPercent(backlightDir());
     if (battery != m_batteryPercent || charging != m_charging || wifi != m_signalStrength ||
             brightness != m_brightness || details != m_batteryDetails || wifiInfo != m_wifi) {
         m_batteryPercent = battery;
@@ -171,41 +248,150 @@ QString SystemStatus::backlightDir()
     return devices.isEmpty() ? QString() : root + QLatin1Char('/') + devices.first();
 }
 
+int SystemStatus::rawBrightnessForPercent(int percent, int max)
+{
+    if (max <= 0) {
+        return -1;
+    }
+    percent = qBound(5, percent, 100);
+    const double raw = double(max) * percent / 100.0;
+    if (!std::isfinite(raw)) {
+        return -1;
+    }
+    return qBound(1, qRound(raw), max);
+}
+
+int SystemStatus::readBrightnessPercent(const QString& backlight)
+{
+    if (backlight.isEmpty()) {
+        return -1;
+    }
+    bool maxOk = false, curOk = false;
+    const int max = readLine(backlight + QStringLiteral("/max_brightness")).toInt(&maxOk);
+    const int cur = readLine(backlight + QStringLiteral("/brightness")).toInt(&curOk);
+    if (!maxOk || max <= 0 || !curOk || cur < 0) {
+        return -1;
+    }
+    return qBound(0, qRound(100.0 * qBound(0, cur, max) / max), 100);
+}
+
 void SystemStatus::setBrightness(int percent)
 {
     const QString backlight = backlightDir();
     if (backlight.isEmpty()) {
         return;
     }
-    int max = readLine(backlight + QStringLiteral("/max_brightness")).toInt();
+    bool maxOk = false;
+    const int max = readLine(backlight + QStringLiteral("/max_brightness")).toInt(&maxOk);
+    const int raw = maxOk ? rawBrightnessForPercent(percent, max) : -1;
+    if (raw < 0) {
+        return;
+    }
     // Jamais tout à fait noir : 5 % au moins, sinon on ne voit plus rien pour remonter.
     percent = qBound(5, percent, 100);
-    QDBusInterface session(LOGIN_SERVICE, LOGIN_PATH + QStringLiteral("/session/auto"),
-                           QStringLiteral("org.freedesktop.login1.Session"), QDBusConnection::systemBus());
-    session.asyncCall(QStringLiteral("SetBrightness"), QStringLiteral("backlight"),
-                      QDir(backlight).dirName(), uint(qRound(max * percent / 100.0)));
     if (percent != m_brightness) {
         m_brightness = percent;
         emit changed();
     }
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (!bus.isConnected()) {
+        const int actual = readBrightnessPercent(backlight);
+        if (actual != m_brightness) {
+            m_brightness = actual;
+            emit changed();
+        }
+        return;
+    }
+    const quint64 gen = ++m_brightnessGen;
+    m_brightnessInFlight = true;
+    QDBusMessage msg = QDBusMessage::createMethodCall(LOGIN_SERVICE, LOGIN_PATH + QStringLiteral("/session/auto"),
+                                                      QStringLiteral("org.freedesktop.login1.Session"),
+                                                      QStringLiteral("SetBrightness"));
+    msg << QStringLiteral("backlight") << QDir(backlight).dirName() << uint(raw);
+    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(msg, DBUS_TIMEOUT_MS), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, gen, backlight] {
+        watcher->deleteLater();
+        if (gen != m_brightnessGen) {
+            return;
+        }
+        m_brightnessInFlight = false;
+        if (watcher->isError()) {
+            qWarning("SystemStatus: SetBrightness failed (%s)", qPrintable(watcher->error().message()));
+            const int actual = readBrightnessPercent(backlight);
+            if (actual != m_brightness) {
+                m_brightness = actual;
+                emit changed();
+            }
+        }
+    });
+}
+
+int SystemStatus::parseWpctlVolume(const QByteArray& output)
+{
+    // « Volume: 0.55 » (suivi de « [MUTED] » si coupé)
+    const QRegularExpressionMatch match = QRegularExpression(QStringLiteral("Volume: ([0-9.]+)"))
+                                              .match(QString::fromLatin1(output));
+    if (!match.hasMatch()) {
+        return -1;
+    }
+    bool ok = false;
+    const double value = match.captured(1).toDouble(&ok);
+    if (!ok || !std::isfinite(value) || value < 0.0) {
+        return -1;
+    }
+    return qBound(0, qRound(qMin(value, 10.0) * 100.0), 100);
 }
 
 void SystemStatus::readVolume()
 {
+    if (m_volumeReadProc != nullptr || m_volumeWriteProc != nullptr || m_pendingVolume >= 0) {
+        return;
+    }
     QProcess* wpctl = new QProcess(this);
-    connect(wpctl, &QProcess::finished, this, [this, wpctl] {
-        // « Volume: 0.55 » (suivi de « [MUTED] » si coupé)
-        QRegularExpressionMatch match = QRegularExpression(QStringLiteral("Volume: ([0-9.]+)"))
-                                            .match(QString::fromLatin1(wpctl->readAllStandardOutput()));
-        int volume = match.hasMatch() ? qRound(match.captured(1).toDouble() * 100) : -1;
+    m_volumeReadProc = wpctl;
+    const quint64 gen = m_volumeGen;
+    connect(wpctl, &QProcess::finished, this, [this, wpctl, gen](int exitCode, QProcess::ExitStatus exitStatus) {
+        if (m_volumeReadProc != wpctl) {
+            return;
+        }
+        m_volumeReadTimer.stop();
+        m_volumeReadProc = nullptr;
+        const int volume = (exitStatus == QProcess::NormalExit && exitCode == 0)
+                               ? parseWpctlVolume(wpctl->readAllStandardOutput())
+                               : -1;
         wpctl->deleteLater();
-        if (volume != m_volume) {
+        if (m_pendingVolume >= 0) {
+            drainPendingVolume();
+            return;
+        }
+        if (gen == m_volumeGen && volume != m_volume) {
             m_volume = volume;
             emit changed();
         }
     });
-    connect(wpctl, &QProcess::errorOccurred, wpctl, &QObject::deleteLater);   // pas de wpctl
-    wpctl->start(QStringLiteral("wpctl"), { QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@") });
+    connect(wpctl, &QProcess::errorOccurred, this, [this, wpctl](QProcess::ProcessError error) {
+        if (m_volumeReadProc != wpctl) {
+            return;
+        }
+        if (error != QProcess::FailedToStart && wpctl->state() != QProcess::NotRunning) {
+            return;
+        }
+        m_volumeReadTimer.stop();
+        m_volumeReadProc = nullptr;
+        wpctl->deleteLater();
+        drainPendingVolume();
+    });
+    m_volumeReadTimer.start(m_wpctlTimeoutMs);
+    wpctl->start(m_wpctlProgram, { QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@") });
+}
+
+void SystemStatus::drainPendingVolume()
+{
+    if (m_pendingVolume >= 0 && m_volumeReadProc == nullptr && m_volumeWriteProc == nullptr) {
+        const int next = m_pendingVolume;
+        m_pendingVolume = -1;
+        startSetVolume(next);
+    }
 }
 
 void SystemStatus::setVolume(int percent)
@@ -214,12 +400,61 @@ void SystemStatus::setVolume(int percent)
         return;
     }
     percent = qBound(0, percent, 100);
-    QProcess::startDetached(QStringLiteral("wpctl"), { QStringLiteral("set-volume"),
-                            QStringLiteral("@DEFAULT_AUDIO_SINK@"), QString::number(percent / 100.0) });
+    ++m_volumeGen;
     if (percent != m_volume) {
         m_volume = percent;
         emit changed();
     }
+    if (m_volumeWriteProc != nullptr) {
+        m_pendingVolume = percent;
+        return;
+    }
+    if (m_volumeReadProc != nullptr) {
+        m_pendingVolume = percent;
+        if (m_volumeReadProc->state() != QProcess::NotRunning) {
+            m_volumeReadProc->kill();
+        }
+        return;
+    }
+    startSetVolume(percent);
+}
+
+void SystemStatus::startSetVolume(int percent)
+{
+    if (m_volumeReadProc != nullptr || m_volumeWriteProc != nullptr) {
+        m_pendingVolume = percent;
+        return;
+    }
+    QProcess* wpctl = new QProcess(this);
+    m_volumeWriteProc = wpctl;
+    auto onDone = [this, wpctl](bool ok) {
+        if (m_volumeWriteProc != wpctl) {
+            return;
+        }
+        m_volumeWriteTimer.stop();
+        m_volumeWriteProc = nullptr;
+        wpctl->deleteLater();
+        if (m_pendingVolume >= 0) {
+            drainPendingVolume();
+            return;
+        }
+        if (!ok) {
+            qWarning("SystemStatus: wpctl set-volume failed");
+        }
+        readVolume();
+    };
+    connect(wpctl, &QProcess::finished, this, [onDone](int exitCode, QProcess::ExitStatus exitStatus) {
+        onDone(exitStatus == QProcess::NormalExit && exitCode == 0);
+    });
+    connect(wpctl, &QProcess::errorOccurred, this, [wpctl, onDone](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart && wpctl->state() != QProcess::NotRunning) {
+            return;
+        }
+        onDone(false);
+    });
+    m_volumeWriteTimer.start(m_wpctlTimeoutMs);
+    wpctl->start(m_wpctlProgram, { QStringLiteral("set-volume"),
+                 QStringLiteral("@DEFAULT_AUDIO_SINK@"), QString::number(percent / 100.0) });
 }
 
 int SystemStatus::readBattery(const QString& powerSupplyDir, bool* charging, QVariantMap* details)
@@ -235,9 +470,16 @@ int SystemStatus::readBattery(const QString& powerSupplyDir, bool* charging, QVa
             continue;
         }
 
+        // Batterie explicitement absente (slot vide) : ignorer, sans exiger la présence du fichier.
+        bool presentOk = false;
+        const int present = readLine(dir + QStringLiteral("/present")).toInt(&presentOk);
+        if (presentOk && present == 0) {
+            continue;
+        }
+
         bool ok = false;
         int percent = readLine(dir + QStringLiteral("/capacity")).toInt(&ok);
-        if (!ok) {
+        if (!ok || percent < 0 || percent > 100) {
             continue;
         }
         const QString status = readLine(dir + QStringLiteral("/status"));
@@ -245,33 +487,65 @@ int SystemStatus::readBattery(const QString& powerSupplyDir, bool* charging, QVa
         (*details)[QStringLiteral("status")] = status;   // "Charging", "Discharging", "Full", "Not charging"
 
         // Deux familles de pilotes : en énergie (µWh, µW) ou en charge (µAh, µA).
-        auto value = [&dir](const char* file) {
+        auto readValue = [&dir](const char* file, double* out) {
             bool found = false;
-            double v = readLine(dir + QLatin1Char('/') + QLatin1String(file)).toDouble(&found);
-            return found ? v : -1.0;
+            const double v = readLine(dir + QLatin1Char('/') + QLatin1String(file)).toDouble(&found);
+            if (!found || !std::isfinite(v)) {
+                return false;
+            }
+            *out = v;
+            return true;
         };
-        double now = value("energy_now"), full = value("energy_full");
-        double rate = value("power_now"), watts = rate / 1e6;
-        if (now < 0) {
-            now = value("charge_now"); full = value("charge_full");
-            rate = value("current_now");
-            double volts = value("voltage_now");
-            watts = volts > 0 ? qAbs(rate) * volts / 1e12 : -1;
+        double now = 0.0, full = 0.0, rate = 0.0, watts = -1.0;
+        bool hasNow = readValue("energy_now", &now) && now >= 0.0;
+        bool hasFull = false;
+        bool hasRate = false;
+        if (hasNow) {
+            hasFull = readValue("energy_full", &full) && full >= 0.0;
+            if (readValue("power_now", &rate)) {
+                rate = qAbs(rate);
+                hasRate = std::isfinite(rate) && rate > 0.0;
+                if (hasRate) {
+                    watts = rate / 1e6;
+                }
+            }
         }
-        rate = qAbs(rate);           // certains pilotes comptent le courant négatif en décharge
-        if (rate > 0) {
+        else if (readValue("charge_now", &now) && now >= 0.0) {
+            hasNow = true;
+            hasFull = readValue("charge_full", &full) && full >= 0.0;
+            if (readValue("current_now", &rate)) {
+                rate = qAbs(rate);
+                hasRate = std::isfinite(rate) && rate > 0.0;
+                double volts = 0.0;
+                if (hasRate && readValue("voltage_now", &volts) && volts > 0.0) {
+                    watts = rate * volts / 1e12;
+                }
+            }
+        }
+        if (watts >= 0.0 && std::isfinite(watts) && watts <= 10000.0) {
             (*details)[QStringLiteral("watts")] = qRound(watts * 10) / 10.0;
         }
         // Le pilote donne parfois le temps lui-même (secondes).
-        double seconds = value(*charging ? "time_to_full_now" : "time_to_empty_now");
-        if (seconds < 0 && rate > 0 && now >= 0) {
-            if (*charging && full > now) seconds = 3600 * (full - now) / rate;
-            else if (status == QLatin1String("Discharging")) seconds = 3600 * now / rate;
+        double seconds = -1.0;
+        bool hasSeconds = readValue(*charging ? "time_to_full_now" : "time_to_empty_now", &seconds) && seconds >= 0.0;
+        if (!hasSeconds && hasRate && hasNow) {
+            if (*charging && hasFull && full > now) {
+                seconds = 3600.0 * (full - now) / rate;
+                hasSeconds = std::isfinite(seconds) && seconds >= 0.0;
+            }
+            else if (status == QLatin1String("Discharging")) {
+                seconds = 3600.0 * now / rate;
+                hasSeconds = std::isfinite(seconds) && seconds >= 0.0;
+            }
         }
-        if (seconds >= 0 && (*charging || status == QLatin1String("Discharging"))) {
-            (*details)[QStringLiteral("minutes")] = qRound(seconds / 60);
+        constexpr double MAX_MINUTES = 100.0 * 24.0 * 60.0;   // au-delà de 100 jours : calcul aberrant
+        if (hasSeconds && (*charging || status == QLatin1String("Discharging"))) {
+            const double minutes = seconds / 60.0;
+            if (std::isfinite(minutes) && minutes >= 0.0 && minutes <= MAX_MINUTES) {
+                (*details)[QStringLiteral("minutes")] = qRound(minutes);
+            }
         }
-        return qBound(0, percent, 100);
+        return percent;
     }
     return -1;
 }
@@ -345,8 +619,11 @@ qint64 SystemStatus::freeStorage() const
 
 void SystemStatus::probeHost(QObject* computerManager, const QString& hostName)
 {
+    ++m_probeGeneration;
+    cancelProbeSocket();
     m_probeManager = qobject_cast<ComputerManager*>(computerManager);
     m_probeHost = hostName;
+    m_probeFailures = 0;
     m_samples.clear();
     if (m_latencyMs != -1 || m_jitterMs != -1) {
         m_latencyMs = m_jitterMs = -1;
@@ -359,7 +636,12 @@ void SystemStatus::probeHost(QObject* computerManager, const QString& hostName)
 void SystemStatus::stopProbing()
 {
     m_probeTimer.stop();
+    ++m_probeGeneration;
+    cancelProbeSocket();
     m_probeManager = nullptr;
+    m_probeHost.clear();
+    m_probeFailures = 0;
+    m_samples.clear();
 }
 
 QString SystemStatus::hostAddress(QObject* computerManager, const QString& hostName) const
@@ -368,13 +650,82 @@ QString SystemStatus::hostAddress(QObject* computerManager, const QString& hostN
     if (manager == nullptr) {
         return QString();
     }
-    for (NvComputer* computer : manager->getComputers()) {
+    for (NvComputer* computer : liveComputers(manager)) {
+        if (computer == nullptr) continue;
         QReadLocker lock(&computer->lock);
         if (computer->name == hostName) {
             return computer->activeAddress.address();
         }
     }
     return QString();
+}
+
+int SystemStatus::computerIndex(QObject* computerManager, const QString& name) const
+{
+    ComputerManager* manager = qobject_cast<ComputerManager*>(computerManager);
+    if (manager == nullptr) {
+        return -1;
+    }
+    const QVector<NvComputer*> computers = liveComputers(manager);
+    for (int i = 0; i < computers.count(); i++) {
+        if (computers[i] == nullptr) continue;
+        QReadLocker lock(&computers[i]->lock);
+        if (computers[i]->name == name) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// Les pointeurs marqués ne sont que comparés, jamais déréférencés : DeferredHostDeletionTask les
+// retire de m_KnownHosts (sous le verrou de getComputers()) AVANT de les détruire.
+// ponytail: un nouveau PC alloué à l'adresse d'un PC détruit, avant le prochain appel, resterait
+// ignoré ; improbable (quelques ms, forgetPoll relit toutes les 50 ms).
+QVector<NvComputer*> SystemStatus::liveComputers(ComputerManager* manager) const
+{
+    QVector<NvComputer*> computers = manager->getComputers();
+    QSet<const NvComputer*> listed;
+    for (NvComputer*& computer : computers) {
+        if (m_removing.contains(computer)) {
+            listed.insert(computer);
+            computer = nullptr;
+        }
+    }
+    m_removing = listed;
+    return computers;
+}
+
+void SystemStatus::beginRemoval(QObject* computerManager, int row, const QString& name)
+{
+    ComputerManager* manager = qobject_cast<ComputerManager*>(computerManager);
+    if (manager == nullptr) {
+        return;
+    }
+    // ComputerModel recopie getComputers() à chaque changement : sa ligne `row` y est au même index.
+    const QVector<NvComputer*> computers = liveComputers(manager);
+    auto named = [&name](NvComputer* computer) {
+        QReadLocker lock(&computer->lock);
+        return computer->name == name;
+    };
+    if (row >= 0 && row < computers.count() && computers[row] != nullptr && named(computers[row])) {
+        m_removing.insert(computers[row]);
+        return;
+    }
+    // Listes désaccordées (instant d'un ajout) : tous les PC de ce nom, par prudence.
+    for (NvComputer* computer : computers) {
+        if (computer != nullptr && named(computer)) {
+            m_removing.insert(computer);
+        }
+    }
+}
+
+bool SystemStatus::removalPending(QObject* computerManager) const
+{
+    ComputerManager* manager = qobject_cast<ComputerManager*>(computerManager);
+    if (manager != nullptr) {
+        liveComputers(manager);
+    }
+    return !m_removing.isEmpty();
 }
 
 QStringList SystemStatus::qrRows(const QString& text) const
@@ -392,13 +743,27 @@ QStringList SystemStatus::qrRows(const QString& text) const
     return rows;
 }
 
+void SystemStatus::cancelProbeSocket()
+{
+    if (m_probeSocket == nullptr) {
+        return;
+    }
+    // Mettre le pointeur à zéro avant abort() pour éviter toute réentrance synchrone sur errorOccurred.
+    QTcpSocket* socket = m_probeSocket;
+    m_probeSocket = nullptr;
+    socket->disconnect(this);
+    socket->abort();
+    socket->deleteLater();
+}
+
 void SystemStatus::probe()
 {
     if (m_probeManager == nullptr || m_probeSocket != nullptr) {
         return;
     }
     NvAddress address;
-    for (NvComputer* computer : m_probeManager->getComputers()) {
+    for (NvComputer* computer : liveComputers(m_probeManager)) {
+        if (computer == nullptr) continue;
         QReadLocker lock(&computer->lock);
         if (computer->name == m_probeHost) {
             address = computer->activeAddress;
@@ -406,23 +771,42 @@ void SystemStatus::probe()
         }
     }
     if (address.isNull()) {
+        recordProbeFailure();
         return;
     }
 
     QTcpSocket* socket = new QTcpSocket(this);
     m_probeSocket = socket;
-    // (chaque issue ne vaut que pour CETTE sonde, pas pour une suivante)
-    connect(socket, &QTcpSocket::connected, this, [this, socket] {
-        if (m_probeSocket == socket) finishProbe(int(m_probeClock.elapsed()));
+    const quint64 gen = m_probeGeneration;
+    // (chaque issue ne vaut que pour CETTE sonde et CETTE cible)
+    connect(socket, &QTcpSocket::connected, this, [this, socket, gen] {
+        if (gen == m_probeGeneration && m_probeSocket == socket) {
+            finishProbe(int(qBound(qint64(0), m_probeClock.elapsed(), qint64(INT_MAX))));
+        }
     });
-    connect(socket, &QAbstractSocket::errorOccurred, this, [this, socket] {
-        if (m_probeSocket == socket) finishProbe(-1);
+    connect(socket, &QAbstractSocket::errorOccurred, this, [this, socket, gen] {
+        if (gen == m_probeGeneration && m_probeSocket == socket) {
+            finishProbe(-1);
+        }
     });
-    QTimer::singleShot(PROBE_TIMEOUT_MS, socket, [this, socket] {
-        if (m_probeSocket == socket) finishProbe(-1);
+    QTimer::singleShot(PROBE_TIMEOUT_MS, socket, [this, socket, gen] {
+        if (gen == m_probeGeneration && m_probeSocket == socket) {
+            finishProbe(-1);
+        }
     });
     m_probeClock.start();
     socket->connectToHost(address.address(), address.port());
+}
+
+void SystemStatus::recordProbeFailure()
+{
+    if (++m_probeFailures >= PROBE_FAIL_THRESHOLD) {
+        m_samples.clear();
+        if (m_latencyMs != -1 || m_jitterMs != -1) {
+            m_latencyMs = m_jitterMs = -1;
+            emit networkChanged();
+        }
+    }
 }
 
 void SystemStatus::finishProbe(int rttMs)
@@ -430,13 +814,16 @@ void SystemStatus::finishProbe(int rttMs)
     if (m_probeSocket == nullptr) {
         return;
     }
-    m_probeSocket->abort();
-    m_probeSocket->deleteLater();
-    m_probeSocket = nullptr;
-    if (rttMs < 0 || m_probeManager == nullptr) {
+    cancelProbeSocket();
+    if (m_probeManager == nullptr) {
+        return;
+    }
+    if (rttMs < 0) {
+        recordProbeFailure();
         return;
     }
 
+    m_probeFailures = 0;
     m_samples.append(rttMs);
     while (m_samples.size() > PROBE_SAMPLES) {
         m_samples.removeFirst();
@@ -464,11 +851,33 @@ int SystemStatus::jitter(const QList<int>& samples)
     if (samples.size() < 2) {
         return -1;
     }
-    int total = 0;
+    qint64 total = 0;
     for (int i = 1; i < samples.size(); i++) {
-        total += qAbs(samples[i] - samples[i - 1]);
+        total += qAbs(qint64(samples[i]) - qint64(samples[i - 1]));
     }
-    return qRound(double(total) / (samples.size() - 1));
+    return int(qMin<qint64>(qRound64(double(total) / (samples.size() - 1)), INT_MAX));
+}
+
+void SystemStatus::bindPrimaryScreen(QScreen* screen)
+{
+    disconnect(m_refreshConn);
+    if (screen != nullptr) {
+        m_refreshConn = connect(screen, &QScreen::refreshRateChanged,
+                                this, &SystemStatus::updateRefreshRate);
+        updateRefreshRate(screen->refreshRate());
+    }
+    else {
+        updateRefreshRate(0.0);
+    }
+}
+
+void SystemStatus::updateRefreshRate(qreal rate)
+{
+    const qreal normalized = (std::isfinite(rate) && rate > 0.0) ? rate : 0.0;
+    if (!qFuzzyCompare(1.0 + normalized, 1.0 + m_refreshRate)) {
+        m_refreshRate = normalized;
+        emit refreshRateChanged();
+    }
 }
 
 void SystemStatus::onPrepareForSleep(bool start)

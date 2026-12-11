@@ -22,6 +22,9 @@ FocusScope {
         qsTr("Panneau sans casque"), qsTr("Casque débranché"), qsTr("Premier usage"),
         qsTr("Appui maintenu"), qsTr("M'écouter s'est arrêté")]
     signal closed()
+    // Le dialogue est un enfant de ce FocusScope : fermé, il garde le focus interne et avale les touches
+    // (un `forceActiveFocus()` sur ce parent ne le lui retire pas).
+    function takeFocus() { intro.focus = false; forceActiveFocus() }
 
     visible: opened
     function refresh() {
@@ -39,15 +42,16 @@ FocusScope {
         var cue = { 2: "mic_off", 3: "mic_on", 4: "notification" }[scene]
         Sounds.play(cue || "move")
         if (scene === 12) intro.open()
-        else { intro.close(); forceActiveFocus() }
+        else { intro.close(); takeFocus() }
     }
-    function panel() { hold.stop(); aHeld = false; scene = 1; row = 1; listening = false; refresh() }
+    function panel() { hold.stop(); aHeld = false; scene = 1; row = 1; listening = false; intro.close(); takeFocus(); refresh() }
     function back() {
         if (scene === 1 || scene === 10) { scene = 0; listening = false; refresh() }
         else close()
     }
     function activate() {
         var wasMuted = muted
+        var inPanel = scene === 1 || scene === 10      // (la ligne `row` ne compte que dans le panneau)
         if (scene === 12) { intro.activate(); return }
         if ([2, 4, 8, 9].indexOf(scene) >= 0) { muted = false; scene = 3 }
         else if (scene === 3 || scene === 7) { muted = true; scene = 2 }
@@ -57,8 +61,8 @@ FocusScope {
         else if (row === 2) Sounds.play(muted || listening ? "toggle_off" : "toggle_on")
         else if (row === 3) Sounds.play(badge ? "toggle_off" : "toggle_on")
         if (muted !== wasMuted) Sounds.play(muted ? "mic_off" : "mic_on")
-        else if (row === 2) listening = !muted && !listening
-        else if (row === 3) badge = !badge
+        else if (inPanel && row === 2) listening = !muted && !listening
+        else if (inPanel && row === 3) badge = !badge
         refresh()
     }
     function direction(key) {
@@ -97,7 +101,8 @@ FocusScope {
     onHeightChanged: refresh()
     Image {
         id: view
-        anchors { top: parent.top; left: parent.left; right: parent.right; bottom: bar.top }
+        anchors { top: parent.top; left: parent.left; right: parent.right; bottom: parent.bottom }
+        anchors.bottomMargin: Theme.micPreviewBarHeight * Theme.scale
         source: root.picture
         fillMode: Image.PreserveAspectFit
         cache: false
@@ -117,15 +122,17 @@ FocusScope {
         }
         onClosed: {
             if (root.opened && root.scene === 12) {
-                root.scene = 0; root.refresh(); root.forceActiveFocus()
+                root.scene = 0; root.refresh(); root.takeFocus()
             }
         }
     }
     Rectangle {
         id: bar
         z: 1
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Theme.micPreviewBarHeight
+        // Posée à la racine, hors du canevas mis à l'échelle : elle se met à l'échelle elle-même, par son coin bas gauche.
+        width: root.width / Theme.scale; height: Theme.micPreviewBarHeight
+        y: root.height - height
+        scale: Theme.scale; transformOrigin: Item.BottomLeft
         color: Theme.background
         Text {
             x: Theme.micPreviewMargin; y: Theme.micPreviewGap
@@ -155,7 +162,7 @@ FocusScope {
                         else if (modelData.key === "next") root.moveScene(1)
                         else if (modelData.key === "toggle") root.activate()
                         else if (modelData.key === "panel") root.panel()
-                        else { root.level = (root.level + 1) % 5; root.refresh() }
+                        else { root.level = (root.level + 1) % 5; Sounds.play("tick"); root.refresh() }
                     }
                 }
             }

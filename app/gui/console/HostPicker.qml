@@ -19,8 +19,26 @@ FocusScope {
 
     readonly property int count: hosts.length + 1
 
+    // Liste plus haute que l'écran : elle défile, la ligne qui a la manette reste visible.
+    readonly property real maxListHeight: Theme.canvasHeight - 2 * Theme.pickerTop
+    property real scroll: 0
+    // (positions calculées, pas lues : les lignes ne sont placées qu'à la mise en page suivante)
+    readonly property real listHeight: header.height + hosts.length * (Theme.pickerRowHeight + 1) + Theme.pickerAddHeight
+    readonly property real viewHeight: Math.min(listHeight, maxListHeight)
+    function scrollToCurrent() {
+        var top = header.height + current * (Theme.pickerRowHeight + 1)
+        var bottom = top + (current < hosts.length ? Theme.pickerRowHeight : Theme.pickerAddHeight)
+        if (current === 0) scroll = 0
+        else if (bottom - scroll > viewHeight) scroll = bottom - viewHeight
+        else if (top - scroll < 0) scroll = top
+        scroll = Math.max(0, Math.min(scroll, listHeight - viewHeight))
+    }
+    onCurrentChanged: scrollToCurrent()
+
     function open(index) {
         current = Math.max(0, Math.min(index, count - 1))
+        scroll = 0
+        scrollToCurrent()
         aDown = false
         opened = true
         forceActiveFocus()
@@ -75,14 +93,18 @@ FocusScope {
 
     // (l'accueil s'assombrit lui-même, sous sa barre haute : HomeScreen.menuShown) ; un clic
     // à côté ferme.
-    MouseArea { anchors.fill: parent; onClicked: root.close() }
+    MouseArea {
+        anchors.fill: parent
+        onClicked: root.close()
+        onWheel: function(wheel) { if (wheel.angleDelta.y !== 0) root.move(wheel.angleDelta.y > 0 ? -1 : 1) }
+    }
 
     Rectangle {
         id: card
         x: parent.width - Theme.pickerRight - width
         y: Theme.pickerTop
         width: Theme.pickerWidth
-        height: list.height
+        height: root.viewHeight
         radius: Theme.pickerRadius
         color: Theme.glassDialog
         border.color: Theme.hairline
@@ -97,129 +119,147 @@ FocusScope {
             shadowBlur: 1
         }
 
-        Column {
-            id: list
-            width: parent.width
-
-            Text {
+        Item {                                  // fenêtre sur la liste : elle défile derrière
+            anchors.fill: parent
+            clip: root.listHeight > root.viewHeight
+            Column {
+                id: list
+                y: -root.scroll
+                Behavior on y { enabled: root.opened && !Theme.reducedMotion; NumberAnimation { duration: Theme.sheetFocusMove; easing.type: Easing.OutCubic } }
                 width: parent.width
-                topPadding: Theme.pickerHeaderTop; bottomPadding: Theme.pickerHeaderBottom
-                leftPadding: Theme.pickerHeaderLeft
-                text: qsTr("Jouer depuis").toUpperCase()
-                color: Theme.ink3
-                font.family: Theme.fontUi; font.pixelSize: Theme.pickerHeaderSize; font.weight: Font.DemiBold
-                font.letterSpacing: 0.06 * Theme.pickerHeaderSize
-            }
 
-            Repeater {
-                model: root.hosts
-                Column {
-                    id: hostRow
-                    required property int index
-                    required property var modelData
-                    readonly property bool focused: root.current === index
-                    width: list.width
-                    Pressable {
-                        width: parent.width; height: Theme.pickerRowHeight
-                        down: hostRow.focused && root.aDown || rowMouse.pressed
-                        downScale: Theme.pressRowScale
-                        Rectangle {
-                            anchors.fill: parent
-                            color: Theme.pickerFocus
-                            opacity: hostRow.focused ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: Theme.hoverFade } }
-                        }
-                        Rectangle {
-                            x: Theme.pickerPad
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.pickerDot; height: width; radius: width / 2
-                            color: hostRow.modelData.state === "asleep" ? Theme.hostDotAsleep
-                                 : hostRow.modelData.state === "missing" ? Theme.danger : Theme.accent
-                        }
-                        Column {
-                            x: Theme.pickerPad + Theme.pickerDot + Theme.pickerGap
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.pickerLineGap
-                            Text {
-                                text: hostRow.modelData.name
-                                color: Theme.ink
-                                font.family: Theme.fontUi; font.pixelSize: Theme.pickerNameSize
-                                font.weight: hostRow.focused ? Font.DemiBold : Font.Medium
+                Text {
+                    id: header
+                    width: parent.width
+                    topPadding: Theme.pickerHeaderTop; bottomPadding: Theme.pickerHeaderBottom
+                    leftPadding: Theme.pickerHeaderLeft
+                    text: qsTr("Jouer depuis").toUpperCase()
+                    color: Theme.ink3
+                    font.family: Theme.fontUi; font.pixelSize: Theme.pickerHeaderSize; font.weight: Font.DemiBold
+                    font.letterSpacing: 0.06 * Theme.pickerHeaderSize
+                }
+
+                Repeater {
+                    model: root.hosts
+                    Column {
+                        id: hostRow
+                        required property int index
+                        required property var modelData
+                        readonly property bool focused: root.current === index
+                        // Place gardée à droite : la coche du PC en cours, « Réveiller » pour un PC en veille.
+                        readonly property real badgeWidth: modelData.current === true ? Theme.pickerCheck
+                                                         : modelData.state === "asleep" ? wakeText.implicitWidth : 0
+                        width: list.width
+                        Pressable {
+                            width: parent.width; height: Theme.pickerRowHeight
+                            down: hostRow.focused && root.aDown || rowMouse.pressed
+                            downScale: Theme.pressRowScale
+                            Rectangle {
+                                anchors.fill: parent
+                                color: Theme.pickerFocus
+                                opacity: hostRow.focused ? 1 : 0
+                                Behavior on opacity { NumberAnimation { duration: Theme.hoverFade } }
+                            }
+                            Rectangle {
+                                x: Theme.pickerPad
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Theme.pickerDot; height: width; radius: width / 2
+                                color: hostRow.modelData.state === "asleep" ? Theme.hostDotAsleep
+                                     : hostRow.modelData.state === "missing" ? Theme.danger : Theme.accent
+                            }
+                            Column {
+                                x: Theme.pickerPad + Theme.pickerDot + Theme.pickerGap
+                                width: parent.width - x - Theme.pickerPad - (hostRow.badgeWidth > 0 ? hostRow.badgeWidth + Theme.pickerGap : 0)
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: Theme.pickerLineGap
+                                Text {
+                                    textFormat: Text.PlainText
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: hostRow.modelData.name
+                                    color: Theme.ink
+                                    font.family: Theme.fontUi; font.pixelSize: Theme.pickerNameSize
+                                    font.weight: hostRow.focused ? Font.DemiBold : Font.Medium
+                                }
+                                Text {
+                                    textFormat: Text.PlainText
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: hostRow.modelData.detail
+                                    color: Theme.hostDetailInk
+                                    font.family: Theme.fontUi; font.pixelSize: Theme.pickerDetailSize; font.weight: Font.Medium
+                                }
+                            }
+                            // À droite : la coche du PC en cours, « Réveiller » pour un PC en veille.
+                            CheckMark {
+                                anchors.right: parent.right; anchors.rightMargin: Theme.pickerPad
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Theme.pickerCheck; height: width
+                                visible: hostRow.modelData.current === true
+                                checked: root.opened
+                                drawDelay: 0
                             }
                             Text {
-                                text: hostRow.modelData.detail
-                                color: Theme.hostDetailInk
-                                font.family: Theme.fontUi; font.pixelSize: Theme.pickerDetailSize; font.weight: Font.Medium
+                                id: wakeText
+                                anchors.right: parent.right; anchors.rightMargin: Theme.pickerPad
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: hostRow.modelData.state === "asleep" && hostRow.modelData.current !== true
+                                text: qsTr("Réveiller")
+                                color: Theme.ink2
+                                font.family: Theme.fontUi; font.pixelSize: Theme.pickerDetailSize; font.weight: Font.DemiBold
+                            }
+                            HoverArea {
+                                id: rowMouse
+                                anchors.fill: parent
+                                onPointed: root.current = hostRow.index
+                                onClicked: root.activate(hostRow.index)
                             }
                         }
-                        // À droite : la coche du PC en cours, « Réveiller » pour un PC en veille.
-                        CheckMark {
-                            anchors.right: parent.right; anchors.rightMargin: Theme.pickerPad
+                        Rectangle {
+                            x: Theme.pickerSeparatorLeft
+                            width: parent.width - x; height: 1
+                            color: Theme.hairline
+                        }
+                    }
+                }
+
+                // « + Ajouter un PC »
+                Pressable {
+                    id: addRow
+                    readonly property bool focused: root.current === root.hosts.length
+                    width: parent.width; height: Theme.pickerAddHeight
+                    down: focused && root.aDown || addMouse.pressed
+                    downScale: Theme.pressRowScale
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Theme.pickerFocus
+                        bottomLeftRadius: Theme.pickerRadius; bottomRightRadius: Theme.pickerRadius
+                        opacity: addRow.focused ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.hoverFade } }
+                    }
+                    Row {
+                        x: Theme.pickerPad
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.pickerGap
+                        Image {
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.pickerCheck; height: width
-                            visible: hostRow.modelData.current === true
-                            checked: root.opened
-                            drawDelay: 0
+                            width: Theme.pickerPlus; height: width
+                            source: "icons/plus.svg"
+                            sourceSize: Qt.size(width * Math.max(1, Theme.scale) * 2, height * Math.max(1, Theme.scale) * 2)
                         }
                         Text {
-                            anchors.right: parent.right; anchors.rightMargin: Theme.pickerPad
                             anchors.verticalCenter: parent.verticalCenter
-                            visible: hostRow.modelData.state === "asleep" && hostRow.modelData.current !== true
-                            text: qsTr("Réveiller")
-                            color: Theme.ink2
-                            font.family: Theme.fontUi; font.pixelSize: Theme.pickerDetailSize; font.weight: Font.DemiBold
-                        }
-                        HoverArea {
-                            id: rowMouse
-                            anchors.fill: parent
-                            onPointed: root.current = hostRow.index
-                            onClicked: root.activate(hostRow.index)
+                            text: qsTr("Ajouter un PC")
+                            color: Theme.ink
+                            font.family: Theme.fontUi; font.pixelSize: Theme.pickerNameSize; font.weight: Font.Medium
                         }
                     }
-                    Rectangle {
-                        x: Theme.pickerSeparatorLeft
-                        width: parent.width - x; height: 1
-                        color: Theme.hairline
+                    HoverArea {
+                        id: addMouse
+                        anchors.fill: parent
+                        onPointed: root.current = root.hosts.length
+                        onClicked: root.activate(root.hosts.length)
                     }
-                }
-            }
-
-            // « + Ajouter un PC »
-            Pressable {
-                id: addRow
-                readonly property bool focused: root.current === root.hosts.length
-                width: parent.width; height: Theme.pickerAddHeight
-                down: focused && root.aDown || addMouse.pressed
-                downScale: Theme.pressRowScale
-                Rectangle {
-                    anchors.fill: parent
-                    color: Theme.pickerFocus
-                    bottomLeftRadius: Theme.pickerRadius; bottomRightRadius: Theme.pickerRadius
-                    opacity: addRow.focused ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: Theme.hoverFade } }
-                }
-                Row {
-                    x: Theme.pickerPad
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.pickerGap
-                    Image {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.pickerPlus; height: width
-                        source: "icons/plus.svg"
-                        sourceSize: Qt.size(width * Math.max(1, Theme.scale) * 2, height * Math.max(1, Theme.scale) * 2)
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: qsTr("Ajouter un PC")
-                        color: Theme.ink
-                        font.family: Theme.fontUi; font.pixelSize: Theme.pickerNameSize; font.weight: Font.Medium
-                    }
-                }
-                HoverArea {
-                    id: addMouse
-                    anchors.fill: parent
-                    onPointed: root.current = root.hosts.length
-                    onClicked: root.activate(root.hosts.length)
                 }
             }
         }

@@ -1,0 +1,672 @@
+#include "systemstatus.h"
+#include "ambientcolor.h"
+#include "inputstatus.h"
+#include "wifisetup.h"
+#include "streammenu.h"
+#include "streampainter.h"
+#include "backend/computermanager.h"
+
+void StreamMenu::prepare(const QString&, const QStringList&, const QString&, QObject*, const QVariantMap&) {}
+QString StreamMenu::takeExit() { return QString(); }
+void StreamMenu::rumble(const QString&, double) {}
+QImage StreamPainter::paintMicPreview(const QVariantMap&) { return QImage(); }
+
+#include <QDir>
+#include <QFile>
+#include <QGuiApplication>
+#include <QImage>
+#include <QKeyEvent>
+#include <QProcess>
+#include <QScreen>
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QThreadPool>
+#include <QSemaphore>
+#include <QElapsedTimer>
+#include <QUrl>
+#include <thread>
+
+#include <csignal>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+// Faux kill() (QProcess::kill passe par celui de la libc) : quand g_softKill est vrai, SIGKILL
+// devient SIGTERM, que le faux wpctl met du temps à traiter : un processus tué qui ne se
+// termine pas tout de suite.
+static bool g_softKill = false;
+extern "C" int kill(pid_t pid, int sig) noexcept
+{
+    if (g_softKill && sig == SIGKILL) {
+        sig = SIGTERM;
+    }
+    return int(::syscall(SYS_kill, pid, sig));
+}
+
+namespace {
+
+void writeSysFile(const QString& dir, const QString& name, const QString& content)
+{
+    QFile f(dir + QLatin1Char('/') + name);
+    QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    f.write(content.toLatin1());
+    f.write("\n");
+}
+
+} // namespace
+
+class TstSystem : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void batteryMissingRateNotTreatedAsOne()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        const QString bat = root.filePath(QStringLiteral("BAT0"));
+        QVERIFY(QDir().mkpath(bat));
+        writeSysFile(bat, QStringLiteral("type"), QStringLiteral("Battery"));
+        writeSysFile(bat, QStringLiteral("capacity"), QStringLiteral("80"));
+        writeSysFile(bat, QStringLiteral("status"), QStringLiteral("Discharging"));
+        writeSysFile(bat, QStringLiteral("energy_now"), QStringLiteral("40000000"));
+        writeSysFile(bat, QStringLiteral("energy_full"), QStringLiteral("50000000"));
+        // power_now absent !
+
+        bool charging = true;
+        QVariantMap details;
+        const int pct = SystemStatus::readBattery(root.path(), &charging, &details);
+        QCOMPARE(pct, 80);
+        QCOMPARE(charging, false);
+        QCOMPARE(details.value(QStringLiteral("watts")).toDouble(), -1.0);
+        QCOMPARE(details.value(QStringLiteral("minutes")).toInt(), -1);
+    }
+
+    void batteryPresentZeroAndOutOfRangeCapacity()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+
+        // BAT0 explicitement absente (present=0) avec capacity=0 -> ignorée
+        const QString bat0 = root.filePath(QStringLiteral("BAT0"));
+        QVERIFY(QDir().mkpath(bat0));
+        writeSysFile(bat0, QStringLiteral("type"), QStringLiteral("Battery"));
+        writeSysFile(bat0, QStringLiteral("present"), QStringLiteral("0"));
+        writeSysFile(bat0, QStringLiteral("capacity"), QStringLiteral("0"));
+        writeSysFile(bat0, QStringLiteral("status"), QStringLiteral("Unknown"));
+
+        // BAT1 hors plage (-5) -> ignorée
+        const QString bat1 = root.filePath(QStringLiteral("BAT1"));
+        QVERIFY(QDir().mkpath(bat1));
+        writeSysFile(bat1, QStringLiteral("type"), QStringLiteral("Battery"));
+        writeSysFile(bat1, QStringLiteral("capacity"), QStringLiteral("-5"));
+        writeSysFile(bat1, QStringLiteral("status"), QStringLiteral("Discharging"));
+
+        bool charging = false;
+        QVariantMap details;
+        QCOMPARE(SystemStatus::readBattery(root.path(), &charging, &details), -1);
+
+        // BAT2 sans fichier present, avec courant négatif en décharge -> valide
+        const QString bat2 = root.filePath(QStringLiteral("BAT2"));
+        QVERIFY(QDir().mkpath(bat2));
+        writeSysFile(bat2, QStringLiteral("type"), QStringLiteral("Battery"));
+        writeSysFile(bat2, QStringLiteral("capacity"), QStringLiteral("65"));
+        writeSysFile(bat2, QStringLiteral("status"), QStringLiteral("Discharging"));
+        writeSysFile(bat2, QStringLiteral("energy_now"), QStringLiteral("30000000"));
+        writeSysFile(bat2, QStringLiteral("power_now"), QStringLiteral("-15000000"));
+        QCOMPARE(SystemStatus::readBattery(root.path(), &charging, &details), 65);
+        QCOMPARE(details.value(QStringLiteral("watts")).toDouble(), 15.0);
+        QCOMPARE(details.value(QStringLiteral("minutes")).toInt(), 120);
+    }
+
+    void brightnessFloorAndValidation()
+    {
+        // Plancher brut >= 1 même avec faible résolution (max = 9, 5 % -> 0.45 -> 1, jamais 0)
+        QCOMPARE(SystemStatus::rawBrightnessForPercent(5, 9), 1);
+        QCOMPARE(SystemStatus::rawBrightnessForPercent(0, 9), 1);
+        QCOMPARE(SystemStatus::rawBrightnessForPercent(100, 9), 9);
+        QCOMPARE(SystemStatus::rawBrightnessForPercent(50, 0), -1);
+        QCOMPARE(SystemStatus::rawBrightnessForPercent(50, -3), -1);
+        // Pas de débordement d'entier sur max * percent
+        QCOMPARE(SystemStatus::rawBrightnessForPercent(50, 100000000), 50000000);
+
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        // brightness illisible ou absent -> -1 (pas 0 %)
+        writeSysFile(root.path(), QStringLiteral("max_brightness"), QStringLiteral("100"));
+        QCOMPARE(SystemStatus::readBrightnessPercent(root.path()), -1);
+        writeSysFile(root.path(), QStringLiteral("brightness"), QStringLiteral("bad"));
+        QCOMPARE(SystemStatus::readBrightnessPercent(root.path()), -1);
+        writeSysFile(root.path(), QStringLiteral("brightness"), QStringLiteral("50"));
+        QCOMPARE(SystemStatus::readBrightnessPercent(root.path()), 50);
+    }
+
+    void volumeSingleFlightTimeoutAndCoalesce()
+    {
+        QCOMPARE(SystemStatus::parseWpctlVolume("Volume: 0.55\n"), 55);
+        QCOMPARE(SystemStatus::parseWpctlVolume("Volume: 0.00 [MUTED]\n"), 0);
+        QCOMPARE(SystemStatus::parseWpctlVolume("Volume: 1.50\n"), 100);
+        QCOMPARE(SystemStatus::parseWpctlVolume("Volume: 999999999999999999999\n"), 100);
+        QCOMPARE(SystemStatus::parseWpctlVolume("invalid"), -1);
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString stateFile = dir.filePath(QStringLiteral("vol"));
+        const QString logFile = dir.filePath(QStringLiteral("log"));
+        const QString failFlag = dir.filePath(QStringLiteral("fail"));
+        const QString hangFlag = dir.filePath(QStringLiteral("hang"));
+        const QString script = dir.filePath(QStringLiteral("wpctl.sh"));
+        writeSysFile(dir.path(), QStringLiteral("vol"), QStringLiteral("0.50"));
+        {
+            QFile f(script);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            const QByteArray body = QStringLiteral(
+                "#!/bin/sh\n"
+                "echo \"$1:$3\" >> \"%1\"\n"
+                "if [ -f \"%2\" ]; then sleep 2; exit 0; fi\n"
+                "if [ \"$1\" = \"get-volume\" ]; then\n"
+                "  printf 'Volume: %s\\n' \"$(cat \"%3\")\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "if [ \"$1\" = \"set-volume\" ]; then\n"
+                "  sleep 0.05\n"
+                "  if [ -f \"%4\" ]; then exit 1; fi\n"
+                "  printf '%s\\n' \"$3\" > \"%3\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "exit 1\n"
+            ).arg(logFile, hangFlag, stateFile, failFlag).toUtf8();
+            f.write(body);
+            QVERIFY(f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        }
+
+        SystemStatus sys;
+        sys.setWpctlProgram(script, 150);
+
+        // 1) Deux readVolume() simultanés ne lancent qu'une seule commande.
+        sys.readVolume();
+        sys.readVolume();
+        QTRY_COMPARE_WITH_TIMEOUT(sys.volume(), 50, 1000);
+        {
+            QFile lf(logFile);
+            QVERIFY(lf.open(QIODevice::ReadOnly));
+            QCOMPARE(QString::fromUtf8(lf.readAll()).split('\n', Qt::SkipEmptyParts).count(), 1);
+        }
+
+        // 2) Rafale de setVolume() : les pas intermédiaires fusionnent vers le dernier.
+        sys.setVolume(30);
+        sys.setVolume(40);
+        sys.setVolume(65);
+        QCOMPARE(sys.volume(), 65);
+        QTest::qWait(250);
+        QCOMPARE(sys.volume(), 65);
+        {
+            QFile sf(stateFile);
+            QVERIFY(sf.open(QIODevice::ReadOnly));
+            QCOMPARE(QString::fromUtf8(sf.readAll()).trimmed(), QStringLiteral("0.65"));
+            QFile lf(logFile);
+            QVERIFY(lf.open(QIODevice::ReadOnly));
+            const QStringList lines = QString::fromUtf8(lf.readAll()).split('\n', Qt::SkipEmptyParts);
+            QVERIFY(!lines.contains(QStringLiteral("set-volume:0.4")));
+        }
+
+        // 3) Échec de setVolume() : la relecture rétablit la vraie valeur (65 %).
+        writeSysFile(dir.path(), QStringLiteral("fail"), QStringLiteral("1"));
+        sys.setVolume(90);
+        QTRY_COMPARE_WITH_TIMEOUT(sys.volume(), 65, 1000);
+        QFile::remove(failFlag);
+
+        // 4) Timeout de readVolume() : le processus bloqué est tué sans bloquer ni écraser le volume.
+        writeSysFile(dir.path(), QStringLiteral("hang"), QStringLiteral("1"));
+        sys.readVolume();
+        QTest::qWait(250);
+        QCOMPARE(sys.volume(), 65);
+        QFile::remove(hangFlag);
+    }
+
+    void probeHostSwitchDiscardsPreviousSocket()
+    {
+        // Hôte A : écoute et accepte lentement (ou ne répond qu'après qu'on ait basculé sur B)
+        QTcpServer serverA;
+        QVERIFY(serverA.listen(QHostAddress::LocalHost, 0));
+
+        // Hôte B : aucun serveur à l'écoute (port fermé obtenu après close)
+        QTcpServer closedB;
+        QVERIFY(closedB.listen(QHostAddress::LocalHost, 0));
+        const quint16 deadPort = closedB.serverPort();
+        closedB.close();
+
+        NvComputer compA;
+        compA.name = QStringLiteral("PC-A");
+        compA.activeAddress = NvAddress(QStringLiteral("127.0.0.1"), serverA.serverPort());
+
+        NvComputer compB;
+        compB.name = QStringLiteral("PC-B");
+        compB.activeAddress = NvAddress(QStringLiteral("127.0.0.1"), deadPort);
+
+        ComputerManager mgr;
+        mgr.m_computers = { &compA, &compB };
+
+        SystemStatus sys;
+        // Pour que A ne soit pas déjà fini avant le switch, on lance A puis tout de suite B
+        // avant de laisser la boucle d'événements tourner.
+        sys.probeHost(&mgr, QStringLiteral("PC-A"));
+        sys.probeHost(&mgr, QStringLiteral("PC-B"));
+        QTest::qWait(150);
+        QCOMPARE(sys.latencyMs(), -1);
+    }
+
+    void probeExpiresAfterRepeatedFailures()
+    {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+
+        NvComputer comp;
+        comp.name = QStringLiteral("PC");
+        comp.activeAddress = NvAddress(QStringLiteral("127.0.0.1"), server.serverPort());
+
+        ComputerManager mgr;
+        mgr.m_computers = { &comp };
+
+        SystemStatus sys;
+        sys.probeHost(&mgr, QStringLiteral("PC"));
+        QTRY_VERIFY_WITH_TIMEOUT(sys.latencyMs() >= 0, 1000);
+        const int initialLatency = sys.latencyMs();
+
+        // Fermer le serveur : 1 ou 2 échecs ne masquent pas l'indicateur, 3 l'expirent.
+        server.close();
+        QMetaObject::invokeMethod(&sys, "probe");
+        QTest::qWait(100);
+        QCOMPARE(sys.latencyMs(), initialLatency);
+
+        QMetaObject::invokeMethod(&sys, "probe");
+        QTest::qWait(100);
+        QCOMPARE(sys.latencyMs(), initialLatency);
+
+        QMetaObject::invokeMethod(&sys, "probe");
+        QTRY_COMPARE_WITH_TIMEOUT(sys.latencyMs(), -1, 1000);
+        QCOMPARE(sys.jitterMs(), -1);
+    }
+
+    void unavailablePowerActionEmitsPowerFailed()
+    {
+        SystemStatus sys;
+        QSignalSpy failedSpy(&sys, &SystemStatus::powerFailed);
+        sys.power(QStringLiteral("poweroff"));
+        QCOMPARE(failedSpy.count(), 1);
+        QCOMPARE(failedSpy.at(0).at(0).toString(), QStringLiteral("poweroff"));
+    }
+
+    void ambientColorDestructionWhileWorkingIsSafe()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString imgPath = dir.filePath(QStringLiteral("big.png"));
+        QImage img(512, 512, QImage::Format_RGB32);
+        img.fill(QColor(255, 80, 20));
+        QVERIFY(img.save(imgPath, "PNG"));
+
+        for (int i = 0; i < 20; i++) {
+            auto* ac = new AmbientColor;
+            ac->colorFor(QUrl::fromLocalFile(imgPath));
+            delete ac;
+            QThreadPool::globalInstance()->waitForDone(2000);
+            QCoreApplication::processEvents();
+        }
+
+        AmbientColor ac;
+        QSignalSpy readySpy(&ac, &AmbientColor::ready);
+        const QUrl url = QUrl::fromLocalFile(imgPath);
+        QVERIFY(!ac.colorFor(url).isValid());
+        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, 2000);
+        QCOMPARE(ac.revision(), 1);
+        QVERIFY(ac.colorFor(url).isValid());
+    }
+
+    void inputActivityThrottleMonotonic()
+    {
+        InputStatus input;
+        QSignalSpy spy(&input, &InputStatus::activity);
+        QKeyEvent ev(QEvent::KeyPress, Qt::Key_Right, Qt::NoModifier);
+        QCoreApplication::sendEvent(&input, &ev);
+        QCOMPARE(spy.count(), 1);
+        QCoreApplication::sendEvent(&input, &ev);
+        QCOMPARE(spy.count(), 1);
+        QTest::qWait(520);
+        QCoreApplication::sendEvent(&input, &ev);
+        QCOMPARE(spy.count(), 2);
+    }
+
+    void wifiDongleHotplugNotifiesAvailable()
+    {
+        WifiSetup wifi;
+        QSignalSpy stateSpy(&wifi, &WifiSetup::stateChanged);
+        QCOMPARE(wifi.available(), false);
+
+        // Arrivée du dongle alors que la console reste hors ligne (online=false, current="")
+        wifi.applyStateSnapshot(QStringLiteral("/org/freedesktop/NetworkManager/Devices/2"),
+                                false, QByteArray(), true);
+        QCOMPARE(wifi.available(), true);
+        QCOMPARE(stateSpy.count(), 1);
+
+        // Erreur D-Bus ponctuelle (deviceKnown=false) : ne pas perdre l'adaptateur
+        wifi.applyStateSnapshot(QString(), false, QByteArray(), false);
+        QCOMPARE(wifi.available(), true);
+        QCOMPARE(stateSpy.count(), 1);
+
+        // Retrait effectif du dongle (deviceKnown=true, newDevice="")
+        wifi.applyStateSnapshot(QString(), false, QByteArray(), true);
+        QCOMPARE(wifi.available(), false);
+        QCOMPARE(stateSpy.count(), 2);
+    }
+
+    void wifiNonUtf8SsidPreservedAndProfileUpdated()
+    {
+        const QByteArray rawLatin1("Caf\xe9", 4);
+        const QByteArray rawReplacement = QString::fromUtf8(rawLatin1).toUtf8();
+        QVERIFY(rawLatin1 != rawReplacement);
+
+        const QString id1 = WifiSetup::networkIdFor(rawLatin1, true, QStringLiteral("wpa-psk"));
+        const QString id2 = WifiSetup::networkIdFor(rawReplacement, true, QStringLiteral("wpa-psk"));
+        QVERIFY(id1 != id2);
+
+        const QList<WifiSetup::NetworkEntry> entries {
+            { id1, rawLatin1, QString::fromUtf8(rawLatin1), 80, 5180, true, QStringLiteral("wpa-psk") },
+            { id2, rawReplacement, QString::fromUtf8(rawReplacement), 40, 2412, true, QStringLiteral("wpa-psk") },
+        };
+
+        QByteArray outRaw;
+        QString outDisp, outKm;
+        bool outSec = false, outListed = false;
+        QVERIFY(WifiSetup::resolveTarget(entries, id1, &outRaw, &outDisp, &outKm, &outSec, &outListed));
+        QCOMPARE(outRaw, rawLatin1);
+        QVERIFY(outListed);
+
+        // Un seul réseau non UTF-8 (appel QML par displaySsid) retrouve aussi les octets bruts.
+        const QList<WifiSetup::NetworkEntry> single { entries.first() };
+        QVERIFY(WifiSetup::resolveTarget(single, QString::fromUtf8(rawLatin1),
+                                         &outRaw, &outDisp, &outKm, &outSec, &outListed));
+        QCOMPARE(outRaw, rawLatin1);
+
+        // SEC-C-16 : sélectionne le profil PSK correspondant (ignore 802.1x) et met à jour en place.
+        const QList<WifiSetup::KnownProfile> profiles {
+            { QStringLiteral("/conn/corp"), rawLatin1, QStringLiteral("wpa-eap"), true },
+            { QStringLiteral("/conn/psk"), rawLatin1, QStringLiteral("wpa-psk"), true },
+            { QStringLiteral("/conn/other"), rawReplacement, QStringLiteral("wpa-psk"), true },
+        };
+        QCOMPARE(WifiSetup::selectKnownProfile(profiles, rawLatin1, true, QStringLiteral("wpa-psk")),
+                 QStringLiteral("/conn/psk"));
+
+        NMSettings pskSettings;
+        pskSettings[QStringLiteral("802-11-wireless")] = QVariantMap { { QStringLiteral("ssid"), rawLatin1 } };
+        pskSettings[QStringLiteral("802-11-wireless-security")] = QVariantMap { { QStringLiteral("key-mgmt"), QStringLiteral("wpa-psk") } };
+        QVERIFY(WifiSetup::applyUpdatedPassword(&pskSettings, rawLatin1, QStringLiteral("wpa-psk"), QStringLiteral("secret123")));
+        QCOMPARE(pskSettings[QStringLiteral("802-11-wireless-security")][QStringLiteral("psk")].toString(),
+                 QStringLiteral("secret123"));
+
+        NMSettings eapSettings;
+        eapSettings[QStringLiteral("802-11-wireless")] = QVariantMap { { QStringLiteral("ssid"), rawLatin1 } };
+        eapSettings[QStringLiteral("802-11-wireless-security")] = QVariantMap { { QStringLiteral("key-mgmt"), QStringLiteral("wpa-eap") } };
+        QVERIFY(!WifiSetup::applyUpdatedPassword(&eapSettings, rawLatin1, QStringLiteral("wpa-psk"), QStringLiteral("secret123")));
+    }
+
+    void refreshRateTracksPrimaryScreen()
+    {
+        QScreen* screen = QGuiApplication::primaryScreen();
+        QVERIFY(screen != nullptr);
+
+        SystemStatus sys;
+        QCOMPARE(sys.property("refreshRate").toReal(), screen->refreshRate());
+
+        QSignalSpy spy(&sys, SIGNAL(refreshRateChanged()));
+        QVERIFY(spy.isValid());
+        emit screen->refreshRateChanged(50.0);
+        QCOMPARE(sys.property("refreshRate").toReal(), 50.0);
+        QCOMPARE(spy.count(), 1);
+
+        emit qGuiApp->primaryScreenChanged(nullptr);
+        QCOMPARE(sys.property("refreshRate").toReal(), 0.0);
+        QCOMPARE(spy.count(), 2);
+
+        emit qGuiApp->primaryScreenChanged(screen);
+        QCOMPARE(sys.property("refreshRate").toReal(), screen->refreshRate());
+        QCOMPARE(spy.count(), 3);
+    }
+
+    void volumeReadCancelledBySetNeverOverlaps()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString stateFile = dir.filePath(QStringLiteral("vol"));
+        const QString lockFile = dir.filePath(QStringLiteral("wpctl.lock"));
+        const QString overlapFile = dir.filePath(QStringLiteral("overlap"));
+        const QString slowFlag = dir.filePath(QStringLiteral("slow"));
+        const QString readStarted = dir.filePath(QStringLiteral("read_started"));
+        const QString script = dir.filePath(QStringLiteral("wpctl.sh"));
+        writeSysFile(dir.path(), QStringLiteral("vol"), QStringLiteral("0.50"));
+        {
+            QFile f(script);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            const QByteArray body = QStringLiteral(
+                "#!/bin/sh\n"
+                "exec 9>\"%1\"\n"
+                "if ! flock -n 9; then echo overlap >> \"%2\"; exit 1; fi\n"
+                "if [ \"$1\" = \"get-volume\" ]; then\n"
+                "  if [ -f \"%3\" ] && [ ! -f \"%4\" ]; then : > \"%4\"; sleep 0.5 9>&-; fi\n"
+                "  printf 'Volume: %s\\n' \"$(cat \"%5\")\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "if [ \"$1\" = \"set-volume\" ]; then\n"
+                "  printf '%s\\n' \"$3\" > \"%5\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "exit 1\n"
+            ).arg(lockFile, overlapFile, slowFlag, readStarted, stateFile).toUtf8();
+            f.write(body);
+            QVERIFY(f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        }
+
+        SystemStatus sys;
+        sys.setWpctlProgram(script, 1500);
+        sys.readVolume();
+        QTRY_COMPARE_WITH_TIMEOUT(sys.volume(), 50, 1000);
+
+        writeSysFile(dir.path(), QStringLiteral("slow"), QStringLiteral("1"));
+        sys.readVolume();
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(readStarted), 1000);
+
+        sys.setVolume(75);
+        int activeProcs = 0;
+        for (QProcess* p : sys.findChildren<QProcess*>()) {
+            if (p->state() != QProcess::NotRunning) {
+                ++activeProcs;
+            }
+        }
+        QVERIFY2(activeProcs <= 1, "read and write processes must never run concurrently");
+
+        QTRY_VERIFY_WITH_TIMEOUT([&] {
+            QFile sf(stateFile);
+            return sf.open(QIODevice::ReadOnly) && QString::fromUtf8(sf.readAll()).trimmed() == QLatin1String("0.75");
+        }(), 1500);
+        QCOMPARE(sys.volume(), 75);
+        QVERIFY(!QFile::exists(overlapFile));
+    }
+
+    void probeExpiresWhenAddressDisappears()
+    {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+
+        NvComputer comp;
+        comp.name = QStringLiteral("PC");
+        comp.activeAddress = NvAddress(QStringLiteral("127.0.0.1"), server.serverPort());
+
+        ComputerManager mgr;
+        mgr.m_computers = { &comp };
+
+        SystemStatus sys;
+        sys.probeHost(&mgr, QStringLiteral("PC"));
+        QTRY_VERIFY_WITH_TIMEOUT(sys.latencyMs() >= 0, 1000);
+        QMetaObject::invokeMethod(&sys, "probe");
+        QTRY_VERIFY_WITH_TIMEOUT(sys.jitterMs() >= 0, 1000);
+        const int initialLatency = sys.latencyMs();
+
+        // L'adresse disparaît : 1 ou 2 sondes sans adresse gardent la mesure, 3 l'expirent.
+        comp.activeAddress = NvAddress();
+        QMetaObject::invokeMethod(&sys, "probe");
+        QCOMPARE(sys.latencyMs(), initialLatency);
+        QMetaObject::invokeMethod(&sys, "probe");
+        QCOMPARE(sys.latencyMs(), initialLatency);
+        QMetaObject::invokeMethod(&sys, "probe");
+        QCOMPARE(sys.latencyMs(), -1);
+        QCOMPARE(sys.jitterMs(), -1);
+    }
+
+    // LOG-01 : index d'un PC dans ComputerManager::getComputers(), celui d'AppModel::initialize().
+    void computerIndexFollowsTheManagerList()
+    {
+        NvComputer bureau, salon;
+        bureau.name = QStringLiteral("Bureau");
+        salon.name = QStringLiteral("Salon");
+        ComputerManager mgr;
+        mgr.m_computers = { &bureau, &salon };
+
+        SystemStatus sys;
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Salon")), 1);
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Bureau")), 0);
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Absent")), -1);
+        QCOMPARE(sys.computerIndex(nullptr, QStringLiteral("Salon")), -1);
+
+        // Le fil de travail de ComputerManager a retiré Bureau : Salon passe à l'index 0.
+        mgr.m_computers = { &salon };
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Bureau")), -1);
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Salon")), 0);
+    }
+
+    // LOG-01 : un PC oublié est détruit par le fil de travail de ComputerManager, à tout instant.
+    // SystemStatus ne le lit plus jamais : ici ce fil tient son verrou 1,5 s, et le lire
+    // (adresse, index, sonde) attendrait jusque-là.
+    void removedHostIsNeverRead()
+    {
+        NvComputer bureau, salon;
+        bureau.name = QStringLiteral("Bureau");
+        salon.name = QStringLiteral("Salon");
+        salon.activeAddress = NvAddress(QStringLiteral("192.0.2.5"), 47989);
+        ComputerManager mgr;
+        mgr.m_computers = { &bureau, &salon };
+        SystemStatus sys;
+        QVERIFY(!sys.removalPending(&mgr));
+        sys.beginRemoval(&mgr, 0, QStringLiteral("Bureau"));
+
+        QSemaphore held;
+        std::thread worker([&] {
+            bureau.lock.lockForWrite();
+            held.release();
+            QThread::msleep(1500);
+            bureau.lock.unlock();
+        });
+        held.acquire();
+        QElapsedTimer clock;
+        clock.start();
+        const QString address = sys.hostAddress(&mgr, QStringLiteral("Salon"));
+        const int index = sys.computerIndex(&mgr, QStringLiteral("Salon"));
+        const int removed = sys.computerIndex(&mgr, QStringLiteral("Bureau"));
+        const bool pending = sys.removalPending(&mgr);
+        sys.probeHost(&mgr, QStringLiteral("Salon"));
+        sys.stopProbing();
+        const qint64 elapsed = clock.elapsed();
+        worker.join();
+        QVERIFY2(elapsed < 1000, "un PC en cours de suppression a été lu");
+        QCOMPARE(address, QStringLiteral("192.0.2.5"));
+        QCOMPARE(index, 1);                 // toujours à sa place dans getComputers()
+        QCOMPARE(removed, -1);
+        QVERIFY(pending);
+
+        mgr.m_computers = { &salon };       // retiré par le fil de travail
+        QVERIFY(!sys.removalPending(&mgr));
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Salon")), 0);
+
+        // Ligne de ComputerModel désaccordée (autre nom) : les PC de ce nom, par prudence.
+        NvComputer bureau2;
+        bureau2.name = QStringLiteral("Bureau");
+        mgr.m_computers = { &bureau2, &salon };
+        sys.beginRemoval(&mgr, 1, QStringLiteral("Bureau"));
+        QVERIFY(sys.removalPending(&mgr));
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Salon")), 1);
+        QCOMPARE(sys.computerIndex(&mgr, QStringLiteral("Bureau")), -1);
+    }
+
+    // 13b64686 : wpctl expire puis met plus de 100 ms à se terminer une fois tué. La commande
+    // suivante attend sa fin effective : jamais deux wpctl en même temps (verrou du faux wpctl).
+    void volumeTimeoutWaitsForTheKilledCommand()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString stateFile = dir.filePath(QStringLiteral("vol"));
+        const QString lockFile = dir.filePath(QStringLiteral("wpctl.lock"));
+        const QString overlapFile = dir.filePath(QStringLiteral("overlap"));
+        const QString hangRead = dir.filePath(QStringLiteral("hang_read"));
+        const QString hangWrite = dir.filePath(QStringLiteral("hang_write"));
+        const QString started = dir.filePath(QStringLiteral("started"));
+        const QString script = dir.filePath(QStringLiteral("wpctl.sh"));
+        writeSysFile(dir.path(), QStringLiteral("vol"), QStringLiteral("0.50"));
+        {
+            QFile f(script);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            // Bloqué : attend (sans tenir le verrou dans le sleep) ; SIGTERM : encore 300 ms
+            // avec le verrou, puis fin.
+            const QByteArray body = QStringLiteral(
+                "#!/bin/sh\n"
+                "exec 9>\"%1\"\n"
+                "if ! flock -n 9; then echo \"overlap $1\" >> \"%2\"; exit 1; fi\n"
+                "hang() { : > \"%3\"; trap 'kill $! 2>/dev/null; sleep 0.3 ; exit 1' TERM; sleep 5 9>&- & wait $!; }\n"
+                "if [ \"$1\" = \"get-volume\" ]; then\n"
+                "  if [ -f \"%4\" ]; then rm -f \"%4\"; hang; fi\n"
+                "  printf 'Volume: %s\\n' \"$(cat \"%6\")\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "if [ \"$1\" = \"set-volume\" ]; then\n"
+                "  if [ -f \"%5\" ]; then rm -f \"%5\"; hang; fi\n"
+                "  printf '%s\\n' \"$3\" > \"%6\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "exit 1\n"
+            ).arg(lockFile, overlapFile, started, hangRead, hangWrite, stateFile).toUtf8();
+            f.write(body);
+            QVERIFY(f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        }
+
+        SystemStatus sys;
+        sys.setWpctlProgram(script, 150);
+        sys.readVolume();
+        QTRY_COMPARE_WITH_TIMEOUT(sys.volume(), 50, 1000);
+        g_softKill = true;
+
+        // Lecture bloquée, un volume demandé entre-temps : l'écriture attend la fin de la lecture.
+        writeSysFile(dir.path(), QStringLiteral("hang_read"), QStringLiteral("1"));
+        sys.readVolume();
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(started), 1000);
+        QFile::remove(started);
+        sys.setVolume(75);
+        QTRY_VERIFY_WITH_TIMEOUT([&] {
+            QFile sf(stateFile);
+            return sf.open(QIODevice::ReadOnly) && QString::fromUtf8(sf.readAll()).trimmed() == QLatin1String("0.75");
+        }(), 2000);
+        QVERIFY2(!QFile::exists(overlapFile), "wpctl lancé avant la fin de la lecture expirée");
+
+        // Écriture bloquée : la relecture qui suit le délai attend la fin de l'écriture.
+        QTest::qWait(100);
+        writeSysFile(dir.path(), QStringLiteral("hang_write"), QStringLiteral("1"));
+        sys.setVolume(30);
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(started), 1000);
+        QTest::qWait(700);
+        g_softKill = false;
+        QVERIFY2(!QFile::exists(overlapFile), "wpctl lancé avant la fin de l'écriture expirée");
+        QCOMPARE(sys.volume(), 75);     // relu après l'écriture avortée
+    }
+};
+
+QTEST_MAIN(TstSystem)
+#include "tst_system.moc"

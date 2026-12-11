@@ -64,6 +64,42 @@ Item {
             box.bleed = 0
         }
 
+        // Deux changements rapprochés : l'exemplaire qui sortait encore est repris pour entrer, il
+        // repart de son opacité au lieu de tomber à 0 (l'ancien texte ne disparaît pas d'un coup).
+        function test_reusedOutgoingKeepsItsOpacity() {
+            box.animated = true
+            box.axis = "y"
+            wait(600)
+            box.value = "Sept"; box.key = "7"
+            wait(60)
+            var leaving = box.items[1 - box.front]
+            var o = leaving.opacity
+            verify(o > 0.3 && o < 1, "opacité sortante " + o)
+            box.value = "Huit"; box.key = "8"             // reprend `leaving` (c'est son tour d'entrer)
+            wait(10)
+            compare(box.currentItem, leaving)
+            verify(leaving.opacity >= o * 0.8, "opacité " + leaving.opacity + " après " + o)
+            settle()
+        }
+
+        // « Réduire les animations » : une course de 0 px est une course nulle (pas la course
+        // automatique) ; le texte se fond sur place.
+        function test_zeroDistanceStaysInPlace() {
+            box.animated = true
+            box.axis = "y"
+            box.distance = 0
+            box.value = "Dix"; box.key = "10"
+            wait(100)
+            compare(box.currentItem.y, 0)
+            compare(box.items[1 - box.front].y, 0)
+            settle()
+            box.distance = -1
+            box.value = "Onze"; box.key = "11"
+            wait(60)
+            verify(box.currentItem.y !== 0)               // (la course automatique glisse)
+            settle()
+        }
+
         // Une transition en cours, puis un remplacement sans animation : tout est posé.
         function test_immediateAfterInterruptedSwap() {
             box.animated = true

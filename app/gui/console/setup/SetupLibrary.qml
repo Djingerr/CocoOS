@@ -16,13 +16,28 @@ FocusScope {
     property alias rows: prefs.rows
     property alias list: prefs
     property bool pressing: false        // ≡ enfoncé : le bouton s'écrase
+    property bool active: true           // faux quand le contenu est fondu (fin de config)
 
     signal changed(string key, int index)
     signal started()
 
+    // Mise en page fidèle à 1280 px de large ; en 4:3, marges, gouttière, grille et préférences
+    // se resserrent ensemble pour tenir dans la largeur sans déborder à droite.
+    readonly property real naturalGridWidth: Theme.libColumns * Theme.libTile.width + (Theme.libColumns - 1) * Theme.libTileGapX
+    readonly property real naturalWidth: Theme.libPrefsLeft + Theme.libPrefsWidth + Theme.libGridLeft
+    readonly property real overflow: Math.max(0, naturalWidth - width)
+    readonly property real sideMargin: overflow > 0 ? Math.max(Theme.marginStatus, Theme.libGridLeft - overflow * 0.2) : Theme.libGridLeft
+    readonly property real naturalGap: Theme.libPrefsLeft - (Theme.libGridLeft + naturalGridWidth)
+    readonly property real columnGap: overflow > 0 ? Math.max(Theme.libStartGap, naturalGap - overflow * 0.15) : naturalGap
+    readonly property real available: Math.max(Theme.libPrefsWidth, width - 2 * sideMargin - columnGap)
+    readonly property real tileScale: overflow > 0 ? Math.min(1, Math.round(available * naturalGridWidth / (naturalGridWidth + Theme.libPrefsWidth)) / naturalGridWidth) : 1
+    readonly property real gridWidth: naturalGridWidth * tileScale
+    readonly property real prefsX: overflow > 0 ? sideMargin + gridWidth + columnGap : Theme.libPrefsLeft
+    readonly property real prefsWidth: overflow > 0 ? Math.max(1, available - gridWidth) : Theme.libPrefsWidth
+
     // Les jaquettes.
     Item {
-        x: Theme.libGridLeft
+        x: root.sideMargin
         y: Theme.libGridTop
         Repeater {
             model: Theme.libTiles
@@ -30,9 +45,9 @@ FocusScope {
                 id: tile
                 required property int index
                 readonly property url art: root.covers[index] || ""
-                x: (index % Theme.libColumns) * (Theme.libTile.width + Theme.libTileGapX)
-                y: Math.floor(index / Theme.libColumns) * (Theme.libTile.height + Theme.libTileGapY)
-                width: Theme.libTile.width; height: Theme.libTile.height
+                x: (index % Theme.libColumns) * (Theme.libTile.width + Theme.libTileGapX) * root.tileScale
+                y: Math.floor(index / Theme.libColumns) * (Theme.libTile.height + Theme.libTileGapY) * root.tileScale
+                width: Theme.libTile.width * root.tileScale; height: Theme.libTile.height * root.tileScale
                 // En attente : une plaque, qu'un reflet balaie.
                 Rectangle {
                     anchors.fill: parent
@@ -42,6 +57,9 @@ FocusScope {
                     opacity: 1 - image.opacity
                     Rectangle {
                         id: shine
+                        readonly property bool shimmers: root.active && tile.visible && image.status !== Image.Ready
+                                                       && image.status !== Image.Error && !Theme.reducedMotion
+                        visible: image.status !== Image.Ready && image.status !== Image.Error
                         width: parent.width / 2; height: parent.height
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
@@ -50,7 +68,7 @@ FocusScope {
                             GradientStop { position: 1; color: "transparent" }
                         }
                         SequentialAnimation on x {
-                            running: tile.visible && image.status !== Image.Ready && !Theme.reducedMotion
+                            running: shine.shimmers
                             loops: Animation.Infinite
                             PauseAnimation { duration: (tile.index % Theme.libColumns) * Theme.libShimmerStagger }
                             NumberAnimation {
@@ -70,6 +88,9 @@ FocusScope {
                     opacity: status === Image.Ready ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Theme.libTileFade } }
                     layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
+                    layer.smooth: true
+                    layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio))),
+                                               Math.max(1, Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio))))
                     layer.effect: MultiEffect { maskEnabled: true; maskSource: mask }
                 }
                 Rectangle {
@@ -78,6 +99,9 @@ FocusScope {
                     radius: Theme.libTileRadius
                     visible: false
                     layer.enabled: true
+                    layer.smooth: true
+                    layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio))),
+                                               Math.max(1, Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio))))
                 }
             }
         }
@@ -85,9 +109,9 @@ FocusScope {
 
     // La progression.
     Column {
-        x: Theme.libGridLeft
+        x: root.sideMargin
         y: Theme.libProgressTop
-        width: Theme.libProgressWidth
+        width: Math.min(Theme.libProgressWidth, root.gridWidth)
         spacing: Theme.libBarGap
         visible: root.total > 0
         Item {
@@ -121,15 +145,15 @@ FocusScope {
     // Les préférences, et Commencer.
     SettingsList {
         id: prefs
-        x: Theme.libPrefsLeft
+        x: root.prefsX
         y: Theme.libGridTop
-        width: Theme.libPrefsWidth; height: contentHeight
+        width: root.prefsWidth; height: contentHeight
         metrics: Theme.listSettings
         focus: true
         onChanged: function(key, index) { root.changed(key, index) }
     }
     PillButton {
-        x: Theme.libPrefsLeft + Theme.libPrefsWidth - width
+        x: root.prefsX + root.prefsWidth - width
         y: Theme.libGridTop + prefs.contentHeight + Theme.libStartGap
         primary: true
         glyph: "≡"
