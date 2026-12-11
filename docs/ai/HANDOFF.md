@@ -12,6 +12,10 @@ DJINGER) lisible et fiable.
 
 ## Termine
 
+- Priorité 1 du diagnostic (`docs/perf/diagnostic.md`) : menu visible pendant un gel (`88b38576`),
+  écran « Connexion interrompue » (`d6ac9d7a`), plus de dialogue de bureau (`fc72225a`),
+  reconnexion automatique (`a43506ef`). 2026-12-11 : suite 19/19, build embedded et test de fumée
+  PASS ; coupure réelle NON EXÉCUTÉE.
 - Statistiques « Détaillées » : panneau façon F3, graphique 60 s à cinq courbes (`46a1093e`).
 - Île « Réseau instable » : ping et gigue relus toutes les 200 ms (`cb79484e`).
 - Téléchargement (`0817bb38`) : `DownloadBar` (accueil et fiche) avec pourcentage, octets,
@@ -63,7 +67,10 @@ ConsoleHome::<fonction>` depuis `docs/ui/ambiant/harness/`.
 
 ## Prochaine action
 
-Relire avec Coco la roadmap HostCompanion ; côté CocoOS, essayer à la manette puis fusionner
+Essai H6 (couper le Wi-Fi 5, 15, 60 s en jeu), puis phase 0 (H1 à H3, sans code), puis phase 1 en
+commençant par la résolution native. Coutures figées : `.agents/seams.txt`.
+
+Ensuite : relire avec Coco la roadmap HostCompanion ; côté CocoOS, essayer à la manette puis fusionner
 `audit/suite-blocs-1-2`.
 
 ## Commits
