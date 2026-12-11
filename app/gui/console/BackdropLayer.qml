@@ -85,8 +85,13 @@ Item {
             z = 1
             picture.source = url
             driftAnim.start()
-            // Image déjà disponible (ou absente) : onStatusChanged ne préviendra pas.
-            if (picture.status !== Image.Loading)
+            // Images déjà disponibles (ou absentes) : onStatusChanged ne préviendra pas.
+            revealWhenLoaded()
+        }
+        // La nappe floutée est prête bien avant la photo nette : montrer le calque trop tôt
+        // faisait surgir la photo au milieu du fondu.
+        function revealWhenLoaded() {
+            if (picture.status !== Image.Loading && art.status !== Image.Loading)
                 root.reveal(layer)
         }
         function show(instant) {
@@ -118,7 +123,7 @@ Item {
             cache: true
             smooth: true
             sourceSize: Qt.size(width * 2, height * 2)
-            onStatusChanged: if (status === Image.Ready || status === Image.Error) root.reveal(layer)
+            onStatusChanged: if (status === Image.Ready || status === Image.Error) layer.revealWhenLoaded()
         }
         MultiEffect {
             id: blurred
@@ -162,6 +167,7 @@ Item {
             source: picture.source
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            onStatusChanged: if (status === Image.Ready || status === Image.Error) layer.revealWhenLoaded()
             smooth: true
             sourceSize.height: height * Screen.devicePixelRatio
             layer.enabled: true
