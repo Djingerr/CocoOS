@@ -671,7 +671,7 @@ FocusScope {
     // Fondus noirs des bords (pas sur la fiche).
     Rectangle {
         opacity: 1 - root.detail
-        width: Theme.coverEdgeFade; height: Theme.coverAreaHeight
+        width: Theme.coverEdgeFade; height: Theme.canvasHeight    // jusqu'en bas : sinon, une coupure sur la photo
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: Qt.rgba(0, 0, 0, Theme.coverEdgeFadeAlpha) }
@@ -681,7 +681,7 @@ FocusScope {
     Rectangle {
         opacity: 1 - root.detail
         x: root.width - width
-        width: Theme.coverEdgeFade; height: Theme.coverAreaHeight
+        width: Theme.coverEdgeFade; height: Theme.canvasHeight    // jusqu'en bas : sinon, une coupure sur la photo
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: "transparent" }
