@@ -9,7 +9,6 @@
 #include "SDL_compat.h"
 
 #include <QCoreApplication>
-#include <QDateTime>
 #include <QEvent>
 
 namespace {
@@ -118,9 +117,8 @@ bool InputStatus::eventFilter(QObject* watched, QEvent* event)
 
 void InputStatus::noteActivity()
 {
-    qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (now - m_lastActivity >= ACTIVITY_THROTTLE_MS) {
-        m_lastActivity = now;
+    if (!m_activityTimer.isValid() || m_activityTimer.elapsed() >= ACTIVITY_THROTTLE_MS) {
+        m_activityTimer.restart();
         emit activity();
     }
 }

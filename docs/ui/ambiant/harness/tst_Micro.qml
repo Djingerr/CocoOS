@@ -107,17 +107,24 @@ Item {
             list.dragEnd()
         }
 
-        function test_introY_data() {
-            return [{tag: "gamepad", key: Qt.Key_Hangup}, {tag: "menu", key: Qt.Key_Menu}]
-        }
-        function test_introY(data) {
+        // Y (et Start, indiscernable : Key_Hangup) ouvre les Réglages ; X (Key_Menu) n'est pas
+        // le bouton annoncé par la légende et ne fait rien (défaut « X et Start déclenchent yKey »).
+        function test_introY() {
             intro.open()
             verify(intro.activeFocus)
-            keyClick(data.key)
+            keyClick(Qt.Key_Hangup)
             compare(chosen.count, 1)
             compare(chosen.signalArguments[0][0], "settings")
             compare(closes.count, 1)
             verify(!intro.opened)
+        }
+        function test_introXDoesNothing() {
+            intro.open()
+            keyClick(Qt.Key_Menu)
+            compare(chosen.count, 0)
+            compare(closes.count, 0)
+            verify(intro.opened)
+            intro.close()
         }
         function test_introAAndB() {
             intro.open()
@@ -197,6 +204,29 @@ Item {
             compare(preview.scene, 0)
             keyClick(Qt.Key_Escape)
             verify(!preview.opened)
+        }
+        // X depuis « Premier usage » : le dialogue se referme, le panneau a la main.
+        function test_previewPanelClosesTheIntro() {
+            preview.open()
+            preview.moveScene(12)
+            compare(preview.scene, 12)
+            preview.panel()
+            compare(preview.scene, 1)
+            verify(preview.activeFocus)
+            keyClick(Qt.Key_Down)
+            compare(preview.row, 2)
+            preview.close()
+        }
+        // La ligne du panneau (restée à 2 d'une visite précédente) ne bascule rien hors du panneau.
+        function test_previewRowIsIgnoredOutsideThePanel() {
+            preview.muted = false
+            preview.open()
+            preview.row = 2
+            preview.moveScene(5)                 // casque branché
+            keyClick(Qt.Key_Return)
+            compare(preview.scene, 11)
+            verify(!preview.listening)
+            preview.close()
         }
         function test_previewAlertActionsAreSimulated() {
             preview.open()

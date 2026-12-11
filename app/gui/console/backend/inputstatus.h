@@ -15,6 +15,7 @@
 // Rien n'est ouvert ni modifié côté SDL : on lit l'état des manettes que
 // SdlGamepadKeyNavigation a déjà ouvertes.
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -87,7 +88,7 @@ private:
 
     QTimer m_homeTimer;
     QTimer m_controllersTimer;
-    qint64 m_lastActivity = 0;
+    QElapsedTimer m_activityTimer;
     bool m_homeDown = false;
     bool m_leftDown = false;
     bool m_rightDown = false;

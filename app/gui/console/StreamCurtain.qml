@@ -43,9 +43,11 @@ FocusScope {
     // `text` : ligne d'état ; `wait` : une opération en cours, terminée par dismiss().
     function reveal(text, wait) {
         if (!covering) return
+        // Le minimum d'affichage part de ce que l'on voit : l'image, puis chaque nouveau message
+        // (« Fermeture de… »), pas de la connexion du flux, qui peut dater d'une heure.
+        if (!revealed || (text || "") !== status || !!wait !== waiting) revealedAt = Date.now()
         status = text || ""
         waiting = !!wait
-        if (!revealed) revealedAt = Date.now()
         revealed = true
         forceActiveFocus()
     }
@@ -55,7 +57,9 @@ FocusScope {
     Connections {
         target: root.Window.window
         function onVisibleChanged() {
-            if (root.Window.window.visible) root.reveal(root.status, root.waiting)
+            if (!root.Window.window.visible) return
+            if (root.covering) root.revealedAt = Date.now()   // l'accueil revient : le minimum part d'ici
+            root.reveal(root.status, root.waiting)
         }
     }
 
@@ -89,22 +93,32 @@ FocusScope {
         running: root.waiting
         onTriggered: root.dismiss()
     }
-    ParallelAnimation {
+    // Le rideau ne se cache qu'une fois TOUT fini : le rétrécissement du cadre (80 + 900 ms)
+    // dure plus que le fondu de la jaquette (380 + 500 ms).
+    SequentialAnimation {
         id: shrink
-        SequentialAnimation {
-            PauseAnimation { duration: Theme.returnFrameDelay }
+        ParallelAnimation {
+            SequentialAnimation {
+                PauseAnimation { duration: Theme.returnFrameDelay }
+                NumberAnimation {
+                    target: root; property: "grow"; to: frame.fromThumb ? 0 : 1
+                    duration: Theme.motion(Theme.returnFrameShrink, Theme.curveMain).duration
+                    easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain
+                }
+            }
             NumberAnimation {
-                target: root; property: "grow"; to: frame.fromThumb ? 0 : 1
-                duration: Theme.motion(Theme.returnFrameShrink, Theme.curveMain).duration
-                easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain
+                target: root; property: "clear"; to: 1
+                duration: Theme.motion(Theme.returnArtClear, Theme.curveMain).duration
+            }
+            SequentialAnimation {
+                PauseAnimation { duration: Theme.returnArtDelay }
+                NumberAnimation {
+                    target: root; property: "art"; to: 0
+                    duration: Theme.motion(frame.fromThumb ? Theme.returnThumbFade : Theme.returnArtFade, Theme.curveMain).duration
+                }
             }
         }
-        NumberAnimation { target: root; property: "clear"; to: 1; duration: Theme.returnArtClear }
-        SequentialAnimation {
-            PauseAnimation { duration: Theme.returnArtDelay }
-            NumberAnimation { target: root; property: "art"; to: 0; duration: frame.fromThumb ? Theme.returnThumbFade : Theme.returnArtFade }
-            ScriptAction { script: root.active = false }
-        }
+        ScriptAction { script: root.active = false }
     }
 
     Keys.onPressed: function(event) { event.accepted = true }
@@ -122,7 +136,7 @@ FocusScope {
         scale: Theme.scale
         transformOrigin: Item.TopLeft
         opacity: root.revealed ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.curtainReveal } }
+        Behavior on opacity { NumberAnimation { duration: Theme.motion(Theme.curtainReveal, Theme.curveMain).duration } }
 
         LaunchFrame {
             id: frame
@@ -145,7 +159,7 @@ FocusScope {
             spacing: 0
             opacity: root.covering && root.status !== "" ? 1 : 0
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: Theme.launchLoaderFade } }
+            Behavior on opacity { NumberAnimation { duration: Theme.motion(Theme.launchLoaderFade, Theme.curveMain).duration } }
 
             LoaderRing {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -153,6 +167,7 @@ FocusScope {
             }
             Item { width: 1; height: Theme.launchTitleGap }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width; height: Theme.launchTitleLine
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
@@ -163,6 +178,7 @@ FocusScope {
             }
             Item { width: 1; height: Theme.launchStatusGap }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight

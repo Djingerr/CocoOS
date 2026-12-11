@@ -53,11 +53,13 @@ FocusScope {
         hideDuration: Theme.messageSwap
 
         Column {
+            id: body
             x: Theme.margin
             y: Theme.heroBottom - height
             width: Theme.heroWidth
 
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 text: root.title
                 color: Theme.ink
@@ -70,6 +72,7 @@ FocusScope {
                 font.letterSpacing: Theme.heroTitleSpacing
             }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 topPadding: Theme.messageTextTop
                 visible: root.text !== ""
@@ -140,6 +143,9 @@ FocusScope {
                 }
                 Text {
                     id: statusText
+                    textFormat: Text.PlainText
+                    width: body.width           // une ligne longue passe à la ligne, elle ne déborde pas
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     topPadding: Theme.messageBlockTop
                     y: parent.shown ? 0 : -Theme.unfoldShift
                     opacity: parent.shown ? 1 : 0

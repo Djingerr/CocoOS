@@ -41,6 +41,12 @@ const int MAX_SILENT_FAILURES = 3;
 // M'écouter : au-delà de 100 ms en attente, mieux vaut un trou qu'un retard qui s'accumule.
 const qint64 MAX_MONITOR_QUEUED_BYTES = 9600;
 
+// Poignée de main TLS + WebSocket : au-delà, le host est muet et l'on passe au repli habituel.
+const int OPEN_TIMEOUT_MS = 10000;
+// Le host n'envoie aucune donnée (protocol.md §3 bis) : seules des trames de contrôle (125 octets
+// au plus) sont légitimes en entrée.
+const qint64 MAX_INCOMING_BYTES = 1024;
+
 // pw-record attend sans rien écrire quand aucune source n'existe.
 const int SILENCE_TIMEOUT_MS = 2000;
 
@@ -141,6 +147,8 @@ MicStreamer::MicStreamer(QObject* parent)
     : QObject(parent),
       m_retryTimer(new QTimer(this)),
       m_silenceTimer(new QTimer(this)),
+      m_openTimer(new QTimer(this)),
+      m_openTimeoutMs(OPEN_TIMEOUT_MS),
       m_program(QStringLiteral("pw-record")),
       m_arguments({ QStringLiteral("--raw"),
                     QStringLiteral("--rate"), QString::number(SAMPLE_RATE),
@@ -170,6 +178,13 @@ MicStreamer::MicStreamer(QObject* parent)
     m_silenceTimer->setSingleShot(true);
     m_silenceTimer->setInterval(SILENCE_TIMEOUT_MS);
     connect(m_silenceTimer, &QTimer::timeout, this, &MicStreamer::failCapture);
+
+    m_openTimer->setSingleShot(true);
+    connect(m_openTimer, &QTimer::timeout, this, [this] {
+        qWarning() << "MicStreamer: le host ne répond pas à l'ouverture";
+        closeSocket();
+        onDisconnected();
+    });
 }
 
 MicStreamer::~MicStreamer()
@@ -262,6 +277,8 @@ void MicStreamer::connectToHost()
     MicController::instance()->setStatus(MicController::Connecting);
 
     m_socket = new QWebSocket(QString(), QWebSocketProtocol::VersionLatest, this);
+    m_socket->setMaxAllowedIncomingFrameSize(MAX_INCOMING_BYTES);
+    m_socket->setMaxAllowedIncomingMessageSize(MAX_INCOMING_BYTES);
     connect(m_socket, &QWebSocket::connected, this, &MicStreamer::onConnected);
     connect(m_socket, &QWebSocket::disconnected, this, &MicStreamer::onDisconnected);
     // Un échec avant la connexion n'émet pas toujours disconnected.
@@ -297,11 +314,13 @@ void MicStreamer::connectToHost()
     url.setPath(QStringLiteral("/v1/mic"));
     QNetworkRequest request(url);
     request.setRawHeader("Authorization", "Bearer " + m_token.toUtf8());
+    m_openTimer->start(m_openTimeoutMs);
     m_socket->open(request);
 }
 
 void MicStreamer::onConnected()
 {
+    m_openTimer->stop();
     m_retryIndex = 0;
     m_connectedFor.start();
     m_builder.reset();
@@ -317,6 +336,7 @@ void MicStreamer::onConnected()
 
 void MicStreamer::onDisconnected()
 {
+    m_openTimer->stop();
     if (m_retryTimer->isActive()) {
         return;     // erreur puis disconnected : la même coupure, déjà prise en compte
     }
@@ -516,6 +536,9 @@ void MicStreamer::sendCaptured()
         return;
     }
     for (const QByteArray& frame : frames) {
+        if (!controller->sending() || !controller->supported()) {
+            break;
+        }
         if (m_socket->bytesToWrite() <= MAX_QUEUED_BYTES) {
             m_socket->sendBinaryMessage(frame);
         }
@@ -549,7 +572,15 @@ void MicStreamer::closeSocket()
     }
     QWebSocket* socket = m_socket;
     m_socket = nullptr;
+    m_openTimer->stop();
     socket->disconnect(this);
-    socket->close();
+    // close() vide d'abord les trames déjà en file : après une coupure de confidentialité, elles
+    // ne doivent pas partir. Sans rien en file (ou pas encore connecté), la fermeture reste polie.
+    if (socket->state() == QAbstractSocket::ConnectedState && socket->bytesToWrite() == 0) {
+        socket->close();
+    }
+    else {
+        socket->abort();
+    }
     socket->deleteLater();
 }

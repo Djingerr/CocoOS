@@ -86,6 +86,8 @@ Item {
             CompanionClient.eventsConnected = false
             home.autoWakeDone = true                // pas de réveil d'office hors des tests qui le veulent
             home.setupDone = true                   // premier démarrage : cf. test_9l
+            SystemStatus.removing = []              // un PC oublié par un test précédent
+            ComputerManager.hostModel = home.computerModel   // (le faux gestionnaire le perd quand un test en recrée un)
             home.forceActiveFocus()
             tryCompare(screen, "count", 10)
             tryCompare(launchScreen, "active", false, 2000)
@@ -259,6 +261,8 @@ Item {
 
             compare(InputStatus.streamMenu, ["Minecraft", SystemStatus.powerActions, "xbox"])   // le menu en jeu
             verify(!CompanionClient.streamActive)
+            CompanionClient.paired = true
+            CompanionClient.hostAddress = SystemStatus.hostAddress(ComputerManager, home.activeHostName)
             session.connectionStarted()             // le flux est à l'écran
             verify(CompanionClient.streamActive)    // le micro part vers le PC, même sans jeu du Companion
             verify(!launchScreen.active)
@@ -274,6 +278,38 @@ Item {
             tryCompare(curtain, "covering", false, 3000)   // fin sans action du menu en jeu : il se lève…
             verify(!screen.launching)               // …et l'accueil revient (MotionQuitter)
             tryCompare(curtain, "active", false, 3000)
+        }
+
+        function test_5a_microRequiresMatchingLocalStream() {
+            var session = Qt.createQmlObject('import QtQuick; QtObject { signal sessionFinished(int result) }', home)
+            var address = SystemStatus.hostAddress(ComputerManager, home.activeHostName)
+            CompanionClient.paired = true
+            CompanionClient.hostName = "Autre PC"
+            CompanionClient.hostAddress = "192.0.2.42"
+            home.micDuringStream(session, home.activeHostName, address)
+            verify(!CompanionClient.streamActive)   // Companion d'un autre PC : rien ne part
+            CompanionClient.hostAddress = address
+            home.micDuringStream(session, home.activeHostName, address)
+            verify(CompanionClient.streamActive)    // Virtual Display utilise le même chemin
+            session.sessionFinished(0)
+            verify(!CompanionClient.streamActive)
+            CompanionClient.hostName = home.activeHostName.toUpperCase()
+            CompanionClient.hostAddress = "100.64.0.7"   // même PC joint par Tailscale
+            home.micDuringStream(session, home.activeHostName, address)
+            verify(CompanionClient.streamActive)
+            session.sessionFinished(0)
+            CompanionClient.hostName = "Djinger"
+            CompanionClient.hostAddress = ""
+            session.destroy()
+        }
+
+        function test_5b_ambiguousCompanionNames() {
+            CompanionClient.extraGames = [{ id: "duplicate", name: "Minecraft", isInstalled: true, homonym: true }]
+            home.refreshCompanionGames()
+            compare(home.companionGames["minecraft"], null)
+            compare(CompanionClient.gameIdForName("Minecraft"), "")
+            CompanionClient.extraGames = []
+            home.refreshCompanionGames()
         }
 
         // Le flux ne démarre pas : l'écran de lancement le dit, à la place du dialog d'origine,
@@ -567,9 +603,8 @@ Item {
             compare(screen.currentIndex, 1)
             // (la veille n'a pas eu lieu : une touche réveille, une fois l'animation passée)
             home.powerAction("suspend")
-            wait(Theme.sleepAfter + 100)
-            InputStatus.activity()
-            verify(!screen.napping)
+            // (le minuteur suit les images de l'interface : en fin de longue série, il tarde)
+            tryVerify(function() { InputStatus.activity(); return !screen.napping }, Theme.sleepAfter + 3000)
         }
 
         // Écran de veille : l'accueil est caché dessous ; à la sortie, il revient en éventail
@@ -856,6 +891,9 @@ Item {
         function test_9c_companionPairingTakesThePad() {
             // Pas de mDNS (Tailscale…) : le Companion est cherché à l'adresse du PC Moonlight.
             tryCompare(CompanionClient, "probedAddress", "192.168.1.20")
+            var preference = home.preferredHost
+            home.preferredHost = home.activeHostName
+            CompanionClient.hostAddress = CompanionClient.probedAddress
             CompanionClient.certFingerprint = "ab12"
             verify(screen.staged)
             keyClick(Qt.Key_Up)                             // 1re case : 0 → 1
@@ -874,6 +912,8 @@ Item {
             keyClick(Qt.Key_Right)
             compare(screen.currentIndex, 1)
             CompanionClient.certFingerprint = ""
+            CompanionClient.hostAddress = ""
+            home.preferredHost = preference
         }
 
         // Au prochain démarrage, l'accueil s'ouvre sur le dernier jeu lancé.
@@ -960,7 +1000,8 @@ Item {
             verify(screen.launching && screen.leaveStyle === "collapse")
             compare(SystemStatus.lastPower, "")
             tryCompare(SystemStatus, "lastPower", "poweroff", 8000)
-            home.cancelShutdown()
+            // SEC-C-09 : logind refuse → l'écran d'extinction se retire de lui-même.
+            SystemStatus.powerFailed("poweroff", "refus de test")
             verify(!screen.launching)
             InputStatus.homePressed(); verify(power.opened)
             InputStatus.homePressed(); verify(!power.opened)    // Home le referme
@@ -1420,15 +1461,19 @@ Item {
             home.refreshSettings()
             var general = home.settingsPages.find(function(p) { return p.key === "general" })
             verify(general.rows.some(function(r) { return r.key === "reset" && r.hold }))
-            var forgets = CompanionClient.forgets
+            var forgets = CompanionClient.forgets, removals = SystemStatus.removals.length
             home.toggleFavorite()
             home.applySetting("reset", 0)
             compare(CompanionClient.forgets, forgets + 1)
+            // LOG-01 : chaque PC est marqué pour SystemStatus avant sa suppression.
+            compare(SystemStatus.removals.length, removals + 1)
+            compare(JSON.stringify(SystemStatus.removals[removals]), JSON.stringify({ row: 0, name: "Djinger", rows: 1 }))
             verify(!home.setupDone)
             compare(home.favoriteNames().length, 0)
             var setup = find(home, "firstStep")
             tryVerify(function() { return setup.shown && setup.step === "hello" && setup.activeFocus })
             verify(screen.launching)
+            verify(!SystemStatus.removalPending(ComputerManager))   // PC retirés : plus rien en attente
             // (le PC de démo revient, pour la suite)
             home.computerModel.initialize(ComputerManager)
             home.setupDone = true
@@ -2056,6 +2101,95 @@ Item {
             tryVerify(function() { return !screen.panelOpen })
         }
 
+        // Régressions audit : le lancement reste lié au PC et au jeu demandés.
+        function test_9x_auditHostOfflineDuringLaunch() {
+            var pc = home.computerModel, before = stackView.pushes
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            home.launchApp(home.currentTile().appIndex)
+            pc.setProperty(0, "online", false)
+            tryVerify(function() { return launchScreen.failed })
+            compare(home.launchIndex, -1)
+            compare(stackView.pushes, before)
+            verify(launchScreen.errorTitle.indexOf("Djinger") >= 0)
+            home.endLaunch()
+            pc.setProperty(0, "online", true)
+        }
+
+        function test_9x_auditChangedAppCannotStart() {
+            var apps = home.appModel, index = home.currentTile().appIndex
+            var oldId = apps.get(index).appid, before = stackView.pushes
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            home.launchApp(index)
+            apps.setProperty(index, "appid", oldId + 10000)
+            wait(0)
+            home.launchOpened = true; home.launchReady = true
+            home.maybeStartStream()
+            verify(launchScreen.failed)
+            compare(stackView.pushes, before)
+            home.retryLaunch() // le jeu original a disparu : l'erreur reste fermable par B
+            verify(launchScreen.failed)
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 2000)
+            apps.setProperty(index, "appid", oldId)
+        }
+
+        function test_9x_auditModelChangedDuringLaunch() {
+            var oldModel = home.appModel, before = stackView.pushes
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            home.launchApp(home.currentTile().appIndex)
+            home.rebuildAppModel()
+            verify(home.appModel !== oldModel)
+            home.pickActiveComputer()
+            verify(launchScreen.failed)
+            compare(home.launchIndex, -1)
+            compare(stackView.pushes, before)
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 2000)
+        }
+
+        function test_9x_auditUpdateDialogClosedOnFailure() {
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            home.launchApp(home.currentTile().appIndex)
+            CompanionClient.updateRequired("s", "game-0", 100)
+            verify(updateDialog.opened)
+            wait(Theme.launchPress + 50)
+            verify(updateDialog.activeFocus)
+            var answers = CompanionClient.updateAnswers.length
+            home.launchFailed("erreur")
+            verify(!updateDialog.opened && launchScreen.failed)
+            compare(CompanionClient.updateAnswers.length, answers)
+            home.endLaunch()
+        }
+
+        function test_9x_auditVolumeHudDoesNotSaveStream() {
+            home.refreshOptions()
+            var saves = StreamingPreferences.saves
+            SystemStatus.setVolume(35)
+            home.applyOption("volumeHud", 0)
+            compare(StreamingPreferences.saves, saves)
+            compare(find(home, "bumpRight").level, 0.35)
+        }
+
+        function test_9x_auditCompetitiveRefreshRate() {
+            var oldRefresh = SystemStatus.refreshRate
+            var p = StreamingPreferences
+            var row = function(key) { return home.optionTabs[0].rows.find(function(r) { return r.key === key }) }
+            SystemStatus.refreshRate = 50
+            home.applyOption("streamProfile", 0)            // Compétitif
+            home.refreshOptions()
+            compare(home.profileContext().refresh, 50)
+            var chosen = Profiles.launchSettings("competitive", home.profileContext())
+            compare(chosen.fps, 50)
+            compare(row("streamProfile").stats[1].value, "50")
+            var saves = p.saves
+            home.applyGameProfile("")
+            compare(p.fps, 50)
+            compare(p.saves, saves)
+            home.restoreCommonSettings()
+            SystemStatus.refreshRate = oldRefresh
+            home.refreshOptions()
+        }
+
         // En dernier : l'hôte du faux modèle est supprimé.
         function test_9z_forgettingThePcForgetsTheCompanionToo() {
             var forgets = CompanionClient.forgets
@@ -2064,6 +2198,324 @@ Item {
             holdA()
             compare(CompanionClient.forgets, forgets + 1)
             compare(home.computerModel.count, 0)
+        }
+
+        // --- SUITE-Q2 (nommés avant 9z : celui-ci supprime l'hôte du faux modèle) ---
+
+        // LOG-04 : sous une couche supérieure (ici les réglages), la touche power n'ouvre ni le menu
+        // d'alimentation ni la veille ; elle reste utilisable à l'accueil (test_9i_powerKey).
+        function test_9y_q2_powerKeyIgnoredUnderALayer() {
+            var power = find(home, "holdDone")
+            var settings = find(home, "contentFocused")
+            home.openSettings("wifi")
+            verify(settings.opened)
+            SystemStatus.lastPower = ""
+            InputStatus.powerKey(true)
+            verify(!power.holding)
+            InputStatus.powerKey(false)
+            verify(!power.opened)
+            verify(!screen.napping)
+            compare(SystemStatus.lastPower, "")
+            keyClick(Qt.Key_Escape)
+            tryVerify(function() { return !settings.opened })
+        }
+
+        // LOG-04 : la veille par la console rend le focus à l'élément qui l'avait (les réglages),
+        // pas à l'accueil.
+        function test_9y_q2_wakeGivesTheFocusBack() {
+            var settings = find(home, "contentFocused")
+            home.openSettings("wifi")
+            verify(settings.opened)
+            tryVerify(function() { return settings.activeFocus && home.Window.activeFocusItem.visible })
+            home.sleepConsole()
+            verify(screen.napping)
+            home.wakeConsole()
+            verify(!screen.napping)
+            verify(settings.activeFocus)
+            keyClick(Qt.Key_Escape)
+            tryVerify(function() { return !settings.opened })
+        }
+
+        // Résidu de 43aff67f : le repli de réveil ne lit pas l'horloge civile. Une heure corrigée vers
+        // le passé pendant la veille ne doit pas prolonger le refus de réveil manuel.
+        function test_9y_q2_wakeFallbackIgnoresTheWallClock() {
+            home.sleepConsole()
+            verify(screen.napping)
+            if (home.sleepAt !== undefined) home.sleepAt = Date.now() + 3600000   // l'horloge recule d'une heure
+            tryCompare(SystemStatus, "lastPower", "suspend", Theme.sleepAfter + 1000)   // la veille n'a pas eu lieu
+            InputStatus.activity()
+            verify(!screen.napping)
+        }
+
+        // Résidu de d86f9d76 : logind accepte l'extinction mais rien ne se passe (aucun powerFailed) :
+        // le rideau de sortie de jeu se lève au bout du délai de garde.
+        function test_9y_q2_curtainLiftsWhenPowerOffDoesNothing() {
+            SystemStatus.lastPower = ""
+            curtain.cover()
+            InputStatus.streamExit = "poweroff"
+            home.streamStarted = true
+            home.returnedHome()
+            compare(SystemStatus.lastPower, "poweroff")
+            verify(curtain.covering)
+            tryCompare(curtain, "covering", false, Theme.shutdownFallback + 3000)
+            home.homeGuardUntil = 0
+        }
+
+        // Résidu de 4784a2c4 : PC en ligne, bibliothèque vide passé le délai : « Aucun jeu », pas un chargement.
+        function test_9y_q2_emptyLibraryIsSaidSo() {
+            var search = find(home, "canWake")
+            home.appModel.clear()
+            tryVerify(function() { return search.shown })
+            compare(search.title, "Chargement de vos jeux")
+            verify(search.busy)
+            home.libraryGrace = true
+            compare(search.title, "Aucun jeu sur ce PC")
+            verify(!search.busy)
+            home.rebuildAppModel()
+            tryCompare(screen, "count", 10)
+            verify(!home.libraryGrace)
+        }
+
+        // VIS-B-5 : sans réseau listé, Réglages › Wi-Fi le dit au lieu de rester vide.
+        function test_9y_q2_wifiPageSaysNoNetwork() {
+            var nets = WifiSetup.networks, current = WifiSetup.currentNetwork
+            var rowsOf = function() { return home.settingsPages.find(function(p) { return p.key === "wifi" }).rows }
+            WifiSetup.currentNetwork = ""
+            WifiSetup.networks = []
+            WifiSetup.scanning = true
+            home.refreshSettings()
+            compare(rowsOf().length, 1)
+            compare(rowsOf()[0].label, "Recherche des réseaux…")
+            verify(!rowsOf()[0].action)
+            WifiSetup.scanning = false
+            home.refreshSettings()
+            compare(rowsOf()[0].label, "Aucun réseau trouvé")
+            WifiSetup.networks = nets
+            WifiSetup.currentNetwork = current
+            home.refreshSettings()
+            verify(rowsOf().every(function(r) { return r.key !== "none" }))
+        }
+
+        // --- Lot SUITE-Q1 (avant test_9z, qui supprime le PC) ---
+        // Le PC du faux modèle remis seul, actif.
+        function q1RestoreDjinger() {
+            var pc = home.computerModel
+            pc.insert(0, { name: "Djinger", online: true, paired: true, statusUnknown: false, wakeable: true })
+            while (pc.count > 1) pc.remove(1)
+            home.pickActiveComputer()
+            compare(home.activeHostName, "Djinger")
+            tryCompare(screen, "count", 10)
+        }
+
+        // LOG-01 : « Oublier ce PC » sur le PC actif ; l'autre glisse au même index. L'étagère
+        // et le lancement suivant passent par un modèle reconstruit pour lui.
+        function test_9y_q1ForgetActivePcRebuildsTheShelf() {
+            var pc = home.computerModel
+            pc.append({ name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
+            home.pickActiveComputer()
+            compare(home.activeHostName, "Djinger")
+            var oldModel = home.appModel
+            home.forgetHost()
+            tryCompare(home, "activeHostName", "Salon")
+            compare(home.activeComputerIndex, 0)
+            verify(home.appModel !== null && home.appModel !== oldModel)
+            tryCompare(screen, "count", 10)
+            ignoreWarning(/.*/)                     // StreamSegue.qml n'existe pas dans le harnais
+            home.launchApp(home.currentTile().appIndex)
+            tryVerify(function() { return home.appModel.lastSession !== null }, 3000)
+            compare(home.launchHost, "Salon")
+            home.appModel.lastSession.sessionFinished(0)
+            tryCompare(launchScreen, "active", false, 2000)
+            q1RestoreDjinger()
+        }
+
+        // LOG-02 : le PC disparaît pendant un lancement Companion ; le READY tardif ne démarre
+        // aucun flux, l'échec se ferme par B.
+        function test_9y_q1PcForgottenDuringALaunch() {
+            var pc = home.computerModel, before = stackView.pushes
+            pc.append({ name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
+            home.pickActiveComputer()
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            home.launchApp(home.currentTile().appIndex)
+            tryCompare(launchScreen, "active", true, 1000)
+            var launchModel = home.launchModel
+            home.forgetHost()
+            tryCompare(home, "activeHostName", "Salon")
+            verify(home.appModel !== launchModel)
+            CompanionClient.launchReady("s", "Minecraft")
+            verify(launchScreen.failed)
+            compare(home.launchIndex, -1)
+            compare(stackView.pushes, before)
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 2000)
+            q1RestoreDjinger()
+        }
+
+        // LOG-05 : l'appairage du Companion se quitte par B ; l'accueil reprend la manette.
+        function test_9y_q1CompanionPairingLeavesWithB() {
+            var preference = home.preferredHost
+            home.preferredHost = home.activeHostName
+            CompanionClient.hostAddress = SystemStatus.hostAddress(ComputerManager, home.activeHostName)
+            CompanionClient.certFingerprint = "q1b5"
+            verify(screen.staged)
+            keyClick(Qt.Key_Escape)                 // bouton B
+            verify(!screen.staged)
+            keyClick(Qt.Key_Right)
+            compare(screen.currentIndex, 1)
+            CompanionClient.certFingerprint = ""
+            CompanionClient.hostAddress = ""
+            home.preferredHost = preference
+        }
+
+        // SEC-A-8 : un Companion d'un autre PC (ni l'adresse ni le nom du PC actif) n'ouvre
+        // aucun écran de liaison et ne reçoit aucune demande de code.
+        function test_9y_q1ForeignCompanionOpensNothing() {
+            var starts = CompanionClient.pairingStarts
+            CompanionClient.hostName = "Voisin"
+            CompanionClient.hostAddress = "192.168.1.77"
+            CompanionClient.certFingerprint = "cd34"
+            verify(!screen.staged)
+            compare(CompanionClient.pairingStarts, starts)
+            keyClick(Qt.Key_Right)
+            compare(screen.currentIndex, 1)
+            CompanionClient.certFingerprint = ""
+            CompanionClient.hostAddress = ""
+            CompanionClient.hostName = "Djinger"
+        }
+
+        // LOG-08 : « Fermer et jouer » avec le Companion : le jeu en cours est fermé, puis le
+        // lancement passe par POST /v1/launch → READY, comme un lancement normal.
+        function test_9y_q1QuitAndLaunchGoesThroughTheCompanion() {
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            CompanionClient.launched = ""
+            var apps = home.appModel, before = stackView.pushes, quits = apps.quits
+            apps.runningAppId = 101; apps.runningName = "Elden Ring"
+            home.quitAndLaunch(home.currentTile().appIndex)     // Minecraft
+            compare(apps.quits, quits + 1)
+            compare(stackView.pushes, before)       // pas de lancement direct par QuitSegue
+            compare(CompanionClient.launched, "")   // le jeu d'abord fermé
+            apps.runningAppId = 0; apps.runningName = ""
+            ComputerManager.quitAppCompleted(undefined)
+            compare(CompanionClient.launched, "game-0")
+            tryCompare(launchScreen, "active", true, 1000)
+            verify(launchScreen.cancellable)
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 2000)
+            compare(stackView.pushes, before)
+        }
+
+        // LOG-01 (suite) : ComputerManager retire l'hôte oublié de sa liste dans un fil de travail,
+        // parfois après Qt.callLater. Tant qu'il y figure, aucun modèle ; ensuite, celui du PC restant.
+        function test_9y_q1bForgetWaitsForTheManager() {
+            var pc = home.computerModel
+            pc.append({ name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
+            home.pickActiveComputer()
+            compare(home.activeHostName, "Djinger")
+            ComputerManager.lingering = ["Djinger"]     // le fil de travail est en retard
+            home.forgetHost()
+            wait(300)                                   // bien après Qt.callLater
+            compare(home.appModel, null)                // pas de modèle sur l'hôte oublié
+            ComputerManager.lingering = []
+            tryCompare(home, "activeHostName", "Salon")
+            verify(home.appModel !== null)
+            compare(home.appModel.computerIndex, 0)     // getComputers() = [Salon]
+            tryCompare(screen, "count", 10)
+            q1RestoreDjinger()
+        }
+
+        // LOG-01 (suite) : l'AppModel reçoit l'index du PC dans getComputers() (trié par nom), pas
+        // celui du ComputerModel.
+        function test_9y_q1bAppModelUsesTheManagerIndex() {
+            var pc = home.computerModel
+            pc.append({ name: "Bureau", online: true, paired: true, statusUnknown: false, wakeable: true })
+            pc.setProperty(0, "online", false)          // Djinger hors ligne : Bureau choisi
+            home.pickActiveComputer()
+            compare(home.activeHostName, "Bureau")
+            compare(home.activeComputerIndex, 1)        // ComputerModel : [Djinger, Bureau]
+            compare(home.appModel.computerIndex, 0)     // getComputers() : [Bureau, Djinger]
+            pc.setProperty(0, "online", true)
+            q1RestoreDjinger()
+        }
+
+        function test_9y_pinMoonlightManuelApresRefusDuCompanion() {
+            CompanionClient.paired = true
+            home.computerModel.setProperty(0, "paired", false)
+            tryCompare(home, "pairingInFlight", true, 5000)
+            var pin = home.pairingPin
+            var panel = Array.from(screen.stage.children).find(function(item) { return item.code === pin })
+            verify(panel !== undefined && pin !== "")
+            try {
+                verify(!panel.shown)
+                CompanionClient.moonlightPinFailed("autre")
+                verify(!panel.shown)
+                CompanionClient.moonlightPinFailed(pin)
+                verify(panel.shown)
+                compare(panel.code, pin)
+            } finally {
+                home.computerModel.setProperty(0, "paired", true)
+                home.handlePairingCompleted(null)
+                CompanionClient.paired = false
+            }
+            verify(!panel.shown)
+        }
+
+        function test_9y_fermerEtJouerSansCompanion() {
+            var apps = home.appModel, before = stackView.pushes, quits = apps.quits
+            apps.runningAppId = 101; apps.runningName = "Elden Ring"
+            var index = home.currentTile().appIndex
+            home.quitAndLaunch(index)
+            compare(stackView.pushes, before)
+            compare(apps.quits, quits + 1)
+            home.quitAndLaunch(index)   // une seule fermeture en vol
+            compare(apps.quits, quits + 1)
+            apps.runningAppId = 0; apps.runningName = ""
+            ComputerManager.quitAppCompleted(undefined)
+            tryCompare(stackView, "pushes", before + 1, 3000)
+            apps.lastSession.connectionStarted()
+            compare(curtain.title, "Minecraft")
+            apps.lastSession.sessionFinished(0)
+            home.returnedHome()
+        }
+
+        function test_9y_liaisonDemandeLePcChoisiEtSonAdresse() {
+            var preference = home.preferredHost, starts = CompanionClient.pairingStarts
+            var address = SystemStatus.hostAddress(ComputerManager, home.activeHostName)
+            home.preferredHost = ""
+            CompanionClient.hostAddress = address
+            CompanionClient.certFingerprint = "test-choix"
+            try {
+                compare(CompanionClient.pairingStarts, starts)     // découverte seule
+                CompanionClient.hostAddress = "192.0.2.10"       // autre PC du même nom
+                home.openHostPicker()
+                home.chooseHost(0)                               // choix explicite, même index
+                compare(home.preferredHost, home.activeHostName)
+                compare(CompanionClient.pairingStarts, starts)
+                CompanionClient.hostAddress = address
+                compare(CompanionClient.pairingStarts, starts + 1)
+            } finally {
+                CompanionClient.certFingerprint = ""
+                CompanionClient.hostAddress = ""
+                home.preferredHost = preference
+            }
+        }
+
+        // LOG-01 : « Oublier ce PC » marque l'hôte pour SystemStatus (qui ne le lira plus) avant de
+        // supprimer sa ligne ; le PC actif n'est choisi à nouveau qu'une fois l'hôte retiré.
+        function test_9y_oubliMarqueLHoteAvantSaSuppression() {
+            var pc = home.computerModel, removals = SystemStatus.removals.length
+            pc.append({ name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
+            home.pickActiveComputer()
+            compare(home.activeHostName, "Djinger")
+            ComputerManager.lingering = ["Djinger"]     // le fil de travail ne l'a pas encore retiré
+            home.forgetHost()
+            compare(SystemStatus.removals.length, removals + 1)
+            compare(JSON.stringify(SystemStatus.removals[removals]), JSON.stringify({ row: 0, name: "Djinger", rows: 2 }))
+            wait(300)
+            compare(home.appModel, null)
+            ComputerManager.lingering = []
+            tryCompare(home, "activeHostName", "Salon")
+            verify(home.appModel !== null)
+            q1RestoreDjinger()
         }
     }
 }

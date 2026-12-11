@@ -1,0 +1,11 @@
+TEMPLATE = app
+TARGET = tst_companionclient
+QT = core gui network websockets testlib
+CONFIG += console testcase link_pkgconfig c++17
+CONFIG -= app_bundle
+PKGCONFIG += opus
+ROOT = $$clean_path($$PWD/../../../../../..)
+INCLUDEPATH += $$PWD/../.. $$ROOT/qmdnsengine/qmdnsengine/src/include $$ROOT/qmdnsengine
+LIBS += -L$$ROOT/qmdnsengine -lqmdnsengine
+SOURCES += tst_companionclient.cpp ../../companionclient.cpp ../../micstreamer.cpp ../../miccontroller.cpp ../../micsystem.cpp
+HEADERS += ../../companionclient.h ../../micstreamer.h ../../miccontroller.h ../../micsystem.h

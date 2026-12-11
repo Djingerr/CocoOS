@@ -223,6 +223,7 @@ QtObject {
     readonly property int bootStepSize: 13           // Sora 400
     readonly property color bootStepInk: "#6E6E6E"
     readonly property int bootDiscoveryGrace: 3000
+    readonly property int bootLibraryGrace: 8000     // PC en ligne mais bibliothèque toujours vide : le O cède la place
     // Rideau entre un jeu et l'accueil (StreamCurtain) : l'image du jeu, floutée, puis
     // l'anneau pendant une attente (fermeture du jeu sur le PC).
     readonly property int curtainReveal: 320         // image et ligne d'état, en fondu
@@ -521,6 +522,7 @@ QtObject {
     readonly property color hostDotAsleep: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.4)
     readonly property color hostPillOnlineFill: Qt.rgba(1, 1, 1, 0.16)
     readonly property int hostPillResize: 560
+    readonly property int hostNameMaxWidth: 150      // nom du PC dans la pastille (aussi dans « Réveil de … »), au-delà : « … » ; sinon elle recouvre les onglets
     readonly property var curveHostPill: [0.3, 1.15, 0.4, 1, 1, 1]
     readonly property int hostLayerFade: 260
     readonly property int hostLayerDelay: 140
@@ -767,6 +769,8 @@ QtObject {
     readonly property int autoWakeDelay: 4000        // PC hors ligne au démarrage : réveil d'office après…
     readonly property int wakeTimeout: 90000         // …puis abandon s'il ne répond pas (démarrage à froid)
     readonly property int companionWait: 8000        // PC réveillé : délai laissé au Companion pour se reconnecter
+    readonly property int forgetPollInterval: 50     // PC oublié : sondage de son retrait par ComputerManager…
+    readonly property int forgetMaxWait: 5000        // …abandonné (sans PC actif) au-delà
     readonly property int reachRetry: 1300           // PC injoignable : « Nouvelle tentative… », puis l'échec
     // --- Reconnexion après une coupure en pleine partie ---
     readonly property int reconnectDelay: 4000       // entre deux tentatives

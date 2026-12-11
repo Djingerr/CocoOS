@@ -88,5 +88,19 @@ Item {
             verify(!keyboard.opened)
             compare(cancelled.count, 1)
         }
+
+        // Fermé (validé ou annulé), le clavier ne garde plus le mot de passe : jamais en clair
+        // pendant le fondu, et vidé une fois qu'il a disparu.
+        function test_closedKeyboardForgetsThePassword() {
+            keyboard.open("secret-wifi")
+            keyboard.revealed = true
+            keyboard.submit()
+            compare(accepted.signalArguments[0][0], "secret-wifi")
+            verify(!keyboard.revealed)
+            tryCompare(keyboard, "text", "", 3000)
+            keyboard.open("autre-mot-de-passe")
+            keyClick(Qt.Key_Escape)
+            tryCompare(keyboard, "text", "", 3000)
+        }
     }
 }

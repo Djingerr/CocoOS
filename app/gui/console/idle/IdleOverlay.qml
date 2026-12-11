@@ -18,6 +18,9 @@ FocusScope {
     function sleep() {
         if (asleep) return
         asleep = true
+        // Une sortie encore en cours (réveil puis veille en moins de 320 ms) : on repart d'une
+        // veille neuve, sinon sa fin décharge le Loader alors que `asleep` est vrai.
+        loader.active = false
         loader.active = true
         forceActiveFocus()
         fadeIn.restart()
@@ -45,7 +48,7 @@ FocusScope {
         active: false
         sourceComponent: IdleScreen {
             status: root.status
-            onWakeRequested: {
+            onWakeRequested: if (!root.asleep) {
                 loader.active = false
                 root.opacity = 0
             }

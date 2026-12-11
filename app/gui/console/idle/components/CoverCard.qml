@@ -10,6 +10,11 @@ Item {
     id: root
 
     property url source
+    // Sans jaquette (URL vide ou image illisible) : l'image de repli, pas une carte vide.
+    property bool failed: false
+    onSourceChanged: failed = false
+    readonly property url shown: source.toString() === "" || failed
+                                 ? Qt.resolvedUrl("../assets/placeholder_cover_600x848.png") : source
     property string label                       // libellé de la jaquette de test ; vide sinon
     property real brightness: label !== "" ? IdleTheme.coverBrightnessPlaceholder : IdleTheme.coverBrightnessReal
     property bool animated: true
@@ -104,7 +109,7 @@ Item {
             }
             Image {
                 anchors.fill: parent
-                source: root.source
+                source: root.shown
                 fillMode: Image.PreserveAspectCrop
                 mirrorVertically: true
             }
@@ -136,8 +141,9 @@ Item {
             }
             Image {
                 anchors.fill: parent
-                source: root.source
+                source: root.shown
                 fillMode: Image.PreserveAspectCrop
+                onStatusChanged: if (status === Image.Error) Qt.callLater(function() { root.failed = true })   // (différé : sinon boucle de liaison sur `shown`)
             }
             Rectangle { anchors.fill: parent; color: "black"; opacity: 1 - root.brightness }
             // Lumière : linear-gradient(135deg, blanc 10 % → transparent à 42 %).

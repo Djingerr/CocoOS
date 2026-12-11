@@ -34,6 +34,7 @@
 // de moc_companionclient.cpp.
 #include <QSslError>
 
+#include <QSslCertificate>
 #include <qmdnsengine/server.h>
 #include <qmdnsengine/browser.h>
 #include <qmdnsengine/service.h>
@@ -154,6 +155,7 @@ signals:
     void discovered(const QString& hostName, const QString& address);
     void pairingStarted(int expiresInSec);
     void pairingSucceeded();                  // confirm réussi (≠ propriété `paired`)
+    void moonlightPinFailed(const QString& pin);
     // PAIR_CODE_INVALID | PAIR_EXPIRED | PAIR_RATE_LIMITED (retryAfterSec : délai du host, 429)
     void pairingFailed(const QString& code, int retryAfterSec = 0);
     void errorOccurred(const QString& message);
@@ -194,16 +196,23 @@ private:
     void setState(State s);
     void fetchInfo();                         // GET /v1/info
     QString baseUrl() const;                  // https://<host>:<port>
+    bool targetLocked() const;                // adresse non modifiable par mDNS / connectToHost
     QNetworkRequest authedRequest(const QString& path) const; // + Authorization: Bearer
     void pinTofu(const QString& fingerprintHex, bool* ignore); // applique la confiance TOFU
     void scheduleReconnect();
     void loadPersisted();
     void persist();
+    void sendLaunchCancel(const QString& sessionId);
     void cacheMedia();                        // indexe le cache, télécharge ce qui manque
     void downloadRequest(const QString& gameId, bool cancel, const QString& suffix); // /v1/downloads/…
 
     // Réseau (TLS auto-signé → pinning TOFU sur le SHA-256 du cert DER)
     QNetworkAccessManager* m_nam = nullptr;
+    QSslCertificate m_peerCertificate;
+    bool m_infoInFlight = false;
+    bool m_infoVerified = false;
+    bool m_libraryInFlight = false;
+    bool m_libraryRefreshPending = false;
     QString m_pinnedFingerprint;              // vide tant que pas appairé (TOFU non figé)
 
     // Découverte mDNS — calquée sur ComputerManager/MdnsPendingComputer (backend/)
@@ -241,6 +250,10 @@ private:
 
     // Lancement (session courante côté host)
     QString m_launchSessionId;
+    int m_launchSerial = 0;                    // numéro du dernier POST /v1/launch
+    int m_cancelledSerial = 0;                 // B avant la réponse 200 : annulés jusqu'à ce numéro
+    bool m_launchInFlight = false;             // le dernier POST /v1/launch attend sa réponse
+    QStringList m_earlyLaunchEvents;           // WS arrivé avant la réponse du POST courant
 
     // Bibliothèque (snapshot + etag), gardée sur disque pour être là dès le démarrage
     QJsonArray m_libraryGames;

@@ -1,8 +1,11 @@
 #include "ambientcolor.h"
 
+#include <QFutureWatcher>
 #include <QImageReader>
-#include <QPointer>
+#include <QPromise>
 #include <QThreadPool>
+
+#include <memory>
 
 namespace {
 
@@ -86,17 +89,21 @@ QColor AmbientColor::colorFor(const QUrl& image)
         const QString path = image.isLocalFile() ? image.toLocalFile()
                            : image.scheme() == QLatin1String("qrc") ? QLatin1Char(':') + image.path()
                            : QString();
-        QPointer<AmbientColor> self(this);
-        QThreadPool::globalInstance()->start([self, key, path] {
-            QColor color = path.isEmpty() ? QColor() : dominant(thumbnail(path));
-            if (self) {
-                QMetaObject::invokeMethod(self, [self, key, color] {
-                    self->m_cache.insert(key, color);
-                    self->m_pending.remove(key);
-                    self->m_revision++;
-                    emit self->ready();
-                }, Qt::QueuedConnection);
-            }
+        auto promise = std::make_shared<QPromise<QColor>>();
+        auto* watcher = new QFutureWatcher<QColor>(this);
+        watcher->setFuture(promise->future());
+        connect(watcher, &QFutureWatcher<QColor>::finished, this, [this, watcher, key] {
+            const QColor color = watcher->result();
+            watcher->deleteLater();
+            m_cache.insert(key, color);
+            m_pending.remove(key);
+            m_revision++;
+            emit ready();
+        });
+        QThreadPool::globalInstance()->start([promise, path] {
+            promise->start();
+            promise->addResult(path.isEmpty() ? QColor() : dominant(thumbnail(path)));
+            promise->finish();
         });
     }
     return QColor();

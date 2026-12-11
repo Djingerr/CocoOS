@@ -1,0 +1,384 @@
+// Test local des invariants du client, sans PC ni socket réseau.
+// Construction et exécution (configuration et cache isolés, sans réseau) :
+//   mkdir -p /tmp/coco-companion-test && cd /tmp/coco-companion-test
+//   qmake6 <worktree>/app/gui/console/backend/tests/companionclient/companionclient.pro && make -j4
+//   XDG_CONFIG_HOME=$PWD/cfg XDG_CACHE_HOME=$PWD/cache QT_QPA_PLATFORM=offscreen \
+//     unshare -rn sh -c 'ip link set lo up && ./tst_companionclient'
+// (serveur TLS local sur 127.0.0.1 seulement ; openssl requis pour les certificats de test)
+#include <QtTest>
+#include <memory>
+#include <QHostAddress>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QSettings>
+#include <QSslCertificate>
+#include <QSslKey>
+#include <QSslServer>
+#include <QProcess>
+#include <QTemporaryDir>
+#include <sys/stat.h>
+#include <qmdnsengine/server.h>
+#include <qmdnsengine/browser.h>
+#include <qmdnsengine/service.h>
+#include <qmdnsengine/resolver.h>
+#include <fcntl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+// Faux chmod() (QFile::setPermissions passe par celui de la libc), sur le seul fichier
+// g_chmodPath : note si le jeton y est déjà écrit quand ses droits sont restreints, ou échoue.
+static QString g_chmodPath;
+static QByteArray g_chmodSecret;
+static bool g_chmodFails = false;
+static QList<bool> g_secretAtChmod;
+extern "C" int chmod(const char* path, mode_t mode) noexcept
+{
+    if (!g_chmodPath.isEmpty() && QString::fromLocal8Bit(path) == g_chmodPath) {
+        if (g_chmodFails) {
+            errno = EPERM;
+            return -1;
+        }
+        QFile file(g_chmodPath);
+        g_secretAtChmod << (file.open(QIODevice::ReadOnly) && file.readAll().contains(g_chmodSecret));
+    }
+    return int(::syscall(SYS_fchmodat, AT_FDCWD, path, mode));
+}
+
+#define private public
+#include "companionclient.h"
+#undef private
+
+class CompanionSecurityTest : public QObject
+{
+    Q_OBJECT
+private slots:
+    void initTestCase() {
+        QCoreApplication::setOrganizationName(QStringLiteral("CocoTest"));
+        QCoreApplication::setApplicationName(QStringLiteral("CompanionSecurityTest"));
+        QSettings().clear();
+    }
+    // SEC-A-2 / SEC-B-2 : le serveur B présente un certificat que la PKI accepte (CA locale
+    // ajoutée à la configuration par défaut, comme une CA d'entreprise du système). Le pin
+    // du vrai PC (A) doit quand même refuser B avant tout envoi du Bearer (REST et WSS).
+    void pinControleMemeSiPkiAccepte() {
+        QTemporaryDir dir;
+        auto run = [&](const QStringList& args) {
+            QProcess openssl;
+            openssl.setWorkingDirectory(dir.path());
+            openssl.start(QStringLiteral("openssl"), args);
+            return openssl.waitForFinished(15000) && openssl.exitCode() == 0;
+        };
+        const QStringList ec{ "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1" };
+        QVERIFY2(run(QStringList{ "req", "-x509", "-subj", "/CN=ca-test", "-keyout", "ca.key", "-out", "ca.pem" } + ec)
+                 && run(QStringList{ "req", "-x509", "-subj", "/CN=pc-a", "-keyout", "a.key", "-out", "a.pem" } + ec)
+                 && run(QStringList{ "req", "-x509", "-CA", "ca.pem", "-CAkey", "ca.key", "-subj", "/CN=127.0.0.1",
+                                     "-addext", "subjectAltName=IP:127.0.0.1", "-addext", "basicConstraints=CA:FALSE",
+                                     "-keyout", "b.key", "-out", "b.pem" } + ec),
+                 "openssl indisponible");
+        auto cert = [&](const char* name) {
+            QFile f(dir.filePath(QLatin1String(name)));
+            f.open(QIODevice::ReadOnly);
+            return QSslCertificate(&f);
+        };
+        QFile keyFile(dir.filePath(QStringLiteral("b.key")));
+        QVERIFY(keyFile.open(QIODevice::ReadOnly));
+        const QSslCertificate certA = cert("a.pem"), certB = cert("b.pem");
+        const auto fp = [](const QSslCertificate& c) { return QString::fromLatin1(c.digest(QCryptographicHash::Sha256).toHex()); };
+
+        const QSslConfiguration original = QSslConfiguration::defaultConfiguration();
+        QSslConfiguration trusted = original;
+        trusted.addCaCertificate(cert("ca.pem"));
+        QSslConfiguration::setDefaultConfiguration(trusted);
+
+        QSslServer server;
+        QSslConfiguration serverSsl = QSslConfiguration::defaultConfiguration();
+        serverSsl.setLocalCertificate(certB);
+        serverSsl.setPrivateKey(QSslKey(&keyFile, QSsl::Ec));
+        serverSsl.setPeerVerifyMode(QSslSocket::VerifyNone);
+        server.setSslConfiguration(serverSsl);
+        QByteArray received;
+        connect(&server, &QSslServer::pendingConnectionAvailable, this, [&] {
+            while (QTcpSocket* s = server.nextPendingConnection())
+                connect(s, &QIODevice::readyRead, this, [&received, s] { received += s->readAll(); });
+        });
+        QVERIFY2(server.listen(QHostAddress::LocalHost), "boucle locale indisponible (ip link set lo up)");
+
+        auto client = std::make_unique<CompanionClient>();
+        client->m_hostAddress = QHostAddress(QHostAddress::LocalHost);
+        client->m_port = server.serverPort();
+        client->m_token = QStringLiteral("jeton-secret");
+        client->m_pinnedFingerprint = client->m_certFingerprint = fp(certA);
+        QSignalSpy refused(client.get(), &CompanionClient::errorOccurred);
+        client->refreshLibrary();                           // REST : PKI OK, pin KO
+        QTRY_VERIFY_WITH_TIMEOUT(!client->m_libraryInFlight || !received.isEmpty(), 10000);
+        QVERIFY2(!received.contains("jeton-secret"), "Bearer envoyé à un certificat non épinglé (REST)");
+        QVERIFY(refused.size() >= 1);
+        client->m_peerCertificate = certA;                  // WSS : magasin restreint au certificat de A
+        client->connectEvents();
+        QTest::qWait(1500);
+        QVERIFY2(!received.contains("jeton-secret"), "Bearer envoyé à un certificat non épinglé (WSS)");
+        QVERIFY(!client->eventsConnected());
+        QVERIFY(received.isEmpty());
+
+        // Témoin : épinglé sur B, la même fixture voit bien passer le Bearer (REST puis WSS).
+        client = std::make_unique<CompanionClient>();
+        client->m_hostAddress = QHostAddress(QHostAddress::LocalHost);
+        client->m_port = server.serverPort();
+        client->m_token = QStringLiteral("jeton-secret");
+        client->m_pinnedFingerprint = client->m_certFingerprint = fp(certB);
+        client->refreshLibrary();
+        QTRY_VERIFY_WITH_TIMEOUT(received.contains("GET /v1/library"), 10000);
+        QVERIFY(received.contains("Bearer jeton-secret"));
+        QVERIFY(!client->m_peerCertificate.isNull());
+        received.clear();
+        client->connectEvents();
+        QTRY_VERIFY_WITH_TIMEOUT(received.contains("GET /v1/events"), 10000);
+        QVERIFY(received.contains("Bearer jeton-secret"));
+        QVERIFY(!received.contains("token="));             // SEC-A-10 : plus de jeton dans l'URL
+
+        // Cas réel : certificat auto-signé du PC (sans adresse IP), épinglé → REST et WSS passent.
+        QSslServer serverA;
+        QFile keyA(dir.filePath(QStringLiteral("a.key")));
+        QVERIFY(keyA.open(QIODevice::ReadOnly));
+        serverSsl.setLocalCertificate(certA);
+        serverSsl.setPrivateKey(QSslKey(&keyA, QSsl::Ec));
+        serverA.setSslConfiguration(serverSsl);
+        received.clear();
+        connect(&serverA, &QSslServer::pendingConnectionAvailable, this, [&] {
+            while (QTcpSocket* s = serverA.nextPendingConnection())
+                connect(s, &QIODevice::readyRead, this, [&received, s] { received += s->readAll(); });
+        });
+        QVERIFY(serverA.listen(QHostAddress::LocalHost));
+        client = std::make_unique<CompanionClient>();
+        client->m_hostAddress = QHostAddress(QHostAddress::LocalHost);
+        client->m_port = serverA.serverPort();
+        client->m_token = QStringLiteral("jeton-secret");
+        client->m_pinnedFingerprint = client->m_certFingerprint = fp(certA);
+        client->refreshLibrary();
+        QTRY_VERIFY_WITH_TIMEOUT(received.contains("GET /v1/library"), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(client->m_peerCertificate, certA, 5000);
+        received.clear();
+        client->connectEvents();
+        QTRY_VERIFY_WITH_TIMEOUT(received.contains("GET /v1/events"), 10000);
+        QVERIFY(received.contains("Bearer jeton-secret"));
+        QSslConfiguration::setDefaultConfiguration(original);
+    }
+    void pinFigeAvantEtApresAppairage() {
+        CompanionClient client;
+        bool ok = false;
+        client.pinTofu(QStringLiteral("aaaa"), &ok); QVERIFY(ok);
+        client.pinTofu(QStringLiteral("bbbb"), &ok); QVERIFY(!ok);
+        client.m_pinnedFingerprint = QStringLiteral("aaaa");
+        client.pinTofu(QStringLiteral("bbbb"), &ok); QVERIFY(!ok);
+        client.pinTofu(QStringLiteral("AAAA"), &ok); QVERIFY(ok);
+    }
+    void mdnsNeChangePasUneCibleAppairee() {
+        CompanionClient client;
+        client.m_token = QStringLiteral("test");
+        client.m_hostAddress = QHostAddress(QStringLiteral("192.0.2.1"));
+        client.m_port = 47920;
+        client.m_eventsConnected = true;                    // appairé et joint
+        QMdnsEngine::Service rogue;
+        rogue.setHostname("rogue.local.");
+        rogue.setPort(9999);
+        client.onServiceAdded(rogue);
+        client.connectToHost(QStringLiteral("192.0.2.2"), 9999);
+        client.onAddressResolved(QHostAddress(QStringLiteral("192.0.2.3")));
+        QCOMPARE(client.hostAddress(), QStringLiteral("192.0.2.1"));
+        QCOMPARE(client.m_port, quint16(47920));
+        // Appairé mais flux d'événements coupé : mDNS suit le PC (DHCP), le pin protège le jeton.
+        client.m_eventsConnected = false;
+        client.onAddressResolved(QHostAddress(QStringLiteral("192.0.2.3")));
+        QCOMPARE(client.hostAddress(), QStringLiteral("192.0.2.3"));
+    }
+    void appairageEnCoursFigeLaCible() {
+        CompanionClient client;
+        client.m_hostAddress = QHostAddress(QStringLiteral("192.0.2.1"));
+        client.m_certFingerprint = QStringLiteral("aaaa");      // certificat provisoire vu
+        client.connectToHost(QStringLiteral("192.0.2.2"), 9999);
+        client.onAddressResolved(QHostAddress(QStringLiteral("192.0.2.3")));
+        QCOMPARE(client.hostAddress(), QStringLiteral("192.0.2.1"));
+    }
+    void idsInvalidesEtNomsAmbigus() {
+        CompanionClient client;
+        client.m_token = QStringLiteral("test");
+        QSignalSpy download(&client, &CompanionClient::downloadFailed);
+        QSignalSpy uninstall(&client, &CompanionClient::uninstallFailed);
+        client.download(QStringLiteral("../quit"));
+        client.uninstall(QStringLiteral("../quit"));
+        client.download(QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c?x=1"));
+        QCOMPARE(download.size(), 2);
+        QCOMPARE(uninstall.size(), 1);
+        // GUID Playnite (« D ») et Guid.ToString("N") du HostCompanion : acceptés (pas de refus immédiat).
+        client.uninstall(QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c"));
+        client.uninstall(QStringLiteral("f3c9a1b2c3d4e5f6a7b8c9d0e1f2a3b4"));
+        QCOMPARE(uninstall.size(), 1);
+        client.m_libraryGames = QJsonArray{QJsonObject{{"name", "Jeu"}, {"id", "a"}},
+                                          QJsonObject{{"name", "JEU"}, {"id", "b"}}};
+        QVERIFY(client.gameIdForName(QStringLiteral("jeu")).isEmpty());
+    }
+    void oubliCoupeEtEfface() {
+        CompanionClient client;
+        client.m_token = QStringLiteral("test");
+        client.m_certFingerprint = QStringLiteral("aaaa");
+        client.m_pinnedFingerprint = QStringLiteral("aaaa");
+        client.m_hostAddress = QHostAddress(QStringLiteral("192.0.2.1"));
+        client.m_streamActive = true;
+        client.forgetHost();
+        QVERIFY(!client.m_streamActive);
+        QVERIFY(!client.paired());
+        QVERIFY(client.hostAddress().isEmpty());
+        QVERIFY(client.certFingerprint().isEmpty());
+    }
+    // LOG-03 / SEC-B-13 : B avant la réponse 200 de POST /v1/launch. L'annulation part dès que
+    // le sessionId arrive, et les événements d'une autre session que le lancement en cours
+    // sont ignorés.
+    void annulationAvantLaReponseDuLancement() {
+        QTemporaryDir dir;
+        QProcess openssl;
+        openssl.setWorkingDirectory(dir.path());
+        openssl.start(QStringLiteral("openssl"), { "req", "-x509", "-subj", "/CN=pc", "-newkey", "ec", "-pkeyopt",
+                      "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1", "-keyout", "k.pem", "-out", "c.pem" });
+        QVERIFY2(openssl.waitForFinished(15000) && openssl.exitCode() == 0, "openssl indisponible");
+        QFile certFile(dir.filePath(QStringLiteral("c.pem"))), keyFile(dir.filePath(QStringLiteral("k.pem")));
+        QVERIFY(certFile.open(QIODevice::ReadOnly) && keyFile.open(QIODevice::ReadOnly));
+        const QSslCertificate cert(&certFile);
+        QSslServer server;
+        QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
+        ssl.setLocalCertificate(cert);
+        ssl.setPrivateKey(QSslKey(&keyFile, QSsl::Ec));
+        ssl.setPeerVerifyMode(QSslSocket::VerifyNone);
+        server.setSslConfiguration(ssl);
+        QByteArray received;
+        QTcpSocket* launchSocket = nullptr;            // POST /v1/launch, réponse retenue
+        connect(&server, &QSslServer::pendingConnectionAvailable, this, [&] {
+            while (QTcpSocket* s = server.nextPendingConnection())
+                connect(s, &QIODevice::readyRead, this, [&, s] {
+                    const QByteArray chunk = s->readAll();
+                    received += chunk;
+                    if (chunk.contains("POST /v1/launch ")) launchSocket = s;
+                    else if (chunk.contains("/cancel"))
+                        s->write("HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                });
+        });
+        QVERIFY2(server.listen(QHostAddress::LocalHost), "boucle locale indisponible (ip link set lo up)");
+
+        CompanionClient client;
+        client.m_hostAddress = QHostAddress(QHostAddress::LocalHost);
+        client.m_port = server.serverPort();
+        client.m_token = QStringLiteral("jeton");
+        client.m_pinnedFingerprint = client.m_certFingerprint
+            = QString::fromLatin1(cert.digest(QCryptographicHash::Sha256).toHex());
+        QSignalSpy started(&client, &CompanionClient::launchStarted);
+        QSignalSpy ready(&client, &CompanionClient::launchReady);
+        QSignalSpy failed(&client, &CompanionClient::launchFailed);
+        const QString first = QStringLiteral("aaaaaaaabbbbccccddddeeeeeeeeeeee");
+        client.launch(QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c"));
+        QTRY_VERIFY_WITH_TIMEOUT(launchSocket, 10000);
+        client.cancelLaunch();                          // B : pas encore de sessionId
+        // Événement de la session arrivé avant la réponse : annulée, elle n'agit plus.
+        client.onWsTextMessage(QStringLiteral("{\"type\":\"LAUNCH_STATE\",\"payload\":{\"sessionId\":\"%1\",\"state\":\"CHECKING\"}}").arg(first));
+        const QByteArray body = "{\"sessionId\":\"" + first.toLatin1() + "\"}";
+        launchSocket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                            + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+        QTRY_VERIFY2_WITH_TIMEOUT(received.contains("POST /v1/launch/" + first.toLatin1() + "/cancel"), "annulation jamais envoyée", 10000);
+        QCOMPARE(started.size(), 0);
+        client.onWsTextMessage(QStringLiteral("{\"type\":\"READY\",\"payload\":{\"sessionId\":\"%1\",\"apolloAppId\":\"Jeu\"}}").arg(first));
+        client.onWsTextMessage(QStringLiteral("{\"type\":\"LAUNCH_ERROR\",\"payload\":{\"sessionId\":\"%1\",\"code\":\"ABORTED\"}}").arg(first));
+        QCOMPARE(ready.size(), 0);
+        QCOMPARE(failed.size(), 0);
+
+        // Lancement suivant : le WebSocket est plus rapide que le POST. Ni un
+        // READY ancien, ni le bon READY ne doivent lancer avant le 200.
+        const QString second = QStringLiteral("11111111222233334444555555555555");
+        const QString readyMessage = QStringLiteral("{\"type\":\"READY\",\"payload\":{\"sessionId\":\"%1\",\"apolloAppId\":\"Jeu\"}}");
+        launchSocket = nullptr;
+        client.launch(QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c"));
+        QTRY_VERIFY_WITH_TIMEOUT(launchSocket, 10000);
+        client.onWsTextMessage(readyMessage.arg(QStringLiteral("bbbbbbbb222233334444555555555555")));
+        client.onWsTextMessage(readyMessage.arg(second));
+        QCOMPARE(ready.size(), 0);
+        QVERIFY(!client.m_micSession);
+        const QByteArray secondBody = "{\"sessionId\":\"" + second.toLatin1() + "\"}";
+        launchSocket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                            + QByteArray::number(secondBody.size()) + "\r\n\r\n" + secondBody);
+        QTRY_COMPARE_WITH_TIMEOUT(ready.size(), 1, 10000);
+        QCOMPARE(started.size(), 1);
+        QCOMPARE(ready.first().first().toString(), second);
+        client.onWsTextMessage(readyMessage.arg(first));
+        QCOMPARE(ready.size(), 1);
+    }
+    // SEC-A-11 : le fichier de réglages qui porte le jeton n'est lisible que par son propriétaire,
+    // y compris après une réécriture par un autre réglage (Moonlight écrit le même fichier).
+    void jetonDansUnFichierPrive() {
+        umask(022);
+        CompanionClient client;
+        client.m_token = QStringLiteral("jeton");
+        client.persist();
+        const QString file = QSettings().fileName();
+        const auto open = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
+                        | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
+        QVERIFY(QFile::exists(file));
+        QCOMPARE(QFile::permissions(file) & open, QFileDevice::Permissions());
+        { QSettings other; other.setValue(QStringLiteral("autre"), 1); }
+        QCOMPARE(QFile::permissions(file) & open, QFileDevice::Permissions());
+    }
+
+    // SEC-A-11 (suite) : fichier des réglages déjà lisible par tous (QML Settings l'a créé) : il
+    // devient privé AVANT que le jeton y soit écrit (QSaveFile garde ensuite ses droits).
+    void jetonEcritApresLesDroits() {
+        umask(022);
+        const QString file = QSettings().fileName();
+        { QSettings other; other.setValue(QStringLiteral("autre"), 2); }
+        QVERIFY(QFile::setPermissions(file, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadGroup | QFileDevice::ReadOther));
+        CompanionClient client;
+        client.m_token = QStringLiteral("secret-q1b");
+        g_chmodPath = file; g_chmodSecret = "secret-q1b"; g_secretAtChmod.clear();
+        client.persist();
+        g_chmodPath.clear();
+        QVERIFY(!g_secretAtChmod.isEmpty());
+        QVERIFY2(!g_secretAtChmod.first(), "jeton écrit avant la restriction des droits");
+        const auto open = QFileDevice::ReadGroup | QFileDevice::ReadOther;
+        QCOMPARE(QFile::permissions(file) & open, QFileDevice::Permissions());
+
+        // Fichier absent : créé privé, vide, avant d'y écrire.
+        QVERIFY(QFile::remove(file));
+        g_chmodPath = file; g_secretAtChmod.clear();
+        client.persist();
+        g_chmodPath.clear();
+        QVERIFY(!g_secretAtChmod.isEmpty());
+        QVERIFY(!g_secretAtChmod.first());
+        QCOMPARE(QFile::permissions(file) & open, QFileDevice::Permissions());
+    }
+
+    // SEC-A-11 (suite) : un échec du changement de droits ou de l'écriture est signalé.
+    void echecsDuStockageSignales() {
+        CompanionClient client;
+        client.m_token = QStringLiteral("jeton-non-persistable");
+        QSettings settings;
+        const auto tokenKey = QStringLiteral("ConsoleUi/companion/token");
+        settings.remove(tokenKey);
+        settings.sync();
+        g_chmodPath = QSettings().fileName(); g_chmodFails = true;
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("droits.*non restreints")));
+        client.persist();
+        g_chmodFails = false; g_chmodPath.clear();
+        QVERIFY(!settings.contains(tokenKey));
+        QVERIFY(client.paired());  // l'appairage reste utilisable pour la session en cours
+
+        // Écriture impossible : le dossier des réglages est un fichier.
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QFile blocker(dir.filePath(QStringLiteral("bloque")));
+        QVERIFY(blocker.open(QIODevice::WriteOnly));
+        blocker.close();
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, blocker.fileName());
+        client.m_token.clear();   // l'oubli tente bien sync(), même si chmod échoue
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("non enregistr")));
+        client.persist();
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope,
+                           QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
+    }
+};
+QTEST_GUILESS_MAIN(CompanionSecurityTest)
+#include "tst_companionclient.moc"

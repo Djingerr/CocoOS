@@ -25,6 +25,30 @@ Item {
     }
     SignalSpy { id: changes; target: list; signalName: "changed" }
 
+    // Une liste pour les gestes à la souris et au maintien (les clés comptent : elle est retriée).
+    SettingsList {
+        id: gestures
+        x: 600; width: 436; height: 600
+        metrics: Theme.listSheet
+        rows: [
+            { key: "pad", label: "Glyphes", choice: true, options: ["Xbox", "PlayStation", "Nintendo"], index: 0, group: "g" },
+            { key: "slide", label: "Niveau", slider: true, value: 45, min: 0, max: 100, step: 10, stops: [50], group: "g" },
+            { key: "reset", label: "Réinitialiser", hold: true, group: "h" } ]
+    }
+    SignalSpy { id: gChanges; target: gestures; signalName: "changed" }
+    SignalSpy { id: gHolds; target: gestures; signalName: "holdCompleted" }
+    SignalSpy { id: gActions; target: gestures; signalName: "actionRequested" }
+    SettingsList {
+        id: networks
+        x: 600; y: 620; width: 436; height: 170
+        metrics: Theme.listSheet
+        property var base: [ { key: "wifi:a", label: "A", action: true, group: "n" },
+                             { key: "wifi:b", label: "B", action: true, group: "n" },
+                             { key: "wifi:c", label: "C", action: true, group: "n" } ]
+        rows: base
+    }
+    SignalSpy { id: nActions; target: networks; signalName: "actionRequested" }
+
     SettingsScreen {
         id: settings
         width: 1280; height: 800
@@ -101,6 +125,92 @@ Item {
             keyClick(Qt.Key_Escape)                     // B : refermés
             verify(!settings.opened)
             compare(closes.count, 1)
+        }
+
+        function findItem(item, property) {
+            for (var i = 0; i < item.children.length; i++) {
+                var child = item.children[i]
+                if (child[property] !== undefined) return child
+                var found = findItem(child, property)
+                if (found) return found
+            }
+            return null
+        }
+
+        // Un clic sur une case d'un choix segmenté (ligne déjà sélectionnée) choisit cette case.
+        function test_clickOnASegmentPicksIt() {
+            gestures.forceActiveFocus()
+            gestures.reset()
+            gChanges.clear()
+            var seg = findItem(gestures, "cellX")
+            verify(seg !== null)
+            var p = seg.mapToItem(gestures, seg.cellX(2) + 4, seg.height / 2)
+            mouseClick(gestures, p.x, p.y)
+            compare(gChanges.count, 1)
+            compare([gChanges.signalArguments[0][0], gChanges.signalArguments[0][1]], ["pad", 2])
+        }
+
+        // Un cran atteint en maintenant la flèche marque une pause, mais ne retient pas l'appui
+        // suivant (sens inverse) : celui-ci bouge.
+        function test_aNewPressIsNotSwallowedByTheDetentPause() {
+            gChanges.clear()
+            var row = gestures.rows[1]
+            gestures.slide(row, 1, true)                // 45 → 50, le cran : pause
+            gestures.slide(row, -1, false)              // un nouvel appui, aussitôt
+            compare(gChanges.count, 2)
+            compare(gChanges.signalArguments[0][1], 50)
+        }
+
+        // A maintenu jusqu'au bout : si la sélection quitte la ligne pendant le rebond, c'est
+        // quand même elle qui est confirmée.
+        function test_holdConfirmsTheHeldRow() {
+            gestures.forceActiveFocus()
+            gestures.current = 2
+            gHolds.clear()
+            keyPress(Qt.Key_Return)
+            wait(Theme.holdDuration + 60)               // plein : le rebond court
+            keyClick(Qt.Key_Up)
+            compare(gestures.current, 1)
+            keyRelease(Qt.Key_Return)
+            tryCompare(gHolds, "count", 1, 2000)
+            compare(gHolds.signalArguments[0][0], "reset")
+        }
+
+        // Clic sur « A Maintenir » de la légende : rien n'est validé (il faut maintenir).
+        function test_legendClickOnAHoldRowDoesNothing() {
+            gestures.current = 2
+            gHolds.clear(); gActions.clear()
+            gestures.activate(true)
+            wait(50)
+            compare(gHolds.count, 0)
+            compare(gActions.count, 0)
+        }
+
+        // Le relevé Wi-Fi retrie les réseaux entre l'appui et le relâché : A valide celui qui avait
+        // la sélection, pas celui arrivé à son rang ; s'il a disparu, rien n'est validé.
+        function test_wifiRefreshKeepsTheSelectedNetwork() {
+            networks.forceActiveFocus()
+            networks.reset()
+            nActions.clear()
+            keyClick(Qt.Key_Down)                       // B
+            compare(networks.currentRow.key, "wifi:b")
+            keyPress(Qt.Key_Return)
+            networks.rows = [networks.base[2], networks.base[1], networks.base[0]]   // retriés
+            wait(20)
+            compare(networks.current, 1)
+            compare(networks.currentRow.key, "wifi:b")
+            networks.rows = [networks.base[2], networks.base[0], networks.base[1]]   // B passe en dernier
+            wait(20)
+            compare(networks.currentRow.key, "wifi:b")
+            keyRelease(Qt.Key_Return)
+            compare(nActions.count, 1)
+            compare(nActions.signalArguments[0][0], "wifi:b")
+            keyPress(Qt.Key_Return)
+            networks.rows = [networks.base[0], networks.base[2]]                     // B a disparu
+            wait(20)
+            keyRelease(Qt.Key_Return)
+            compare(nActions.count, 1)
+            networks.rows = networks.base
         }
     }
 }

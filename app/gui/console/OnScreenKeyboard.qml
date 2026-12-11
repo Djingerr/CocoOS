@@ -51,6 +51,8 @@ FocusScope {
         }
     }
     visible: reveal > 0 || panel.opacity > 0
+    // Fermé (une fois le fondu fini) : plus rien du mot de passe dans le composant.
+    onVisibleChanged: if (!visible && !opened) { panel.reset(""); revealed = false }
 
     function open(initialText) {
         panel.reset(initialText)
@@ -62,6 +64,7 @@ FocusScope {
     function close() {
         if (!opened) return
         opened = false
+        revealed = false                // jamais en clair pendant le fondu de sortie
         Sounds.play("close")
     }
     function cancel() {
@@ -78,9 +81,10 @@ FocusScope {
             Sounds.play("deny")
             return
         }
+        var accepting = panel.text
         close()
         Sounds.play("select")
-        accepted(panel.text)
+        accepted(accepting)
     }
 
     // --- Dessin, sur le canevas ---
@@ -110,6 +114,7 @@ FocusScope {
         }
 
         Text {
+            textFormat: Text.PlainText
             visible: root.context !== ""
             width: parent.width
             y: Theme.kbContextTop
@@ -120,6 +125,7 @@ FocusScope {
             font.letterSpacing: 0.08 * Theme.listSectionSize; font.capitalization: Font.AllUppercase
         }
         Text {
+            textFormat: Text.PlainText
             width: parent.width
             y: Theme.kbTitleTop
             horizontalAlignment: Text.AlignHCenter
@@ -156,58 +162,71 @@ FocusScope {
                 sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
                 opacity: 0.55
             }
-            Row {
-                id: chars
+            Item {                                  // la fenêtre du texte : il défile pour garder le curseur visible
+                id: charsView
                 x: Theme.kbFieldPadLeft + 13 + Theme.kbFieldGap
-                anchors.verticalCenter: parent.verticalCenter
-                height: Theme.kbCaretHeight
-                spacing: 0
-                Repeater {
-                    model: panel.text.length + 1          // la dernière place : le curseur au bout
-                    Item {
-                        readonly property bool caretBefore: index === panel.cursor
-                        readonly property string ch: index < panel.text.length ? panel.text.charAt(index) : ""
-                        readonly property bool clear: root.revealed || !root.masked || index === panel.lastTyped
-                        width: (ch === "" ? 0 : root.revealed || !root.masked ? letter.implicitWidth + Theme.kbCharSpacing
-                                                                             : Theme.kbCharWidth) + (caretBefore ? Theme.kbCaretGap : 0)
-                        height: parent.height
-                        Rectangle {                     // le curseur, avant ce caractère
-                            visible: parent.caretBefore
-                            width: 2; height: Theme.kbCaretHeight; radius: 1
-                            color: Theme.accent
-                            SequentialAnimation on opacity {
-                                running: root.opened; loops: Animation.Infinite
-                                PropertyAction { value: 1 }
-                                PauseAnimation { duration: Theme.kbCaretBlink }
-                                PropertyAction { value: 0 }
-                                PauseAnimation { duration: Theme.kbCaretBlink }
-                            }
-                        }
+                width: parent.width - x - (root.masked ? Theme.kbFieldPadRight + revealHint.width + Theme.legendGlyphGapCoco : Theme.kbFieldPadRight)
+                height: parent.height
+                clip: true
+                Row {
+                    id: chars
+                    readonly property Item caretItem: charItems.itemAt(Math.min(panel.cursor, charItems.count - 1))
+                    x: Math.min(0, charsView.width - (caretItem ? caretItem.x + caretItem.width : 0))
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: Theme.kbCaretHeight
+                    spacing: 0
+                    Repeater {
+                        id: charItems
+                        model: panel.text.length + 1          // la dernière place : le curseur au bout
                         Item {
-                            x: parent.caretBefore ? Theme.kbCaretGap : 0
-                            width: parent.width - x; height: parent.height
-                            visible: parent.ch !== ""
-                            Text {
-                                id: letter
-                                anchors.centerIn: parent
-                                text: parent.parent.ch
-                                color: Theme.ink
-                                opacity: parent.parent.clear ? 1 : 0
-                                Behavior on opacity { NumberAnimation { duration: Theme.kbClearFade } }
-                                font.family: Theme.fontUi; font.pixelSize: Theme.kbFieldSize; font.weight: Font.DemiBold
+                            id: charItem
+                            readonly property bool caretBefore: index === panel.cursor
+                            readonly property string ch: index < panel.text.length ? panel.text.charAt(index) : ""
+                            readonly property bool clear: root.revealed || !root.masked || index === panel.lastTyped
+                            width: (ch === "" ? 0 : root.revealed || !root.masked ? letter.implicitWidth + Theme.kbCharSpacing
+                                                                                 : Theme.kbCharWidth) + (caretBefore ? Theme.kbCaretGap : 0)
+                            height: parent.height
+                            Rectangle {                     // le curseur, avant ce caractère
+                                id: caret
+                                visible: parent.caretBefore
+                                width: 2; height: Theme.kbCaretHeight; radius: 1
+                                color: Theme.accent
+                                SequentialAnimation on opacity {
+                                    running: root.opened && caret.visible; loops: Animation.Infinite
+                                    PropertyAction { value: 1 }
+                                    PauseAnimation { duration: Theme.kbCaretBlink }
+                                    PropertyAction { value: 0 }
+                                    PauseAnimation { duration: Theme.kbCaretBlink }
+                                }
                             }
-                            Rectangle {                 // le point du masque
-                                anchors.centerIn: parent
-                                width: Theme.kbDot; height: width; radius: 1
-                                color: Theme.ink
-                                opacity: parent.parent.clear ? 0 : 1
-                                Behavior on opacity { NumberAnimation { duration: Theme.kbClearFade } }
+                            Item {
+                                x: parent.caretBefore ? Theme.kbCaretGap : 0
+                                width: parent.width - x; height: parent.height
+                                visible: parent.ch !== ""
+                                Text {
+                                    id: letter
+                                    textFormat: Text.PlainText
+                                    anchors.centerIn: parent
+                                    text: charItem.ch
+                                    color: Theme.ink
+                                    opacity: charItem.clear ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: Theme.kbClearFade } }
+                                    font.family: Theme.fontUi; font.pixelSize: Theme.kbFieldSize; font.weight: Font.DemiBold
+                                }
+                                Rectangle {                 // le point du masque
+                                    anchors.centerIn: parent
+                                    width: Theme.kbDot; height: width; radius: 1
+                                    color: Theme.ink
+                                    opacity: charItem.clear ? 0 : 1
+                                    Behavior on opacity { NumberAnimation { duration: Theme.kbClearFade } }
+                                }
                             }
                         }
                     }
                 }
             }
             Row {
+                id: revealHint
                 anchors.right: parent.right; anchors.rightMargin: Theme.kbFieldPadRight
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.legendGlyphGapCoco
@@ -219,7 +238,6 @@ FocusScope {
                     color: Theme.ink2
                     font.family: Theme.fontUi; font.pixelSize: Theme.listSubSize; font.weight: Font.DemiBold
                 }
-                HoverArea { width: 1; height: 1 }
             }
             HoverArea {
                 x: parent.width - Theme.kbRevealTouch; width: Theme.kbRevealTouch; height: parent.height

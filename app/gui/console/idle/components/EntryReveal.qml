@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import ".."
+import "../.."
 
 // Animation d'entrée d'un élément (SPEC §4) : il part d'une opacité nulle, 18 px plus bas
 // et flou (si IdleTheme.entryBlur), et se pose en `duration` ms (appleOut) après `delay` ms.
@@ -30,7 +31,7 @@ Item {
         PropertyAction { target: root; property: "progress"; value: 0 }
         PauseAnimation { duration: root.delay }
         NumberAnimation {
-            target: root; property: "progress"; to: 1; duration: root.duration
+            target: root; property: "progress"; to: 1; duration: Theme.reducedMotion ? Theme.reducedSpring.duration : root.duration
             easing.type: Easing.BezierSpline; easing.bezierCurve: IdleTheme.appleOut
         }
     }

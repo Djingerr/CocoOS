@@ -63,6 +63,7 @@ FocusScope {
 
     // --- État de l'appairage automatique ---
     property string pairingPin: ""
+    property bool   manualPinNeeded: false
     property bool   pairingInFlight: false
     property string pairingError: ""
 
@@ -202,11 +203,20 @@ FocusScope {
         } else if (SystemStatus.powerActions.indexOf(exit) >= 0) {
             streamCurtain.reveal("")
             SystemStatus.power(exit)
-            if (exit === "suspend") streamCurtain.dismiss()   // redémarrer, éteindre : il reste
+            if (exit === "suspend") streamCurtain.dismiss()
+            else curtainPowerGuard.restart()   // redémarrer, éteindre : il reste (au pire le délai de garde)
         } else {
             if (exit !== "") streamCurtain.reveal("")
             streamCurtain.dismiss()   // flux fini autrement (connexion perdue…) : il se lève aussitôt
         }
+    }
+
+    // logind a accepté l'extinction ou le redémarrage mais rien n'a lieu (aucun powerFailed) : le
+    // rideau ne reste pas fermé, comme shutdownFallback pour l'écran d'extinction.
+    Timer {
+        id: curtainPowerGuard
+        interval: Theme.shutdownFallback
+        onTriggered: if (streamCurtain.covering) streamCurtain.dismiss()
     }
 
     function hideUpstreamChrome() {
@@ -267,19 +277,28 @@ FocusScope {
     }
 
     onActiveComputerIndexChanged: rebuildAppModel()
+    // (l'objet du PC choisi peut ne pas exister encore à ce moment-là : son nom arrive ensuite)
+    onActiveHostNameChanged: if (!appModel) rebuildAppModel()
     onActiveHostPairedChanged: maybeStartPairing()
 
     function rebuildAppModel() {
-        if (activeComputerIndex >= 0) {
+        afterQuitAppId = -1
+        var previous = appModel
+        // AppModel.initialize() indexe ComputerManager.getComputers() (trié par nom), pas le
+        // ComputerModel : l'index y est retrouvé par le nom du PC (LOG-01).
+        var host = activeComputerIndex >= 0 ? hostScanner.objectAt(activeComputerIndex) : null
+        var index = host ? SystemStatus.computerIndex(ComputerManager, host.hostName) : -1
+        if (index >= 0) {
             // Même contrainte que pour computerModel : initialiser AVANT
             // d'assigner, sinon les vues se lient à un modèle "vide".
             var m = Qt.createQmlObject(
                 'import AppModel 1.0; AppModel {}', home, '')
-            m.initialize(ComputerManager, activeComputerIndex, false)
+            m.initialize(ComputerManager, index, false)
             appModel = m
         } else {
             appModel = null
         }
+        if (previous) previous.destroy()
     }
 
     // NB : AppModel/ComputerModel (C++) n'exposent PAS de propriété `count` ;
@@ -488,6 +507,7 @@ FocusScope {
         onTriggered: {
             if (!home.pairingNeeded()) return
             home.pairingError = ""
+            home.manualPinNeeded = false
             home.pairingPin = home.computerModel.generatePinString()
             home.pairingInFlight = true
             console.info("[console-ui] Appairage automatique avec \"" + home.activeHostName + "\"")
@@ -502,6 +522,7 @@ FocusScope {
 
     function handlePairingCompleted(error) {
         pairingInFlight = false
+        manualPinNeeded = false
         if (error !== undefined && error !== null) {
             // Échec (refus, timeout, jeu en cours…) : nouvelle tentative avec
             // un nouveau code après une courte pause.
@@ -541,6 +562,7 @@ FocusScope {
     }
 
     function pickActiveComputer() {
+        if (forgettingHost) return          // forgetHost() choisit au tour suivant
         // Premier candidat online+paired, sinon premier online, sinon 0, sinon -1.
         var fallback = hostScanner.count > 0 ? 0 : -1
         var firstOnline = -1
@@ -593,6 +615,9 @@ FocusScope {
             activeHostWakeable = false
         }
         maybeStartPairing()
+        if (launchIndex >= 0 && (activeHostName !== launchHost || appModel !== launchModel
+                                 || (!launchWaking && !activeHostOnline)))
+            launchFailed("")
     }
 
     // Instantiator pour exposer les rôles d'AppModel à currentApp() / launchApp().
@@ -634,8 +659,11 @@ FocusScope {
     function refreshCompanionGames() {
         var byName = {}
         var games = CompanionClient.games()
-        for (var i = 0; i < games.length; i++)
-            byName[(games[i].name || "").toLowerCase()] = games[i]
+        for (var i = 0; i < games.length; i++) {
+            var key = (games[i].name || "").toLowerCase()
+            if (Object.prototype.hasOwnProperty.call(byName, key)) byName[key] = null
+            else byName[key] = games[i]
+        }
         // Installé puis retiré (d'ici ou sur le PC) : le « téléchargement fini » d'avant ne vaut plus.
         companionList.forEach(function(old) {
             var d = downloads[old.id]
@@ -826,10 +854,20 @@ FocusScope {
     // aucun PC connu passé un délai de découverte). Sinon, le O fait le chargeur.
     property bool discoveryGrace: false
     Timer { interval: Theme.bootDiscoveryGrace; running: true; onTriggered: home.discoveryGrace = true }
+    // PC en ligne mais aucun jeu reçu (bibliothèque vide côté PC) : ne pas bloquer le démarrage sur le O.
+    property bool libraryGrace: false
+    Timer { interval: Theme.bootLibraryGrace; running: home.activeHostOnline && home.libraryEmpty && !home.libraryGrace; onTriggered: home.libraryGrace = true }
+    // Le délai repart de zéro si des jeux arrivent ou si le PC se déconnecte (sinon « Aucun jeu » au retour).
+    Connections {
+        target: home
+        function onLibraryEmptyChanged() { if (!home.libraryEmpty) home.libraryGrace = false }
+        function onActiveHostOnlineChanged() { if (!home.activeHostOnline) home.libraryGrace = false }
+    }
     readonly property bool bootReady: !libraryEmpty || setupFlow.shown
         || companionPairing.shown || pinScreen.shown
         || (searchScreen.shown && ((activeComputerIndex >= 0 && !activeHostOnline && !activeHostStatusUnknown)
-                                   || (hostScanner.count === 0 && discoveryGrace)))
+                                   || (hostScanner.count === 0 && discoveryGrace)
+                                   || (activeHostOnline && libraryGrace)))
     readonly property string bootStep: hostScanner.count === 0 && !discoveryGrace ? qsTr("Démarrage des services")
         : !activeHostOnline ? qsTr("Recherche de l’hôte")
         : !activeHostPaired || (CompanionClient.paired && !CompanionClient.eventsConnected) ? qsTr("Connexion à l’hôte")
@@ -996,10 +1034,14 @@ FocusScope {
     Connections {
         target: InputStatus
         function onPowerKey(pressed) {
+            // LOG-04 : ni menu ni veille sous une couche supérieure (la veille rendrait le focus à l'accueil).
+            // (pas sous la recherche du PC : c'est là qu'on éteint la console quand le PC ne répond pas)
+            var blocked = !home.onTop || streamCurtain.covering || launchScreen.active || updateDialog.opened
+                          || shutdownScreen.active || !bootSplash.done || setupFlow.shown || settingsScreen.opened
             if (pressed) {
                 if (homeScreen.napping) home.wakeConsole()
                 else if (sleepScreen.asleep) sleepScreen.wake()
-                else if (!powerMenu.opened && home.onTop && !streamCurtain.covering) powerMenu.startHold()
+                else if (!powerMenu.opened && !blocked) powerMenu.startHold()
                 return
             }
             if (powerMenu.holding && !powerMenu.releaseHold())
@@ -1041,11 +1083,10 @@ FocusScope {
     // L'accueil s'efface, le point s'éteint, puis la veille du système ; au réveil (logind, ou
     // une touche si la veille n'a pas eu lieu), l'accueil revient en cascade.
     property bool sleeping: false        // l'accueil est caché (comme sous un jeu)
-    property double sleepAt: 0
     function sleepConsole() {
         if (homeScreen.napping) return
         Sounds.play("sleep")
-        sleepAt = Date.now()
+        focusBeforeSleep = home.Window.activeFocusItem   // rendu au réveil (LOG-04)
         homeScreen.napping = true
         sleepHide.restart()
         sleepGo.restart()
@@ -1058,7 +1099,10 @@ FocusScope {
         homeScreen.returnStyle = "wake"
         homeScreen.napping = false
         sleeping = false
-        homeScreen.forceActiveFocus()
+        var item = home.focusBeforeSleep
+        home.focusBeforeSleep = null
+        if (item && item.visible) item.forceActiveFocus()
+        else homeScreen.forceActiveFocus()
         rearmSleep()
     }
     Timer { id: sleepHide; interval: Theme.sleepFade; onTriggered: home.sleeping = true }
@@ -1066,8 +1110,9 @@ FocusScope {
     Connections {
         target: InputStatus
         enabled: homeScreen.napping
-        // (la veille n'a pas eu lieu : une touche, après le temps de l'animation, réveille)
-        function onActivity() { if (Date.now() - home.sleepAt > Theme.sleepAfter) home.wakeConsole() }
+        // (la veille n'a pas eu lieu : une touche, après le temps de l'animation, réveille ;
+        // le Timer suit l'horloge monotone, pas l'heure civile qu'un changement d'heure déplace)
+        function onActivity() { if (!sleepGo.running) home.wakeConsole() }
     }
     readonly property string powerHeader: {
         var d = SystemStatus.batteryDetails || {}
@@ -1122,6 +1167,7 @@ FocusScope {
         }
     }
 
+    property int afterQuitAppId: -1    // jeu à lancer sur le modèle courant après confirmation du PC
     function quitRunningGame() {
         if (!appModel) return
         homeScreen.toast(qsTr("Fermeture de %1…").arg(appModel.getRunningAppName()))
@@ -1131,8 +1177,18 @@ FocusScope {
         target: ComputerManager
         function onQuitAppCompleted(error) {
             if (streamCurtain.waiting) streamCurtain.dismiss()
-            if (error !== undefined && error !== null)
+            if (error !== undefined && error !== null) {
+                home.afterQuitAppId = -1
                 homeScreen.toast(qsTr("Le jeu n'a pas pu être fermé."))
+                return
+            }
+            if (home.afterQuitAppId < 0 || !home.appModel || home.appModel.getRunningAppId() !== 0) return
+            var id = home.afterQuitAppId
+            home.afterQuitAppId = -1
+            for (var i = 0; i < appViewer.count; i++) {
+                var app = appViewer.objectAt(i)
+                if (app && app.appid === id) return home.launchApp(i)
+            }
         }
     }
 
@@ -1206,7 +1262,11 @@ FocusScope {
     onActiveHostOnlineChanged: {
         maybeStartPairing()
         Qt.callLater(rebuildShelf)          // les jeux à télécharger suivent l'état du PC
-        if (!activeHostOnline) return
+        if (!activeHostOnline) {
+            afterQuitAppId = -1
+            if (launchIndex >= 0 && !launchWaking) launchFailed("")
+            return
+        }
         // Il vient de se réveiller : « PC-Salon est en ligne », un instant (MotionReveilPC).
         if (waking) {
             hostJustWoke = true
@@ -1243,6 +1303,9 @@ FocusScope {
     // A enfonce le bouton Jouer, puis LaunchScreen s'ouvre par-dessus l'accueil. Le
     // flux Moonlight ne démarre que lorsque l'hôte est prêt (tout de suite en
     // lancement direct, au READY du Companion sinon) ET que l'écran a fini de s'ouvrir.
+    property var launchModel: null        // modèle et jeu visés au début du lancement
+    property string launchHost: ""
+    property int launchAppId: -1
     property int launchIndex: -1         // jeu en cours de lancement, -1 sinon
     property bool launchResume: false    // il tourne déjà sur le PC : on reprend
     property bool launchReady: false     // l'hôte est prêt
@@ -1375,7 +1438,7 @@ FocusScope {
     }
 
     function launchApp(index) {
-        if (!appModel) return
+        if (!appModel || afterQuitAppId >= 0) return
         if (launchIndex >= 0 || launchScreen.active) return   // un lancement est déjà en cours
         if (micReady && !mic.introShown) {
             micIntroIndex = index
@@ -1386,6 +1449,9 @@ FocusScope {
         }
         var item = appViewer.objectAt(index)
         if (!item) return
+        launchModel = appModel
+        launchHost = activeHostName
+        launchAppId = item.appid
 
         // PC éteint : on le réveille d'abord, l'écran de lancement en première étape.
         if (!activeHostOnline && activeHostWakeable) {
@@ -1424,10 +1490,14 @@ FocusScope {
         // (équivalent console du quitAppDialog de AppView.qml). Chemin direct.
         var runningId = appModel.getRunningAppId()
         if (runningId !== 0 && runningId !== item.appid) {
+            var confirmedModel = appModel
             confirmDialog.ask(qsTr("Un jeu est déjà en cours"),
                               qsTr("%1 est en cours sur votre PC. Le fermer et lancer %2 ? Toute progression non sauvegardée sera perdue.")
                                   .arg(appModel.getRunningAppName()).arg(item.name),
-                              qsTr("Fermer et jouer"), function() { home.quitAndLaunch(index) }, qsTr("C'est parti"))
+                              qsTr("Fermer et jouer"), function() {
+                                  if (home.appModel === confirmedModel && item && appViewer.objectAt(index) === item
+                                          && confirmedModel.getRunningAppId() === runningId) home.quitAndLaunch(index)
+                              }, qsTr("C'est parti"))
             return
         }
 
@@ -1492,6 +1562,12 @@ FocusScope {
         if (!launchWaking) return
         launchWaking = false
         var index = launchIndex
+        var item = index >= 0 && index < appViewer.count ? appViewer.objectAt(index) : null
+        if (!appModel || appModel !== launchModel || activeHostName !== launchHost
+                || !activeHostOnline || !item || item.appid !== launchAppId) {
+            launchFailed("")
+            return
+        }
         launchIndex = -1
         beginLaunch(index, true, false)
     }
@@ -1503,18 +1579,26 @@ FocusScope {
             homeScreen.leaveStyle = "spread"
             homeScreen.returnStyle = "game"
             launchScreen.open()
+            if (updateDialog.opened) updateDialog.forceActiveFocus()
         }
     }
 
     // Démarre la session Moonlight (page StreamSegue d'origine, cachée sous
     // LaunchScreen) dès que l'hôte est prêt et que l'écran de lancement est en place.
     function maybeStartStream() {
-        if (launchIndex < 0 || launchWaking || !launchReady || !launchOpened || !appModel) return
+        if (launchIndex < 0 || launchWaking || !launchReady || !launchOpened) return
         var index = launchIndex
+        var item = index < appViewer.count ? appViewer.objectAt(index) : null
+        if (!appModel || appModel !== launchModel || activeHostName !== launchHost
+                || !activeHostOnline || !item || item.appid !== launchAppId) {
+            launchFailed("")
+            return
+        }
         launchIndex = -1
-        var item = appViewer.objectAt(index)
         if (item)
             applyGameProfile(item.name)     // (remis par endLaunch)
+        var streamHost = activeHostName
+        var streamAddress = SystemStatus.hostAddress(ComputerManager, streamHost)
         var session = appModel.createSessionForApp(index)
         prepareStreamMenu(item ? item.name : "")
         if (item)
@@ -1540,6 +1624,8 @@ FocusScope {
     // Une session de flux, d'où qu'elle vienne. Ses erreurs s'affichent chez nous : avant le
     // flux, l'écran de lancement les dit (MotionEchec) ; en pleine partie, on relance.
     function watchSession(session) {
+        var streamHost = activeHostName
+        var streamAddress = SystemStatus.hostAddress(ComputerManager, streamHost)
         var failure = ""
         var startedAt = 0
         session.stageStarting.connect(function() { launchScreen.frozen = false })
@@ -1550,7 +1636,7 @@ FocusScope {
         session.connectionStarted.connect(function() {
             home.streamStarted = true
             startedAt = Date.now()
-            micDuringStream(session)
+            micDuringStream(session, streamHost, streamAddress)
             if (launchScreen.active) {
                 launchScreen.complete()
                 Sounds.play("ready")
@@ -1578,9 +1664,10 @@ FocusScope {
     // gestionnaire passe avant le sien (branché plus tôt) et le débranche : la fenêtre reste,
     // le rideau noir, sous celle du flux, tout le temps du flux (au retour, rien
     // à réafficher : le flux se ferme sur elle).
-    // Micro vers le PC pendant tout le flux, jeu du Companion ou non (Discord sur le bureau…).
-    function micDuringStream(session) {
-        CompanionClient.setStreamActive(true)
+    // Micro vers le PC pendant tout le flux, jeu du Companion ou non (Discord sur le bureau…),
+    // seulement si le Companion appairé est sur le PC du flux (même adresse ou même nom).
+    function micDuringStream(session, streamHost, streamAddress) {
+        CompanionClient.setStreamActive(CompanionClient.paired && home.companionOf(streamHost, streamAddress))
         session.sessionFinished.connect(function() { CompanionClient.setStreamActive(false) })
     }
 
@@ -1618,6 +1705,7 @@ FocusScope {
     function endLaunch() {
         reconnectTimer.stop()
         reconnectTries = 0
+        if (updateDialog.opened) { updateDialog.answered = true; updateDialog.close() }
         restoreCommonSettings()
         launchPress.stop()
         companionWait.stop()
@@ -1632,6 +1720,7 @@ FocusScope {
     // « Le lancement a échoué » et la raison.
     property int failedIndex: -1         // le jeu à relancer (Réessayer)
     function launchFailed(reason) {
+        if (updateDialog.opened) { updateDialog.answered = true; updateDialog.close() }
         failedIndex = lastLaunchIndex
         launchPress.stop()
         companionWait.stop()
@@ -1647,13 +1736,13 @@ FocusScope {
         launchScreen.canWake = !activeHostOnline && activeHostWakeable
         if (lost) {
             launchScreen.errorTitle = qsTr("Connexion perdue")
-            launchScreen.error = qsTr("Impossible de rejoindre %1.\nLe jeu reste ouvert sur le PC.").arg(activeHostName)
+            launchScreen.error = qsTr("Impossible de rejoindre %1.\nLe jeu reste ouvert sur le PC.").arg(launchHost || activeHostName)
         } else if (!activeHostOnline) {
-            launchScreen.errorTitle = qsTr("%1 ne répond pas").arg(activeHostName)
+            launchScreen.errorTitle = qsTr("%1 ne répond pas").arg(launchHost || activeHostName)
             launchScreen.error = qsTr("Vérifiez que le PC est allumé et relié au même réseau,\nou réveillez-le à distance.")
         } else {
             launchScreen.errorTitle = qsTr("Le lancement a échoué")
-            launchScreen.error = reason
+            launchScreen.error = reason || qsTr("Le lancement a échoué")
         }
     }
     // Flux coupé : l'écran de lancement revient, et le même jeu est relancé dès que le PC répond.
@@ -1713,9 +1802,15 @@ FocusScope {
 
     // A Réessayer : le même jeu, sans refermer l'écran (le PC est réveillé d'abord s'il dort).
     function retryLaunch() {
-        var index = failedIndex
+        // Le PC ou le jeu ont changé depuis l'échec : retour à l'accueil, comme avant.
+        if (!appModel || appModel !== launchModel || activeHostName !== launchHost) return endLaunch()
+        var index = -1
+        for (var i = 0; i < appViewer.count; i++) {
+            var candidate = appViewer.objectAt(i)
+            if (candidate && candidate.appid === launchAppId) { index = i; break }
+        }
+        if (index < 0) return endLaunch()
         launchScreen.error = ""
-        if (index < 0 || !appModel) return endLaunch()
         launchOpened = true
         if (!activeHostOnline && activeHostWakeable) {
             launchIndex = index
@@ -1748,34 +1843,14 @@ FocusScope {
         function onAboutToShow() { home.swallowDialog(streamSegueErrorDialog) }
     }
 
-    // Ferme le jeu en cours puis enchaîne sur le nouveau, via le QuitSegue
-    // upstream (gère le quit côté host et le chaînage nextSession).
+    // Le signal du PC reprend launchApp : même profil, même rideau et même attente
+    // de READY que pour un lancement depuis l'étagère.
     function quitAndLaunch(nextIndex) {
-        if (!appModel) return
+        if (!appModel || !activeHostOnline || afterQuitAppId >= 0) return
         var item = appViewer.objectAt(nextIndex)
-        if (item) {
-            markPlayed(item.name)
-            applyGameProfile(item.name)     // (remis au retour sur l'accueil)
-        }
-        prepareStreamMenu(item ? item.name : "")
-        var session = item ? appModel.createSessionForApp(nextIndex) : null
-        if (session) watchSession(session)
-        lastLaunchIndex = nextIndex
-        var component = Qt.createComponent("qrc:/gui/QuitSegue.qml")
-        var segue = component.createObject(stackView, {
-            "appName": appModel.getRunningAppName(),
-            "quitRunningAppFn": function() { appModel.quitRunningApp() },
-            "nextAppName": item ? item.name : null,
-            "nextSession": session
-        })
-        // QuitSegue a son propre dialogue d'erreur : même sort.
-        var children = segue && segue.data ? segue.data : []
-        for (var i = 0; i < children.length; i++) {
-            var child = children[i]
-            if (child && child.helpUrl !== undefined)
-                child.aboutToShow.connect(home.swallowDialog.bind(home, child))
-        }
-        stackView.push(segue)
+        if (!item) return
+        afterQuitAppId = item.appid
+        quitRunningGame()
     }
 
     // --- Options (bouton Y) : onglets Flux et Console ---
@@ -1975,6 +2050,7 @@ FocusScope {
             }
         } else if (key === "volumeHud") {
             consoleConfig.volumeHud = choice.value
+            if (SystemStatus.volume >= 0) volumeHud.level = SystemStatus.volume / 100
             volumeHud.press(0, false)       // (pour la voir à sa place)
         } else if (key === "sounds") {
             consoleConfig.sounds = choice.value
@@ -2001,7 +2077,7 @@ FocusScope {
             p.save()
             p.retranslate()
         }
-        if (["advanced", "sounds", "rumble", "motion", "brightness", "volume", "sleep", "buttons", "language"].indexOf(key) >= 0) {
+        if (["advanced", "volumeHud", "sounds", "rumble", "motion", "brightness", "volume", "sleep", "buttons", "language"].indexOf(key) >= 0) {
             refreshOptions()
             return
         }
@@ -2104,7 +2180,7 @@ FocusScope {
         var panel = nativeResolution()
         return { width: panel.width || 1920,
                  height: panel.height || 1080,
-                 refresh: Screen.refreshRate,
+                 refresh: SystemStatus.refreshRate > 0 ? SystemStatus.refreshRate : 60,
                  quality: activeHostOnline ? Format.networkQuality(SystemStatus.latencyMs, SystemStatus.jitterMs) : "",
                  defaultKbps: function(w, h, fps) { return p.getDefaultBitrate(w, h, fps, p.enableYUV444) } }
     }
@@ -2262,6 +2338,7 @@ FocusScope {
 
         onLaunchRequested: function(index) {
             if (home.hostOffline) return home.wakeFromOffline()
+            if (index < 0 || index >= shelfModel.count) { gamePage.close(); return }
             var tile = shelfModel.get(index)
             var info = home.companionGames[tile.name.toLowerCase()]
             if (tile.appIndex < 0)
@@ -2308,17 +2385,21 @@ FocusScope {
         // Un PC connu et réveillable, mais hors ligne : A le réveille.
         readonly property bool canWake: !home.activeHostOnline && home.activeHostWakeable && !home.waking
         focus: shown && canWake
-        title: home.activeHostOnline ? qsTr("Chargement de vos jeux")
+        // PC en ligne : « Chargement » puis, passé le délai (libraryGrace), la bibliothèque est vide pour de bon.
+        readonly property bool noGames: home.activeHostOnline && home.libraryGrace
+        title: noGames ? qsTr("Aucun jeu sur ce PC")
+             : home.activeHostOnline ? qsTr("Chargement de vos jeux")
              : home.waking ? qsTr("Réveil de %1").arg(home.activeHostName)
              : home.wakeFailed ? qsTr("%1 ne répond pas").arg(home.activeHostName)
              : home.activeHostWakeable ? qsTr("%1 est hors ligne").arg(home.activeHostName)
              : qsTr("Recherche de votre PC")
-        text: home.activeHostOnline ? ""
+        text: noGames ? qsTr("Ajoutez des jeux sur votre PC, ils apparaîtront ici.")
+            : home.activeHostOnline ? ""
             : home.waking ? qsTr("Votre PC démarre, cela peut prendre une minute.")
             : home.wakeFailed ? qsTr("Vérifiez qu'il est branché et que le réveil à distance (Wake-on-LAN) est activé.")
             : home.activeHostWakeable ? qsTr("Il est peut-être éteint ou en veille.")
             : qsTr("Vérifiez qu'il est allumé et sur le même réseau que la console.")
-        busy: !canWake
+        busy: !canWake && !noGames
         hints: canWake ? [ { glyph: "A", label: home.wakeFailed ? qsTr("Réessayer") : qsTr("Réveiller") } ]
                          .concat(home.legendOptions)
                        : home.legendOptions
@@ -2332,7 +2413,7 @@ FocusScope {
         id: pinScreen
         parent: homeScreen.stage
         shown: home.setupDone && home.activeHostOnline && !home.activeHostPaired && home.pairingPin !== ""
-               && !CompanionClient.paired && !companionPairing.shown
+               && (!CompanionClient.paired || home.manualPinNeeded) && !companionPairing.shown
         title: qsTr("Liaison avec %1").arg(home.activeHostName !== "" ? home.activeHostName : qsTr("votre PC"))
         text: qsTr("Saisissez ce code sur votre PC. La console se connectera ensuite toute seule.")
         code: home.pairingPin
@@ -2384,7 +2465,7 @@ FocusScope {
     function companionOf(name, address) {
         if (CompanionClient.certFingerprint === "" && !CompanionClient.paired) return false
         return address !== "" && CompanionClient.hostAddress === address
-            || CompanionClient.hostName.toLowerCase() === name.toLowerCase()
+            || (CompanionClient.paired && name !== "" && CompanionClient.hostName.toLowerCase() === name.toLowerCase())
     }
     // ponytail: relevé toutes les secondes sur l'écran du choix du PC (les rôles du modèle ne
     // sont pas observables d'ici) ; à brancher sur les changements si ça pèse.
@@ -2406,7 +2487,10 @@ FocusScope {
         if (!host) return
         var it = hostScanner.objectAt(host.index)
         if (it && !it.isOnline) {
-            if (it.isWakeable) wakeHost(true)
+            if (it.isWakeable) {
+                Sounds.play("host_wake_send")
+                computerModel.wakeComputer(host.index)
+            }
             setupFlow.notice = qsTr("%1 est hors ligne. Allumez-le, puis réessayez.").arg(host.name)
             Sounds.play("deny")
             return
@@ -2418,6 +2502,7 @@ FocusScope {
         setupFlow.pair.mode = companionPairing ? "companion" : "moonlight"
         setupFlow.pair.hostName = host.name
         setupFlow.go("pair")
+        maybeStartPairing()
         if (companionPairing) CompanionClient.startPairing(qsTr("Console"))
         else if (setupPaired) setupFlow.pair.done = true        // déjà associé : la coche, tout de suite
     }
@@ -2510,6 +2595,10 @@ FocusScope {
     function resetConsole() {
         console.info("[console-ui] Réinitialisation de la console")
         CompanionClient.forgetHost()
+        for (var r = 0; r < hostScanner.count; r++) {       // (tous marqués avant la première suppression)
+            var h = hostScanner.objectAt(r)
+            SystemStatus.beginRemoval(ComputerManager, r, h ? h.hostName : "")
+        }
         for (var i = hostScanner.count - 1; i >= 0; i--)
             computerModel.deleteComputer(i)
         consoleConfig.preferredHost = ""
@@ -2527,10 +2616,40 @@ FocusScope {
     }
 
     // Oublier ce PC : son appairage Moonlight ET celui du Companion.
+    // LOG-01 : l'AppModel pointe sur l'hôte que deleteComputer() détruit. Le modèle est lâché
+    // AVANT (index -1) ; deleteComputer() retire la ligne tout de suite, mais ComputerManager ne
+    // retire et ne détruit l'hôte que dans un fil de travail (DeferredHostDeletionTask) : marqué
+    // d'abord (SystemStatus ne le lit plus), le PC actif n'est choisi à nouveau qu'une fois l'hôte
+    // sorti de getComputers() (forgetPoll), quand les index ne bougent plus.
+    property bool forgettingHost: false
+    property string forgottenHost: ""
     function forgetHost() {
         CompanionClient.forgetHost()
-        if (home.activeComputerIndex >= 0)
-            home.computerModel.deleteComputer(home.activeComputerIndex)
+        var index = home.activeComputerIndex
+        if (index < 0) return
+        var host = hostScanner.objectAt(index)
+        forgottenHost = host ? host.hostName : ""
+        SystemStatus.beginRemoval(ComputerManager, index, forgottenHost)
+        forgettingHost = true
+        activeComputerIndex = -1            // rebuildAppModel() : plus de modèle sur cet hôte
+        home.computerModel.deleteComputer(index)
+        forgetPoll.waited = 0
+        forgetPoll.restart()
+    }
+    Timer {
+        id: forgetPoll
+        property int waited: 0
+        interval: Theme.forgetPollInterval
+        repeat: true
+        onTriggered: {
+            waited += interval
+            var gone = !SystemStatus.removalPending(ComputerManager)
+            if (!gone && waited < Theme.forgetMaxWait) return
+            stop()
+            home.forgettingHost = false
+            if (gone) home.pickActiveComputer()
+            else console.warn("[console-ui] \"" + home.forgottenHost + "\" toujours connu de ComputerManager : aucun PC actif")
+        }
     }
 
     // --- Réglages plein écran (« Tous les réglages » des options) ---
@@ -2569,6 +2688,9 @@ FocusScope {
                 rows.push({ key: "wifi:" + n.ssid, label: n.ssid, action: true, chevron: false, lock: n.secured,
                             bars: n.bars, group: "others", section: qsTr("Autres réseaux"), sectionBusy: WifiSetup.scanning })
             })
+            if (rows.length === 0)   // VIS-B-5 : ligne inerte (ni action ni info), comme dans la configuration
+                rows.push({ key: "none", group: "others", section: qsTr("Autres réseaux"), sectionBusy: WifiSetup.scanning,
+                            label: WifiSetup.scanning ? qsTr("Recherche des réseaux…") : qsTr("Aucun réseau trouvé") })
             pages.push({ key: "wifi", label: qsTr("Wi-Fi"), tile: { color: Theme.setTileWifi, icon: "wifi" },
                          value: WifiSetup.currentNetwork, group: "network", rows: rows })
         }
@@ -2697,6 +2819,16 @@ FocusScope {
         enabled: settingsScreen.opened
         function onControllersChanged() { home.refreshSettings() }
     }
+    // SEC-C-09 : logind refuse ou ne répond pas (redémarrer, éteindre) : ne pas rester derrière
+    // l'écran d'extinction ou le rideau d'un jeu quitté, revenir à l'accueil.
+    Connections {
+        target: SystemStatus
+        function onPowerFailed(action, error) {
+            console.warn("[console-ui] Alimentation refusée : " + action + " (" + error + ")")
+            if (shutdownScreen.active && action === home.shutdownAction) home.cancelShutdown()
+            if (streamCurtain.covering && action !== "suspend") streamCurtain.dismiss()
+        }
+    }
     Connections {
         target: WifiSetup
         enabled: settingsScreen.opened
@@ -2782,8 +2914,9 @@ FocusScope {
         var host = hostPicker.hosts[row]
         hostPicker.close()
         if (!host) return
+        companionPairingDismissed = ""         // PC choisi : sa liaison Companion peut revenir
+        consoleConfig.preferredHost = host.name
         if (host.index !== activeComputerIndex) {
-            consoleConfig.preferredHost = host.name
             pickActiveComputer()
         }
         if (!activeHostOnline && activeHostWakeable) wakeHost(true)
@@ -3018,7 +3151,7 @@ FocusScope {
         // Tant que la page Wi-Fi est ouverte, la liste se met à jour.
         Timer {
             interval: Theme.wifiRescan; repeat: true
-            running: settingsScreen.opened && settingsScreen.pages[settingsScreen.page] !== undefined
+            running: !sleepScreen.asleep && settingsScreen.opened && settingsScreen.pages[settingsScreen.page] !== undefined
                      && settingsScreen.pages[settingsScreen.page].key === "wifi"
             onTriggered: WifiSetup.scan()
         }
@@ -3313,12 +3446,20 @@ FocusScope {
     }
 
     // --- Saisie du code d'appairage Companion (6 chiffres, host → console) ---
+    // B la remet à plus tard pour ce Companion (son empreinte) : il revient si l'on choisit
+    // le PC dans ChoixPC, par « Ajouter un PC », ou au prochain démarrage (LOG-05).
+    property string companionPairingDismissed: ""
     CompanionPairing {
         id: companionPairing
         parent: homeScreen.stage
         focus: shown            // seul écran de message qui prend la manette
-        // « Découvert mais pas appairé » : on a un fingerprint live mais pas de token.
-        shown: home.setupDone && CompanionClient.certFingerprint !== "" && !CompanionClient.paired
+        // Une annonce seule ne sollicite pas le PC : il doit avoir été choisi et son adresse
+        // doit correspondre. Pendant la configuration, chooseSetupHost pilote son propre écran.
+        shown: home.setupDone && !setupFlow.shown && home.activeHostOnline
+               && home.preferredHost !== "" && home.activeHostName === home.preferredHost
+               && CompanionClient.certFingerprint !== "" && !CompanionClient.paired
+               && CompanionClient.certFingerprint !== home.companionPairingDismissed
+               && home.companionOf(home.activeHostName, SystemStatus.hostAddress(ComputerManager, home.activeHostName))
         hostName: home.activeHostName !== "" ? home.activeHostName : CompanionClient.hostName
         // À l'apparition : on demande au host de GÉNÉRER + AFFICHER son code (pair/start).
         // L'utilisateur le lit sur le PC et le saisit ici ; la validation = pair/confirm.
@@ -3327,6 +3468,11 @@ FocusScope {
             CompanionClient.startPairing(qsTr("Console"))
         }
         onSubmitted: function(code) { CompanionClient.confirmPairing(code) }
+        onCancelled: {
+            home.companionPairingDismissed = CompanionClient.certFingerprint
+            Sounds.play("back")
+            homeScreen.forceActiveFocus()
+        }
     }
 
     // --- Branchement des événements Companion (REST + WS) ---
@@ -3343,6 +3489,10 @@ FocusScope {
             setupFlow.pair.errorText = companionPairing.errorText
         }
         function onLibraryChanged() { home.refreshCompanionGames() }
+
+        function onMoonlightPinFailed(pin) {
+            if (home.pairingInFlight && pin === home.pairingPin) home.manualPinNeeded = true
+        }
 
         function onUninstallStateChanged(gameId, state) {
             home.setUninstall(gameId, state === "UNINSTALLING" ? state : "")

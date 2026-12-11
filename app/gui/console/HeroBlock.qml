@@ -53,14 +53,25 @@ Item {
     property int selected: 0
     property bool playHeld: false
     property bool quitHeld: false
+    // Quitter plein (rebond en cours) mais pas encore demandé : un autre bouton, ou la perte de
+    // la manette, l'annule (sinon la partie serait quittée après coup).
+    property bool quitSent: false
+    function cancelQuit() {
+        if (!quitFill.done || quitSent) return
+        quitReset.stop()                    // sinon sa remise à zéro différée coupe un maintien suivant
+        quitFill.reset()
+        quitFill.opacity = 1
+    }
     onActiveFocusChanged: {
         playHeld = quitHeld = false
+        cancelQuit()
         selected = 0
     }
     onRunningChanged: if (!running) {
         quitReset.stop()
         quitFill.reset()
         quitFill.opacity = 1
+        quitSent = false
     }
     function choose(index) {
         if (index === selected) {
@@ -68,6 +79,7 @@ Item {
             return
         }
         playHeld = quitHeld = false
+        cancelQuit()
         selected = index
         Sounds.play("move")
     }
@@ -134,8 +146,21 @@ Item {
             if (best !== null)
                 return { size: size, text: best.text }
         }
-        var half = Math.max(1, Math.ceil(words.length / 2))
-        return { size: sizes[1], text: words.slice(0, half).join(" ") + "\n" + words.slice(half).join(" ") }
+        // (le Text n'élide pas les lignes d'un texte déjà coupé par « \n » : on les élide ici)
+        if (words.length < 2)                // un seul mot trop long : une ligne
+            return { size: sizes[1], text: clip(text, sizes[1]) }
+        var half = Math.ceil(words.length / 2)
+        return { size: sizes[1], text: clip(words.slice(0, half).join(" "), sizes[1]) + "\n"
+                                       + clip(words.slice(half).join(" "), sizes[1]) }
+    }
+    // `text` à `size` px, coupé par des points de suspension à Theme.homeTitleWidth.
+    function clip(text, size) {
+        advance(text, size)
+        measure.elide = Text.ElideRight
+        measure.elideWidth = Theme.homeTitleWidth
+        var clipped = measure.elidedText
+        measure.elide = Text.ElideNone
+        return clipped
     }
 
     component TitleAndMeta: Column {
@@ -154,8 +179,10 @@ Item {
             FontMetrics { id: titleMetrics; font: titleText.font }
             Text {
                 id: titleText
+                textFormat: Text.PlainText
+                x: (parent.width - width) / 2
                 y: (lineHeight - titleMetrics.height) / 2
-                width: parent.width
+                width: Math.min(parent.width, Theme.homeTitleWidth)   // la colonne : c'est là que « … » tombe
                 horizontalAlignment: Text.AlignHCenter
                 text: block.fitted.text
                 color: Theme.ink
@@ -176,6 +203,7 @@ Item {
                     return i === 0 ? [part] : all.concat(["·", part])
                 }, [])
                 Text {
+                    textFormat: Text.PlainText
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData
                     color: Theme.homeMetaInk
@@ -192,6 +220,7 @@ Item {
                 border.color: Theme.pegiStroke
                 Text {
                     id: pegiText
+                    textFormat: Text.PlainText
                     anchors.centerIn: parent
                     text: block.value.pegi || ""
                     color: Theme.ink
@@ -387,7 +416,7 @@ Item {
                     labelSize: Theme.playLabelSize; labelWeight: Font.DemiBold
                     bounces: false
                     holding: root.quitHeld || quitMouse.pressed
-                    onCompleted: root.quitRequested()
+                    onCompleted: { root.quitSent = true; root.quitRequested() }
                     onDoneChanged: if (done) quitReset.restart()
                 }
                 FocusRing { shown: root.activeFocus && root.selected === 1 }
@@ -406,7 +435,7 @@ Item {
                     target: quitFill; property: "opacity"; to: 0; duration: Theme.quitResetFade
                     easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveOut
                 }
-                ScriptAction { script: { quitFill.reset(); quitFill.opacity = 1 } }
+                ScriptAction { script: { quitFill.reset(); quitFill.opacity = 1; root.quitSent = false } }
             }
         }
 

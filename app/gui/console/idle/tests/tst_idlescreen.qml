@@ -2,7 +2,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtTest
 import ".."
+import "../.."
 import "../screens"
+import "../components"
 
 // Machine d'état de l'écran de veille (phase 3) : écran choisi selon l'état, fondu enchaîné
 // puis entrée du nouvel écran, sortie sur une touche ou un clic (wakeRequested).
@@ -70,6 +72,33 @@ Item {
             wait(0)
         }
 
+        // QML-2-02 : la veille est posée sur le canevas de l'accueil, déjà à l'échelle `Theme.scale`.
+        function test_textureScaleFollowsTheThemeScale() {
+            var before = IdleTheme.textureScale
+            Theme.scale = 1.35
+            compare(IdleTheme.textureScale, before * 1.35)
+            Theme.scale = 1
+        }
+
+        // QML-2-18 / VIS-D-2 : « Réduire les animations » coupe dérive, reflets, flou, zoom ; fondus de 200 ms.
+        function test_reducedMotion() {
+            Theme.reducedMotion = true
+            var idle = createTemporaryObject(idleComponent, window)
+            verify(!idle.animated)
+            verify(!IdleTheme.entryBlur)
+            compare(IdleTheme.entryShift, 0)
+            compare(IdleTheme.exitScale, 1)
+            compare(IdleTheme.exitDuration, 200)
+            compare(IdleTheme.stateCrossfade, 200)
+            compare(IdleTheme.batteryRingDuration, 200)         // REVUE-1/c407df66 : l'anneau de batterie
+            Theme.reducedMotion = false
+            compare(IdleTheme.batteryRingDuration, 1600)
+            verify(idle.animated)
+            compare(IdleTheme.exitScale, 1.02)
+            compare(IdleTheme.exitDuration, 320)
+            compare(IdleTheme.entryShift, 18)
+        }
+
         function test_anyKeyExits() {
             var idle = createTemporaryObject(idleComponent, window)
             idle.forceActiveFocus()
@@ -91,6 +120,18 @@ Item {
             compare(spy.count, 1)
         }
 
+        // QML-GPT-06 D-006 : sans jaquette (URL vide ou illisible), la carte montre l'image de repli.
+        function test_coverFallsBackWhenImageIsMissing() {
+            var card = createTemporaryObject(coverComponent, window)
+            verify(card.shown.toString().indexOf("placeholder_cover_600x848.png") > 0)
+            card.source = Qt.resolvedUrl("absente.png")
+            tryVerify(function() { return card.failed })
+            verify(card.shown.toString().indexOf("placeholder_cover_600x848.png") > 0)
+            card.source = Qt.resolvedUrl("../assets/placeholder_cover_600x848.png")
+            verify(!card.failed)
+        }
+
+        Component { id: coverComponent; CoverCard { animated: false } }
         Component { id: screenComponent; Item { width: 1920; height: 1200 } }
         Component { id: spyComponent; SignalSpy { signalName: "wakeRequested" } }
     }

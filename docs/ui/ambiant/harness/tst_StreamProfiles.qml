@@ -59,6 +59,25 @@ TestCase {
         compare(Profiles.launchSettings("balanced", ctx(1280, 800, 60, "")).height, 800)   // pas de mesure : rien en moins
     }
 
+    // Écran en portrait (1080 × 1920) : jamais une vidéo plus large que l'écran ; un écran trop
+    // étroit pour tout palier standard retombe sur le plus bas, sans planter.
+    function test_neverWiderThanTheScreen() {
+        var s = Profiles.launchSettings("balanced", ctx(1080, 1920, 60, "good"))
+        verify(s.width <= 1080, "largeur " + s.width)
+        compare([s.width, s.height], [960, 540])
+        s = Profiles.launchSettings("quality", ctx(500, 2000, 60, "good"))
+        compare([s.width, s.height], [960, 540])
+    }
+
+    // Compétitif suit la fréquence valide de l'écran, même sous 60 Hz ; absente, 60.
+    function test_competitiveFollowsThePanelRefresh() {
+        compare(Profiles.launchSettings("competitive", ctx(1920, 1080, 50, "good")).fps, 50)
+        compare(Profiles.launchSettings("competitive", ctx(1920, 1080, 165, "good")).fps, 120)
+        compare(Profiles.launchSettings("competitive", ctx(1920, 1080, 0, "good")).fps, 60)
+        compare(Profiles.launchSettings("competitive", ctx(1920, 1080, undefined, "good")).fps, 60)
+        compare(Profiles.launchSettings("competitive", ctx(1920, 1080, NaN, "good")).fps, 60)
+    }
+
     function test_dataPerHour() {
         compare(Profiles.gigabytesPerHour(5000), 2.25)
     }

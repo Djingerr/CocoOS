@@ -23,6 +23,11 @@ Item {
         message.opacity = 0; message.shift = Theme.finTextIn; message.blurPx = Theme.finTextBlur
         sequence.restart()
     }
+    function reset() {
+        sequence.stop()
+        running = false
+        leaving = false
+    }
 
     visible: running
 
@@ -55,6 +60,9 @@ Item {
         opacity: 0
         transform: Translate { y: message.shift * Theme.move }
         layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && opacity > 0 && opacity < 1
+        layer.smooth: true
+        layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio))),
+                                   Math.max(1, Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio))))
         layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: message.blurPx / 16 }
         Text {
             width: parent.width

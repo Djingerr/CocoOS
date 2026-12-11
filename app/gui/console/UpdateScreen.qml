@@ -37,20 +37,23 @@ Item {
         }
 
         // Les trois messages, en fondu enchaîné (le nouveau monte de 10 px).
+        // (le modèle est fixe : seuls les textes se relient à la version et à l'avancement, sinon
+        // chaque pas de `progress` recréerait les trois colonnes)
         Repeater {
-            model: [
-                { key: "installing", title: qsTr("Mise à jour vers %1").arg(root.version),
-                  sub: qsTr("Installation · %1 %").arg(Math.round(root.progress * 100)),
-                  note: qsTr("Ne débranchez pas et n'éteignez pas la console") },
-                { key: "restarting", title: qsTr("Mise à jour installée"), sub: qsTr("Redémarrage…"), note: "" },
-                { key: "installed", title: qsTr("%1 est installé").arg(root.version), sub: qsTr("Votre console est à jour"), note: "" }
-            ]
+            id: messages
+            model: 3
             Column {
                 id: message
-                required property var modelData
                 required property int index
                 readonly property int current: ["installing", "restarting", "installed"].indexOf(root.phase)
                 readonly property bool on: message.index === current
+                readonly property string title: index === 0 ? qsTr("Mise à jour vers %1").arg(root.version)
+                                              : index === 1 ? qsTr("Mise à jour installée")
+                                              : qsTr("%1 est installé").arg(root.version)
+                readonly property string sub: index === 0 ? qsTr("Installation · %1 %").arg(Math.round(root.progress * 100))
+                                            : index === 1 ? qsTr("Redémarrage…")
+                                            : qsTr("Votre console est à jour")
+                readonly property string note: index === 0 ? qsTr("Ne débranchez pas et n'éteignez pas la console") : ""
                 width: parent.width
                 y: Theme.updateTextTop + (on || Theme.reducedMotion ? 0 : message.index < current ? -Theme.updateShift : Theme.updateShift)
                 spacing: Theme.updateTextGap
@@ -59,13 +62,13 @@ Item {
                 Behavior on y { NumberAnimation { duration: Theme.updateTextMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain } }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: message.modelData.title
+                    text: message.title
                     color: Theme.ink
                     font.family: Theme.fontUi; font.pixelSize: Theme.updateTitleSize; font.weight: Font.DemiBold
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: message.modelData.sub
+                    text: message.sub
                     color: Theme.ink2
                     font.family: Theme.fontUi; font.pixelSize: Theme.updateSubSize; font.weight: Font.Medium
                     font.features: { "tnum": 1 }
@@ -74,7 +77,7 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     topPadding: Theme.updateNoteTop
                     visible: text !== ""
-                    text: message.modelData.note
+                    text: message.note
                     color: Theme.updateNoteInk
                     font.family: Theme.fontUi; font.pixelSize: Theme.updateNoteSize; font.weight: Font.Medium
                 }

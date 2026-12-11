@@ -217,7 +217,7 @@ FocusScope {
     // --- Balayage de la jaquette centrale (cocoSheen) ---
     property real sheen: -2
     SequentialAnimation on sheen {
-        running: root.shown && !Theme.reducedMotion
+        running: root.shown && root.visible && !Theme.reducedMotion   // (accueil caché, veille : il ne tourne pas)
         loops: Animation.Infinite
         PropertyAction { value: -1.6 }
         PauseAnimation { duration: Theme.sheenPeriod * 0.55 }
@@ -336,6 +336,9 @@ FocusScope {
                 required property var model
                 readonly property string name: model.name || ""
                 readonly property url art: model.cover ? model.cover : (model.boxart || "")
+                readonly property bool loading: model.loading === true
+                property bool artFailed: false
+                onArtChanged: artFailed = false
                 readonly property real o: index - root.position
                 readonly property real k: Math.min(Math.abs(o), 4)
                 readonly property real side: Math.min(k, 1)          // 0 au centre, 1 sur les côtés
@@ -418,7 +421,7 @@ FocusScope {
                 Loader {
                     anchors.fill: parent
                     active: slot.visible
-                    sourceComponent: slot.art.toString() !== "" ? artCover : composedCover
+                    sourceComponent: slot.loading || (slot.art.toString() !== "" && !slot.artFailed) ? artCover : composedCover
                 }
 
                 // Favori (MotionFavori) : pastille cœur en haut à droite de la jaquette centrale ;
@@ -477,15 +480,27 @@ FocusScope {
 
                         Image {
                             id: picture
-                            source: slot.art
+                            source: slot.loading ? "" : slot.art
                             visible: false
                             asynchronous: true
                             smooth: true
                             mipmap: true
                             sourceSize.width: Math.round(Theme.coverSlots[0][0] * Math.max(1, Theme.scale) * 1.5)
                             // Déjà là (cache) : aucune apparition ; sinon le fondu de MotionJaquettes.
-                            Component.onCompleted: if (status === Image.Ready) cover.reveal = 1
-                            onStatusChanged: if (status === Image.Ready && cover.reveal === 0) appear.start()
+                            function checkError() {
+                                if (status === Image.Error) {
+                                    var self = picture
+                                    Qt.callLater(function() { if (self && self.status === Image.Error) slot.artFailed = true })
+                                }
+                            }
+                            Component.onCompleted: {
+                                if (status === Image.Ready) cover.reveal = 1
+                                else checkError()
+                            }
+                            onStatusChanged: {
+                                if (status === Image.Ready && cover.reveal === 0) appear.start()
+                                else checkError()
+                            }
                         }
                         ParallelAnimation {
                             id: appear
@@ -498,7 +513,7 @@ FocusScope {
                             NumberAnimation { target: cover; property: "blurPx"; from: Theme.coverRevealBlur; to: 0; duration: Theme.coverRevealFade }
                         }
                         NumberAnimation on shimmer {
-                            running: cover.reveal < 1 && !Theme.reducedMotion
+                            running: cover.reveal < 1 && root.shown && root.visible && slot.visible && !Theme.reducedMotion
                             from: -1.2; to: 2.6; loops: Animation.Infinite
                             duration: Theme.shimmerPeriod; easing.type: Easing.InOutSine
                         }
@@ -548,6 +563,7 @@ FocusScope {
                         }
                         // Titre des latérales, sur le dégradé bas.
                         Text {
+                            textFormat: Text.PlainText
                             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.coverTitleInset }
                             text: slot.name
                             visible: slot.side > 0
@@ -581,6 +597,7 @@ FocusScope {
                             }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             x: Theme.composedInset * unit; y: x
                             width: parent.width - 2 * x
                             text: (slot.model.publisher || "").toUpperCase()
@@ -592,6 +609,7 @@ FocusScope {
                             elide: Text.ElideRight
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.composedInset * unit }
                             text: slot.name
                             color: Theme.ink
@@ -628,22 +646,23 @@ FocusScope {
             id: frozen
             property int pending: -1
             property alias fade: crossfade
+            property real shown: 0          // le fondu (1 → 0) ; `opacity` garde sa liaison : une affectation la détruirait
             sourceItem: strip
             live: false
             // (une image invisible n'est pas rendue : présente, presque transparente, le temps de la capture)
-            opacity: pending >= 0 ? 0.001 : 0
+            opacity: pending >= 0 ? 0.001 : shown
             visible: opacity > 0
             onScheduledUpdateCompleted: {
                 if (pending < 0) return
                 var next = pending
+                shown = 1
                 pending = -1
-                opacity = 1
                 root.position = next
                 crossfade.restart()
             }
             NumberAnimation {
                 id: crossfade
-                target: frozen; property: "opacity"; to: 0
+                target: frozen; property: "shown"; to: 0
                 duration: Theme.reducedSpring.duration
             }
         }

@@ -24,8 +24,13 @@
 #include <QStringList>
 #include <QTimer>
 #include <QVariantMap>
+#include <QSet>
+#include <QVector>
 
 class ComputerManager;
+class NvComputer;
+class QProcess;
+class QScreen;
 class QTcpSocket;
 
 class SystemStatus : public QObject
@@ -53,9 +58,12 @@ class SystemStatus : public QObject
     // Luminosité de l'écran et volume de la sortie son, en % ; -1 si non réglable.
     Q_PROPERTY(int brightness READ brightness NOTIFY changed)
     Q_PROPERTY(int volume READ volume NOTIFY changed)
+    // Fréquence de rafraîchissement de l'écran principal (Hz ; <= 0 si inconnue).
+    Q_PROPERTY(qreal refreshRate READ refreshRate NOTIFY refreshRateChanged)
 
 public:
     explicit SystemStatus(QObject* parent = nullptr);
+    ~SystemStatus() override;
 
     // Premiers relevés (D-Bus, synchrones) puis rafraîchissement régulier. Appelé à la
     // fin de l'animation de démarrage : rien ne doit bloquer le fil GUI pendant celle-ci.
@@ -74,6 +82,7 @@ public:
     int jitterMs() const { return m_jitterMs; }
     int brightness() const { return m_brightness; }
     int volume() const { return m_volume; }
+    qreal refreshRate() const { return m_refreshRate; }
 
     Q_INVOKABLE void setBrightness(int percent);
     // Variable d'environnement (réglages de debug, ex. COCOOS_BOOT_SPEED) ; vide si absente.
@@ -86,6 +95,15 @@ public:
     Q_INVOKABLE void stopProbing();
     // Adresse (sans port) du PC `hostName` connu de `computerManager` ; vide s'il n'en a pas.
     Q_INVOKABLE QString hostAddress(QObject* computerManager, const QString& hostName) const;
+    // Index du PC `name` dans ComputerManager::getComputers(), celui qu'attend
+    // AppModel::initialize() (-1 s'il n'y est pas).
+    Q_INVOKABLE int computerIndex(QObject* computerManager, const QString& name) const;
+    // LOG-01 : à appeler juste avant ComputerModel.deleteComputer(row). ComputerManager détruit
+    // ensuite ce PC dans un fil de travail, à tout instant : SystemStatus ne le lit plus (adresse,
+    // index, sonde) tant qu'il figure dans getComputers().
+    Q_INVOKABLE void beginRemoval(QObject* computerManager, int row, const QString& name);
+    // Un PC passé à beginRemoval() figure encore dans getComputers().
+    Q_INVOKABLE bool removalPending(QObject* computerManager) const;
     // Code QR de `text` : une chaîne de « 0 » / « 1 » par ligne de modules (correction M).
     Q_INVOKABLE QStringList qrRows(const QString& text) const;
 
@@ -102,11 +120,24 @@ public:
     static int readBattery(const QString& powerSupplyDir, bool* charging, QVariantMap* details);
     // Force du signal NetworkManager (0 à 100) convertie en 0 à 4 barres.
     static int barsForStrength(int percent);
+    // Conversion luminosité [5, 100] % → niveau brut [1, max] (-1 si max <= 0) et lecture sysfs.
+    static int rawBrightnessForPercent(int percent, int max);
+    static int readBrightnessPercent(const QString& backlightDir);
+    static int parseWpctlVolume(const QByteArray& output);
+
+    void setWpctlProgram(const QString& program, int timeoutMs = 2000)
+    {
+        m_wpctlProgram = program;
+        m_wpctlTimeoutMs = timeoutMs;
+    }
+    void readVolume();
 
 signals:
     void changed();
     void networkChanged();
+    void refreshRateChanged();
     void resumed();             // le système sort de suspension (logind)
+    void powerFailed(const QString& action, const QString& error);
 
 private slots:
     void refresh();
@@ -117,9 +148,14 @@ private:
     static QVariantMap readWifi();
     static QStringList readPowerActions();
     static QString backlightDir();
-    void readVolume();
+    void bindPrimaryScreen(QScreen* screen);
+    void updateRefreshRate(qreal rate);
+    void startSetVolume(int percent);
+    void drainPendingVolume();
     void holdPowerKey();
     QDBusUnixFileDescriptor m_powerKeyLock;
+    QMetaObject::Connection m_refreshConn;
+    qreal m_refreshRate = 0.0;
 
     QTimer m_timer;
     int m_batteryPercent = -1;
@@ -130,9 +166,21 @@ private:
     QStringList m_powerActions;
     bool m_started = false;
     int m_brightness = -1;
+    quint64 m_brightnessGen = 0;
+    bool m_brightnessInFlight = false;
     int m_volume = -1;
+    QString m_wpctlProgram = QStringLiteral("wpctl");
+    int m_wpctlTimeoutMs = 2000;
+    QProcess* m_volumeReadProc = nullptr;
+    QTimer m_volumeReadTimer;
+    QProcess* m_volumeWriteProc = nullptr;
+    QTimer m_volumeWriteTimer;
+    int m_pendingVolume = -1;
+    quint64 m_volumeGen = 0;
 
     void finishProbe(int rttMs);
+    void recordProbeFailure();
+    void cancelProbeSocket();
 
     QTimer m_probeTimer;
     QPointer<ComputerManager> m_probeManager;
@@ -140,6 +188,13 @@ private:
     QTcpSocket* m_probeSocket = nullptr;
     QElapsedTimer m_probeClock;
     QList<int> m_samples;
+    quint64 m_probeGeneration = 0;
+    int m_probeFailures = 0;
     int m_latencyMs = -1;
     int m_jitterMs = -1;
+
+    // getComputers(), les PC de beginRemoval() remplacés par nullptr (à leur place : l'index
+    // ne change pas) ; ceux qui en sont sortis sont oubliés.
+    QVector<NvComputer*> liveComputers(ComputerManager* manager) const;
+    mutable QSet<const NvComputer*> m_removing;
 };
