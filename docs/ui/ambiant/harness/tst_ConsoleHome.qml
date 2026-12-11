@@ -4,6 +4,7 @@ import StreamingPreferences 1.0
 import CompanionClient 1.0
 import ComputerManager 1.0
 import SystemStatus 1.0
+import SystemProperties 1.0
 import InputStatus 1.0
 import WifiSetup 1.0
 import "../../../../app/gui/console"
@@ -393,6 +394,14 @@ Item {
             tryCompare(launchScreen, "active", false, 3000)
             wait(Theme.reconnectDelay + 500)
             compare(stackView.pushes, before + 1)
+        }
+
+        // « Native » = la dalle, pas Screen × devicePixelRatio (faux sous un bureau à l'échelle).
+        function test_5c7_nativeResolutionIsThePanel() {
+            SystemProperties.panel = Qt.rect(0, 0, 2560, 1600)
+            var context = home.profileContext()
+            compare([context.width, context.height], [2560, 1600])
+            SystemProperties.panel = Qt.rect(0, 0, 0, 0)
         }
 
         // PC pas encore trouvé (état inconnu), sans réveil possible : « Connexion à … », « Nouvelle
