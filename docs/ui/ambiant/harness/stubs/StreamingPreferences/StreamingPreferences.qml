@@ -14,6 +14,7 @@ QtObject {
     property bool autoAdjustBitrate: true
     property int videoCodecConfig: StreamingPreferences.VCC_AUTO
     property bool enableHdr: false
+    property bool connectionWarnings: true
     property bool enableYUV444: false
     property int language: StreamingPreferences.LANG_FR
     property int saves: 0

@@ -455,6 +455,11 @@ Item {
             tryCompare(curtain, "active", false, 3000)
         }
 
+        // L'avertissement texte de Moonlight doublerait la bannière « Réseau instable ».
+        function test_5c9_noDuplicateNetworkWarning() {
+            verify(!StreamingPreferences.connectionWarnings)
+        }
+
         // PC pas encore trouvé (état inconnu), sans réveil possible : « Connexion à … », « Nouvelle
         // tentative… », puis « … ne répond pas » ; s'il revient pendant l'attente, le lancement reprend.
         function test_5d_unreachablePc() {
