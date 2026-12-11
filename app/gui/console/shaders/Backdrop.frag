@@ -20,7 +20,7 @@ layout(std140, binding = 0) uniform buf {
     vec2 vignetteAt;  // centre du vignettage, fraction de l'écran (0,5 0,4 ; fiche : 0,26 0,5)
 };
 layout(binding = 1) uniform sampler2D source;
-layout(binding = 2) uniform sampler2D noise;
+layout(binding = 2) uniform sampler2D grainMap;
 
 void main() {
     vec2 p = qt_TexCoord0 * size;
@@ -39,7 +39,7 @@ void main() {
     float shade = mix(vignetteIn, vignetteOut, clamp(t / 0.75, 0.0, 1.0)) * vignette;
     col *= 1.0 - shade;
 
-    float n = texture(noise, fract(p / grainSize)).r;
+    float n = texture(grainMap, fract(p / grainSize)).r;
     vec3 over = mix(2.0 * col * n, 1.0 - 2.0 * (1.0 - col) * (1.0 - n), step(0.5, col));
     col = mix(col, over, grain);
 

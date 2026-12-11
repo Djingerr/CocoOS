@@ -7,4 +7,10 @@ cd "$(dirname "$0")"
 QSB="${QSB:-$(command -v qsb-qt6 || command -v qsb || echo /usr/lib64/qt6/bin/qsb)}"
 for f in ConicMask EllipseMask Backdrop Cover; do
     "$QSB" --glsl "100 es,120,150,300 es" -o "$f.frag.qsb" "$f.frag"
+    # Un nom réservé en GLSL (« noise »…) est renommé « _noise » : Qt ne branche alors plus rien dessus,
+    # et le shader lit au hasard (des logos en tuiles sur le fond, 2026-12-11).
+    if "$QSB" -d "$f.frag.qsb" | grep -qE '^uniform .* _[A-Za-z]'; then
+        echo "ERREUR : $f.frag utilise un nom réservé en GLSL" >&2
+        exit 1
+    fi
 done
