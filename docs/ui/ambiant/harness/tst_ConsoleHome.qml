@@ -333,6 +333,68 @@ Item {
             tryCompare(launchScreen, "active", false, 3000)
         }
 
+        // Un flux lancé puis perdu en pleine partie (ce que font Session puis StreamSegue).
+        function loseStream() {
+            var session = home.appModel.lastSession
+            session.connectionStarted()
+            session.displayLaunchError("Connection terminated")
+            session.sessionFinished(0)
+            home.returnedHome()
+        }
+
+        // Coupure en pleine partie : pas de dialogue, l'écran de lancement relance le même jeu.
+        function test_5c4_lostStreamReconnects() {
+            var before = stackView.pushes
+            ignoreWarning(/.*/)
+            keyClick(Qt.Key_Return)
+            tryCompare(stackView, "pushes", before + 1, 3000)
+            loseStream()
+            verify(launchScreen.covering)
+            verify(!launchScreen.failed)
+            verify(launchScreen.activeFocus)
+            compare(launchScreen.steps, ["Reconnexion à Djinger…"])
+            compare(streamSegueErrorDialog.text, "")
+            tryCompare(stackView, "pushes", before + 2, Theme.reconnectDelay + 2000)
+            home.appModel.lastSession.connectionStarted()           // revenu
+            verify(!launchScreen.active || launchScreen.leaving)
+            home.appModel.lastSession.sessionFinished(0)            // puis fin voulue
+            home.returnedHome()
+            compare(home.reconnectTries, 0)
+        }
+
+        // PC toujours injoignable : on attend, puis « Connexion perdue » et A Réessayer.
+        function test_5c5_reconnectGivesUp() {
+            var pc = home.computerModel, before = stackView.pushes
+            ignoreWarning(/.*/)
+            keyClick(Qt.Key_Return)
+            tryCompare(stackView, "pushes", before + 1, 3000)
+            pc.setProperty(0, "wakeable", false)
+            pc.setProperty(0, "online", false)
+            loseStream()
+            tryCompare(curtain, "covering", false, 3000)             // le rideau levé…
+            verify(launchScreen.activeFocus)                         // …la manette reste ici
+            home.reconnectTries = Theme.reconnectTries               // (la dernière tentative)
+            tryCompare(launchScreen, "errorTitle", "Connexion perdue", Theme.reconnectDelay + 2000)
+            compare(stackView.pushes, before + 1)                    // aucune session vers un PC absent
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 3000)
+            pc.setProperty(0, "wakeable", true)
+            pc.setProperty(0, "online", true)
+        }
+
+        // B pendant l'attente : on rentre à l'accueil, plus aucune tentative.
+        function test_5c6_reconnectCancelled() {
+            var before = stackView.pushes
+            ignoreWarning(/.*/)
+            keyClick(Qt.Key_Return)
+            tryCompare(stackView, "pushes", before + 1, 3000)
+            loseStream()
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 3000)
+            wait(Theme.reconnectDelay + 500)
+            compare(stackView.pushes, before + 1)
+        }
+
         // PC pas encore trouvé (état inconnu), sans réveil possible : « Connexion à … », « Nouvelle
         // tentative… », puis « … ne répond pas » ; s'il revient pendant l'attente, le lancement reprend.
         function test_5d_unreachablePc() {
