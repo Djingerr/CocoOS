@@ -268,9 +268,9 @@ QtObject {
     readonly property var coverSlots: [[240, 340, 0, 1], [190, 269, 250, 0.6], [160, 227, 430, 0.38],
                                        [140, 198, 580, 0.2], [140, 198, 720, 0.2]]
     readonly property var coverAngles: [0, 38, 44, 50, 56]
-    readonly property int coverFloor: 550            // bas des jaquettes, px du canevas (carrousel au milieu de l'écran)
+    readonly property int coverFloor: 505            // bas des jaquettes, px du canevas (carrousel au milieu de l'écran)
     readonly property int coverPerspective: 900
-    readonly property int coverAreaHeight: 674       // hauteur du carrousel (fondus des bords)
+    readonly property int coverAreaHeight: 630       // hauteur du carrousel (fondus des bords)
     readonly property int coverEdgeFade: 160         // fondus noirs des bords…
     readonly property real coverEdgeFadeAlpha: 0.75  // …à 75 % contre le bord
     // Déplacement d'un cran : ressort léger ; maintenu (pas de navFastStep), plus vif et sans rebond.
@@ -352,7 +352,7 @@ QtObject {
     readonly property int tabsGlyphFade: 150
 
     // --- Bloc titre de l'accueil (HeroBlock ; AccueilCarrousel, CasLimites) ---
-    readonly property int homeTitleTop: 594          // haut du titre, px du canevas
+    readonly property int homeTitleTop: 524          // haut du titre, px du canevas
     readonly property int homeTitleSize: 48          // Sora 600 (la planche ; tokens.json dit 40)
     readonly property int homeTitleSmallSize: 36     // titre trop long même sur deux lignes
     readonly property real homeTitleSpacing: -0.04   // em
@@ -752,7 +752,7 @@ QtObject {
     readonly property int driftIdleTimeout: 10000
 
     // --- Message bref (Toast), centré au-dessus de l'étagère ---
-    readonly property int toastTop: 150              // au-dessus de l'étagère
+    readonly property int toastTop: 112              // au-dessus de l'étagère
     readonly property int toastMaxWidth: 760
     readonly property int toastPadH: 20
     readonly property int toastPadV: 12

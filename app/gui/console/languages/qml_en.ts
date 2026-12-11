@@ -2024,42 +2024,42 @@ or wake it remotely.</translation>
 <context>
     <name>HeroBlock</name>
     <message>
-        <location filename="../HeroBlock.qml" line="346"/>
+        <location filename="../HeroBlock.qml" line="343"/>
         <source>Réveil du PC…</source>
         <translation>Waking the PC…</translation>
     </message>
     <message>
-        <location filename="../HeroBlock.qml" line="348"/>
+        <location filename="../HeroBlock.qml" line="345"/>
         <source>Reprise…</source>
         <translation>Resuming…</translation>
     </message>
     <message>
-        <location filename="../HeroBlock.qml" line="348"/>
+        <location filename="../HeroBlock.qml" line="345"/>
         <source>Lancement…</source>
         <translation>Launching…</translation>
     </message>
     <message>
-        <location filename="../HeroBlock.qml" line="349"/>
+        <location filename="../HeroBlock.qml" line="346"/>
         <source>Jouer</source>
         <translation>Play</translation>
     </message>
     <message>
-        <location filename="../HeroBlock.qml" line="349"/>
+        <location filename="../HeroBlock.qml" line="346"/>
         <source>Reprendre la partie</source>
         <translation>Resume game</translation>
     </message>
     <message>
-        <location filename="../HeroBlock.qml" line="409"/>
+        <location filename="../HeroBlock.qml" line="406"/>
         <source>Quitter la partie</source>
         <translation>Quit game</translation>
     </message>
     <message>
-        <location filename="../HeroBlock.qml" line="417"/>
+        <location filename="../HeroBlock.qml" line="414"/>
         <source>Partie terminée</source>
         <translation>Game closed</translation>
     </message>
     <message>
-        <location filename="../HeroBlock.qml" line="474"/>
+        <location filename="../HeroBlock.qml" line="471"/>
         <source>Options</source>
         <translation>Options</translation>
     </message>
@@ -2067,27 +2067,17 @@ or wake it remotely.</translation>
 <context>
     <name>HomeHelp</name>
     <message>
-        <location filename="../HomeHelp.qml" line="57"/>
+        <location filename="../HomeHelp.qml" line="56"/>
         <source>Parcourir</source>
         <translation>Browse</translation>
     </message>
     <message>
-        <location filename="../HomeHelp.qml" line="65"/>
-        <source>Jouer</source>
-        <translation>Play</translation>
-    </message>
-    <message>
-        <location filename="../HomeHelp.qml" line="78"/>
-        <source>Options</source>
-        <translation>Options</translation>
-    </message>
-    <message>
-        <location filename="../HomeHelp.qml" line="93"/>
+        <location filename="../HomeHelp.qml" line="69"/>
         <source>Plus d&apos;infos</source>
         <translation>More info</translation>
     </message>
     <message>
-        <location filename="../HomeHelp.qml" line="109"/>
+        <location filename="../HomeHelp.qml" line="85"/>
         <source>Rechercher</source>
         <translation>Search</translation>
     </message>
