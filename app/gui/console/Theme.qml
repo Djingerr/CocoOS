@@ -237,8 +237,8 @@ QtObject {
     readonly property int backdropInset: 100         // l'image déborde de l'écran (inset : -100px)
     // Copie réduite de l'image (écran + débord, 1480 × 1000 → 1/10), floutée une fois : le
     // blur(100px) de la maquette y vaut une dizaine de pixels.
-    readonly property size backdropBlurSize: Qt.size(148, 100)
-    readonly property int backdropBlurMax: 32
+    readonly property size backdropBlurSize: Qt.size(960, 600)    // assez grand pour reconnaître la photo du jeu
+    readonly property int backdropBlurMax: 16
     // Dérive lente (cocoBgPan) : de backdropPanScaleFrom à To et décalage (px), aller-retour.
     readonly property real backdropPanScaleFrom: 1.25
     readonly property real backdropPanScaleTo: 1.34
@@ -246,7 +246,7 @@ QtObject {
     readonly property int driftDuration: 60000       // un aller, InOutSine
     // Vignettage radial vers le noir (ellipse à 50 % 40 %) et grain en « overlay ».
     readonly property real vignetteIn: 0.25
-    readonly property real vignetteOut: 0.85
+    readonly property real vignetteOut: 0.78
     readonly property real vignetteOutEmpty: 0.9     // état vide (EtatFavorisVide)
     readonly property point vignetteAt: Qt.point(0.5, 0.4)       // centre (ellipse à 50 % 40 %)
     readonly property point vignetteAtFiche: Qt.point(0.26, 0.5) // fiche : vers la jaquette
