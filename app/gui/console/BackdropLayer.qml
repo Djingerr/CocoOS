@@ -149,7 +149,7 @@ Item {
             readonly property real grain: Theme.grainOpacity
             readonly property real grainSize: Theme.grainSize
             readonly property var source: blurred
-            readonly property var noise: grainImage
+            readonly property var grainMap: grainImage   // (pas « noise » : mot réservé en GLSL)
             fragmentShader: "shaders/Backdrop.frag.qsb"
         }
 
