@@ -40,6 +40,19 @@ Chemins relatifs à `CocoOS/`. `MCC` = `moonlight-common-c/moonlight-common-c/sr
 Reste visible d'origine upstream : les bulles d'avertissement au lancement (`StreamSegue.qml`) et le
 texte « Slow connection to PC » (action 8, phase 1).
 
+### Mesures H1 (2026-12-11, PC Fedora, menu de Counter-Strike 2, 40 Mb/s, 3 min par flux)
+
+Wi-Fi inutilisable pendant l'essai (ping vers le routeur jusqu'à 7,4 s, 81 à 96 % d'images
+perdues) : seuls les temps mesurés par image restent lisibles.
+
+| Image | Encodage PC moy. | Décodage | Rendu |
+|---|---|---|---|
+| 1920×1080 (1 flux) | 4,0 ms | 0,9 ms | 1,4 ms |
+| 3414×2134 (2 flux) | 9,7 et 10,1 ms | 1,5 ms | 1,3 à 1,9 ms |
+
+**L'encodage hôte suit la résolution** : c'est le « avant » de l'action 1. Décodage et rendu sont à
+reprendre sur un réseau stable (2 à 10 images/s reçues). H2 n'a pas été lancé.
+
 ## 2. Cartographie du pipeline
 
 ```
