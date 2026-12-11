@@ -2164,7 +2164,6 @@ StreamPainter::Stats statsView(const VIDEO_STATS& stats, int videoFormat, int he
     StreamPainter::Stats view;
     view.mode = StreamPainter::Stats::Mode(s_stats.load());
     view.host = s_host;
-    const double network = stats.lastRtt;
     const double encode = stats.framesWithHostProcessingLatency != 0
                         ? stats.totalHostProcessingLatency / 10.0 / stats.framesWithHostProcessingLatency : 0;
     const double decode = stats.decodedFrames != 0 ? stats.totalDecodeTimeUs / 1000.0 / stats.decodedFrames : 0;
@@ -2172,14 +2171,18 @@ StreamPainter::Stats statsView(const VIDEO_STATS& stats, int videoFormat, int he
         view.total = -1;   // pas encore de mesure du réseau
         return view;
     }
-    view.total = qRound(network + encode + decode);
+    // Toutes les étapes, sur la même fenêtre (le rendu comprend l'attente de l'affichage).
+    view.total = qRound(StreamLog::videoLatencyMs(stats.lastRtt, encode,
+        stats.receivedFrames != 0 ? stats.totalReassemblyTimeUs / 1000.0 / stats.receivedFrames : 0, decode,
+        stats.renderedFrames != 0 ? stats.totalPacerTimeUs / 1000.0 / stats.renderedFrames : 0,
+        stats.renderedFrames != 0 ? stats.totalRenderTimeUs / 1000.0 / stats.renderedFrames : 0));
     const QString ms = Text::tr("%1 ms");
     view.title = QStringLiteral("CocoOS debug · ") + s_host;
 
     // Le graphique : les courbes en ms sur une même échelle, les pertes et les gels en repères.
     using Curve = StreamPainter::Stats::Curve;
     Curve rttCurve { QStringLiteral("RTT"), QString(), QColor(85, 255, 255), {} };
-    Curve jitterCurve { Text::tr("Gigue"), QString(), QColor(255, 255, 85), {} };
+    Curve jitterCurve { Text::tr("Var."), QString(), QColor(255, 255, 85), {} };
     Curve encodeCurve { Text::tr("EncMax"), QString(), QColor(255, 85, 255), {} };
     Curve decodeCurve { Text::tr("Déc"), QString(), QColor(85, 255, 85), {} };
     Curve queueCurve { Text::tr("File"), QString(), QColor(150, 150, 255), {} };
@@ -2239,11 +2242,11 @@ StreamPainter::Stats statsView(const VIDEO_STATS& stats, int videoFormat, int he
     const int drops = dropsNet + dropsPacer;
     view.keys = {
         Key { Text::tr("PING"), ms.arg(stats.lastRtt), stats.lastRtt <= 20 ? 0 : stats.lastRtt <= 50 ? 1 : 2 },
-        Key { Text::tr("GIGUE"), ms.arg(stats.lastRttVariance), stats.lastRttVariance <= 5 ? 0 : stats.lastRttVariance <= 15 ? 1 : 2 },
+        Key { Text::tr("VAR. RTT"), ms.arg(stats.lastRttVariance), stats.lastRttVariance <= 5 ? 0 : stats.lastRttVariance <= 15 ? 1 : 2 },
         Key { Text::tr("IMAGES/S"), QString::number(qRound(last.decodedFps)),
               fpsLow >= 0.9 * fpsMedian ? 0 : fpsLow >= 0.7 * fpsMedian ? 1 : 2 },
         Key { Text::tr("PERTES 60 s"), QString::number(drops), drops == 0 ? 0 : drops <= 3 ? 1 : 2 },
-        Key { Text::tr("TOTAL"), ms.arg(view.total), view.total <= 40 ? 0 : view.total <= 90 ? 1 : 2 },
+        Key { Text::tr("VIDÉO ≈"), ms.arg(view.total), view.total <= 40 ? 0 : view.total <= 90 ? 1 : 2 },
     };
 
     const auto line = [&](const QString& label, const QString& value) {
@@ -2254,7 +2257,7 @@ StreamPainter::Stats statsView(const VIDEO_STATS& stats, int videoFormat, int he
     line(Text::tr("RTT act. / moy. / min / max"), Text::tr("%1 / %2 / %3 / %4 ms").arg(stats.lastRtt).arg(number(rttMean))
          .arg(rttCount != 0 ? number(rttMin) : QStringLiteral("-")).arg(number(rttMax)));
     line(Text::tr("RTT écart-type (%1 s)").arg(s_samples.size()), ms.arg(number(sigma)));
-    line(Text::tr("Gigue ENet act. / max"), Text::tr("%1 / %2 ms").arg(stats.lastRttVariance).arg(number(jitterMax)));
+    line(Text::tr("Variation RTT act. / max"), Text::tr("%1 / %2 ms").arg(stats.lastRttVariance).arg(number(jitterMax)));
     line(Text::tr("Pics de RTT · gels du flux"), QStringLiteral("%1 · %2").arg(spikes).arg(stalls));
     rule();
     line(Text::tr("Encodage PC moy. / max"), Text::tr("%1 / %2 ms").arg(number(last.encodeAvg)).arg(number(last.encodeMax)));
