@@ -7,6 +7,7 @@ import ComputerModel 1.0
 import AppModel 1.0
 import ComputerManager 1.0
 import StreamingPreferences 1.0
+import SystemProperties 1.0
 import CompanionClient 1.0
 import SystemStatus 1.0
 import InputStatus 1.0
@@ -1809,8 +1810,9 @@ FocusScope {
         var e = chosen ? Object.assign({}, s, chosen) : s
 
         // Résolution : 720p, celle de l'écran, 1080p (et l'actuelle si elle n'y est pas).
-        var nativeW = Math.round(Screen.width * Screen.devicePixelRatio)
-        var nativeH = Math.round(Screen.height * Screen.devicePixelRatio)
+        var panel = nativeResolution()
+        var nativeW = panel.width
+        var nativeH = panel.height
         // (« 1440p » pour une définition courante, « Natif 1280×800 » pour celle de l'écran)
         var resLabel = function(w, h) {
             return w === nativeW && h === nativeH ? qsTr("Natif %1×%2").arg(w).arg(h)
@@ -2084,11 +2086,24 @@ FocusScope {
         return chosen ? Object.assign(s, chosen) : s
     }
 
+    // La dalle, en vrais pixels. Screen.width × devicePixelRatio se trompe sous un bureau à
+    // l'échelle (150 % : 3414×2134 pour une dalle 2560×1600, le PC encodait 1,8 fois trop).
+    function nativeResolution() {
+        var r = SystemProperties.getNativeResolution(0)
+        if (!r.width) {
+            SystemProperties.refreshDisplays()
+            r = SystemProperties.getNativeResolution(0)
+        }
+        return r.width ? r : Qt.size(Math.round(Screen.width * Screen.devicePixelRatio),
+                                     Math.round(Screen.height * Screen.devicePixelRatio))
+    }
+
     // L'écran de la console et la qualité du réseau vers le PC (StreamProfiles.launchSettings).
     function profileContext() {
         var p = StreamingPreferences
-        return { width: Math.round(Screen.width * Screen.devicePixelRatio) || 1920,
-                 height: Math.round(Screen.height * Screen.devicePixelRatio) || 1080,
+        var panel = nativeResolution()
+        return { width: panel.width || 1920,
+                 height: panel.height || 1080,
                  refresh: Screen.refreshRate,
                  quality: activeHostOnline ? Format.networkQuality(SystemStatus.latencyMs, SystemStatus.jitterMs) : "",
                  defaultKbps: function(w, h, fps) { return p.getDefaultBitrate(w, h, fps, p.enableYUV444) } }
