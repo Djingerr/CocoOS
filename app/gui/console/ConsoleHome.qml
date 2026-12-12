@@ -345,7 +345,9 @@ FocusScope {
         homeScreen.shelf.slideIn(dir)
     }
     // Le jeu en cours sur le PC (son nom ; vide = aucun) : un point sur sa vignette.
+    // (appViewer.revision : la liste rechargée au même nombre de jeux remplace les objets lus ici.)
     readonly property string runningGame: {
+        appViewer.revision
         for (var i = 0; i < appViewer.count; i++) {
             var app = appViewer.objectAt(i)
             if (app && app.running) return app.name
@@ -446,9 +448,27 @@ FocusScope {
             collection = "all"
             rebuildShelf(true)
         }
-        for (var i = 0; i < shelfModel.count; i++)
-            if (shelfModel.get(i).name === name) homeScreen.currentIndex = i
+        selectInShelf(name)
     }
+    function selectInShelf(name) {
+        for (var i = 0; i < shelfModel.count; i++)
+            if (shelfModel.get(i).name === name) { homeScreen.currentIndex = i; return true }
+        return false
+    }
+
+    // Reprise rapide : au réveil de la console, l'accueil se place sur le jeu qui tourne encore
+    // sur le PC (le héros dit « Reprendre la partie »). L'état du PC peut arriver un peu après
+    // le réveil : on l'attend Theme.companionWait, pas plus (la manette a pu bouger entre-temps).
+    property bool resumeFocusPending: false
+    function focusRunningGame() {
+        resumeFocusPending = false
+        if (runningGame === "" || selectInShelf(runningGame)) return
+        collection = "all"                  // pas dans la catégorie affichée (Favoris, Apps…)
+        rebuildShelf(true)
+        selectInShelf(runningGame)
+    }
+    onRunningGameChanged: if (resumeFocusPending && runningGame !== "") focusRunningGame()
+    Timer { interval: Theme.companionWait; running: home.resumeFocusPending; onTriggered: home.resumeFocusPending = false }
 
     function shelfIndexOf(appIndex) {
         for (var i = 0; i < shelfModel.count; i++)
@@ -636,8 +656,9 @@ FocusScope {
             onBoxartChanged: Qt.callLater(home.rebuildShelf)
         }
         // Reconstruite une fois la liste arrivée (Qt.callLater regroupe les appels).
-        onObjectAdded: Qt.callLater(home.rebuildShelf)
-        onObjectRemoved: Qt.callLater(home.rebuildShelf)
+        property int revision: 0
+        onObjectAdded: { revision++; Qt.callLater(home.rebuildShelf) }
+        onObjectRemoved: { revision++; Qt.callLater(home.rebuildShelf) }
     }
 
     // Lancement direct éventuel (§9 6a), une fois l'étagère construite.
@@ -847,6 +868,8 @@ FocusScope {
         function onResumed() {
             CompanionClient.resync()    // la liaison avec le PC n'a pas survécu à la veille
             homeScreen.napping ? home.wakeConsole() : home.playWake()
+            if (home.runningGame !== "") home.focusRunningGame()
+            else home.resumeFocusPending = true
         }
     }
 
