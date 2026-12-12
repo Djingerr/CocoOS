@@ -224,6 +224,7 @@ void AudioMixerClient::applyList(const QByteArray& body)
         app.volume = qBound(0.0, o.value(QStringLiteral("volume")).toDouble(1), 1.0);
         app.muted = o.value(QStringLiteral("muted")).toBool();
         app.active = o.value(QStringLiteral("active")).toBool();
+        app.activeKnown = o.contains(QStringLiteral("active"));
         app.game = o.value(QStringLiteral("game")).toBool();
         apps.append(app);
     }

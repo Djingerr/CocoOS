@@ -58,6 +58,8 @@ class SystemStatus : public QObject
     // Luminosité de l'écran et volume de la sortie son, en % ; -1 si non réglable.
     Q_PROPERTY(int brightness READ brightness NOTIFY changed)
     Q_PROPERTY(int volume READ volume NOTIFY changed)
+    // Sortie son coupée (wpctl « [MUTED] ») ; toute hausse du volume la rétablit.
+    Q_PROPERTY(bool muted READ muted NOTIFY changed)
     // Fréquence de rafraîchissement de l'écran principal (Hz ; <= 0 si inconnue).
     Q_PROPERTY(qreal refreshRate READ refreshRate NOTIFY refreshRateChanged)
 
@@ -81,12 +83,14 @@ public:
     int jitterMs() const { return m_jitterMs; }
     int brightness() const { return m_brightness; }
     int volume() const { return m_volume; }
+    bool muted() const { return m_muted; }
     qreal refreshRate() const { return m_refreshRate; }
 
     Q_INVOKABLE void setBrightness(int percent);
     // Variable d'environnement (réglages de debug, ex. COCOOS_BOOT_SPEED) ; vide si absente.
     Q_INVOKABLE QString env(const QString& name) const { return qEnvironmentVariable(name.toUtf8().constData()); }
     Q_INVOKABLE void setVolume(int percent);
+    Q_INVOKABLE void setMuted(bool muted);
 
     // Sonde le PC `hostName` connu de `computerManager` (le singleton QML), jusqu'à
     // stopProbing(). Les mesures repartent de zéro.
@@ -149,7 +153,8 @@ private:
     static QString backlightDir();
     void bindPrimaryScreen(QScreen* screen);
     void updateRefreshRate(qreal rate);
-    void startSetVolume(int percent);
+    void queueVolumeWrite();
+    void startWrite(const QStringList& arguments);
     void drainPendingVolume();
     void holdPowerKey();
     QDBusUnixFileDescriptor m_powerKeyLock;
@@ -175,6 +180,8 @@ private:
     QProcess* m_volumeWriteProc = nullptr;
     QTimer m_volumeWriteTimer;
     int m_pendingVolume = -1;
+    bool m_muted = false;
+    int m_pendingMute = -1;       // 0 / 1 : set-mute à écrire, après le volume en attente
     quint64 m_volumeGen = 0;
 
     void finishProbe(int rttMs);

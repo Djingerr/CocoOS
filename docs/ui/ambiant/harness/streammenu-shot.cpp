@@ -19,6 +19,10 @@
 // panneau, morph=, row=0..3, gain=, listen=1, badge=0, casque=0, footer=1) ; toast=1.
 // page=overlay : island=off|on|voice|casque|sanscasque|failed|back (islandOpen=, islandContent=,
 // slash=) ; micBadge=1 ; reminder=1.
+// Mixeur (docs/design/mixer) : page=mixer (mfocus=N, l'index du fader, 5 la console ; mmuted=N ;
+// apps=N applis de la planche, jusqu'à 8 ; offset= ; casque=1 ; message=… ; vmuted=1 la console
+// coupée ; pop=). La plongée : ccScale=, ccBlur=, ccOpacity=, mscale=, mblur=, mopacity=.
+// Tuile Volume (page=menu focus=2) : vpress=, vhold=, vmuted=1, ccScale= (le maintien).
 
 #include "streampainter.h"
 
@@ -198,6 +202,65 @@ int main(int argc, char* argv[])
     const QImage raw(opt.value(QStringLiteral("rawBackdrop")));
     if (!raw.isNull()) {
         frame.backdrop = raw.scaled(screen).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    }
+    // Le mixeur de la planche P4 : Minecraft, Discord, Spotify, Firefox, Sons système (+ 3 pour défiler).
+    const bool consoleMuted = number("vmuted", 0) != 0;
+    control.tiles[2].muted = consoleMuted;
+    if (consoleMuted) {
+        control.tiles[2].sub = QStringLiteral("Coupé");
+    }
+    frame.volumePress = number("vpress", 0);
+    frame.volumeHold = number("vhold", 0);
+    frame.volumeAction = consoleMuted ? QStringLiteral("Réactiver · maintenir : mixeur")
+                                      : QStringLiteral("Couper le son · maintenir : mixeur");
+    StreamPainter::Mixer& mixer = frame.mixer;
+    mixer.ccScale = number("ccScale", 1);
+    if (page == QLatin1String("mixer")) {
+        using F = StreamPainter::MixerFader;
+        const QVector<F> demo = {
+            { "Minecraft", "Jeu en cours", "game", 0.85, false, true },
+            { "Discord", QString(), "chat", 0.60, false, true },
+            { "Spotify", QString(), "music", 0.45, false, true },
+            { "Firefox", "Silencieux", "web", 0.60, false, false },
+            { "Sons système", "Windows", "sys", 0.25, false, false },
+            { "Steam", "Silencieux", "speaker", 0.80, false, false },
+            { "Google Chrome", QString(), "web", 0.35, false, true },
+            { "Un nom d'application beaucoup trop long", QString(), "speaker", 0.5, false, false },
+        };
+        mixer.shown = true;
+        mixer.title = QStringLiteral("Mixeur de volume");
+        mixer.subtitle = QStringLiteral("Console et applications de PC-Salon");
+        mixer.headset = number("casque", 0) != 0;
+        mixer.chip = mixer.headset ? QStringLiteral("Casque") : QStringLiteral("Haut-parleurs");
+        mixer.apps = demo.mid(0, int(number("apps", 5)));
+        mixer.message = opt.value(QStringLiteral("message"));
+        mixer.offset = number("offset", 0);
+        mixer.barsPhase = number("phase", 700);
+        mixer.console = { "Console", mixer.chip, "speaker", volume / 100.0, consoleMuted, false };
+        const int focus = int(number("mfocus", mixer.apps.size()));
+        const int muted = int(number("mmuted", -1));
+        for (int i = 0; i <= mixer.apps.size(); i++) {
+            F& f = i < mixer.apps.size() ? mixer.apps[i] : mixer.console;
+            f.focus = i == focus ? 1 : 0;
+            f.muted = f.muted || i == muted;
+            f.pop = i < mixer.apps.size() ? number("pop", 1) : 1;
+        }
+        const F& focused = focus < mixer.apps.size() ? mixer.apps[focus] : mixer.console;
+        mixer.aLabel = focused.muted ? QStringLiteral("Réactiver") : QStringLiteral("Couper le son");
+        mixer.ccScale = number("ccScale", 2.4);
+        mixer.ccBlur = number("ccBlur", 1);
+        mixer.ccOpacity = number("ccOpacity", 0);
+        mixer.scale = number("mscale", 1);
+        mixer.blur = number("mblur", 0);
+        mixer.opacity = number("mopacity", 1);
+        if (mixer.ccOpacity > 0 || mixer.blur > 0) {
+            QElapsedTimer bakeTimer;
+            bakeTimer.start();
+            StreamPainter::paintMixerBake(frame, screen);
+            if (opt.contains(QStringLiteral("bench"))) {
+                fprintf(stderr, "%dx%d : %.1f ms pour cuire la plongée\n", screen.width(), screen.height(), double(bakeTimer.nsecsElapsed()) / 1e6);
+            }
+        }
     }
     if (mic.behind >= 1) {
         QElapsedTimer behindTimer;

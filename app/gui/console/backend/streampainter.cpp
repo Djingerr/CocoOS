@@ -1,5 +1,6 @@
 #include "streampainter.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QEasingCurve>
 #include <QFontMetricsF>
@@ -173,6 +174,9 @@ const QColor MIC_SUB(245, 245, 247, qRound(0.55 * 255));
 const QColor MIC_DISC_OFF(255, 255, 255, qRound(0.14 * 255));
 const QColor MIC_TILE_SUB_ON_LIGHT(0, 0, 0, qRound(0.55 * 255));
 const qreal MIC_TILE_PRESS = 0.96;
+const qreal VOLUME_TILE_PRESS = 0.95;    // tuile Volume enfoncée (SPEC du mixeur §1)…
+const qreal VOLUME_TILE_HOLD = 1.03;     // …puis maintenue
+const QColor MIXER_FILL_MUTED(245, 245, 247, qRound(0.18 * 255));   // remplissage d'un son coupé
 const qreal MIC_BEHIND_SCALE = 0.96;
 const qreal MIC_BEHIND_OPACITY = 0.35;
 const qreal MIC_CHIP_SLIDE = 12;
@@ -1424,6 +1428,8 @@ void drawMicPill(QPainter& p, qreal shown, qreal width, const QString& text, boo
 }
 
 void drawTile(QPainter& p, const StreamPainter::Tile& tile, int index, const StreamPainter::Frame& frame, qreal width);
+void drawMixerIcon(QPainter& p, const QString& name, QPointF center, qreal size, const QColor& color,
+                   bool slash = false, bool filled = false, qreal stroke = 1.6);
 
 // L'en-tête et les tuiles : le centre de contrôle, seul.
 void drawControl(QPainter& p, const StreamPainter::Frame& frame, qreal width, qreal headerOpacity, qreal headerShift)
@@ -1457,6 +1463,11 @@ void drawTile(QPainter& p, const StreamPainter::Tile& tile, int index, const Str
     }
     else {
         scale *= 1 + (TILE_FOCUS_SCALE - 1) * focus;
+    }
+    if (tile.key == QLatin1String("volume")) {
+        // Appuyée : 0,95 ; maintenue vers le mixeur : jusqu'à 1,03 (SPEC §1).
+        const qreal pressed = 1 - (1 - VOLUME_TILE_PRESS) * frame.volumePress;
+        scale *= pressed + (VOLUME_TILE_HOLD - pressed) * ease(QEasingCurve::InOutSine, frame.volumeHold);
     }
     if (!tile.enabled) {
         opacity *= 0.4;
@@ -1515,12 +1526,13 @@ void drawTile(QPainter& p, const StreamPainter::Tile& tile, int index, const Str
         QPainterPath shape;
         shape.addRoundedRect(box, TILE_RADIUS, TILE_RADIUS);
         const qreal fill = box.height() * qBound<qreal>(0, tile.value, 1);
-        const QRectF filled(box.x(), box.bottom() - fill, box.width(), fill);
+        // Coupé : remplissage pâle, textes et icône clairs partout (pas de passe sombre).
+        const QRectF filled = tile.muted ? QRectF() : QRectF(box.x(), box.bottom() - fill, box.width(), fill);
         p.save();
         shape = QPainterPath();
         shape.addRoundedRect(box.adjusted(1, 1, -1, -1), TILE_RADIUS - 1, TILE_RADIUS - 1);
         p.setClipPath(shape);
-        p.fillRect(filled, SLIDER_FILL);
+        p.fillRect(QRectF(box.x(), box.bottom() - fill, box.width(), fill), tile.muted ? MIXER_FILL_MUTED : SLIDER_FILL);
         p.restore();
         const QString iconName = tile.key == QLatin1String("volume") ? QStringLiteral("game-speaker") : QStringLiteral("game-sun");
         for (int pass = 0; pass < 2; pass++) {
@@ -1534,8 +1546,16 @@ void drawTile(QPainter& p, const StreamPainter::Tile& tile, int index, const Str
             drawSub(p, QRectF(box.x(), box.y() + 38, box.width(), 16), Qt::AlignHCenter | Qt::AlignVCenter,
                     tile.sub, swapFrom, frame.swapProgress, sora(12, QFont::Medium),
                     dark ? QColor(28, 28, 30, qRound(0.6 * 255)) : STATUS_INK);
-            drawIcon(p, iconName, QPointF(box.center().x(), box.bottom() - 24 - 13), 26, dark ? INK_DARK : INK);
+            if (tile.muted) {
+                drawMixerIcon(p, QStringLiteral("speaker"), QPointF(box.center().x(), box.bottom() - 24 - 13), 26, INK2, true);
+            }
+            else {
+                drawIcon(p, iconName, QPointF(box.center().x(), box.bottom() - 24 - 13), 26, dark ? INK_DARK : INK);
+            }
             p.restore();
+            if (tile.muted) {
+                break;
+            }
         }
     }
     else if (tile.key == QLatin1String("shot") || tile.key == QLatin1String("stats")) {
@@ -1582,6 +1602,8 @@ void drawTile(QPainter& p, const StreamPainter::Tile& tile, int index, const Str
     p.restore();
 }
 
+void drawHoldLegend(QPainter& p, const QString& layout, const QString& label, qreal hold, qreal width, qreal top);
+
 // La légende de la tuile du micro : B, A, puis « A maintenu » ; pendant l'appui, l'anneau accent
 // se remplit autour du glyphe A.
 void drawMicLegend(QPainter& p, const StreamPainter::Frame& frame, qreal width, qreal top)
@@ -1590,20 +1612,8 @@ void drawMicLegend(QPainter& p, const StreamPainter::Frame& frame, qreal width, 
     const QFont font = sora(LEGEND_SIZE, QFont::Medium);
     const QString resume = QCoreApplication::translate("StreamMenu", "Reprendre");
     if (mic.hold > 0) {
-        const QString label = QCoreApplication::translate("StreamMenu", "Maintenir… réglages du micro");
-        const qreal total = GLYPH_SIZE + LEGEND_GLYPH_GAP + textWidth(p, resume, font) + LEGEND_GAP
-                          + GLYPH_SIZE + LEGEND_GLYPH_GAP + textWidth(p, label, font);
-        qreal x = (width - total) / 2;
-        drawGlyph(p, QPointF(x, top), QStringLiteral("B"), frame.layout, INK, GLYPH_EDGE);
-        x += GLYPH_SIZE + LEGEND_GLYPH_GAP;
-        drawText(p, QRectF(x, top, 300, GLYPH_SIZE), Qt::AlignLeft | Qt::AlignVCenter, resume, font, LEGEND_INK);
-        x += textWidth(p, resume, font) + LEGEND_GAP;
-        drawGlyph(p, QPointF(x, top), QStringLiteral("A"), frame.layout, INK, GLYPH_EDGE);
-        p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(ACCENT, 2, Qt::SolidLine, Qt::RoundCap));
-        p.drawArc(QRectF(x + GLYPH_SIZE / 2 - 13, top + GLYPH_SIZE / 2 - 13, 26, 26), 90 * 16, -qRound(360 * 16 * mic.hold));
-        x += GLYPH_SIZE + LEGEND_GLYPH_GAP;
-        drawText(p, QRectF(x, top, 400, GLYPH_SIZE), Qt::AlignLeft | Qt::AlignVCenter, label, font, LEGEND_INK);
+        drawHoldLegend(p, frame.layout, QCoreApplication::translate("StreamMenu", "Maintenir… réglages du micro"),
+                       mic.hold, width, top);
         return;
     }
     const QString held = QCoreApplication::translate("StreamMenu", "A maintenu");
@@ -1672,6 +1682,295 @@ void drawPower(QPainter& p, const StreamPainter::Frame& frame, qreal width)
     drawText(p, QRectF(card.x(), card.bottom() - 28 - 18, card.width(), 18), Qt::AlignHCenter | Qt::AlignVCenter,
              power.note, sora(13, QFont::Medium), POWER_NOTE);
     p.restore();
+}
+
+
+// --- Mixeur de volume (docs/design/mixer/SPEC.md §2, §4) ---
+
+const qreal MIXER_WIDTH = 752;           // comme la grille du centre de contrôle
+const qreal MIXER_TITLE_TOP = 72;
+const qreal MIXER_FADERS_TOP = 176;
+const qreal MIXER_FADER_HEIGHT = 400;
+const qreal MIXER_APP_WIDTH = 99;
+const qreal MIXER_APP_STEP = 111;
+const int MIXER_VISIBLE = 5;             // applis visibles ; au-delà, la rangée défile
+const qreal MIXER_SEPARATOR_X = 559;     // depuis le bord gauche de la zone des faders
+const qreal MIXER_CONSOLE_X = 576;
+const qreal MIXER_CONSOLE_WIDTH = 120;
+const qreal MIXER_RADIUS = 24;
+const qreal MIXER_FOCUS_SCALE = 1.05;
+const qreal MIXER_POP_FROM = 0.9;        // une appli qui arrive grandit depuis 90 %
+const qreal MIXER_EDGE_FADE = 0.45;      // l'appli du bord, quand d'autres attendent derrière
+const QColor MIXER_GLASS(255, 255, 255, qRound(0.10 * 255));
+const QColor MIXER_FILL(245, 245, 247, qRound(0.94 * 255));
+const QColor MIXER_RING(245, 245, 247, qRound(0.55 * 255));
+const QColor MIXER_LINE_INK(245, 245, 247, qRound(0.55 * 255));
+const QColor MIXER_BARS_INK(245, 245, 247, qRound(0.85 * 255));
+const qreal MIXER_VEIL = 0.15;           // voile noir sur le fond, mixeur ouvert
+const qreal MIXER_CC_BLUR = 14;          // flou du centre de contrôle qui plonge (px du canevas)
+const qreal MIXER_BLUR = 12;             // flou du mixeur qui arrive
+
+// Tracés des icônes (viewBox 20 × 20), ceux des planches (objet D).
+const QHash<QString, QString>& mixerPaths()
+{
+    static const QHash<QString, QString> paths = {
+        { "game", "M6.2 6h7.6a4 4 0 0 1 3.9 3.1l1 4.6a1.9 1.9 0 0 1-3.3 1.6L13.6 13H6.4l-1.8 2.3a1.9 1.9 0 0 1-3.3-1.6l1-4.6A4 4 0 0 1 6.2 6zM6.5 8.4v3M5 9.9h3M13.2 9h.01M14.8 10.7h.01" },
+        { "chat", "M4 4h12a1.5 1.5 0 0 1 1.5 1.5V13a1.5 1.5 0 0 1-1.5 1.5H9.5L6 17.5v-3H4A1.5 1.5 0 0 1 2.5 13V5.5A1.5 1.5 0 0 1 4 4z" },
+        { "music", "M7.5 15V4.8l9-1.8v10M7.5 15a2.3 2.3 0 1 1-4.6 0a2.3 2.3 0 0 1 4.6 0zM16.5 13a2.3 2.3 0 1 1-4.6 0a2.3 2.3 0 0 1 4.6 0z" },
+        { "web", "M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 0 0 0-15zM2.5 10h15M10 2.5c2.3 2.4 2.3 12.6 0 15M10 2.5c-2.3 2.4-2.3 12.6 0 15" },
+        { "sys", "M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 1.5h-13zM8.2 17.2a1.9 1.9 0 0 0 3.6 0" },
+        { "speaker", "M3 7.5h3l4-3.2v11.4l-4-3.2H3zM13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10" },
+        { "headset", "M3.5 12.5V10a6.5 6.5 0 0 1 13 0v2.5M3.5 12h2.5v4.5H5a1.5 1.5 0 0 1-1.5-1.5zM16.5 12H14v4.5h1a1.5 1.5 0 0 0 1.5-1.5z" },
+    };
+    return paths;
+}
+
+// Une icône des planches, en traits (`filled` : le corps du haut-parleur plein, comme la
+// Console) ; barrée si `slash`. Rendue par le lecteur SVG, comme les icônes d'icons/.
+void drawMixerIcon(QPainter& p, const QString& name, QPointF center, qreal size, const QColor& color,
+                   bool slash, bool filled, qreal stroke)
+{
+    static QHash<QString, QImage> cache;
+    const int px = qMax(1, qRound(size * s_pixelScale));
+    const QString key = QStringLiteral("%1/%2/%3/%4/%5/%6").arg(name).arg(px).arg(color.rgba()).arg(slash).arg(filled).arg(stroke);
+    auto found = cache.constFind(key);
+    if (found == cache.constEnd()) {
+        QString body = mixerPaths().value(name, mixerPaths().value(QStringLiteral("speaker")));
+        QString paths = QStringLiteral("<path d='%1'/>").arg(body);
+        if (filled && name == QLatin1String("speaker")) {
+            paths = QStringLiteral("<path d='M3 7.5h3l4-3.2v11.4l-4-3.2H3z' fill='#fff' stroke='none'/>"
+                                   "<path d='M13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10'/>");
+        }
+        if (slash) {
+            paths += QStringLiteral("<path d='M3 3l14 14'/>");
+        }
+        QByteArray svg = QStringLiteral("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' width='20' height='20'>"
+                                        "<g fill='none' stroke='#fff' stroke-width='%1' stroke-linecap='round' "
+                                        "stroke-linejoin='round'>%2</g></svg>").arg(stroke).arg(paths).toUtf8();
+        QBuffer buffer(&svg);
+        QImageReader reader(&buffer, "svg");
+        reader.setScaledSize(QSize(px, px));
+        QImage image = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        if (!image.isNull()) {
+            QPainter tint(&image);
+            tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+            tint.fillRect(image.rect(), color);
+        }
+        found = cache.insert(key, image);
+    }
+    if (!found->isNull()) {
+        p.drawImage(QRectF(center.x() - size / 2, center.y() - size / 2, size, size), *found);
+    }
+}
+
+qreal mixerLeft(qreal width)
+{
+    return (width - MIXER_WIDTH) / 2 + 28;      // la zone des faders, comme le titre
+}
+
+// Le fader `i` (0…n-1 les applis, n la console) et son opacité (rangée qui défile).
+QRectF mixerFaderRect(const StreamPainter::Mixer& mixer, int i, qreal width, qreal* opacity = nullptr)
+{
+    const qreal x0 = mixerLeft(width);
+    const int n = mixer.apps.size();
+    if (opacity != nullptr) {
+        *opacity = 1;
+    }
+    if (i >= n) {
+        return QRectF(x0 + MIXER_CONSOLE_X, MIXER_FADERS_TOP, MIXER_CONSOLE_WIDTH, MIXER_FADER_HEIGHT);
+    }
+    // Moins de 5 : contre le séparateur. Plus : une fenêtre de 5 qui suit le focus.
+    const qreal slot = n <= MIXER_VISIBLE ? MIXER_VISIBLE - n + i : i - mixer.offset;
+    if (opacity != nullptr && n > MIXER_VISIBLE) {
+        qreal o = qBound<qreal>(0, qMin(slot + 1, MIXER_VISIBLE - slot), 1);
+        if ((slot < 0.5 && mixer.offset > 0.5) || (slot > MIXER_VISIBLE - 1.5 && n - mixer.offset > MIXER_VISIBLE + 0.5)) {
+            o *= MIXER_EDGE_FADE;
+        }
+        *opacity = o;
+    }
+    return QRectF(x0 + slot * MIXER_APP_STEP, MIXER_FADERS_TOP, MIXER_APP_WIDTH, MIXER_FADER_HEIGHT);
+}
+
+// Les trois petites barres « l'appli joue du son » (cocoEq des planches).
+void drawMixerBars(QPainter& p, QPointF bottomLeft, qreal phase)
+{
+    static const qreal periods[] = { 520, 680, 440 };
+    static const qreal offsets[] = { 0, -180, -90 };
+    p.setPen(Qt::NoPen);
+    p.setBrush(MIXER_BARS_INK);
+    for (int i = 0; i < 3; i++) {
+        const qreal t = phase - offsets[i];
+        const qreal u = std::fmod(t, 2 * periods[i]) / periods[i];
+        const qreal level = 0.3 + 0.7 * ease(QEasingCurve::InOutSine, u < 1 ? u : 2 - u);
+        const qreal h = 10 * level;
+        p.drawRoundedRect(QRectF(bottomLeft.x() + i * 4, bottomLeft.y() - h, 2, h), 1, 1);
+    }
+}
+
+void drawMixerFader(QPainter& p, const StreamPainter::MixerFader& f, const QRectF& box, qreal phase, bool console)
+{
+    p.save();
+    const qreal pop = f.pop;
+    p.setOpacity(p.opacity() * qBound<qreal>(0, pop, 1));
+    const QPointF center(box.center().x(), box.y() + box.height() / 2 + 20);
+    const qreal popScale = MIXER_POP_FROM + (1 - MIXER_POP_FROM) * pop;
+    p.translate(center);
+    p.scale(popScale, popScale);
+    p.translate(-center);
+
+    // Le fader (seul à grandir en focus).
+    p.save();
+    const qreal focusScale = 1 + (MIXER_FOCUS_SCALE - 1) * f.focus;
+    p.translate(box.center());
+    p.scale(focusScale, focusScale);
+    p.translate(-box.center());
+    if (f.focus > 0.01) {
+        drawBoxShadow(p, box, MIXER_RADIUS, 24, 48, 0.45 * qMin<qreal>(1, f.focus));
+    }
+    p.setPen(QPen(MIXER_GLASS, 1));
+    p.setBrush(MIXER_GLASS);
+    p.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), MIXER_RADIUS, MIXER_RADIUS);
+    const qreal value = qBound<qreal>(0, f.value, 1);
+    QPainterPath shape;
+    shape.addRoundedRect(box.adjusted(1, 1, -1, -1), MIXER_RADIUS - 1, MIXER_RADIUS - 1);
+    p.save();
+    p.setClipPath(shape);
+    p.fillRect(QRectF(box.x(), box.bottom() - box.height() * value, box.width(), box.height() * value),
+               f.muted ? MIXER_FILL_MUTED : MIXER_FILL);
+    p.restore();
+    const int percentValue = qRound(value * 100);
+    const QString shown = f.muted ? QCoreApplication::translate("StreamMenu", "Coupé")
+                                  : QCoreApplication::translate("StreamMenu", "%1 %").arg(percentValue);
+    QFont valueFont = sora(13, QFont::DemiBold);
+    valueFont.setFeature("tnum", 1);        // chiffres tabulaires
+    drawText(p, QRectF(box.x(), box.y() + 16, box.width(), 18), Qt::AlignHCenter | Qt::AlignVCenter, shown, valueFont,
+             f.muted ? INK2 : percentValue >= 95 ? INK_DARK : INK);
+    drawMixerIcon(p, f.icon, QPointF(box.center().x(), box.bottom() - 20 - 12), 24,
+                  f.muted ? INK2 : percentValue >= 14 ? INK_DARK : INK, f.muted, console);
+    if (f.focus > 0) {
+        QColor ring = MIXER_RING;
+        ring.setAlphaF(ring.alphaF() * qMin<qreal>(1, f.focus));
+        p.setPen(QPen(ring, 3));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(box.adjusted(-1.5, -1.5, 1.5, 1.5), MIXER_RADIUS + 1.5, MIXER_RADIUS + 1.5);
+    }
+    p.restore();
+
+    // Le nom (coupé à la largeur du fader + 12), les barres, la ligne en dessous.
+    const QFont nameFont = sora(13, QFont::DemiBold);
+    const bool bars = f.active && !f.muted;
+    const qreal barsWidth = bars ? 6 + 10 : 0;
+    const QString name = elideText(p, f.name, nameFont, box.width() + 12 - barsWidth);
+    const qreal nameWidth = textWidth(p, name, nameFont);
+    const qreal nameX = box.center().x() - (nameWidth + barsWidth) / 2;
+    const qreal nameTop = box.bottom() + 14;
+    drawText(p, QRectF(nameX, nameTop, nameWidth + 1, 17), Qt::AlignLeft | Qt::AlignVCenter, name, nameFont,
+             f.muted ? INK3 : INK);
+    if (bars) {
+        drawMixerBars(p, QPointF(nameX + nameWidth + 6, nameTop + 13), phase);
+    }
+    if (!f.line.isEmpty()) {
+        drawText(p, QRectF(box.x() - 20, nameTop + 19, box.width() + 40, 15), Qt::AlignHCenter | Qt::AlignVCenter,
+                 f.line, sora(11, QFont::Medium), MIXER_LINE_INK);
+    }
+    p.restore();
+}
+
+// Le mixeur sans sa légende (elle ne plonge pas avec lui).
+void drawMixer(QPainter& p, const StreamPainter::Mixer& mixer, qreal width)
+{
+    const qreal x0 = mixerLeft(width);
+    drawText(p, QRectF(x0, MIXER_TITLE_TOP, 500, 28), Qt::AlignLeft | Qt::AlignVCenter, mixer.title,
+             sora(22, QFont::DemiBold, -0.44), INK);
+    drawText(p, QRectF(x0, MIXER_TITLE_TOP + 30, 500, 17), Qt::AlignLeft | Qt::AlignVCenter, mixer.subtitle,
+             sora(13, QFont::Medium), INK2);
+    // La puce de sortie, à droite, centrée sur le bloc du titre.
+    const QFont chipFont = sora(13, QFont::DemiBold);
+    const qreal chipWidth = 10 + 15 + 7 + textWidth(p, mixer.chip, chipFont) + 12;
+    const QRectF chip(x0 + 696 - chipWidth, MIXER_TITLE_TOP + 8.5, chipWidth, 30);
+    p.setPen(Qt::NoPen);
+    p.setBrush(MIXER_GLASS);
+    p.drawRoundedRect(chip, 15, 15);
+    drawMixerIcon(p, mixer.headset ? QStringLiteral("headset") : QStringLiteral("speaker"),
+                  QPointF(chip.x() + 10 + 7.5, chip.center().y()), 15, INK, false, false, 1.7);
+    drawText(p, QRectF(chip.x() + 32, chip.y(), chipWidth - 32, 30), Qt::AlignLeft | Qt::AlignVCenter, mixer.chip, chipFont, INK);
+
+    const int n = mixer.apps.size();
+    for (int i = 0; i < n; i++) {
+        qreal opacity = 1;
+        const QRectF box = mixerFaderRect(mixer, i, width, &opacity);
+        if (opacity <= 0) {
+            continue;
+        }
+        const qreal base = p.opacity();
+        p.setOpacity(base * opacity);
+        drawMixerFader(p, mixer.apps[i], box, mixer.barsPhase, false);
+        p.setOpacity(base);
+    }
+    if (!mixer.message.isEmpty()) {
+        drawText(p, QRectF(x0, MIXER_FADERS_TOP, MIXER_SEPARATOR_X - 24, MIXER_FADER_HEIGHT), Qt::AlignCenter,
+                 elideText(p, mixer.message, sora(15, QFont::Medium), MIXER_SEPARATOR_X - 24), sora(15, QFont::Medium), INK2);
+    }
+    p.fillRect(QRectF(x0 + MIXER_SEPARATOR_X, MIXER_FADERS_TOP + 20, 1, 360), QColor(255, 255, 255, qRound(0.12 * 255)));
+    drawMixerFader(p, mixer.console, mixerFaderRect(mixer, n, width), mixer.barsPhase, true);
+}
+
+// Ce que couvrent le centre de contrôle (en-tête et légende compris) et le mixeur, avec la marge
+// de leur flou, en pixels de l'écran : les images cuites s'y limitent (moins de pixels à poser).
+QRect diveArea(QSize screen, bool mixerArea)
+{
+    const qreal scale = screen.height() / CANVAS_HEIGHT;
+    const qreal width = canvasWidth(screen);
+    const qreal left = (width - MIXER_WIDTH) / 2;
+    const QRectF canvas = mixerArea ? QRectF(left - 40, 40, MIXER_WIDTH + 80, 680 - 40)
+                                    : QRectF(left - 40, 40, MIXER_WIDTH + 80, LEGEND_TOP + GLYPH_SIZE + 30 - 40);
+    return QRect(QPointF(canvas.topLeft() * scale).toPoint(), QPointF(canvas.bottomRight() * scale).toPoint())
+        .intersected(QRect(QPoint(0, 0), screen));
+}
+
+// La plongée : une image (posée sur `area`, en pixels de l'écran), agrandie autour de `origin`.
+void drawDive(QPainter& p, const QImage& image, const QRect& area, QPointF origin, qreal scale, qreal opacity, bool smooth = true)
+{
+    if (image.isNull() || opacity <= 0.01) {
+        return;
+    }
+    p.save();
+    p.resetTransform();
+    p.setRenderHint(QPainter::SmoothPixmapTransform, smooth);
+    p.translate(origin);
+    p.scale(scale, scale);
+    p.translate(-origin);
+    p.setOpacity(opacity);
+    p.drawImage(QRectF(area), image);
+    p.restore();
+}
+
+// Une légende dont le glyphe A s'entoure d'un anneau accent qui se remplit (appui maintenu).
+void drawHoldLegend(QPainter& p, const QString& layout, const QString& label, qreal hold, qreal width, qreal top)
+{
+    const QFont font = sora(LEGEND_SIZE, QFont::Medium);
+    const QString resume = QCoreApplication::translate("StreamMenu", "Reprendre");
+    const qreal total = GLYPH_SIZE + LEGEND_GLYPH_GAP + textWidth(p, resume, font) + LEGEND_GAP
+                      + GLYPH_SIZE + LEGEND_GLYPH_GAP + textWidth(p, label, font);
+    qreal x = (width - total) / 2;
+    drawGlyph(p, QPointF(x, top), QStringLiteral("B"), layout, INK, GLYPH_EDGE);
+    x += GLYPH_SIZE + LEGEND_GLYPH_GAP;
+    drawText(p, QRectF(x, top, 300, GLYPH_SIZE), Qt::AlignLeft | Qt::AlignVCenter, resume, font, LEGEND_INK);
+    x += textWidth(p, resume, font) + LEGEND_GAP;
+    drawGlyph(p, QPointF(x, top), QStringLiteral("A"), layout, INK, GLYPH_EDGE);
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(ACCENT, 2, Qt::SolidLine, Qt::RoundCap));
+    p.drawArc(QRectF(x + GLYPH_SIZE / 2 - 13, top + GLYPH_SIZE / 2 - 13, 26, 26), 90 * 16, -qRound(360 * 16 * hold));
+    x += GLYPH_SIZE + LEGEND_GLYPH_GAP;
+    drawText(p, QRectF(x, top, 400, GLYPH_SIZE), Qt::AlignLeft | Qt::AlignVCenter, label, font, LEGEND_INK);
+}
+
+// Réduite puis agrandie en la dessinant : un flou de `blur` px du canevas, sans coût ensuite.
+QImage softened(const QImage& image, qreal blur)
+{
+    const int divisor = qMax(2, qRound(blur * s_pixelScale / 2));
+    return image.scaled(qMax(1, image.width() / divisor), qMax(1, image.height() / divisor),
+                        Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 }
 
 }
@@ -1776,6 +2075,58 @@ QImage StreamPainter::paintMicBehind(const Frame& frame, QSize screen)
     return baked;
 }
 
+int StreamPainter::mixerAt(const Mixer& mixer, QSize screen, QPointF pos, qreal* value, int fader)
+{
+    if (screen.isEmpty()) {
+        return -2;
+    }
+    const QPointF c = pos * (CANVAS_HEIGHT / screen.height());
+    const qreal width = canvasWidth(screen);
+    for (int i = 0; i <= mixer.apps.size(); i++) {
+        qreal opacity = 1;
+        const QRectF box = mixerFaderRect(mixer, i, width, &opacity);
+        if (i == fader || (fader < 0 && opacity > 0.5 && box.adjusted(-6, -6, 6, 40).contains(c))) {
+            if (value != nullptr) {
+                *value = qBound<qreal>(0, (box.bottom() - c.y()) / box.height(), 1);
+            }
+            return i;
+        }
+    }
+    return -2;
+}
+
+void StreamPainter::paintMixerBake(Frame& frame, QSize screen)
+{
+    if (screen.isEmpty()) {
+        return;
+    }
+    // Le centre de contrôle seul, tel qu'à cet instant (sans fond ni voile).
+    Frame cc = frame;
+    cc.backdrop = QImage();
+    cc.veil = 0;
+    cc.curtain = 0;
+    cc.statsOpacity = 0;
+    cc.mixer = Mixer();
+    QImage sharp = canvasImage(screen);
+    paintFrame(cc, sharp);
+    s_pixelScale = screen.height() / CANVAS_HEIGHT;
+    Mixer& mixer = frame.mixer;
+    mixer.ccArea = diveArea(screen, false);
+    mixer.ccSharp = sharp.copy(mixer.ccArea);
+    mixer.ccBlurred = softened(mixer.ccSharp, MIXER_CC_BLUR);
+    // Le mixeur seul, flouté : il arrive ainsi, puis se précise.
+    QImage layer = canvasImage(screen);
+    layer.fill(Qt::transparent);
+    {
+        QPainter p(&layer);
+        beginCanvas(p, screen);
+        drawMixer(p, mixer, canvasWidth(screen));
+    }
+    mixer.area = diveArea(screen, true);
+    mixer.sharp = layer.copy(mixer.area);
+    mixer.blurred = softened(mixer.sharp, MIXER_BLUR);
+}
+
 int StreamPainter::tileAt(const Control& control, QSize screen, QPointF pos)
 {
     if (screen.isEmpty()) {
@@ -1867,6 +2218,25 @@ bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
         headerOpacity *= 1 - qMin<qreal>(1, frame.closing * CLOSE_MOVE / 200);
         headerShift = -HEADER_SHIFT * frame.closing;
     }
+    // Mixeur : la plongée remplace le centre de contrôle par ses images cuites (paintMixerBake) ;
+    // avant elles (appui maintenu), il grossit simplement autour de la tuile Volume.
+    const StreamPainter::Mixer& mixer = frame.mixer;
+    const QPointF origin = tileRect(QStringLiteral("volume"), width).center();
+    // (plongé jusqu'au bout : plus rien du centre de contrôle)
+    const bool dive = mixer.shown && (!mixer.ccSharp.isNull() || mixer.ccOpacity <= 0);
+    if (dive) {
+        const QPointF pixels = origin * s_pixelScale;
+        // (l'image nette, agrandie, s'efface en 300 ms : sans lissage, deux fois moins chère)
+        drawDive(p, mixer.ccSharp, mixer.ccArea, pixels, mixer.ccScale, mixer.ccOpacity * (1 - mixer.ccBlur), mixer.ccScale == 1);
+        drawDive(p, mixer.ccBlurred, mixer.ccArea, pixels, mixer.ccScale, mixer.ccOpacity * mixer.ccBlur);
+    }
+    p.save();
+    if (!dive && mixer.ccScale != 1) {
+        p.translate(origin);
+        p.scale(mixer.ccScale, mixer.ccScale);
+        p.translate(-origin);
+    }
+    if (!dive) {
     // Les statistiques s'effacent derrière le centre de contrôle, et reviennent à sa fermeture.
     drawStats(p, frame.stats, frame.statsOpacity * (1 - headerOpacity));
     // Sous la carte d'alimentation, le centre de contrôle s'estompe (la maquette le floute).
@@ -1898,9 +2268,19 @@ bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
     const qreal legendOpacity = headerOpacity * (1 - frame.powerMix) * (1 - qMin<qreal>(1, mic.morph));
     if (legendOpacity > 0) {
         p.setOpacity(legendOpacity);
-        const bool onMic = frame.control.tiles.value(frame.control.focus).key == QLatin1String("mic");
-        if (onMic) {
+        const QString focused = frame.control.tiles.value(frame.control.focus).key;
+        if (focused == QLatin1String("mic")) {
             drawMicLegend(p, frame, width, LEGEND_TOP + 1);
+        }
+        else if (focused == QLatin1String("volume") && frame.volumeHold > 0) {
+            drawHoldLegend(p, frame.layout, QCoreApplication::translate("StreamMenu", "Maintenir… mixeur"),
+                           frame.volumeHold, width, LEGEND_TOP);
+        }
+        else if (focused == QLatin1String("volume") && !frame.volumeAction.isEmpty()) {
+            drawLegend(p, { { QStringLiteral("B"), QCoreApplication::translate("StreamMenu", "Reprendre") },
+                            { QStringLiteral("A"), frame.volumeAction },
+                            { QString(QChar(0x25B2)) + QChar(0x25BC), QCoreApplication::translate("StreamMenu", "Régler") } },
+                       width, LEGEND_TOP, frame.layout);
         }
         else {
             drawLegend(p, { { QStringLiteral("B"), QCoreApplication::translate("StreamMenu", "Reprendre") },
@@ -1910,8 +2290,40 @@ bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
         }
         p.setOpacity(1);
     }
+    }
+    p.restore();
+
+    // --- Mixeur de volume : sur un voile, il arrive de la tuile (net, puis d'abord flouté) ---
+    if (mixer.shown && mixer.opacity > 0) {
+        p.save();
+        p.resetTransform();
+        p.fillRect(image.rect(), QColor(0, 0, 0, qRound(255 * MIXER_VEIL * mixer.opacity)));
+        p.restore();
+        const bool settling = mixer.blur > 0.01 && !mixer.sharp.isNull();
+        if (settling) {     // encore flou : ses images cuites, sans rien redessiner
+            drawDive(p, mixer.sharp, mixer.area, origin * s_pixelScale, mixer.scale, mixer.opacity * (1 - mixer.blur));
+            drawDive(p, mixer.blurred, mixer.area, origin * s_pixelScale, mixer.scale, mixer.opacity * mixer.blur);
+        }
+        else {
+            p.save();
+            p.translate(origin);
+            p.scale(mixer.scale, mixer.scale);
+            p.translate(-origin);
+            p.setOpacity(mixer.opacity);
+            drawMixer(p, mixer, width);
+            p.restore();
+        }
+        p.setOpacity(mixer.opacity);
+        drawLegend(p, { { QStringLiteral("B"), QCoreApplication::translate("StreamMenu", "Fermer") },
+                        { QString(QChar(0x25C0)) + QChar(0x25B6), QCoreApplication::translate("StreamMenu", "Choisir") },
+                        { QString(QChar(0x25B2)) + QChar(0x25BC), QCoreApplication::translate("StreamMenu", "Régler") },
+                        { QStringLiteral("A"), mixer.aLabel } },
+                   width, MIC_LEGEND_TOP, frame.layout);
+        p.setOpacity(1);
+    }
 
     // --- Panneau du micro ---
+    const StreamPainter::Mic& mic = frame.mic;
     if (mic.morph > 0) {
         drawMicPanel(p, mic, tileRect(QStringLiteral("mic"), width), width);
         p.setOpacity(qMin<qreal>(1, mic.morph));

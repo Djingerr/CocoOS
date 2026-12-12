@@ -200,7 +200,8 @@ private slots:
         QCOMPARE(s.apps.size(), 3);
         QCOMPARE(s.apps.at(0).id, QStringLiteral("cs2"));
         QCOMPARE(s.apps.at(0).volume, 0.85);
-        QVERIFY(s.apps.at(0).game && s.apps.at(0).active);
+        QVERIFY(s.apps.at(0).game && s.apps.at(0).active && s.apps.at(0).activeKnown);
+        QVERIFY(!s.apps.at(1).activeKnown);
         QVERIFY(s.apps.at(1).muted && !s.apps.at(1).active && !s.apps.at(1).game);   // champs facultatifs absents
         QCOMPARE(s.apps.at(2).name, QStringLiteral("Sons système"));
         QCOMPARE(m_pc->lastAuthorization, QByteArray("Bearer jeton"));

@@ -1,6 +1,7 @@
 #include "streammenu.h"
 #include "streampainter.h"
 #include "miccontroller.h"
+#include "audiomixerclient.h"
 #include "haptics.h"
 
 #include "streaming/session.h"
@@ -182,7 +183,7 @@ struct Anim {
     double to = 0;
     Uint32 start = 0;
     int duration = 0;
-    QEasingCurve::Type easing = QEasingCurve::Linear;
+    QEasingCurve easing;
 
     double at(Uint32 now) const
     {
@@ -192,13 +193,13 @@ struct Anim {
         if (!running(now)) {
             return to;
         }
-        return from + (to - from) * QEasingCurve(easing).valueForProgress(double(now - start) / duration);
+        return from + (to - from) * easing.valueForProgress(double(now - start) / duration);
     }
     bool running(Uint32 now) const
     {
         return duration > 0 && (Sint32)(now - start) < duration;
     }
-    void go(double target, int ms, Uint32 now, QEasingCurve::Type curve = QEasingCurve::Linear, int delay = 0)
+    void go(double target, int ms, Uint32 now, const QEasingCurve& curve = QEasingCurve(), int delay = 0)
     {
         from = at(now);
         to = target;
@@ -212,6 +213,51 @@ struct Anim {
         duration = 0;
     }
 };
+
+// Ressort (docs/design/mixer/SPEC.md §4) : réponse et amortissement en millièmes, sur DURATION ms.
+template<int RESPONSE, int DAMPING, int DURATION>
+qreal springValue(qreal progress)
+{
+    const qreal t = progress * DURATION / 1000.0;
+    const qreal w = 2 * M_PI * 1000.0 / RESPONSE;
+    const qreal z = DAMPING / 1000.0;
+    if (z >= 1) {
+        return 1 - std::exp(-w * t) * (1 + w * t);
+    }
+    const qreal wd = w * std::sqrt(1 - z * z);
+    return 1 - std::exp(-z * w * t) * (std::cos(wd * t) + z * w / wd * std::sin(wd * t));
+}
+
+template<int RESPONSE, int DAMPING, int DURATION>
+QEasingCurve spring()
+{
+    QEasingCurve curve;
+    curve.setCustomType(springValue<RESPONSE, DAMPING, DURATION>);
+    return curve;
+}
+
+// Mixeur de volume (SPEC §1, §4) : durées et ressorts.
+const int VOLUME_HOLD = 500;            // comme le Micro
+const int VOLUME_PRESS = 110;
+const int VOLUME_HOLD_DRAIN = 160;
+const qreal MIXER_HOLD_SCALE = 0.035;   // le centre de contrôle grossit pendant le maintien
+const qreal MIXER_DIVE_SCALE = 2.4;
+const qreal MIXER_FROM_SCALE = 0.82;
+const int MIXER_MORPH = 679, MIXER_DISMISS = 575, MIXER_POP = 606, MIXER_FOCUS = 431, MIXER_VALUE = 414;
+const int MIXER_REDUCED = 200;          // « Réduire les animations » : un fondu croisé
+const int MIXER_VISIBLE = 5;
+const QEasingCurve MIXER_MORPH_CURVE = spring<520, 840, MIXER_MORPH>();
+const QEasingCurve MIXER_DISMISS_CURVE = spring<420, 1000, MIXER_DISMISS>();
+const QEasingCurve MIXER_POP_CURVE = spring<500, 720, MIXER_POP>();
+const QEasingCurve MIXER_FOCUS_CURVE = spring<340, 760, MIXER_FOCUS>();
+const QEasingCurve MIXER_VALUE_CURVE = spring<300, 1000, MIXER_VALUE>();
+
+QEasingCurve bezier(qreal x1, qreal y1, qreal x2, qreal y2)
+{
+    QEasingCurve curve(QEasingCurve::BezierSpline);
+    curve.addCubicBezierSegment(QPointF(x1, y1), QPointF(x2, y2), QPointF(1, 1));
+    return curve;
+}
 
 QMutex s_lock;
 Session* s_session = nullptr;   // le flux où le menu a été ouvert
@@ -337,6 +383,27 @@ bool s_micSeenHeadset = false;
 int s_micSeenReceiving = 0;             // MicController::HostReceiving
 bool s_micWasFailed = false;
 Uint32 s_holdDoneAt = 0;                // plein à cet instant ; 0 : pas encore
+// Tuile Volume et mixeur (docs/design/mixer/SPEC.md).
+bool s_consoleMuted = false;            // son de la console coupé (SystemStatus.muted)
+bool s_volumeHolding = false;           // A tenu sur la tuile Volume : le mixeur, ou la coupure si lâché avant
+Anim s_volumeHold, s_volumePress;
+bool s_mixer = false;                   // mixeur ouvert…
+bool s_mixerShown = false;              // …ou sa plongée encore à l'écran
+Anim s_mixerCcScale, s_mixerCcBlur, s_mixerCcOpacity, s_mixerScale, s_mixerBlur, s_mixerOpacity, s_mixerOffset;
+bool s_mixerBakeWanted = false;         // le prochain tour cuit les images de la plongée
+quint64 s_mixerGeneration = 0;          // invalide une cuisson d'avant une ouverture ou une fermeture
+QImage s_mixerCcSharp, s_mixerCcBlurred, s_mixerSharp, s_mixerBlurred;
+QRect s_mixerCcArea, s_mixerArea;
+struct MixerItem {
+    AudioMixerClient::App app;
+    Anim value, focus, pop;
+};
+QVector<MixerItem> s_mixerApps;         // dans l'ordre affiché
+Anim s_mixerConsoleFocus;
+int s_mixerFocus = 0;                   // index dans s_mixerApps ; s_mixerApps.size() : la Console
+quint64 s_mixerRevision = 0;
+AudioMixerClient::Status s_mixerStatus = AudioMixerClient::Idle;
+bool s_mixerDrag = false;               // la souris tient un fader
 bool s_wasAnimating = false;            // la dernière image dessinée était en mouvement
 SDL_TimerID s_timer = 0;
 bool s_dirty = false;                   // une image est demandée (requestRender)
@@ -465,7 +532,7 @@ StreamPainter::Control control()
         { QStringLiteral("resume"), Text::tr("Reprendre"), Text::tr("Retour au jeu") },
         { QStringLiteral("brightness"), Text::tr("Luminosité"), s_brightness >= 0 ? percent(s_brightness) : QString(),
           s_brightness >= 0 ? s_brightness / 100.0 : 0 },
-        { QStringLiteral("volume"), Text::tr("Volume"), s_volume >= 0 ? percent(s_volume) : QString(),
+        { QStringLiteral("volume"), Text::tr("Volume"), s_volume < 0 ? QString() : s_consoleMuted ? Text::tr("Coupé") : percent(s_volume),
           s_volume >= 0 ? s_volume / 100.0 : 0 },
         { QStringLiteral("mic"), Text::tr("Micro"), micSub() },
         { QStringLiteral("shot"), Text::tr("Capture"), s_shotSub.isEmpty() ? Text::tr("Sur la console") : s_shotSub },
@@ -478,6 +545,7 @@ StreamPainter::Control control()
     for (int i = 0; i < TILES; i++) {
         control.tiles[i].enabled = enabled(i);
     }
+    control.tiles[VOLUME].muted = s_consoleMuted;
     control.activateLabel = holdTile() ? Text::tr("Maintenir") : Text::tr("Activer");
     return control;
 }
@@ -505,6 +573,93 @@ void resetHighlights(int focus)
     for (int i = 0; i < TILES; i++) {
         s_highlight[i].set(i == focus ? 1 : 0);
     }
+}
+
+// --- Mixeur : ce qui s'affiche (s_lock tenu) ---
+
+QString mixerIcon(const AudioMixerClient::App& app)
+{
+    if (app.game) {
+        return QStringLiteral("game");
+    }
+    const QString id = app.id.toLower();
+    if (id == QLatin1String("system")) {
+        return QStringLiteral("sys");
+    }
+    if (id.contains(QLatin1String("discord"))) {
+        return QStringLiteral("chat");
+    }
+    if (id.contains(QLatin1String("spotify"))) {
+        return QStringLiteral("music");
+    }
+    for (const char* browser : { "chrome", "firefox", "msedge", "brave", "opera" }) {
+        if (id.contains(QLatin1String(browser))) {
+            return QStringLiteral("web");
+        }
+    }
+    return QStringLiteral("speaker");
+}
+
+StreamPainter::Mixer mixerView(Uint32 now)
+{
+    StreamPainter::Mixer mixer;
+    // Pendant le maintien, le centre de contrôle grossit déjà un peu (cubic-bezier(.45,0,.55,1)).
+    mixer.ccScale = s_mixerShown ? s_mixerCcScale.at(now)
+                                 : 1 + MIXER_HOLD_SCALE * QEasingCurve(QEasingCurve::InOutSine).valueForProgress(s_volumeHold.at(now));
+    if (!s_mixerShown) {
+        return mixer;
+    }
+    mixer.shown = true;
+    mixer.ccBlur = s_mixerCcBlur.at(now);
+    mixer.ccOpacity = s_mixerCcOpacity.at(now);
+    mixer.scale = s_mixerScale.at(now);
+    mixer.blur = s_mixerBlur.at(now);
+    mixer.opacity = s_mixerOpacity.at(now);
+    mixer.ccSharp = s_mixerCcSharp;
+    mixer.ccBlurred = s_mixerCcBlurred;
+    mixer.sharp = s_mixerSharp;
+    mixer.blurred = s_mixerBlurred;
+    mixer.ccArea = s_mixerCcArea;
+    mixer.area = s_mixerArea;
+    const QString host = s_host.isEmpty() ? Text::tr("le PC") : s_host;
+    mixer.title = Text::tr("Mixeur de volume");
+    mixer.subtitle = Text::tr("Console et applications de %1").arg(host);
+    mixer.headset = MicController::instance()->headset();
+    mixer.chip = mixer.headset ? Text::tr("Casque") : Text::tr("Haut-parleurs");
+    if (s_mixerStatus == AudioMixerClient::Unauthorized) {
+        mixer.message = Text::tr("Appairez de nouveau %1").arg(host);
+    }
+    else if (s_mixerStatus == AudioMixerClient::Unavailable) {
+        mixer.message = Text::tr("Volume des applications indisponible");
+    }
+    else if (s_mixerStatus == AudioMixerClient::Ready && s_mixerApps.isEmpty()) {
+        mixer.message = Text::tr("Aucune application ne joue de son sur %1").arg(host);
+    }
+    for (const MixerItem& item : s_mixerApps) {
+        StreamPainter::MixerFader fader;
+        fader.name = item.app.name;
+        fader.line = item.app.game ? Text::tr("Jeu en cours")
+                   : item.app.id == QLatin1String("system") ? Text::tr("Windows")
+                   : item.app.activeKnown && !item.app.active ? Text::tr("Silencieux") : QString();
+        fader.icon = mixerIcon(item.app);
+        fader.value = item.value.at(now);
+        fader.muted = item.app.muted;
+        fader.active = item.app.active;
+        fader.focus = item.focus.at(now);
+        fader.pop = item.pop.at(now);
+        mixer.apps.append(fader);
+    }
+    mixer.console.name = Text::tr("Console");
+    mixer.console.line = mixer.chip;
+    mixer.console.icon = QStringLiteral("speaker");
+    mixer.console.value = qMax(0.0, s_volumeAnim.at(now) / 100);
+    mixer.console.muted = s_consoleMuted;
+    mixer.console.focus = s_mixerConsoleFocus.at(now);
+    const bool focusMuted = s_mixerFocus < s_mixerApps.size() ? s_mixerApps[s_mixerFocus].app.muted : s_consoleMuted;
+    mixer.aLabel = focusMuted ? Text::tr("Réactiver") : Text::tr("Couper le son");
+    mixer.offset = s_mixerOffset.at(now);
+    mixer.barsPhase = now;
+    return mixer;
 }
 
 StreamPainter::Frame frame(Uint32 now)
@@ -574,6 +729,12 @@ StreamPainter::Frame frame(Uint32 now)
         view.toast = shown >= MIC_TOAST_HOLD ? 0
                    : qMin(1.0, qMin(shown, MIC_TOAST_HOLD - shown) / double(MIC_TOAST_FADE));
     }
+    frame.volumePress = s_volumePress.at(now);
+    frame.volumeHold = s_volumeHold.at(now);
+    frame.volumeAction = s_volume < 0 ? QString()
+                       : s_consoleMuted ? Text::tr("Réactiver · maintenir : mixeur")
+                                        : Text::tr("Couper le son · maintenir : mixeur");
+    frame.mixer = mixerView(now);
     return frame;
 }
 
@@ -616,7 +777,9 @@ bool animating(Uint32 now)
                               &s_micHold, &s_micPress, &s_micSlash, &s_micRound, &s_micChip, &s_micMorph, &s_micFill,
                               &s_micContent, &s_micRise, &s_micBehind, &s_micGain, &s_micSwitchMain, &s_micSwitchListen,
                               &s_micSwitchBadge, &s_micRowFocus[0], &s_micRowFocus[1], &s_micRowFocus[2], &s_micRowFocus[3],
-                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_islandBounce, &s_micBadge, &s_micBadgeOut }) {
+                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_islandBounce, &s_micBadge, &s_micBadgeOut,
+                              &s_volumeHold, &s_volumePress, &s_mixerCcScale, &s_mixerCcBlur, &s_mixerCcOpacity,
+                              &s_mixerScale, &s_mixerBlur, &s_mixerOpacity, &s_mixerOffset, &s_mixerConsoleFocus }) {
         if (anim->running(now)) {
             return true;
         }
@@ -626,6 +789,11 @@ bool animating(Uint32 now)
             if (highlight.running(now)) {
                 return true;
             }
+        }
+    }
+    for (const MixerItem& item : s_mixerApps) {
+        if (item.value.running(now) || item.focus.running(now) || item.pop.running(now)) {
+            return true;
         }
     }
     if (s_micToastAt != 0 && (Sint32)(now - s_micToastAt - MIC_TOAST_HOLD) < 0) {
@@ -651,8 +819,15 @@ void freeze(Uint32 now)
                               &s_micHold, &s_micPress, &s_micSlash, &s_micRound, &s_micChip, &s_micMorph, &s_micFill,
                               &s_micContent, &s_micRise, &s_micBehind, &s_micGain, &s_micSwitchMain, &s_micSwitchListen,
                               &s_micSwitchBadge, &s_micRowFocus[0], &s_micRowFocus[1], &s_micRowFocus[2], &s_micRowFocus[3],
-                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_islandBounce, &s_micBadge, &s_micBadgeOut }) {
+                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_islandBounce, &s_micBadge, &s_micBadgeOut,
+                              &s_volumeHold, &s_volumePress, &s_mixerCcScale, &s_mixerCcBlur, &s_mixerCcOpacity,
+                              &s_mixerScale, &s_mixerBlur, &s_mixerOpacity, &s_mixerOffset, &s_mixerConsoleFocus }) {
         anim->set(anim->at(now));
+    }
+    for (MixerItem& item : s_mixerApps) {
+        for (Anim* anim : { &item.value, &item.focus, &item.pop }) {
+            anim->set(anim->at(now));
+        }
     }
     for (QVector<Anim>* list : { &s_highlight, &s_powerHighlight }) {
         for (Anim& highlight : *list) {
@@ -806,6 +981,8 @@ void holdStep(Uint32 now);
 void resetHold();
 void micStep(Uint32 now);
 void micLeave();
+void mixerStep(Uint32 now);
+void mixerReset();
 
 // Le niveau est à l'écran : la tuile du micro, ou son panneau. Le minuteur reste en marche.
 bool micWatched()
@@ -826,16 +1003,20 @@ Uint32 tick(Uint32, void*)
     StreamPainter::Overlay overlay;
     bool wantBehind = false;
     quint64 panelGeneration = 0;
+    bool wantMixerBake = false;
+    quint64 mixerGeneration = 0;
     Session* renderedSession = nullptr;
     {
         QMutexLocker locker(&s_lock);
         if (Session::get() == nullptr || Session::get() != s_session) {
             micLeave();     // le flux est fini : M'écouter ne lui survit jamais
+            mixerReset();
             s_timer = 0;
             return 0;
         }
         now = SDL_GetTicks();
         micStep(now);
+        mixerStep(now);
         if (s_repeatKey != 0 && (Sint32)(now - s_repeatAt) >= 0) {
             repeatStep(now);
         }
@@ -848,7 +1029,7 @@ Uint32 tick(Uint32, void*)
             if (s_repeatKey != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
                 return FRAME_MS;
             }
-            if (micWatched()) {
+            if (micWatched() || s_mixer) {
                 return MIC_LEVEL_MS;
             }
             s_timer = 0;
@@ -858,7 +1039,10 @@ Uint32 tick(Uint32, void*)
         panelGeneration = s_micPanelGeneration;
         renderedSession = s_session;
         s_micBehindWanted = false;
-        s_wasAnimating = moving;   // une dernière image aux valeurs finales
+        s_wasAnimating = moving;
+        wantMixerBake = s_mixerBakeWanted;
+        mixerGeneration = s_mixerGeneration;
+        s_mixerBakeWanted = false;   // une dernière image aux valeurs finales
         s_dirty = false;
         if (!s_screen.isValid()) {
             SDL_DisplayMode mode;   // pas encore de fenêtre connue : l'écran
@@ -927,6 +1111,10 @@ Uint32 tick(Uint32, void*)
     // Une seule fois, hors du verrou. Ne jamais réaffecter l'instance partagée hors du verrou.
     const QImage behind = wantBehind ? StreamPainter::paintMicBehind(view, screen) : QImage();
     if (wantBehind) view.mic.behindImage = behind;
+    wantMixerBake = wantMixerBake && menuShown && view.mixer.shown;
+    if (wantMixerBake) {
+        StreamPainter::paintMixerBake(view, screen);   // une fois par ouverture ou fermeture
+    }
     SDL_Surface* surface = menuShown ? menuSurface(view, screen)
                                      : toSurface(StreamPainter::paintOverlay(overlay, screen));
 
@@ -934,12 +1122,21 @@ Uint32 tick(Uint32, void*)
     Session* session = Session::get();
     if (session == nullptr || session != s_session || session != renderedSession) {
         micLeave();
+        mixerReset();
         SDL_FreeSurface(surface);
         s_timer = 0;
         return 0;
     }
     if (wantBehind && s_micPanel && panelGeneration == s_micPanelGeneration) {
         s_micBehindImage = behind;
+    }
+    if (wantMixerBake && mixerGeneration == s_mixerGeneration) {
+        s_mixerCcSharp = view.mixer.ccSharp;
+        s_mixerCcBlurred = view.mixer.ccBlurred;
+        s_mixerSharp = view.mixer.sharp;
+        s_mixerBlurred = view.mixer.blurred;
+        s_mixerCcArea = view.mixer.ccArea;
+        s_mixerArea = view.mixer.area;
     }
     session->getOverlayManager().setOverlaySurface(Overlay::OverlayDebug, surface);
 
@@ -953,12 +1150,13 @@ Uint32 tick(Uint32, void*)
     if (animating(now) || s_dirty || s_repeatKey != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
         return FRAME_MS;
     }
-    if (micWatched()) {
+    if (micWatched() || s_mixer) {
         return MIC_LEVEL_MS;
     }
     s_timer = 0;
     if (!s_open && s_exit.isEmpty() && s_leaving.isEmpty()) {   // menu refermé (pas quitté : son son finit) :
         s_backdrop = QImage();              // le fond et la sortie son ne servent plus
+        mixerReset();
         closeAudio();
     }
     return 0;
@@ -1198,6 +1396,358 @@ void micHoldRelease(Uint32 now)
         return;
     }
     micToggle(now);
+}
+
+// --- Tuile Volume et mixeur (docs/design/mixer/SPEC.md §1, §3, §4). s_lock tenu. ---
+
+int setValue(int tile, int wanted, bool dragged);
+void swapSub(int tile, const QString& from);
+
+Anim& mixerFocusAnim(int index)
+{
+    return index < s_mixerApps.size() ? s_mixerApps[index].focus : s_mixerConsoleFocus;
+}
+
+// Plus de 5 applis : la fenêtre suit le focus ; sur la Console, elle montre les dernières.
+void mixerFollow(Uint32 now)
+{
+    const int n = s_mixerApps.size();
+    int target = qRound(s_mixerOffset.to);
+    if (s_mixerFocus >= n) {
+        target = n - MIXER_VISIBLE;
+    }
+    else if (s_mixerFocus < target) {
+        target = s_mixerFocus;
+    }
+    else if (s_mixerFocus >= target + MIXER_VISIBLE) {
+        target = s_mixerFocus - MIXER_VISIBLE + 1;
+    }
+    target = qBound(0, target, qMax(0, n - MIXER_VISIBLE));
+    if (target != s_mixerOffset.to) {
+        s_mixerOffset.go(target, MIXER_FOCUS, now, MIXER_FOCUS_CURVE);
+    }
+}
+
+void mixerFocusOn(int next, Uint32 now)
+{
+    mixerFocusAnim(s_mixerFocus).go(0, MIXER_FOCUS, now, MIXER_FOCUS_CURVE);
+    s_mixerFocus = next;
+    mixerFocusAnim(next).go(1, MIXER_FOCUS, now, MIXER_FOCUS_CURVE);
+    mixerFollow(now);
+    play("focus_tick");
+    s_dirty = true;
+}
+
+// La liste du PC a changé : les faders gardent leurs animations (par id), les nouveaux entrent
+// (« pop ») ; le focus reste sur la même appli, ou passe à sa voisine si elle est partie.
+void mixerSync(Uint32 now)
+{
+    const AudioMixerClient::Snapshot snapshot = AudioMixerClient::instance()->snapshot();
+    if (snapshot.revision == s_mixerRevision && snapshot.status == s_mixerStatus) {
+        return;
+    }
+    s_mixerRevision = snapshot.revision;
+    s_mixerStatus = snapshot.status;
+    QVector<AudioMixerClient::App> apps = snapshot.apps;
+    // Le jeu en tête, les sons système en dernier (le PC le fait déjà ; un ancien, non).
+    std::stable_partition(apps.begin(), apps.end(), [](const AudioMixerClient::App& app) { return app.game; });
+    std::stable_partition(apps.begin(), apps.end(),
+                          [](const AudioMixerClient::App& app) { return app.id != QLatin1String("system"); });
+    const int oldCount = s_mixerApps.size();
+    const QString focusId = s_mixerFocus < oldCount ? s_mixerApps[s_mixerFocus].app.id : QString();
+    QVector<MixerItem> items;
+    for (const AudioMixerClient::App& app : apps) {
+        MixerItem item;
+        const auto found = std::find_if(s_mixerApps.cbegin(), s_mixerApps.cend(),
+                                        [&](const MixerItem& old) { return old.app.id == app.id; });
+        if (found != s_mixerApps.cend()) {
+            item = *found;
+            if (qAbs(item.value.to - app.volume) > 0.001) {
+                item.value.go(app.volume, MIXER_VALUE, now, MIXER_VALUE_CURVE);   // changé sur le PC
+            }
+        }
+        else {
+            item.value.set(app.volume);
+            item.focus.set(0);
+            item.pop.set(0);
+            item.pop.go(1, s_reducedMotion ? MIXER_REDUCED : MIXER_POP, now,
+                        s_reducedMotion ? QEasingCurve() : MIXER_POP_CURVE);
+        }
+        item.app = app;
+        items.append(item);
+    }
+    s_mixerApps = items;
+    const int count = s_mixerApps.size();
+    int focus = count;
+    if (!focusId.isEmpty()) {
+        focus = count;
+        for (int i = 0; i < count; i++) {
+            if (s_mixerApps[i].app.id == focusId) {
+                focus = i;
+            }
+        }
+        if (focus == count && count > 0) {
+            focus = qMin(s_mixerFocus, count - 1);   // partie : sa voisine
+        }
+    }
+    s_mixerFocus = focus;
+    for (int i = 0; i <= count; i++) {
+        Anim& anim = mixerFocusAnim(i);
+        const double target = i == focus ? 1 : 0;
+        if (anim.to != target) {
+            anim.go(target, MIXER_FOCUS, now, MIXER_FOCUS_CURVE);
+        }
+    }
+    mixerFollow(now);
+    s_dirty = true;
+}
+
+// Une appli à `wanted` % : l'écran change tout de suite, le client envoie au PC.
+bool mixerSetApp(int index, int wanted, bool dragged, Uint32 now)
+{
+    MixerItem& item = s_mixerApps[index];
+    const int current = qRound(item.app.volume * 100);
+    const int next = qBound(0, wanted, 100);
+    const bool unmute = item.app.muted && next > current;   // ▲ sur une appli coupée la réactive
+    if (next == current && !unmute) {
+        if (!dragged) {
+            play("volume_limit");
+        }
+        return false;
+    }
+    item.app.volume = next / 100.0;
+    if (dragged) {
+        item.value.set(item.app.volume);
+    }
+    else {
+        item.value.go(item.app.volume, MIXER_VALUE, now, MIXER_VALUE_CURVE);
+    }
+    AudioMixerClient* client = AudioMixerClient::instance();
+    client->setVolume(item.app.id, item.app.volume);
+    if (unmute) {
+        item.app.muted = false;
+        client->setMuted(item.app.id, false);
+    }
+    play("volume_tick");
+    s_dirty = true;
+    return true;
+}
+
+// Une direction dans le mixeur : ◀ ▶ le focus, sans boucle ; ▲ ▼ le volume, par pas de 5 %.
+// Le volume de la Console à appliquer hors du verrou va dans `value`.
+bool mixerMove(int direction, int* value, Uint32 now)
+{
+    const int count = s_mixerApps.size();
+    if (direction >= 2) {
+        const int next = s_mixerFocus + (direction == 2 ? -1 : 1);
+        if (next < 0 || next > count) {
+            play("nav_edge");
+            return false;
+        }
+        mixerFocusOn(next, now);
+        return true;
+    }
+    const int current = s_mixerFocus < count ? qRound(s_mixerApps[s_mixerFocus].app.volume * 100) : s_volume;
+    if (current < 0) {
+        play("nav_edge");
+        return false;
+    }
+    const int floor = current / VALUE_STEP * VALUE_STEP;
+    const int wanted = direction == 0 ? floor + VALUE_STEP : (current == floor ? floor - VALUE_STEP : floor);
+    if (s_mixerFocus >= count) {
+        *value = setValue(VOLUME, wanted, false);   // la Console : comme la tuile Volume
+        return *value >= 0;
+    }
+    return mixerSetApp(s_mixerFocus, wanted, false, now);
+}
+
+// A dans le mixeur : coupe ou réactive l'élément en focus. Renvoie la coupure de la console à
+// poser hors du verrou (-1 : aucune).
+int mixerToggle(Uint32 now)
+{
+    Q_UNUSED(now)
+    bool muted;
+    if (s_mixerFocus >= s_mixerApps.size()) {
+        if (s_volume < 0) {
+            play("deny");
+            return -1;
+        }
+        muted = s_consoleMuted = !s_consoleMuted;
+    }
+    else {
+        MixerItem& item = s_mixerApps[s_mixerFocus];
+        muted = item.app.muted = !item.app.muted;
+        AudioMixerClient::instance()->setMuted(item.app.id, muted);
+    }
+    play(muted ? "toggle_off" : "toggle_on");
+    s_dirty = true;
+    return s_mixerFocus >= s_mixerApps.size() ? int(muted) : -1;
+}
+
+void mixerOpen(Uint32 now)
+{
+    ++s_mixerGeneration;
+    s_volumeHolding = false;
+    s_volumeHold.set(1);    // la tuile reste grossie sous la plongée
+    s_volumePress.set(1);
+    s_mixer = s_mixerShown = true;
+    s_mixerDrag = false;
+    s_mixerApps.clear();
+    s_mixerRevision = 0;
+    s_mixerStatus = AudioMixerClient::Idle;
+    s_mixerFocus = 0;       // la Console (pas encore d'applis)
+    s_mixerConsoleFocus.set(1);
+    s_mixerOffset.set(0);
+    if (s_reducedMotion) {
+        s_mixerCcScale.set(1);
+        s_mixerCcBlur.set(0);
+        s_mixerCcOpacity.set(1);
+        s_mixerCcOpacity.go(0, MIXER_REDUCED, now);
+        s_mixerScale.set(1);
+        s_mixerBlur.set(0);
+        s_mixerOpacity.set(0);
+        s_mixerOpacity.go(1, MIXER_REDUCED, now);
+    }
+    else {
+        s_mixerCcScale.set(1 + MIXER_HOLD_SCALE);
+        s_mixerCcScale.go(MIXER_DIVE_SCALE, MIXER_MORPH, now, MIXER_MORPH_CURVE);
+        s_mixerCcBlur.set(0);
+        s_mixerCcBlur.go(1, 300, now, QEasingCurve::OutCubic);
+        s_mixerCcOpacity.set(1);
+        s_mixerCcOpacity.go(0, 260, now, QEasingCurve::Linear, 40);
+        s_mixerScale.set(MIXER_FROM_SCALE);
+        s_mixerScale.go(1, MIXER_MORPH, now, MIXER_MORPH_CURVE, 70);
+        s_mixerBlur.set(1);
+        s_mixerBlur.go(0, 320, now, QEasingCurve::OutCubic, 70);
+        s_mixerOpacity.set(0);
+        s_mixerOpacity.go(1, 260, now, QEasingCurve::Linear, 70);
+    }
+    s_mixerBakeWanted = true;
+    AudioMixerClient::instance()->open();
+    mixerSync(now);
+    play("sheet_open");
+    s_dirty = true;
+}
+
+// Retour au centre de contrôle (`toMenu`), ou le menu entier se ferme (Home) : le mixeur s'efface.
+void mixerClose(Uint32 now, bool toMenu)
+{
+    ++s_mixerGeneration;
+    s_mixer = false;
+    s_mixerDrag = false;
+    AudioMixerClient::instance()->close();
+    s_volumeHold.set(0);
+    s_volumePress.set(0);
+    if (!toMenu) {
+        s_mixerOpacity.go(0, MIXER_REDUCED, now);
+        s_dirty = true;
+        return;
+    }
+    if (s_reducedMotion) {
+        s_mixerCcScale.set(1);
+        s_mixerCcBlur.set(0);
+        s_mixerCcOpacity.go(1, MIXER_REDUCED, now);
+        s_mixerScale.set(1);
+        s_mixerBlur.set(0);
+        s_mixerOpacity.go(0, MIXER_REDUCED, now);
+    }
+    else {
+        s_mixerCcScale.go(1, MIXER_DISMISS, now, MIXER_DISMISS_CURVE);
+        s_mixerCcBlur.go(0, 320, now, QEasingCurve::OutCubic, 60);
+        s_mixerCcOpacity.go(1, 300, now, QEasingCurve::Linear, 60);
+        s_mixerScale.go(MIXER_FROM_SCALE, 240, now, bezier(0.4, 0, 1, 1));
+        s_mixerBlur.go(1, 200, now);
+        s_mixerOpacity.go(0, 200, now);
+    }
+    s_mixerBakeWanted = true;   // le centre de contrôle tel qu'il est maintenant
+    play("sheet_close");
+    s_dirty = true;
+}
+
+// Plus de mixeur ni de plongée (ouverture du menu, fin du flux).
+void mixerReset()
+{
+    if (s_mixer) {
+        AudioMixerClient::instance()->close();
+    }
+    ++s_mixerGeneration;
+    s_mixer = s_mixerShown = s_mixerDrag = s_mixerBakeWanted = false;
+    s_mixerApps.clear();
+    s_mixerCcSharp = s_mixerCcBlurred = s_mixerSharp = s_mixerBlurred = QImage();
+    s_volumeHolding = false;
+    s_volumeHold.set(0);
+    s_volumePress.set(0);
+    for (Anim* anim : { &s_mixerCcScale, &s_mixerCcBlur, &s_mixerCcOpacity, &s_mixerScale, &s_mixerBlur, &s_mixerOpacity }) {
+        anim->set(anim == &s_mixerCcBlur || anim == &s_mixerOpacity ? 0 : 1);
+    }
+}
+
+void volumeHoldStart(Uint32 now)
+{
+    s_volumeHolding = true;
+    s_volumeHold.set(0);
+    s_volumeHold.go(1, VOLUME_HOLD, now);
+    s_volumePress.go(1, VOLUME_PRESS, now, QEasingCurve::OutCubic);
+    play("hold_fill");
+    s_dirty = true;
+}
+
+void volumeHoldCancel(Uint32 now)
+{
+    s_volumeHolding = false;
+    s_volumeHold.go(0, VOLUME_HOLD_DRAIN, now, QEasingCurve::OutCubic);
+    s_volumePress.go(0, VOLUME_PRESS, now, QEasingCurve::OutCubic);
+    if (s_audio != 0) {
+        SDL_ClearQueuedAudio(s_audio);   // le son de l'appui s'arrête avec lui
+    }
+    s_dirty = true;
+}
+
+// Lâché avant 500 ms : un appui simple, le son de la console se coupe ou revient. Renvoie la
+// coupure à poser hors du verrou.
+int volumeHoldRelease(Uint32 now)
+{
+    volumeHoldCancel(now);
+    const QString from = s_consoleMuted ? Text::tr("Coupé") : percent(s_volume);
+    s_consoleMuted = !s_consoleMuted;
+    swapSub(VOLUME, from);
+    play(s_consoleMuted ? "toggle_off" : "toggle_on");
+    return int(s_consoleMuted);
+}
+
+// Fil du minuteur, à chaque tour.
+void mixerStep(Uint32 now)
+{
+    if (s_volumeHolding && s_volumeHold.at(now) >= 1) {
+        mixerOpen(now);
+    }
+    if (s_mixer) {
+        mixerSync(now);
+        for (const MixerItem& item : s_mixerApps) {
+            if (item.app.active && !item.app.muted) {
+                s_dirty = true;     // les barres « joue du son »
+            }
+        }
+    }
+    else if (s_mixerShown && s_open) {     // (menu qui se ferme : le centre de contrôle reste caché)
+        bool moving = false;
+        for (const Anim* anim : { &s_mixerCcScale, &s_mixerCcBlur, &s_mixerCcOpacity, &s_mixerScale, &s_mixerBlur, &s_mixerOpacity }) {
+            moving = moving || anim->running(now);
+        }
+        if (!moving) {
+            mixerReset();           // revenu : le centre de contrôle se redessine en direct
+            s_dirty = true;
+        }
+    }
+}
+
+// Fil principal : la coupure du son de la console (SystemStatus, hors du verrou).
+void applyMute(int muted)
+{
+    if (muted < 0 || s_system == nullptr) {
+        return;
+    }
+    QMetaObject::invokeMethod(s_system, "setMuted", Qt::DirectConnection, Q_ARG(bool, muted != 0));
 }
 
 // Fil du minuteur, à chaque tour.
@@ -1474,6 +2024,10 @@ void openMenu()
     s_curtain.set(0);
     s_screen = screenSize();
     readBattery();
+    mixerReset();
+    if (s_system != nullptr) {
+        s_consoleMuted = s_system->property("muted").toBool();
+    }
     s_wantFrame = true;   // l'image floutée remplacera le voile (offerFrame)
     if (s_backdrop.isNull()) {
         s_blurMix.set(0);
@@ -1496,6 +2050,9 @@ void closeMenu(bool sound = true)
 {
     const Uint32 now = SDL_GetTicks();
     micLeave();
+    if (s_mixer) {
+        mixerClose(now, false);     // Home : tout se ferme
+    }
     s_micReminderDue = true;
     s_open = false;
     s_armed = false;
@@ -1534,6 +2091,9 @@ void focusTile(int next)
         s_micHolding = false;
         s_micHold.set(0);
         s_micPress.go(0, MIC_PRESS, SDL_GetTicks(), QEasingCurve::OutCubic);
+    }
+    if (s_volumeHolding) {
+        volumeHoldCancel(SDL_GetTicks());
     }
     const Uint32 now = SDL_GetTicks();
     s_highlight[s_focus].go(0, TILE_FOCUS_FADE, now);
@@ -1640,6 +2200,9 @@ int setValue(int tile, int wanted, bool dragged);
 bool move(int direction, int* value)
 {
     *value = -1;
+    if (s_mixer) {
+        return mixerMove(direction, value, SDL_GetTicks());
+    }
     if (s_micPanel) {
         return micMove(direction, SDL_GetTicks());
     }
@@ -1895,7 +2458,10 @@ int setValue(int tile, int wanted, bool dragged)
         }
         return -1;
     }
-    const QString from = percent(value);
+    const QString from = volume && s_consoleMuted ? Text::tr("Coupé") : percent(value);
+    if (volume && next > value) {
+        s_consoleMuted = false;     // toute hausse remet le son (SystemStatus.setVolume aussi)
+    }
     value = next;
     if (dragged) {
         anim.set(next);
@@ -1932,7 +2498,10 @@ void applySettingLater(int tile, int value)
 
 void back()
 {
-    if (s_micPanel) {
+    if (s_mixer) {
+        mixerClose(SDL_GetTicks(), true);   // le focus reste sur la tuile Volume
+    }
+    else if (s_micPanel) {
         micPanelClose(SDL_GetTicks());
     }
     else if (s_powerOpen) {
@@ -2484,6 +3053,8 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_brightness = system != nullptr ? system->property("brightness").toInt() : -1;
     s_volumeAnim.set(s_volume);
     s_brightnessAnim.set(s_brightness);
+    s_consoleMuted = system != nullptr && system->property("muted").toBool();
+    mixerReset();
     s_dragSlider = false;
     s_banner = StreamPainter::Banner();
     s_bannerLive = false;
@@ -2547,6 +3118,7 @@ QString StreamMenu::takeExit()
     QMutexLocker locker(&s_lock);
     resetStreamAsync();
     micLeave();
+    mixerReset();
     closeAudio();
     const QString exit = s_exit;
     s_exit.clear();
@@ -2575,6 +3147,7 @@ void StreamMenu::onButton(uint8_t button, bool pressed)
 {
     int tile = -1;        // volume ou luminosité réglés : appliqués hors du verrou
     int settingValue = -1;
+    int muteWanted = -1;  // coupure du son de la console : de même
     {
         QMutexLocker locker(&s_lock);
         if (!s_open || !s_leaving.isEmpty() || s_holdDoneAt != 0) {
@@ -2592,6 +3165,10 @@ void StreamMenu::onButton(uint8_t button, bool pressed)
                 micHoldRelease(SDL_GetTicks());
                 requestRender();
             }
+            else if (button == SDL_CONTROLLER_BUTTON_A && s_volumeHolding) {
+                muteWanted = volumeHoldRelease(SDL_GetTicks());
+                requestRender();
+            }
             else if (button == SDL_CONTROLLER_BUTTON_A && s_holding) {
                 releaseHold();
             }
@@ -2603,6 +3180,14 @@ void StreamMenu::onButton(uint8_t button, bool pressed)
         else if (direction >= 0) {
             tile = s_focus;
             settingValue = press(direction);
+        }
+        else if (button == SDL_CONTROLLER_BUTTON_A && s_mixer) {
+            muteWanted = mixerToggle(SDL_GetTicks());
+            requestRender();
+        }
+        else if (button == SDL_CONTROLLER_BUTTON_A && !s_micPanel && !s_powerOpen && s_focus == VOLUME && s_volume >= 0) {
+            volumeHoldStart(SDL_GetTicks());
+            requestRender();
         }
         else if (button == SDL_CONTROLLER_BUTTON_A && holdTile()) {
             startHold();
@@ -2622,6 +3207,7 @@ void StreamMenu::onButton(uint8_t button, bool pressed)
         if (!s_finishPending) {
             locker.unlock();
             applySetting(tile, settingValue);
+            applyMute(muteWanted);
             return;
         }
         s_finishPending = false;
@@ -2650,6 +3236,9 @@ void StreamMenu::volumeKey(int direction)
             const int next = qBound(0, wanted, 100);
             hudPress(direction, next == s_volume);
             if (next != s_volume) {
+                if (next > s_volume) {
+                    s_consoleMuted = false;
+                }
                 s_volume = next;
                 s_volumeAnim.go(next, SLIDER_MOVE * 260 / 160, SDL_GetTicks(), QEasingCurve::OutCubic);
                 value = next;
@@ -2690,7 +3279,43 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
         const qreal scale = width > 0 ? qreal(s_screen.width()) / width : 1;
         const QPointF at = QPointF(x, y) * scale;
 
-        if (s_micPanel) {
+        if (s_mixer) {
+            // Mixeur : un clic choisit un fader, le tirer le règle ; à côté ou clic droit : comme B.
+            const Uint32 now = SDL_GetTicks();
+            const StreamPainter::Mixer view = mixerView(now);
+            const int hit = StreamPainter::mixerAt(view, s_screen, at);
+            if (button == SDL_BUTTON_LEFT && pressed) {
+                if (hit < 0) {
+                    back();
+                }
+                else {
+                    if (hit != s_mixerFocus) {
+                        mixerFocusOn(hit, now);
+                    }
+                    s_mixerDrag = true;
+                }
+            }
+            else if (button == SDL_BUTTON_LEFT) {
+                s_mixerDrag = false;
+            }
+            else if (button == SDL_BUTTON_RIGHT && pressed) {
+                back();
+            }
+            else if (button == 0 && s_mixerDrag) {
+                qreal fraction = 0;
+                StreamPainter::mixerAt(view, s_screen, at, &fraction, s_mixerFocus);
+                const int wanted = qRound(fraction * 100 / VALUE_STEP) * VALUE_STEP;
+                if (s_mixerFocus < s_mixerApps.size()) {
+                    mixerSetApp(s_mixerFocus, wanted, true, now);
+                }
+                else if (s_volume >= 0) {
+                    tile = VOLUME;
+                    settingValue = setValue(VOLUME, wanted, true);
+                }
+            }
+            requestRender();
+        }
+        else if (s_micPanel) {
             // Panneau : un clic choisit la ligne et l'active ; à côté ou clic droit : comme B.
             qreal gain = -1;
             const int row = StreamPainter::micRowAt(s_screen, at, false, &gain);

@@ -39,6 +39,7 @@ public:
         double volume = 1;
         bool muted = false;
         bool active = false;   // joue du son (facultatif côté PC)
+        bool activeKnown = false;   // le PC fournit `active`
         bool game = false;     // le jeu en cours (facultatif côté PC)
     };
     struct Snapshot {
