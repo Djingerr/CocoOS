@@ -3432,710 +3432,802 @@ or wake it remotely.</translation>
 <context>
     <name>StreamMenu</name>
     <message>
-        <location filename="../backend/streammenu.cpp" line="363"/>
+        <location filename="../backend/streammenu.cpp" line="430"/>
         <source>Masquées</source>
         <translation>Hidden</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="375"/>
+        <location filename="../backend/streammenu.cpp" line="442"/>
+        <location filename="../backend/streampainter.cpp" line="1843"/>
         <source>%1 %</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="382"/>
-        <location filename="../backend/streammenu.cpp" line="1456"/>
+        <location filename="../backend/streammenu.cpp" line="449"/>
+        <location filename="../backend/streammenu.cpp" line="2006"/>
         <source>%1 min</source>
         <translation>%1 min</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="383"/>
+        <location filename="../backend/streammenu.cpp" line="450"/>
         <source>%1 h %2 min</source>
         <translation>%1 h %2 min</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="456"/>
+        <location filename="../backend/streammenu.cpp" line="523"/>
         <source>En pause · %1</source>
         <translation>Paused · %1</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="457"/>
+        <location filename="../backend/streammenu.cpp" line="524"/>
         <source>En pause</source>
         <translation>Paused</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="460"/>
-        <location filename="../backend/streammenu.cpp" line="2274"/>
+        <location filename="../backend/streammenu.cpp" line="527"/>
+        <location filename="../backend/streammenu.cpp" line="2843"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="465"/>
-        <location filename="../backend/streampainter.cpp" line="1591"/>
-        <location filename="../backend/streampainter.cpp" line="1906"/>
+        <location filename="../backend/streammenu.cpp" line="532"/>
+        <location filename="../backend/streampainter.cpp" line="1613"/>
+        <location filename="../backend/streampainter.cpp" line="1952"/>
+        <location filename="../backend/streampainter.cpp" line="2280"/>
+        <location filename="../backend/streampainter.cpp" line="2286"/>
         <source>Reprendre</source>
         <translation>Resume</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="468"/>
+        <location filename="../backend/streammenu.cpp" line="535"/>
         <source>Volume</source>
         <translation>Volume</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="466"/>
+        <location filename="../backend/streammenu.cpp" line="533"/>
         <source>Luminosité</source>
         <translation>Brightness</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="474"/>
+        <location filename="../backend/streammenu.cpp" line="541"/>
         <source>Quitter le jeu</source>
         <translation>Quit game</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="495"/>
+        <location filename="../backend/streammenu.cpp" line="563"/>
         <source>Redémarrer</source>
         <translation>Restart</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="495"/>
+        <location filename="../backend/streammenu.cpp" line="563"/>
         <source>Éteindre</source>
         <translation>Turn off</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="538"/>
+        <location filename="../backend/streammenu.cpp" line="693"/>
         <source>Fermeture du jeu</source>
         <translation>Closing the game</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="455"/>
+        <location filename="../backend/streammenu.cpp" line="522"/>
         <source>Menu</source>
         <translation>Menu</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="362"/>
+        <location filename="../backend/streammenu.cpp" line="429"/>
         <source>Détaillées</source>
         <translation>Detailed</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="363"/>
+        <location filename="../backend/streammenu.cpp" line="430"/>
         <source>Compactes</source>
         <translation>Compact</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="440"/>
+        <location filename="../backend/streammenu.cpp" line="507"/>
         <source>Désactivé</source>
         <translation>Off</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="443"/>
+        <location filename="../backend/streammenu.cpp" line="510"/>
         <source>Indisponible</source>
         <translation>Unavailable</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="446"/>
+        <location filename="../backend/streammenu.cpp" line="513"/>
+        <location filename="../backend/streammenu.cpp" line="535"/>
+        <location filename="../backend/streammenu.cpp" line="1711"/>
+        <location filename="../backend/streammenu.cpp" line="2461"/>
+        <location filename="../backend/streampainter.cpp" line="1842"/>
         <source>Coupé</source>
         <translation>Muted</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="448"/>
+        <location filename="../backend/streammenu.cpp" line="515"/>
         <source>Activé · retour arrêté</source>
         <translation>On · monitoring stopped</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="449"/>
+        <location filename="../backend/streammenu.cpp" line="516"/>
         <source>Activé · %1</source>
         <translation>On · %1</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="449"/>
-        <location filename="../backend/streammenu.cpp" line="543"/>
-        <location filename="../backend/streammenu.cpp" line="1232"/>
+        <location filename="../backend/streammenu.cpp" line="516"/>
+        <location filename="../backend/streammenu.cpp" line="624"/>
+        <location filename="../backend/streammenu.cpp" line="698"/>
+        <location filename="../backend/streammenu.cpp" line="1782"/>
         <source>le PC</source>
         <translation>the PC</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="465"/>
+        <location filename="../backend/streammenu.cpp" line="532"/>
         <source>Retour au jeu</source>
         <translation>Back to the game</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="470"/>
-        <location filename="../backend/streampainter.cpp" line="1268"/>
+        <location filename="../backend/streammenu.cpp" line="537"/>
+        <location filename="../backend/streampainter.cpp" line="1272"/>
         <source>Micro</source>
         <translation>Mic</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="471"/>
+        <location filename="../backend/streammenu.cpp" line="538"/>
         <source>Capture</source>
         <translation>Screenshot</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="471"/>
+        <location filename="../backend/streammenu.cpp" line="538"/>
         <source>Sur la console</source>
         <translation>On the console</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="472"/>
+        <location filename="../backend/streammenu.cpp" line="539"/>
         <source>Statistiques</source>
         <translation>Statistics</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="473"/>
+        <location filename="../backend/streammenu.cpp" line="540"/>
         <source>Accueil</source>
         <translation>Home</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="475"/>
+        <location filename="../backend/streammenu.cpp" line="542"/>
         <source>Veille</source>
         <translation>Sleep</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="476"/>
+        <location filename="../backend/streammenu.cpp" line="543"/>
         <source>Alimentation</source>
         <translation>Power</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="476"/>
+        <location filename="../backend/streammenu.cpp" line="543"/>
         <source>Redémarrer · Éteindre</source>
         <translation>Restart · Shut down</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="481"/>
+        <location filename="../backend/streammenu.cpp" line="549"/>
         <source>Maintenir</source>
         <translation>Hold</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="481"/>
-        <location filename="../backend/streammenu.cpp" line="1374"/>
+        <location filename="../backend/streammenu.cpp" line="549"/>
+        <location filename="../backend/streammenu.cpp" line="1924"/>
         <source>Activer</source>
         <translation>Select</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="489"/>
+        <location filename="../backend/streammenu.cpp" line="557"/>
         <source>Batterie %1 %</source>
         <translation>Battery %1%</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="490"/>
+        <location filename="../backend/streammenu.cpp" line="558"/>
         <source>Batterie %1 % · %2</source>
         <translation>Battery %1% · %2</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="494"/>
+        <location filename="../backend/streammenu.cpp" line="562"/>
         <source>Mise en veille</source>
         <translation>Sleep</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="498"/>
+        <location filename="../backend/streammenu.cpp" line="566"/>
         <source>Le stream en cours sera fermé proprement avant l&apos;arrêt.</source>
         <translation>The current stream will be closed cleanly first.</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="545"/>
+        <location filename="../backend/streammenu.cpp" line="625"/>
+        <source>Mixeur de volume</source>
+        <translation>Volume mixer</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="626"/>
+        <source>Console et applications de %1</source>
+        <translation>Console and apps on %1</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="628"/>
+        <source>Casque</source>
+        <translation>Headphones</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="628"/>
+        <source>Haut-parleurs</source>
+        <translation>Speakers</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="630"/>
+        <source>Appairez de nouveau %1</source>
+        <translation>Pair %1 again</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="633"/>
+        <source>Volume des applications indisponible</source>
+        <translation>App volume unavailable</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="636"/>
+        <source>Aucune application ne joue de son sur %1</source>
+        <translation>No app is playing sound on %1</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="641"/>
+        <source>Jeu en cours</source>
+        <translation>Current game</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="642"/>
+        <source>Windows</source>
+        <translation>Windows</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="643"/>
+        <source>Silencieux</source>
+        <translation>Silent</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="652"/>
+        <source>Console</source>
+        <translation>Console</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="659"/>
+        <source>Réactiver</source>
+        <translation>Unmute</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="659"/>
+        <source>Couper le son</source>
+        <translation>Mute</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="700"/>
         <source>Réessayer</source>
         <translation>Retry</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="546"/>
+        <location filename="../backend/streammenu.cpp" line="701"/>
         <source>Activer le micro</source>
         <translation>Unmute mic</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="546"/>
+        <location filename="../backend/streammenu.cpp" line="701"/>
         <source>Couper le micro</source>
         <translation>Mute mic</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="879"/>
+        <location filename="../backend/streammenu.cpp" line="735"/>
+        <source>Réactiver · maintenir : mixeur</source>
+        <translation>Unmute · hold: mixer</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="736"/>
+        <source>Couper le son · maintenir : mixeur</source>
+        <translation>Mute · hold: mixer</translation>
+    </message>
+    <message>
+        <location filename="../backend/streammenu.cpp" line="1063"/>
         <source>Manette déconnectée</source>
         <translation>Controller disconnected</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="880"/>
+        <location filename="../backend/streammenu.cpp" line="1064"/>
         <source>Reconnectez la manette pour reprendre.</source>
         <translation>Reconnect the controller to continue.</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="881"/>
+        <location filename="../backend/streammenu.cpp" line="1065"/>
         <source>Manette reconnectée</source>
         <translation>Controller reconnected</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="882"/>
+        <location filename="../backend/streammenu.cpp" line="1066"/>
         <source>Reprise du jeu…</source>
         <translation>Resuming the game…</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="883"/>
+        <location filename="../backend/streammenu.cpp" line="1067"/>
         <source>Recherche de la manette…</source>
         <translation>Looking for the controller…</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="886"/>
+        <location filename="../backend/streammenu.cpp" line="1070"/>
         <source>Connexion interrompue</source>
         <translation>Connection interrupted</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="887"/>
+        <location filename="../backend/streammenu.cpp" line="1071"/>
         <source>%1 n&apos;envoie plus d&apos;image. Le jeu reste ouvert.</source>
         <translation>%1 stopped sending video. The game is still running.</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="888"/>
+        <location filename="../backend/streammenu.cpp" line="1072"/>
         <source>Reconnexion en cours…</source>
         <translation>Reconnecting…</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="897"/>
+        <location filename="../backend/streammenu.cpp" line="1081"/>
         <source>sur la console</source>
         <translation>on the console</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="918"/>
+        <location filename="../backend/streammenu.cpp" line="1102"/>
         <source>Micro toujours coupé</source>
         <translation>Mic still muted</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1274"/>
-        <location filename="../backend/streampainter.cpp" line="945"/>
-        <location filename="../backend/streampainter.cpp" line="1146"/>
+        <location filename="../backend/streammenu.cpp" line="1824"/>
+        <location filename="../backend/streampainter.cpp" line="949"/>
+        <location filename="../backend/streampainter.cpp" line="1150"/>
         <source>Micro coupé</source>
         <translation>Mic muted</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1274"/>
+        <location filename="../backend/streammenu.cpp" line="1824"/>
         <source>Micro activé</source>
         <translation>Mic on</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1275"/>
+        <location filename="../backend/streammenu.cpp" line="1825"/>
         <source>%1 ne vous entend plus</source>
         <translation>%1 can no longer hear you</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1275"/>
+        <location filename="../backend/streammenu.cpp" line="1825"/>
         <source>%1 vous entend</source>
         <translation>%1 can hear you</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1372"/>
+        <location filename="../backend/streammenu.cpp" line="1922"/>
         <source>Vous parlez ? Votre micro est coupé.</source>
         <translation>Talking? Your mic is muted.</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1373"/>
+        <location filename="../backend/streammenu.cpp" line="1923"/>
         <source>%1 ne vous entend pas.</source>
         <translation>%1 can&apos;t hear you.</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1382"/>
+        <location filename="../backend/streammenu.cpp" line="1932"/>
         <source>Micro du casque</source>
         <translation>Headset mic</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1382"/>
+        <location filename="../backend/streammenu.cpp" line="1932"/>
         <source>Micro de la console</source>
         <translation>Console mic</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1383"/>
+        <location filename="../backend/streammenu.cpp" line="1933"/>
         <source>Casque branché · le son et le micro passent par le casque</source>
         <translation>Headset connected · sound and mic go through the headset</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1384"/>
+        <location filename="../backend/streammenu.cpp" line="1934"/>
         <source>Casque débranché · le micro intégré reprend</source>
         <translation>Headset unplugged · the built-in mic takes over</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1393"/>
+        <location filename="../backend/streammenu.cpp" line="1943"/>
         <source>%1 ne reçoit pas le micro</source>
         <translation>%1 isn&apos;t receiving the mic</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1394"/>
+        <location filename="../backend/streammenu.cpp" line="1944"/>
         <source>Le jeu continue sans micro. Réessayez depuis le menu en jeu.</source>
         <translation>The game continues without a mic. Retry from the in-game menu.</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1402"/>
+        <location filename="../backend/streammenu.cpp" line="1952"/>
         <source>Micro rétabli</source>
         <translation>Mic restored</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1403"/>
+        <location filename="../backend/streammenu.cpp" line="1953"/>
         <source>%1 vous entend à nouveau</source>
         <translation>%1 can hear you again</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1457"/>
+        <location filename="../backend/streammenu.cpp" line="2007"/>
         <source>%1 h %2</source>
         <translation>%1 h %2</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1458"/>
+        <location filename="../backend/streammenu.cpp" line="2008"/>
         <source>environ %1</source>
         <translation>about %1</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="582"/>
+        <location filename="../backend/streammenu.cpp" line="743"/>
         <source>Latence %1 ms · gigue %2 ms</source>
         <translation>Latency %1 ms · jitter %2 ms</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2197"/>
+        <location filename="../backend/streammenu.cpp" line="2766"/>
         <source>Batterie très faible · %1 %</source>
         <translation>Battery very low · %1%</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2198"/>
+        <location filename="../backend/streammenu.cpp" line="2767"/>
         <source>Branchez la console.</source>
         <translation>Plug in the console.</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2198"/>
+        <location filename="../backend/streammenu.cpp" line="2767"/>
         <source>Branchez la console. Mise en veille dans 2 min.</source>
         <translation>Plug in the console. Going to sleep in 2 min.</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2215"/>
+        <location filename="../backend/streammenu.cpp" line="2784"/>
         <source>Pensez à la recharger</source>
         <translation>Remember to charge it</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2281"/>
+        <location filename="../backend/streammenu.cpp" line="2850"/>
         <source>EncMax</source>
         <translation>EncMax</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2282"/>
+        <location filename="../backend/streammenu.cpp" line="2851"/>
         <source>Déc</source>
         <translation>Dec</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2283"/>
+        <location filename="../backend/streammenu.cpp" line="2852"/>
         <source>File</source>
         <translation>Queue</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2325"/>
+        <location filename="../backend/streammenu.cpp" line="2894"/>
         <source>%1 s · rouge : images perdues · orange : gel · pointillé : i/s</source>
         <translation>%1 s · red: dropped frames · orange: stall · dashed: fps</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2339"/>
+        <location filename="../backend/streammenu.cpp" line="2908"/>
         <source>PING</source>
         <translation>PING</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2341"/>
+        <location filename="../backend/streammenu.cpp" line="2910"/>
         <source>IMAGES/S</source>
         <translation>FPS</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2343"/>
+        <location filename="../backend/streammenu.cpp" line="2912"/>
         <source>PERTES 60 s</source>
         <translation>LOSS 60 s</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2352"/>
+        <location filename="../backend/streammenu.cpp" line="2921"/>
         <source>RTT act. / moy. / min / max</source>
         <translation>RTT now / avg / min / max</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2352"/>
+        <location filename="../backend/streammenu.cpp" line="2921"/>
         <source>%1 / %2 / %3 / %4 ms</source>
         <translation>%1 / %2 / %3 / %4 ms</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2354"/>
+        <location filename="../backend/streammenu.cpp" line="2923"/>
         <source>RTT écart-type (%1 s)</source>
         <translation>RTT std dev (%1 s)</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2355"/>
-        <location filename="../backend/streammenu.cpp" line="2358"/>
+        <location filename="../backend/streammenu.cpp" line="2924"/>
+        <location filename="../backend/streammenu.cpp" line="2927"/>
         <source>%1 / %2 ms</source>
         <translation>%1 / %2 ms</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2356"/>
+        <location filename="../backend/streammenu.cpp" line="2925"/>
         <source>Pics de RTT · gels du flux</source>
         <translation>RTT spikes · stream stalls</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2358"/>
+        <location filename="../backend/streammenu.cpp" line="2927"/>
         <source>Encodage PC moy. / max</source>
         <translation>PC encode avg / max</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2359"/>
+        <location filename="../backend/streammenu.cpp" line="2928"/>
         <source>Réception d&apos;une image</source>
         <translation>Frame reception</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2370"/>
+        <location filename="../backend/streammenu.cpp" line="2939"/>
         <source>%1p</source>
         <translation>%1p</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2360"/>
+        <location filename="../backend/streammenu.cpp" line="2929"/>
         <source>Décodage</source>
         <translation>Decoding</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2280"/>
+        <location filename="../backend/streammenu.cpp" line="2849"/>
         <source>Var.</source>
         <translation>Var.</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2340"/>
+        <location filename="../backend/streammenu.cpp" line="2909"/>
         <source>VAR. RTT</source>
         <translation>RTT VAR.</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2344"/>
+        <location filename="../backend/streammenu.cpp" line="2913"/>
         <source>VIDÉO ≈</source>
         <translation>VIDEO ≈</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2355"/>
+        <location filename="../backend/streammenu.cpp" line="2924"/>
         <source>Variation RTT act. / max</source>
         <translation>RTT variation now / max</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2361"/>
+        <location filename="../backend/streammenu.cpp" line="2930"/>
         <source>File d&apos;attente avant affichage</source>
         <translation>Queue before display</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2362"/>
+        <location filename="../backend/streammenu.cpp" line="2931"/>
         <source>Rendu</source>
         <translation>Render</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2364"/>
+        <location filename="../backend/streammenu.cpp" line="2933"/>
         <source>i/s reçues / décodées / affichées</source>
         <translation>fps received / decoded / shown</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2366"/>
+        <location filename="../backend/streammenu.cpp" line="2935"/>
         <source>Perdues réseau / affichage</source>
         <translation>Dropped network / display</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2367"/>
+        <location filename="../backend/streammenu.cpp" line="2936"/>
         <source>Secondes avec pertes</source>
         <translation>Seconds with drops</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2370"/>
+        <location filename="../backend/streammenu.cpp" line="2939"/>
         <source>Image</source>
         <translation>Picture</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2371"/>
+        <location filename="../backend/streammenu.cpp" line="2940"/>
         <source>Débit</source>
         <translation>Bitrate</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2371"/>
-        <location filename="../backend/streammenu.cpp" line="2378"/>
+        <location filename="../backend/streammenu.cpp" line="2940"/>
+        <location filename="../backend/streammenu.cpp" line="2947"/>
         <source>%1 Mb/s</source>
         <translation>%1 Mb/s</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2373"/>
+        <location filename="../backend/streammenu.cpp" line="2942"/>
         <source>Batterie</source>
         <translation>Battery</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2374"/>
+        <location filename="../backend/streammenu.cpp" line="2943"/>
         <source>%1 % · %2</source>
         <translation>%1% · %2</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2377"/>
+        <location filename="../backend/streammenu.cpp" line="2946"/>
         <source>%1 i/s</source>
         <translation>%1 fps</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1876"/>
+        <location filename="../backend/streammenu.cpp" line="2439"/>
         <source>Capture…</source>
         <translation>Capturing…</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2056"/>
+        <location filename="../backend/streammenu.cpp" line="2625"/>
         <source>Enregistrée</source>
         <translation>Saved</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2056"/>
+        <location filename="../backend/streammenu.cpp" line="2625"/>
         <source>Échec</source>
         <translation>Failed</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="1842"/>
+        <location filename="../backend/streammenu.cpp" line="2405"/>
         <source>Capture enregistrée</source>
         <translation>Screenshot saved</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2062"/>
+        <location filename="../backend/streammenu.cpp" line="2631"/>
         <source>Capture impossible</source>
         <translation>Screenshot failed</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2171"/>
+        <location filename="../backend/streammenu.cpp" line="2740"/>
         <source>Réseau instable</source>
         <translation>Unstable network</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2215"/>
+        <location filename="../backend/streammenu.cpp" line="2784"/>
         <source>Manette presque vide</source>
         <translation>Controller battery low</translation>
     </message>
     <message>
-        <location filename="../backend/streammenu.cpp" line="2227"/>
+        <location filename="../backend/streammenu.cpp" line="2796"/>
         <source> 10 bits</source>
         <translation> 10-bit</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1140"/>
+        <location filename="../backend/streampainter.cpp" line="1144"/>
         <source>Silence</source>
         <translation>Silence</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1140"/>
+        <location filename="../backend/streampainter.cpp" line="1144"/>
         <source>Trop faible</source>
         <translation>Too quiet</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1141"/>
+        <location filename="../backend/streampainter.cpp" line="1145"/>
         <source>Bon niveau</source>
         <translation>Good level</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1141"/>
+        <location filename="../backend/streampainter.cpp" line="1145"/>
         <source>Fort</source>
         <translation>Loud</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1142"/>
+        <location filename="../backend/streampainter.cpp" line="1146"/>
         <source>Trop fort · baissez le volume</source>
         <translation>Too loud · lower the volume</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1154"/>
+        <location filename="../backend/streampainter.cpp" line="1158"/>
         <source>NIVEAU D&apos;ENTRÉE</source>
         <translation>INPUT LEVEL</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1190"/>
+        <location filename="../backend/streampainter.cpp" line="1194"/>
         <source>zone idéale</source>
         <translation>ideal zone</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1269"/>
+        <location filename="../backend/streampainter.cpp" line="1273"/>
         <source>Coupé · %1 ne vous entend pas</source>
         <translation>Muted · %1 can&apos;t hear you</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1270"/>
+        <location filename="../backend/streampainter.cpp" line="1274"/>
         <source>Activé · %1 vous entend</source>
         <translation>On · %1 can hear you</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1283"/>
+        <location filename="../backend/streampainter.cpp" line="1287"/>
         <source>VOLUME DU MICRO</source>
         <translation>MIC VOLUME</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1313"/>
+        <location filename="../backend/streampainter.cpp" line="1317"/>
         <source>M&apos;écouter</source>
         <translation>Hear myself</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1314"/>
+        <location filename="../backend/streampainter.cpp" line="1318"/>
         <source>Ici et dans les Réglages uniquement. S&apos;arrête dès que vous revenez au jeu.</source>
         <translation>Here and in Settings only. Stops as soon as you return to the game.</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1331"/>
+        <location filename="../backend/streampainter.cpp" line="1335"/>
         <source>Casque branché</source>
         <translation>Headset connected</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1332"/>
+        <location filename="../backend/streampainter.cpp" line="1336"/>
         <source>Sans casque, la console risque de faire de l&apos;écho</source>
         <translation>Without a headset, the console may echo</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1338"/>
+        <location filename="../backend/streampainter.cpp" line="1342"/>
         <source>Pastille en jeu</source>
         <translation>In-game badge</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1339"/>
+        <location filename="../backend/streampainter.cpp" line="1343"/>
         <source>Dans le coin de l&apos;écran quand le micro est coupé</source>
         <translation>In the corner of the screen when the mic is muted</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1344"/>
+        <location filename="../backend/streampainter.cpp" line="1348"/>
         <source>Tous les réglages du micro</source>
         <translation>All mic settings</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1345"/>
+        <location filename="../backend/streampainter.cpp" line="1349"/>
         <source>Réglages</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1593"/>
+        <location filename="../backend/streampainter.cpp" line="1615"/>
         <source>Maintenir… réglages du micro</source>
         <translation>Hold… mic settings</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1609"/>
+        <location filename="../backend/streampainter.cpp" line="1619"/>
         <source>A maintenu</source>
         <translation>Hold A</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1610"/>
+        <location filename="../backend/streampainter.cpp" line="1620"/>
         <source>Réglages du micro</source>
         <translation>Mic settings</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1908"/>
-        <location filename="../backend/streampainter.cpp" line="1920"/>
+        <location filename="../backend/streampainter.cpp" line="2276"/>
+        <source>Maintenir… mixeur</source>
+        <translation>Hold… mixer</translation>
+    </message>
+    <message>
+        <location filename="../backend/streampainter.cpp" line="2282"/>
+        <location filename="../backend/streampainter.cpp" line="2288"/>
+        <location filename="../backend/streampainter.cpp" line="2319"/>
+        <location filename="../backend/streampainter.cpp" line="2332"/>
         <source>Régler</source>
         <translation>Adjust</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1918"/>
+        <location filename="../backend/streampainter.cpp" line="2317"/>
+        <location filename="../backend/streampainter.cpp" line="2330"/>
         <source>Fermer</source>
         <translation>Close</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1919"/>
+        <location filename="../backend/streampainter.cpp" line="2331"/>
         <source>Activer / désactiver</source>
         <translation>On / off</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1924"/>
+        <location filename="../backend/streampainter.cpp" line="2336"/>
         <source>M&apos;écouter s&apos;est arrêté</source>
         <translation>Hear myself stopped</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1930"/>
+        <location filename="../backend/streampainter.cpp" line="2318"/>
+        <location filename="../backend/streampainter.cpp" line="2342"/>
         <source>Choisir</source>
         <translation>Choose</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1931"/>
+        <location filename="../backend/streampainter.cpp" line="2343"/>
         <source>Confirmer</source>
         <translation>Confirm</translation>
     </message>
     <message>
-        <location filename="../backend/streampainter.cpp" line="1932"/>
+        <location filename="../backend/streampainter.cpp" line="2344"/>
         <source>Annuler</source>
         <translation>Cancel</translation>
     </message>
