@@ -15,6 +15,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
+#include <QLineF>
 #include <QLocale>
 #include <QMutex>
 #include <QMutexLocker>
@@ -404,6 +405,9 @@ int s_mixerFocus = 0;                   // index dans s_mixerApps ; s_mixerApps.
 quint64 s_mixerRevision = 0;
 AudioMixerClient::Status s_mixerStatus = AudioMixerClient::Idle;
 bool s_mixerDrag = false;               // la souris tient un fader
+bool s_pointerVolumeHold = false;       // clic (ou doigt) tenu sur la tuile Volume, sans bouger
+QPointF s_volumePressAt;                // …à cet endroit (pixels de l'écran)
+const qreal POINTER_SLOP = 10;          // au-delà (canevas), il tire le curseur au lieu d'ouvrir le mixeur
 bool s_wasAnimating = false;            // la dernière image dessinée était en mouvement
 SDL_TimerID s_timer = 0;
 bool s_dirty = false;                   // une image est demandée (requestRender)
@@ -1588,6 +1592,7 @@ void mixerOpen(Uint32 now)
 {
     ++s_mixerGeneration;
     s_volumeHolding = false;
+    s_pointerVolumeHold = false;
     s_volumeHold.set(1);    // la tuile reste grossie sous la plongée
     s_volumePress.set(1);
     s_mixer = s_mixerShown = true;
@@ -1671,7 +1676,7 @@ void mixerReset()
         AudioMixerClient::instance()->close();
     }
     ++s_mixerGeneration;
-    s_mixer = s_mixerShown = s_mixerDrag = s_mixerBakeWanted = false;
+    s_mixer = s_mixerShown = s_mixerDrag = s_mixerBakeWanted = s_pointerVolumeHold = false;
     s_mixerApps.clear();
     s_mixerCcSharp = s_mixerCcBlurred = s_mixerSharp = s_mixerBlurred = QImage();
     s_volumeHolding = false;
@@ -3366,8 +3371,34 @@ void StreamMenu::onPointer(int x, int y, int button, bool pressed)
             if (s_pointerHold && hit != QUIT) {
                 releaseHold();
             }
-            if (hit >= 0 && hit != s_focus && enabled(hit) && !s_holding && !s_dragSlider) {
+            if (hit >= 0 && hit != s_focus && enabled(hit) && !s_holding && !s_dragSlider && !s_pointerVolumeHold) {
                 focusTile(hit);
+            }
+            // Tuile Volume : tenue sans bouger, le mixeur s'ouvre (comme A) ; tirée, elle règle ;
+            // lâchée avant, le volume se pose à la hauteur du clic.
+            if (s_pointerVolumeHold) {
+                const Uint32 now = SDL_GetTicks();
+                if (button == SDL_BUTTON_LEFT && !pressed) {
+                    s_pointerVolumeHold = false;
+                    volumeHoldCancel(now);
+                    tile = VOLUME;
+                    settingValue = setValue(VOLUME, qRound(StreamPainter::sliderAt(VOLUME, s_screen, at) * 100 / VALUE_STEP) * VALUE_STEP, false);
+                    s_armed = false;
+                    button = 0;
+                }
+                else if (QLineF(at, s_volumePressAt).length() > POINTER_SLOP * s_screen.height() / 800.0) {
+                    s_pointerVolumeHold = false;
+                    volumeHoldCancel(now);
+                    s_dragSlider = true;
+                }
+                requestRender();
+            }
+            else if (button == SDL_BUTTON_LEFT && pressed && hit == VOLUME && hit == s_focus && enabled(VOLUME) && s_volume >= 0) {
+                s_pointerVolumeHold = true;
+                s_volumePressAt = at;
+                volumeHoldStart(SDL_GetTicks());
+                requestRender();
+                button = 0;     // (pas un clic : un appui qui se maintient)
             }
             // Un curseur (volume, luminosité) : cliqué, il se règle à cette hauteur ; tiré, il suit.
             if (button == SDL_BUTTON_LEFT && pressed && hit >= 0 && isSlider(hit) && enabled(hit)) {
