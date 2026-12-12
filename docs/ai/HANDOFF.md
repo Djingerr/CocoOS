@@ -1,6 +1,6 @@
 # Passation — console-ui : latence, reconnexion, accueil, audit fusionné
 
-Updated: 2026-12-12
+Updated: 2026-12-12 (après-midi)
 Project: CocoOS
 Branch: console-ui
 Base: d3b6edb68bf757d09b43e9ef954177740661019f
@@ -62,9 +62,12 @@ Capture de l'accueil avec le vrai GPU, sans écran : `docs/ui/ambiant/harness/sh
 
 ## Prochaine action
 
-Proposé à Coco, en attente de son feu vert : (1) message « Informations du PC indisponibles », puis
-(2) reprise rapide (carte « Reprendre <jeu> » au réveil). Ensuite : fermeture après inactivité,
-mélangeur de volume (`next_steps.md`, « Plus tard »).
+Faits le 2026-12-12 après-midi, à vérifier en vrai avec Coco : île « Informations du PC
+indisponibles » (`5a17e220`), reprise rapide au réveil (`15eb8a8c`), fermeture du jeu après 30 min
+d'écran de veille (`3ad8bfc1`), page Réglages › « Son du PC » (`b0768887`, API `/v1/audio` déployée
+sur DJINGER). Ensuite : mélangeur en jeu (appui long sur la tuile Volume, QPainter, réseau hors du
+fil Qt suspendu). Ouverture de session automatique de DJINGER : Autologon à faire par Coco.
+Mémoire : jamais `graphify update` sans `MemoryMax=4G`, `tst_ConsoleHome` seul (OOM du 2026-12-12).
 
 ## Commits
 
@@ -73,4 +76,4 @@ mélangeur de volume (`next_steps.md`, « Plus tard »).
 
 ## Dependances croisees
 
-HostCompanion `main` ≥ `d4fb9f0`, déployé sur DJINGER le 2026-12-12.
+HostCompanion `main` ≥ `22e3933` (`/v1/audio`), déployé sur DJINGER le 2026-12-12 à 14 h 13.
