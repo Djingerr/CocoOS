@@ -214,6 +214,24 @@ FocusScope {
         HoverArea { id: pillMouse; anchors.fill: parent; onClicked: pill.clicked() }
     }
 
+    // --- Voile du côté du texte : lisible sur une photo claire (demande de Coco) ---
+    // Nul jusqu'au bord droit de la jaquette (la photo reste nette autour d'elle), il fonce sur
+    // ficheScrimRamp puis tient jusqu'au bord de l'écran.
+    Rectangle {
+        anchors.fill: parent
+        opacity: root.shown ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: root.shown ? Theme.ficheScrimIn : Theme.ficheOut } }
+        visible: opacity > 0
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "transparent" }
+            GradientStop { position: Math.min(1, scrimFrom.value); color: "transparent" }
+            GradientStop { position: Math.min(1, scrimFrom.value + Theme.ficheScrimRamp / Math.max(1, root.width)); color: Theme.ficheScrim }
+            GradientStop { position: 1; color: Theme.ficheScrim }
+        }
+        QtObject { id: scrimFrom; readonly property real value: (Theme.ficheCover.x + Theme.ficheCover.width) / Math.max(1, root.width) }
+    }
+
     // --- « ↑ Bibliothèque », à la place du logo ---
     Rectangle {
         id: back
