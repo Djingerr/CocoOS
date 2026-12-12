@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 
 // Sortie du démarrage CocoOS (Demarrage) : relais de BootSplash, arrêté sur le logo au repos.
 // « Coco » et « S » s'effacent, le O devient un anneau qui glisse au centre, puis se déplie en
@@ -66,6 +67,23 @@ Item {
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: false
                 opacity: 0
+                // Coins arrondis comme ceux de la jaquette du carrousel qui prend le relais (`clip`
+                // seul coupe au carré) ; pas sur le rendu logiciel des tests.
+                layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: artMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1
+                }
+            }
+            Rectangle {
+                id: artMask
+                anchors.fill: parent
+                radius: hero.radius
+                visible: false
+                layer.enabled: true
+                layer.smooth: true
             }
         }
     }
