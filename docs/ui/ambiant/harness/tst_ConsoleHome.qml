@@ -1206,6 +1206,28 @@ Item {
             apps.runningName = ""
         }
 
+        // Son du PC (Réglages) : une section par application du PC, volume et muet envoyés
+        // au Companion ; la page n'existe qu'appairé.
+        function test_5c92_settingsPcSound() {
+            var settings = find(home, "deviceInfo")
+            CompanionClient.paired = true
+            home.openSettings("pcSound")
+            tryVerify(function() { return settings.pages[settings.page] && settings.pages[settings.page].key === "pcSound" }, 2000)
+            var rows = settings.pages[settings.page].rows
+            compare(rows.length, 4)
+            compare([rows[0].section, rows[0].value, rows[3].index], ["Discord", 80, 1])
+            home.applySetting("audio:discord:volume", 55)
+            compare(CompanionClient.lastAudio, { id: "discord", key: "volume", value: 0.55 })
+            home.applySetting("audio:system:muted", 0)
+            compare(CompanionClient.lastAudio, { id: "system", key: "muted", value: false })
+            tryVerify(function() { return settings.pages[settings.page].rows[3].index === 0 }, 1000)   // relu (audioAppsChanged)
+            settings.close()
+            tryCompare(settings, "opened", false)
+            CompanionClient.paired = false
+            home.refreshSettings()
+            verify(!home.settingsPages.some(function(p) { return p.key === "pcSound" }))
+        }
+
         // Fermeture après inactivité : l'écran de veille couvre un jeu ouvert ; passé le délai
         // (30 min par défaut), il est fermé comme par « Quitter », et un toast le dit au réveil.
         // Une touche avant le délai annule.

@@ -2712,6 +2712,7 @@ FocusScope {
     function openSettings(key) {
         // Un hôte découvert pendant la revue visuelle ne doit pas démarrer une capture réelle.
         micPreviewOnly = !mic || !mic.supported
+        CompanionClient.refreshAudio()      // (la réponse rafraîchit la page Son du PC)
         refreshSettings()
         CompanionClient.refreshStorage()
         settingsScreen.open(key)
@@ -2837,6 +2838,24 @@ FocusScope {
         }
 
         var sleepIndex = indexOf(c.sleep, consoleConfig.idleSeconds)
+        // Son du PC (GET /v1/audio) : une section par application, volume et muet.
+        if (CompanionClient.paired) {
+            var audioRows = []
+            CompanionClient.audioApps.forEach(function(a) {
+                var group = "audio:" + a.id
+                audioRows.push({ key: group + ":volume", label: qsTr("Volume"), slider: true, inline: true,
+                                 value: Math.round(a.volume * 100), min: 0, max: 100, step: 5, stops: percentStops,
+                                 format: qsTr("%1 %"), group: group, section: a.name })
+                audioRows.push({ key: group + ":muted", label: qsTr("Couper le son"), toggle: true,
+                                 options: [qsTr("Non"), qsTr("Oui")], index: a.muted ? 1 : 0, group: group })
+            })
+            if (audioRows.length === 0)
+                audioRows.push({ key: "audio:none", info: true, label: qsTr("Aucune application du PC ne joue de son"),
+                                 group: "audio", sub: qsTr("Ou les informations du PC sont indisponibles") })
+            pages.push({ key: "pcSound", label: qsTr("Son du PC"), tile: { color: Theme.setTilePcSound, icon: "speaker" },
+                         value: activeHostName, group: "device", rows: audioRows })
+        }
+
         pages.push({ key: "sleep", label: qsTr("Mise en veille"), tile: { color: Theme.setTileSleep, icon: "moon" },
                      value: c.sleep[sleepIndex].label, group: "device",
                      rows: [ { key: "sleep", label: qsTr("Veille après"), options: labels(c.sleep), index: sleepIndex, group: "sleep" },
@@ -2896,6 +2915,12 @@ FocusScope {
         function onStateChanged() { home.refreshSettings() }
     }
     function applySetting(key, value) {
+        if (key.indexOf("audio:") === 0) {      // (la liste revient par audioAppsChanged)
+            var cut = key.lastIndexOf(":"), id = key.slice(6, cut)
+            if (key.slice(cut + 1) === "volume") CompanionClient.setAppVolume(id, value / 100)
+            else if (key.slice(cut + 1) === "muted") CompanionClient.setAppMuted(id, value === 1)
+            return
+        }
         if (key.indexOf("mic:") === 0) {
             var m = settingsMic
             if (key === "mic:send") m.sending = value === 1
@@ -3542,6 +3567,8 @@ FocusScope {
     // --- Branchement des événements Companion (REST + WS) ---
     Connections {
         target: CompanionClient
+
+        function onAudioAppsChanged() { if (settingsScreen.opened) home.refreshSettings() }
 
         function onPairingFailed(code, retryAfterSec) {
             companionPairing.busy = false
