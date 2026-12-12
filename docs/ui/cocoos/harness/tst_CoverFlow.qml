@@ -89,6 +89,27 @@ Item {
             tryCompare(flow, "bump", 0, Theme.coverBumpOut + Theme.coverBumpBack + 200)
         }
 
+        // 8 jeux ou plus : en boucle (autant de jeux de chaque côté), par le chemin le plus court.
+        function test_loopsFromEightCovers() {
+            verify(!flow.looping)                       // 7 jeux : une liste
+            fill(["A", "B", "C", "D", "E", "F", "G", "H"])
+            verify(flow.looping)
+            tryVerify(function() { return Math.abs(flow.offset(0)) < 0.001 }, Theme.coverMove * 3)
+            compare(Math.round(flow.offset(7)), -1)                 // la dernière, à gauche de la première
+            compare(Math.round(flow.offset(1)), 1)
+            flow.currentIndex = 7                       // (par la gauche : un cran)
+            tryVerify(function() { return Math.abs(flow.offset(7)) < 0.001 }, Theme.coverMove * 3)
+            var start = flow.position
+            keyClick(Qt.Key_Right)
+            compare(flow.currentIndex, 0)
+            compare(flow.bump, 0)                       // pas de butée
+            wait(Theme.coverMove / 3)
+            verify(flow.position > start && flow.position < start + 1.3, "position " + flow.position)   // un cran à droite
+            tryVerify(function() { return Math.abs(flow.offset(0)) < 0.001 }, Theme.coverMove + 200)
+            keyClick(Qt.Key_Left)
+            compare(flow.currentIndex, 7)
+        }
+
         function test_aLaunchesOnReleaseAndDownOpensDetails() {
             keyPress(Qt.Key_Return)
             compare(launches.count, 0)
