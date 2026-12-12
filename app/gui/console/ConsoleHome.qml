@@ -95,6 +95,8 @@ FocusScope {
         // Veille après tant de secondes d'inactivité ; 0 = jamais. (Remplace `sleepMinutes`, en
         // minutes et à 5 par défaut : tout le monde repart des 120 s de l'écran de veille.)
         property int idleSeconds: Theme.idleSeconds
+        // « Fermer le jeu après » : minutes d'écran de veille avec un jeu ouvert ; 0 = jamais.
+        property int closeGameMinutes: Theme.closeGameMinutes
         property string buttonLayout: "auto"   // glyphes : auto (la manette branchée), xbox, playstation, nintendo
         property bool setupDone: false      // première configuration faite (setup/SetupFlow)
         property string accent: "#F2802A"   // couleur d'accent choisie (SetupBibliotheque, Réglages › Général)
@@ -999,7 +1001,8 @@ FocusScope {
                     minutesLeft: SystemStatus.batteryDetails.minutes !== undefined ? SystemStatus.batteryDetails.minutes : -1 })
         session: home.runningGame !== ""
                  ? { active: true, game: home.idleGame(home.runningGame),
-                     connectedAt: recent[home.runningGame] ? new Date(recent[home.runningGame]) : null }
+                     connectedAt: recent[home.runningGame] ? new Date(recent[home.runningGame]) : null,
+                     closeAt: home.gameCloseAt }
                  : { active: false }
         lastGame: consoleConfig.lastGame !== "" && recent[consoleConfig.lastGame]
                   ? { title: consoleConfig.lastGame, coverUrl: home.idleGame(consoleConfig.lastGame).coverUrl,
@@ -1102,6 +1105,25 @@ FocusScope {
         homeScreen.leaveStyle = "spread"
         shutdownScreen.active = false
         homeScreen.forceActiveFocus()
+    }
+
+    // --- Fermeture du jeu après inactivité ---
+    // L'écran de veille couvre un jeu ouvert sur le PC : il y est fermé après
+    // consoleConfig.closeGameMinutes (0 = jamais), comme par « Quitter ». Le réveil (toute
+    // touche) annule ; s'il a été fermé, un toast le dit au réveil.
+    readonly property bool closeCountdown: sleepScreen.asleep && runningGame !== "" && consoleConfig.closeGameMinutes > 0
+    property var gameCloseAt: null      // date prévue de la fermeture (écran de veille), null sinon
+    property string closedWhileAsleep: ""
+    property int closeGameDelay: consoleConfig.closeGameMinutes * 60000   // ms (les tests l'abrègent)
+    onCloseCountdownChanged: gameCloseAt = closeCountdown ? new Date(Date.now() + closeGameDelay) : null
+    Timer {
+        interval: home.closeGameDelay
+        running: home.closeCountdown
+        onTriggered: {
+            console.info("[console-ui] " + home.runningGame + " fermé après " + home.closeGameDelay / 60000 + " min de veille")
+            home.closedWhileAsleep = home.runningGame
+            home.quitRunningGame()
+        }
     }
 
     // --- Mise en veille et réveil (MotionVeille) ---
@@ -1951,6 +1973,8 @@ FocusScope {
                       { label: qsTr("2 min"), value: 120 }, { label: qsTr("5 min"), value: 300 },
                       { label: qsTr("10 min"), value: 600 }, { label: qsTr("30 min"), value: 1800 },
                       { label: qsTr("Jamais"), value: 0 } ]
+        var closeGame = [ { label: qsTr("15 min"), value: 15 }, { label: qsTr("30 min"), value: 30 },
+                          { label: qsTr("60 min"), value: 60 }, { label: qsTr("Jamais"), value: 0 } ]
         var buttons = [ { label: qsTr("Auto"), value: "auto" }, { label: "Xbox", value: "xbox" },
                         { label: "PlayStation", value: "playstation" }, { label: "Nintendo", value: "nintendo" } ]
         var sounds = [ { label: qsTr("Coupés"), value: false }, { label: qsTr("Activés"), value: true } ]
@@ -1962,7 +1986,7 @@ FocusScope {
 
         optionChoices = { res: res, fps: fps.map(function(f) { return { label: "" + f, value: f } }),
                           rateAuto: hdr, advanced: hdr, codec: codec, hdr: hdr,
-                          sleep: sleep, buttons: buttons, sounds: sounds, rumble: rumble, motion: motion, language: language,
+                          sleep: sleep, closeGame: closeGame, buttons: buttons, sounds: sounds, rumble: rumble, motion: motion, language: language,
                           volumeHud: [ { label: qsTr("À gauche"), value: "left" }, { label: qsTr("Au centre"), value: "center" },
                                        { label: qsTr("À droite"), value: "right" } ] }
         // `toggle` : deux options [désactivé, activé], affichées en interrupteur.
@@ -2096,6 +2120,8 @@ FocusScope {
         } else if (key === "sleep") {
             consoleConfig.idleSeconds = choice.value
             rearmSleep()
+        } else if (key === "closeGame") {
+            consoleConfig.closeGameMinutes = choice.value
         } else if (key === "buttons") {
             consoleConfig.buttonLayout = choice.value
         } else if (key === "language") {
@@ -2105,7 +2131,7 @@ FocusScope {
             p.save()
             p.retranslate()
         }
-        if (["advanced", "volumeHud", "sounds", "rumble", "motion", "brightness", "volume", "sleep", "buttons", "language"].indexOf(key) >= 0) {
+        if (["advanced", "volumeHud", "sounds", "rumble", "motion", "brightness", "volume", "sleep", "closeGame", "buttons", "language"].indexOf(key) >= 0) {
             refreshOptions()
             return
         }
@@ -2813,7 +2839,11 @@ FocusScope {
         var sleepIndex = indexOf(c.sleep, consoleConfig.idleSeconds)
         pages.push({ key: "sleep", label: qsTr("Mise en veille"), tile: { color: Theme.setTileSleep, icon: "moon" },
                      value: c.sleep[sleepIndex].label, group: "device",
-                     rows: [ { key: "sleep", label: qsTr("Veille après"), options: labels(c.sleep), index: sleepIndex, group: "sleep" } ] })
+                     rows: [ { key: "sleep", label: qsTr("Veille après"), options: labels(c.sleep), index: sleepIndex, group: "sleep" },
+                             { key: "closeGame", label: qsTr("Fermer le jeu après"),
+                               sub: qsTr("Un jeu resté ouvert sur l’écran de veille ; la partie non sauvegardée est perdue"),
+                               options: labels(c.closeGame), index: indexOf(c.closeGame, consoleConfig.closeGameMinutes),
+                               group: "sleep" } ] })
 
         pages.push({ key: "general", label: qsTr("Général"), tile: { color: Theme.setTileGeneral, icon: "general" },
                      group: "system",
@@ -3389,6 +3419,9 @@ FocusScope {
                 if (item) item.forceActiveFocus()
                 else homeScreen.forceActiveFocus()
                 home.rearmSleep()
+                if (home.closedWhileAsleep !== "" && home.runningGame !== home.closedWhileAsleep)
+                    homeScreen.toast(qsTr("%1 a été fermé pendant la veille").arg(home.closedWhileAsleep))
+                home.closedWhileAsleep = ""
                 // A sur « Appuyez sur A pour reprendre » : le flux du jeu en cours repart.
                 var index = resuming && home.runningGame !== "" ? home.findAppIndexByName(home.runningGame) : -1
                 if (index >= 0) home.launchApp(index)

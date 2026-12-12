@@ -46,6 +46,7 @@ Window {
         id: status
         scenario: win.args.state || "game"
         networkKind: win.args.network || ""
+        closeInMinutes: Number(win.args.close || 0)
         fixedNow: win.args.now ? new Date(win.args.now) : null
     }
 
