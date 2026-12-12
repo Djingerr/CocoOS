@@ -400,6 +400,7 @@ FocusScope {
             var i = info(a.name)
             return { name: a.name, appIndex: a.appIndex, boxart: a.boxart, cover: i && i.cover ? i.cover : "",
                      publisher: i ? Format.publisher(i) : "",
+                     utility: Library.isUtility(a.name) || (!!i && i.isApplication === true),   // Steam : pas un jeu
                      favorite: favorites.indexOf(a.name) >= 0, gameId: "", pending: false, progress: -1 }
         }).concat(pending.map(function(g) {
             return { name: g.name, appIndex: -1, boxart: "", cover: g.cover || "", publisher: Format.publisher(g),
@@ -2261,7 +2262,7 @@ FocusScope {
         collectionLabels: home.collections.map(function(c) { return home.collectionNames[c] })
         collectionIndex: home.collections.indexOf(home.collection)
         onCollectionRequested: function(direction) { home.switchCollection(direction) }
-        playLabel: tile && Library.isUtility(tile.name) ? qsTr("Ouvrir")
+        playLabel: tile && (tile.utility || Library.isUtility(tile.name)) ? qsTr("Ouvrir")
                  : !pending || info && info.isInstalled ? ""
                  : !home.downloads[tile.gameId] ? qsTr("Télécharger")
                  : home.downloads[tile.gameId].state === "DONE" ? ""

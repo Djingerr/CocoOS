@@ -7,7 +7,8 @@
 // jeux. Noms en minuscules.
 var UTILITIES = [
     "desktop", "low res desktop", "steam big picture", "virtual display",
-    "playnite", "playnite fullscreen", "terminate"
+    "playnite", "playnite fullscreen", "terminate",
+    "obs studio", "obs studio (64bit)"
 ]
 
 function isUtility(name) {
@@ -41,7 +42,7 @@ function pendingTiles(games, appNames, downloads) {
     appNames.forEach(function(n) { taken[(n || "").toLowerCase()] = true })
     var tiles = games.filter(function(g) {
         var key = (g.name || "").toLowerCase()
-        if (key === "" || taken[key] || isUtility(g.name) || !(g.downloadable || g.isInstalled && downloads[g.id]))
+        if (key === "" || taken[key] || isUtility(g.name) || g.isApplication || !(g.downloadable || g.isInstalled && downloads[g.id]))
             return false
         taken[key] = true
         return true
@@ -81,10 +82,10 @@ function sync(model, items) {
 // utilitaires (sinon la console ne servirait à rien). items : vignettes ({ name, favorite, … }) ;
 // lastPlayed(name) : date de la dernière partie en ms.
 function collection(items, kind, lastPlayed) {
-    var apps = items.filter(function(a) { return isUtility(a.name) })
+    var apps = items.filter(function(a) { return a.utility || isUtility(a.name) })
     if (kind === "apps")
         return apps.sort(function(a, b) { return a.name.trim().localeCompare(b.name.trim()) })
-    var games = items.filter(function(a) { return !isUtility(a.name) })
+    var games = items.filter(function(a) { return !(a.utility || isUtility(a.name)) })
     var base = games.length > 0 ? games : items
     if (kind === "favorites")
         return base.filter(function(a) { return a.favorite })
