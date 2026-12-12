@@ -15,6 +15,14 @@ function isUtility(name) {
     return UTILITIES.indexOf((name || "").trim().toLowerCase()) >= 0
 }
 
+// Entrées de la bibliothèque Steam qui ne sont pas des jeux à lancer : serveurs de test
+// (« Paladins Public Test »), serveurs dédiés, outils de développement. Jamais sur l'étagère.
+var HIDDEN = /\b(public test|test server|dedicated server|sdk|playtest)\b/i
+
+function isHidden(name) {
+    return HIDDEN.test(name || "")
+}
+
 // apps : [{ name, … }] ; lastPlayed(name) : date de la dernière partie en ms, 0 si jamais joué.
 // Ordre : du plus récent au plus ancien, puis les jamais joués par nom. Les favoris ont leur
 // onglet (CocoOS) : ils ne passent plus en tête, le carrousel ne saute pas quand on en ajoute un.
@@ -42,7 +50,8 @@ function pendingTiles(games, appNames, downloads) {
     appNames.forEach(function(n) { taken[(n || "").toLowerCase()] = true })
     var tiles = games.filter(function(g) {
         var key = (g.name || "").toLowerCase()
-        if (key === "" || taken[key] || isUtility(g.name) || g.isApplication || !(g.downloadable || g.isInstalled && downloads[g.id]))
+        if (key === "" || taken[key] || isUtility(g.name) || isHidden(g.name) || g.isApplication
+                || !(g.downloadable || g.isInstalled && downloads[g.id]))
             return false
         taken[key] = true
         return true
@@ -77,7 +86,7 @@ function sync(model, items) {
 }
 
 // Catégories de l'accueil (onglets CocoOS) : "all" (les jeux, dans l'ordre de `order`),
-// "favorites" (les épinglés), "recent" (déjà joués, du plus récent au plus ancien), "apps"
+// "installed" (les mêmes sans les téléchargeables), "favorites" (les épinglés), "recent" (déjà joués, du plus récent au plus ancien), "apps"
 // (les utilitaires d'Apollo / Sunshine, par nom). Sans aucun jeu, « Tout » montre les
 // utilitaires (sinon la console ne servirait à rien). items : vignettes ({ name, favorite, … }) ;
 // lastPlayed(name) : date de la dernière partie en ms.
@@ -87,6 +96,8 @@ function collection(items, kind, lastPlayed) {
         return apps.sort(function(a, b) { return a.name.trim().localeCompare(b.name.trim()) })
     var games = items.filter(function(a) { return !(a.utility || isUtility(a.name)) })
     var base = games.length > 0 ? games : items
+    if (kind === "installed")
+        return base.filter(function(a) { return !a.pending })
     if (kind === "favorites")
         return base.filter(function(a) { return a.favorite })
     if (kind === "recent")
@@ -96,9 +107,12 @@ function collection(items, kind, lastPlayed) {
 }
 
 // Les onglets à montrer : « Tout » et « Favoris » toujours (Favoris vide a son état,
-// EtatFavorisVide), « Récents » et « Apps » s'ils ont quelque chose.
+// EtatFavorisVide), « Récents » et « Apps » s'ils ont quelque chose, « Installés » s'il diffère
+// de « Tout » (des jeux à télécharger sont affichés).
 function collections(items, lastPlayed) {
-    return ["all", "favorites", "recent", "apps"].filter(function(kind) {
+    return ["all", "installed", "favorites", "recent", "apps"].filter(function(kind) {
+        if (kind === "installed")
+            return items.some(function(a) { return a.pending })
         return kind === "all" || kind === "favorites" || collection(items, kind, lastPlayed).length > 0
     })
 }

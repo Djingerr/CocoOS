@@ -74,6 +74,15 @@ TestCase {
         compare(Object.keys(gone), ["brawlhalla"])
     }
 
+    function test_hidden() {
+        verify(Library.isHidden("Paladins Public Test"))
+        verify(Library.isHidden("Arma 3 Dedicated Server"))
+        verify(Library.isHidden("Source SDK Base 2013"))
+        verify(!Library.isHidden("Paladins"))
+        verify(!Library.isHidden("Subnautica 2"))
+        compare(Library.pendingTiles([{ name: "Paladins Public Test", downloadable: true }], [], {}).length, 0)
+    }
+
     function test_collections() {
         var items = [ { name: "A", favorite: true }, { name: "B", favorite: false }, { name: "C", favorite: false } ]
         var dates = { B: 100, C: 300 }
@@ -85,6 +94,11 @@ TestCase {
         items[0].favorite = false
         compare(Library.collections(items, function() { return 0 }), ["all", "favorites"])
         compare(Library.collections(items.concat([{ name: "Desktop" }]), never), ["all", "favorites", "apps"])
+        // Des jeux à télécharger : « Installés » les retire.
+        var withPending = items.concat([{ name: "Hades II", pending: true }])
+        compare(Library.collections(withPending, never), ["all", "installed", "favorites"])
+        compare(Library.collection(withPending, "installed", never).length, items.length)
+        compare(Library.collection(withPending, "all", never).length, items.length + 1)
     }
 
     function test_toggledPinsInFrontAndUnpins() {

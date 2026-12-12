@@ -327,7 +327,7 @@ FocusScope {
     // bibliothèque à charger.
     readonly property bool libraryEmpty: shelfModel.count === 0 && collection === "all"
     property var collections: ["all"]
-    readonly property var collectionNames: ({ all: qsTr("Tout"), favorites: qsTr("Favoris"),
+    readonly property var collectionNames: ({ all: qsTr("Tout"), installed: qsTr("Installés"), favorites: qsTr("Favoris"),
                                               recent: qsTr("Récents"), apps: qsTr("Apps") })
 
     // LB / RB sur le carrousel : la catégorie voisine ; le carrousel arrive de ce côté.
@@ -372,6 +372,7 @@ FocusScope {
         for (var i = 0; i < appViewer.count; i++) {
             var it = appViewer.objectAt(i)
             if (!it || removed[it.name.toLowerCase()] === true && !it.running) continue
+            if (Library.isHidden(it.name)) continue     // serveur de test, outil : pas un jeu
             var art = it.boxart.toString()
             // (Moonlight donne une icône générique aux apps sans jaquette : l'étagère
             // dessine plutôt son propre repli.)
