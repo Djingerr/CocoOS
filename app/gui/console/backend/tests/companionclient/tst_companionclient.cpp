@@ -218,6 +218,22 @@ private slots:
         QVERIFY(client.gameIdForName(QStringLiteral("jeu")).isEmpty());
     }
 
+    // Langue des fiches : fr ou en (toute autre vaut fr) ; en changer oublie l'etag, qui ne
+    // vaut que pour une langue (sinon le PC répondrait 304 avec les fiches de l'autre).
+    void langueDesFiches() {
+        CompanionClient client;
+        QSignalSpy changed(&client, &CompanionClient::languageChanged);
+        QCOMPARE(client.language(), QStringLiteral("fr"));
+        client.m_libraryEtag = QStringLiteral("\"fr-etag\"");
+        client.setLanguage(QStringLiteral("en"));
+        QCOMPARE(client.language(), QStringLiteral("en"));
+        QVERIFY(client.m_libraryEtag.isEmpty());
+        client.setLanguage(QStringLiteral("en"));
+        client.setLanguage(QStringLiteral("de"));
+        QCOMPARE(client.language(), QStringLiteral("fr"));
+        QCOMPARE(changed.size(), 2);
+    }
+
     // Choix de l'image : rien ne part vers le PC pour un id douteux, un type inconnu, un index
     // hors de la liste ou une console non appairée ; chaque refus est signalé tout de suite.
     void choixDImageRefusesSansReseau() {

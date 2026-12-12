@@ -2533,6 +2533,8 @@ FocusScope {
 
     // --- Accent : celui choisi (Réglages › Général), fixe ; il ne suit plus la jaquette (Coco) ---
     Binding { target: Theme; property: "accent"; value: consoleConfig.accent }
+    // Les fiches des jeux (description, genres) dans la langue de la console, quand le PC les a.
+    Binding { target: CompanionClient; property: "language"; value: home.english ? "en" : "fr" }
 
     // --- Première configuration (setup/SetupFlow) ---
     // Les PC vus sur le réseau, pour SetupPC : nom, ce qu'il fait tourner, son état.

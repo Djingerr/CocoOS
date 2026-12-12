@@ -63,6 +63,7 @@ QtObject {
     property var extraGames: []
     property var uninstallCalls: []     // gameId de chaque désinstallation demandée
     property var artCalls: []           // « <id>:<cover>:<background> » de chaque choix d'image
+    property string language: "fr"      // langue des fiches demandée au PC
     property string artPreview: ""      // l'URL rendue pour tout aperçu (vide : indisponible)
     // Fiche de démo (GamePage) : champs de GameInfo en plus, par gameId (Elden Ring).
     property var details: ({
