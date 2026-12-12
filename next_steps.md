@@ -23,6 +23,8 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi pas encore disponible |
 | Fermeture du jeu après inactivité (défaut 30 min) | À vérifier | `test_9k2`, captures de veille ; vrai jeu sur DJINGER |
 | Mixeur de volume en jeu (`docs/design/mixer/`) | À vérifier | console `9a0c93d3`, `0722aaa7` (tests, captures) ; HostCompanion `9b4b17a` déployé sur DJINGER (capacité `audio`) ; vrai flux à la manette, Orange Pi |
+| Retours de Coco du 2026-12-12 : lot rapide | À vérifier | accent fixe `87d602da`, vague du micro `a1f3fa96`, « Installés » et serveurs de test masqués `745cf013`, coins au démarrage `7358fcb6`, « Jeu au hasard » `3eb0836e` ; taille 8 Ko : HostCompanion `3504a4c` à déployer |
+| Retours de Coco : suite | À faire | carrousel en boucle ; jaquettes nettes en défilant (flou léger gardé) ; genres et filtres ; descriptions via l'API Steam Store ; choix jaquette/fond (images locales) ; thèmes ; première configuration |
 
 Prochaine action : essai du mixeur en jeu sur DJINGER ; essais réels
 des chantiers « À vérifier » avec Coco.
