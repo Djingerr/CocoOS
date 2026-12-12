@@ -338,6 +338,10 @@ FocusScope {
         Behavior on fastBlur { NumberAnimation { duration: Theme.coverFastBlurFade } }
         readonly property real blurPx: Math.max(root.slideBlur, letterBox.shown ? Theme.letterBlur : 0, fastBlur)
         layer.enabled: (blurPx > 0 || root.grey > 0) && GraphicsInfo.api !== GraphicsInfo.Software
+        // À la taille de l'écran, pas du canevas de 800 px que HomeScreen agrandit : sinon les
+        // jaquettes floutées en défilant sont pixellisées (cf. cocoos-ui, couches et `scale`).
+        layer.textureSize: Qt.size(Math.ceil(width * Theme.scale), Math.ceil(height * Theme.scale))
+        layer.smooth: true
         layer.effect: MultiEffect {
             blurEnabled: strip.blurPx > 0; blurMax: 16; blur: strip.blurPx / 16
             saturation: -root.grey
@@ -435,9 +439,11 @@ FocusScope {
                     visible: opacity > 0
                 }
 
+                // Deux jaquettes d'avance de chaque côté, chargées hors de vue : en défilant vite,
+                // celle qui entre est déjà prête au lieu d'apparaître en se défloutant.
                 Loader {
                     anchors.fill: parent
-                    active: slot.visible
+                    active: Math.abs(slot.o) < 6 && (slot.central || root.detail < 1) && slot.faded < 1
                     sourceComponent: slot.loading || (slot.art.toString() !== "" && !slot.artFailed) ? artCover : composedCover
                 }
 
@@ -515,7 +521,9 @@ FocusScope {
                                 else checkError()
                             }
                             onStatusChanged: {
-                                if (status === Image.Ready && cover.reveal === 0) appear.start()
+                                // (défilement rapide : nette tout de suite, le flou léger du carrousel suffit)
+                                if (status === Image.Ready && cover.reveal === 0 && (root.fast || !slot.visible)) cover.reveal = 1
+                                else if (status === Image.Ready && cover.reveal === 0) appear.start()
                                 else checkError()
                             }
                         }
