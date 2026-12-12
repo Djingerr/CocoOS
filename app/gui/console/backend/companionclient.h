@@ -59,6 +59,8 @@ class CompanionClient : public QObject
     Q_PROPERTY(QString certFingerprint READ certFingerprint NOTIFY stateChanged)
     Q_PROPERTY(bool paired READ paired NOTIFY stateChanged)
     Q_PROPERTY(QString libraryEtag READ libraryEtag NOTIFY libraryChanged)
+    // Langue de la console (fr, en) : les fiches de /v1/library dans cette langue (protocol.md §3).
+    Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(qint64 hostFreeBytes READ hostFreeBytes NOTIFY hostStorageChanged)   // -1 : inconnue
     Q_PROPERTY(bool eventsConnected READ eventsConnected NOTIFY eventsConnectedChanged)
 
@@ -82,6 +84,8 @@ public:
     QString certFingerprint() const { return m_certFingerprint; }
     bool paired() const { return !m_token.isEmpty(); }
     QString libraryEtag() const { return m_libraryEtag; }
+    QString language() const { return m_language; }
+    void setLanguage(const QString& language);
     bool eventsConnected() const { return m_eventsConnected; }
 
     // --- Tranche 1 : découverte + appairage (invoqués depuis QML) ---
@@ -170,6 +174,7 @@ signals:
     void errorOccurred(const QString& message);
 
     void libraryChanged();
+    void languageChanged();
     void hostStorageChanged();
     void eventsConnectedChanged();
 
@@ -272,6 +277,7 @@ private:
     // Bibliothèque (snapshot + etag), gardée sur disque pour être là dès le démarrage
     QJsonArray m_libraryGames;
     QString m_libraryEtag;
+    QString m_language = QStringLiteral("fr");
 
     // Cache disque : bibliothèque et images de fond (QStandardPaths::CacheLocation)
     QString m_cacheDir;

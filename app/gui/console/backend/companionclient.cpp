@@ -565,6 +565,18 @@ QNetworkRequest CompanionClient::authedRequest(const QString& path) const
     return req;
 }
 
+void CompanionClient::setLanguage(const QString& language)
+{
+    const QString lang = language == QLatin1String("en") ? language : QStringLiteral("fr");
+    if (lang == m_language) {
+        return;
+    }
+    m_language = lang;
+    emit languageChanged();
+    m_libraryEtag.clear();      // l'etag d'une langue ne vaut pas pour l'autre : tout reprendre
+    refreshLibrary();
+}
+
 void CompanionClient::refreshLibrary()
 {
     if (m_hostAddress.isNull() || m_token.isEmpty()) {
@@ -572,7 +584,7 @@ void CompanionClient::refreshLibrary()
     }
     if (m_libraryInFlight) { m_libraryRefreshPending = true; return; }
     m_libraryInFlight = true;
-    QNetworkRequest req = authedRequest(QStringLiteral("/v1/library"));
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/library?lang=") + m_language);
     req.setTransferTimeout(15000);      // une liaison morte ne doit pas retenir le relevé
     if (!m_libraryEtag.isEmpty()) {
         req.setRawHeader("If-None-Match", m_libraryEtag.toUtf8());
