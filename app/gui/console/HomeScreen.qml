@@ -37,10 +37,6 @@ FocusScope {
     property var meta: []
     property string pegi: ""
     property alias backdrop: backdropLayer.source    // image de fond du jeu sélectionné
-    // Teinte ambiante (couleur dominante du fond) : le bas du voile. Par défaut
-    // l'accent, sans teinte du voile.
-    property color ambient: Theme.accent
-    property bool ambientTint: false
 
     // --- PC hôte et état de la console ---
     property alias hostName: status.hostName

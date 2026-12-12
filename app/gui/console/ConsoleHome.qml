@@ -12,7 +12,6 @@ import CompanionClient 1.0
 import SystemStatus 1.0
 import InputStatus 1.0
 import WifiSetup 1.0
-import AmbientColor 1.0
 
 import "idle"
 import "settings"
@@ -20,7 +19,6 @@ import "setup"
 import "Format.js" as Format
 import "Library.js" as Library
 import "Search.js" as Search
-import "Accent.js" as Accent
 import "StreamProfiles.js" as StreamProfiles
 import "BootTimeline.js" as Boot
 
@@ -100,7 +98,6 @@ FocusScope {
         property string buttonLayout: "auto"   // glyphes : auto (la manette branchée), xbox, playstation, nintendo
         property bool setupDone: false      // première configuration faite (setup/SetupFlow)
         property string accent: "#F2802A"   // couleur d'accent choisie (SetupBibliotheque, Réglages › Général)
-        property bool gameAccent: true      // « Accent du jeu » : l'accent suit la jaquette sélectionnée
         property bool showUninstalled: true // jeux non installés (téléchargeables) en fin d'étagère
         property string gameProfiles: "{}"  // réglages de flux propres à un jeu, par nom (JSON)
         // Profil de flux des réglages communs (StreamProfiles.js) ; « manual » : les réglages
@@ -2331,13 +2328,6 @@ FocusScope {
         backdrop: info && info.background ? info.background
                 : app && app.boxart.toString() !== "qrc:/res/no_app_image.png" ? app.boxart
                 : pending ? tile.boxart : ""
-        // La couleur dominante du fond (calculée à part), sinon l'accent.
-        readonly property color backdropColor: {
-            AmbientColor.revision
-            return AmbientColor.colorFor(backdrop)
-        }
-        ambient: backdropColor.valid ? backdropColor : Theme.accent
-        ambientTint: backdropColor.valid
         hostName: home.activeHostName !== "" ? home.activeHostName : qsTr("Recherche…")
         connected: home.activeHostOnline && home.activeHostPaired
         companionMissing: CompanionClient.paired && !CompanionClient.eventsConnected
@@ -2480,23 +2470,8 @@ FocusScope {
         onHintTriggered: function(glyph) { if (glyph === "Y") homeScreen.options.open() }
     }
 
-    // --- Accent (MotionAccent) : celui du jeu sélectionné, sinon l'accent choisi ---
-    // La couleur de sa jaquette, rendue lisible (Accent.js) ; pendant la configuration, l'accent
-    // choisi (il s'y règle).
-    readonly property url accentSource: {
-        homeScreen.currentIndex; shelfModel.count
-        var tile = currentTile()
-        return tile ? (tile.cover || tile.boxart || "") : ""
-    }
-    readonly property color gameAccent: {
-        AmbientColor.revision
-        return Accent.readable(AmbientColor.colorFor(accentSource), Qt.color("transparent"))
-    }
-    Binding {
-        target: Theme; property: "accent"
-        value: consoleConfig.gameAccent && !setupFlow.shown && home.gameAccent.a > 0 ? home.gameAccent
-                                                                                     : consoleConfig.accent
-    }
+    // --- Accent : celui choisi (Réglages › Général), fixe ; il ne suit plus la jaquette (Coco) ---
+    Binding { target: Theme; property: "accent"; value: consoleConfig.accent }
 
     // --- Première configuration (setup/SetupFlow) ---
     // Les PC vus sur le réseau, pour SetupPC : nom, ce qu'il fait tourner, son état.
@@ -2663,7 +2638,6 @@ FocusScope {
         consoleConfig.gameProfiles = "{}"
         consoleConfig.recentSearches = "[]"
         consoleConfig.accent = Theme.accentChoices[0]
-        consoleConfig.gameAccent = true
         consoleConfig.showUninstalled = true
         setupFlow.firstStep = "hello"
         setupFlow.go("hello")
@@ -2847,13 +2821,10 @@ FocusScope {
 
         pages.push({ key: "general", label: qsTr("Général"), tile: { color: Theme.setTileGeneral, icon: "general" },
                      group: "system",
-                     rows: [ { key: "gameAccent", label: qsTr("Accent du jeu"), sub: qsTr("La couleur suit la jaquette sélectionnée"),
-                               toggle: true, options: [qsTr("Désactivé"), qsTr("Activé")], index: consoleConfig.gameAccent ? 1 : 0,
-                               group: "look", section: qsTr("Apparence") },
-                             { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentChoices,
+                     rows: [ { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentChoices,
                                options: [qsTr("Orange"), qsTr("Blanc"), qsTr("Bleu"), qsTr("Vert"), qsTr("Rose")],
                                index: Math.max(0, Theme.accentChoices.indexOf(consoleConfig.accent)), group: "look",
-                               footnote: qsTr("Utilisée quand l’accent du jeu est désactivé, ou pour une jaquette sans couleur franche.") },
+                               section: qsTr("Apparence") },
                              { key: "about:name", label: qsTr("Nom"), value: SystemStatus.deviceName, group: "about",
                                section: qsTr("À propos") },
                              { key: "about:version", label: qsTr("Version"), group: "about",
@@ -2907,9 +2878,8 @@ FocusScope {
             refreshSettings()
             return
         }
-        if (key === "gameAccent" || key === "accent") {
-            if (key === "gameAccent") consoleConfig.gameAccent = value === 1
-            else consoleConfig.accent = Theme.accentChoices[value]
+        if (key === "accent") {
+            consoleConfig.accent = Theme.accentChoices[value]
             refreshSettings()
             return
         }
