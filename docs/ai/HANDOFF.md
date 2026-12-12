@@ -3,7 +3,7 @@
 Updated: 2026-12-12
 Project: CocoOS
 Branch: console-ui
-Base: d3b6edb6
+Base: d3b6edb68bf757d09b43e9ef954177740661019f
 
 ## Objectif
 
