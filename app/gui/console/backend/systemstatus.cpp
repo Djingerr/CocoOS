@@ -343,7 +343,7 @@ int SystemStatus::parseWpctlVolume(const QByteArray& output)
 
 void SystemStatus::readVolume()
 {
-    if (m_volumeReadProc != nullptr || m_volumeWriteProc != nullptr || m_pendingVolume >= 0) {
+    if (m_volumeReadProc != nullptr || m_volumeWriteProc != nullptr || m_pendingVolume >= 0 || m_pendingMute >= 0) {
         return;
     }
     QProcess* wpctl = new QProcess(this);
@@ -355,16 +355,18 @@ void SystemStatus::readVolume()
         }
         m_volumeReadTimer.stop();
         m_volumeReadProc = nullptr;
-        const int volume = (exitStatus == QProcess::NormalExit && exitCode == 0)
-                               ? parseWpctlVolume(wpctl->readAllStandardOutput())
-                               : -1;
+        const QByteArray output = (exitStatus == QProcess::NormalExit && exitCode == 0)
+                                      ? wpctl->readAllStandardOutput() : QByteArray();
+        const int volume = parseWpctlVolume(output);
+        const bool muted = volume >= 0 && output.contains("[MUTED]");
         wpctl->deleteLater();
-        if (m_pendingVolume >= 0) {
+        if (m_pendingVolume >= 0 || m_pendingMute >= 0) {
             drainPendingVolume();
             return;
         }
-        if (gen == m_volumeGen && volume != m_volume) {
+        if (gen == m_volumeGen && (volume != m_volume || muted != m_muted)) {
             m_volume = volume;
+            m_muted = muted;
             emit changed();
         }
     });
@@ -384,13 +386,38 @@ void SystemStatus::readVolume()
     wpctl->start(m_wpctlProgram, { QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@") });
 }
 
+// Une seule commande wpctl à la fois : le volume en attente, puis le muet.
 void SystemStatus::drainPendingVolume()
 {
-    if (m_pendingVolume >= 0 && m_volumeReadProc == nullptr && m_volumeWriteProc == nullptr) {
+    if (m_volumeReadProc != nullptr || m_volumeWriteProc != nullptr) {
+        return;
+    }
+    const QString sink = QStringLiteral("@DEFAULT_AUDIO_SINK@");
+    if (m_pendingVolume >= 0) {
         const int next = m_pendingVolume;
         m_pendingVolume = -1;
-        startSetVolume(next);
+        startWrite({ QStringLiteral("set-volume"), sink, QString::number(next / 100.0) });
     }
+    else if (m_pendingMute >= 0) {
+        const int mute = m_pendingMute;
+        m_pendingMute = -1;
+        startWrite({ QStringLiteral("set-mute"), sink, QString::number(mute) });
+    }
+}
+
+// L'écriture en attente part dès que wpctl est libre ; une lecture en cours est abandonnée.
+void SystemStatus::queueVolumeWrite()
+{
+    if (m_volumeWriteProc != nullptr) {
+        return;
+    }
+    if (m_volumeReadProc != nullptr) {
+        if (m_volumeReadProc->state() != QProcess::NotRunning) {
+            m_volumeReadProc->kill();
+        }
+        return;
+    }
+    drainPendingVolume();
 }
 
 void SystemStatus::setVolume(int percent)
@@ -400,30 +427,35 @@ void SystemStatus::setVolume(int percent)
     }
     percent = qBound(0, percent, 100);
     ++m_volumeGen;
-    if (percent != m_volume) {
+    const bool unmute = m_muted && percent > m_volume;   // monter le son le rétablit
+    if (percent != m_volume || unmute) {
         m_volume = percent;
+        if (unmute) {
+            m_muted = false;
+            m_pendingMute = 0;
+        }
         emit changed();
     }
-    if (m_volumeWriteProc != nullptr) {
-        m_pendingVolume = percent;
-        return;
-    }
-    if (m_volumeReadProc != nullptr) {
-        m_pendingVolume = percent;
-        if (m_volumeReadProc->state() != QProcess::NotRunning) {
-            m_volumeReadProc->kill();
-        }
-        return;
-    }
-    startSetVolume(percent);
+    m_pendingVolume = percent;
+    queueVolumeWrite();
 }
 
-void SystemStatus::startSetVolume(int percent)
+void SystemStatus::setMuted(bool muted)
 {
-    if (m_volumeReadProc != nullptr || m_volumeWriteProc != nullptr) {
-        m_pendingVolume = percent;
+    if (m_volume < 0) {
         return;
     }
+    ++m_volumeGen;
+    if (muted != m_muted) {
+        m_muted = muted;
+        emit changed();
+    }
+    m_pendingMute = muted ? 1 : 0;
+    queueVolumeWrite();
+}
+
+void SystemStatus::startWrite(const QStringList& arguments)
+{
     QProcess* wpctl = new QProcess(this);
     m_volumeWriteProc = wpctl;
     auto onDone = [this, wpctl](bool ok) {
@@ -433,12 +465,12 @@ void SystemStatus::startSetVolume(int percent)
         m_volumeWriteTimer.stop();
         m_volumeWriteProc = nullptr;
         wpctl->deleteLater();
-        if (m_pendingVolume >= 0) {
+        if (m_pendingVolume >= 0 || m_pendingMute >= 0) {
             drainPendingVolume();
             return;
         }
         if (!ok) {
-            qWarning("SystemStatus: wpctl set-volume failed");
+            qWarning("SystemStatus: wpctl set-volume / set-mute failed");
         }
         readVolume();
     };
@@ -452,8 +484,7 @@ void SystemStatus::startSetVolume(int percent)
         onDone(false);
     });
     m_volumeWriteTimer.start(m_wpctlTimeoutMs);
-    wpctl->start(m_wpctlProgram, { QStringLiteral("set-volume"),
-                 QStringLiteral("@DEFAULT_AUDIO_SINK@"), QString::number(percent / 100.0) });
+    wpctl->start(m_wpctlProgram, arguments);
 }
 
 int SystemStatus::readBattery(const QString& powerSupplyDir, bool* charging, QVariantMap* details)

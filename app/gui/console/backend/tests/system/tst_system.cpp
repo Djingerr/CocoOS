@@ -143,6 +143,67 @@ private slots:
         QCOMPARE(SystemStatus::readBrightnessPercent(root.path()), 50);
     }
 
+    // Mixeur (docs/design/mixer/SPEC.md §1) : couper le son de la console ; le monter le rétablit.
+    void muteAndRaiseToUnmute()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString logFile = dir.filePath(QStringLiteral("log"));
+        const QString script = dir.filePath(QStringLiteral("wpctl.sh"));
+        writeSysFile(dir.path(), QStringLiteral("vol"), QStringLiteral("0.50"));
+        writeSysFile(dir.path(), QStringLiteral("mute"), QStringLiteral("1"));
+        {
+            QFile f(script);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            f.write(QStringLiteral(
+                "#!/bin/sh\n"
+                "cd \"%1\"\n"
+                "echo \"$1:$3\" >> log\n"
+                "case \"$1\" in\n"
+                "  get-volume) m=''; [ \"$(cat mute)\" = 1 ] && m=' [MUTED]'; printf 'Volume: %s%s\\n' \"$(cat vol)\" \"$m\" ;;\n"
+                "  set-volume) printf '%s\\n' \"$3\" > vol ;;\n"
+                "  set-mute) printf '%s\\n' \"$3\" > mute ;;\n"
+                "  *) exit 1 ;;\n"
+                "esac\n").arg(dir.path()).toUtf8());
+            QVERIFY(f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        }
+        auto file = [&](const char* name) {
+            QFile f(dir.filePath(QString::fromLatin1(name)));
+            return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).trimmed() : QString();
+        };
+
+        SystemStatus sys;
+        sys.setWpctlProgram(script, 1000);
+        sys.readVolume();
+        QTRY_COMPARE_WITH_TIMEOUT(sys.volume(), 50, 2000);
+        QVERIFY(sys.muted());
+
+        sys.setMuted(false);                       // l'écran change tout de suite
+        QVERIFY(!sys.muted());
+        QTRY_COMPARE_WITH_TIMEOUT(file("mute"), QStringLiteral("0"), 2000);
+        QTest::qWait(200);
+        QVERIFY(!sys.muted());                     // la relecture le confirme
+
+        sys.setMuted(true);
+        sys.setVolume(45);                         // baisser : reste coupé
+        QVERIFY(sys.muted());
+        QTRY_COMPARE_WITH_TIMEOUT(file("vol"), QStringLiteral("0.45"), 2000);
+        QTRY_COMPARE_WITH_TIMEOUT(file("mute"), QStringLiteral("1"), 2000);
+        QTest::qWait(200);
+        QVERIFY(sys.muted());
+
+        sys.setVolume(55);                         // monter : rétabli
+        QVERIFY(!sys.muted());
+        QTRY_COMPARE_WITH_TIMEOUT(file("mute"), QStringLiteral("0"), 2000);
+        QCOMPARE(file("vol"), QStringLiteral("0.55"));
+        QTest::qWait(200);
+        QCOMPARE(sys.volume(), 55);
+        QVERIFY(!sys.muted());
+        const QStringList lines = file("log").split('\n');
+        QCOMPARE(lines.mid(lines.indexOf(QStringLiteral("set-volume:0.55"))).mid(0, 2),
+                 (QStringList{ QStringLiteral("set-volume:0.55"), QStringLiteral("set-mute:0") }));
+    }
+
     void volumeSingleFlightTimeoutAndCoalesce()
     {
         QCOMPARE(SystemStatus::parseWpctlVolume("Volume: 0.55\n"), 55);

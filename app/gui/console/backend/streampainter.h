@@ -135,6 +135,7 @@ struct Tile {
     QString sub;            // sous le libellé (« Retour au jeu », « Masquées ») ; valeur d'un curseur
     qreal value = -1;       // luminosité, volume : la hauteur du remplissage (0 à 1) ; < 0 : une action
     bool enabled = true;    // indisponible : estompée, sautée par la manette
+    bool muted = false;     // volume : son coupé (grisée, haut-parleur barré)
 };
 
 // Le centre de contrôle : en-tête (le jeu, le PC, l'heure, la batterie), tuiles, légende.
@@ -190,6 +191,34 @@ struct Mic {
 };
 enum MicRow { MicRowHeader, MicRowVolume, MicRowListen, MicRowBadge, MicRows };
 
+// Le mixeur de volume (docs/design/mixer/SPEC.md) : la console et chaque application du PC.
+struct MixerFader {
+    QString name;           // « Discord », « Console »
+    QString line;           // sous le nom : « Jeu en cours », « Silencieux », « Windows », la sortie
+    QString icon;           // game, chat, music, web, sys, speaker
+    qreal value = 0;        // 0 à 1 (glisse)
+    bool muted = false;
+    bool active = false;    // les trois barres « l'appli joue du son »
+    qreal focus = 0;        // anneau, échelle, ombre
+    qreal pop = 1;          // arrivée (ressort, peut dépasser 1) ; 0 : absente
+};
+struct Mixer {
+    bool shown = false;     // le mixeur ou sa plongée est à l'écran
+    // La plongée dans la tuile Volume : le centre de contrôle grossit, se floute et s'efface ; le
+    // mixeur arrive. Les deux autour du centre de la tuile.
+    qreal ccScale = 1, ccBlur = 0, ccOpacity = 1;
+    qreal scale = 1, blur = 0, opacity = 0;
+    QImage ccSharp, ccBlurred;  // le centre de contrôle sans fond, net et flouté (paintMixerBake)…
+    QImage sharp, blurred;      // …le mixeur net et flouté, tant qu'il se précise…
+    QRect ccArea, area;         // …et où ils se posent, en pixels de l'écran
+    QString title, subtitle, chip, message, aLabel;
+    bool headset = false;
+    QVector<MixerFader> apps;
+    MixerFader console;
+    qreal offset = 0;       // plus de 5 applis : la première visible (glisse)
+    qreal barsPhase = 0;    // ms
+};
+
 // Une image du menu, animations comprises (de 0 à 1 sauf mention).
 struct Frame {
     Mic mic;
@@ -216,6 +245,12 @@ struct Frame {
     qreal hold = 0;
     qreal holdDone = 0;
     QString doneLabel;
+    // Tuile Volume : A enfoncé (0 → 1 en 110 ms), puis maintenu vers le mixeur (0 → 1 en 500 ms) ;
+    // le centre de contrôle grossit alors à mixer.ccScale.
+    qreal volumePress = 0;
+    qreal volumeHold = 0;
+    QString volumeAction;   // légende de A sur la tuile Volume
+    Mixer mixer;
 };
 
 // Le menu plein écran (le fond, les statistiques, le centre de contrôle), dessiné dans
@@ -239,6 +274,12 @@ int micRowAt(QSize screen, QPointF pos, bool footer, qreal* gain = nullptr);
 // Le centre de contrôle sans la tuile du micro, flouté une fois pour toutes : il passe derrière
 // le panneau, qu'on redessine à 30 Hz.
 QImage paintMicBehind(const Frame& frame, QSize screen);
+
+// Le mixeur : le fader sous `pos` (0…n-1 les applis, n la console), -2 ailleurs ; la valeur visée
+// (0 à 1) dans `value`. Avec `fader` (un fader tiré) : la valeur pour lui, où que soit `pos`.
+int mixerAt(const Mixer& mixer, QSize screen, QPointF pos, qreal* value = nullptr, int fader = -1);
+// Pour la plongée : le centre de contrôle seul (sans fond) net et flouté, et le mixeur flouté.
+void paintMixerBake(Frame& frame, QSize screen);
 
 // Les icônes (SVG, icons/) : dans les ressources de l'application ; le harnais les prend
 // dans le dépôt.
