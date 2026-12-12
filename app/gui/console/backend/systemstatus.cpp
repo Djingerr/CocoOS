@@ -23,7 +23,6 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QScreen>
-#include <QStorageInfo>
 #include <QSysInfo>
 #include <QTcpSocket>
 
@@ -609,12 +608,6 @@ QVariantMap SystemStatus::readWifi()
 QString SystemStatus::deviceName() const
 {
     return QSysInfo::machineHostName();
-}
-
-qint64 SystemStatus::freeStorage() const
-{
-    QStorageInfo root = QStorageInfo::root();
-    return root.isValid() ? root.bytesAvailable() : -1;
 }
 
 void SystemStatus::probeHost(QObject* computerManager, const QString& hostName)

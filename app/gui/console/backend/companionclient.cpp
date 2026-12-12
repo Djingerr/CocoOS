@@ -609,6 +609,28 @@ void CompanionClient::refreshLibrary()
     });
 }
 
+void CompanionClient::refreshStorage()
+{
+    if (m_hostAddress.isNull() || m_token.isEmpty()) {
+        return;
+    }
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/storage"));
+    req.setTransferTimeout(10000);
+    QNetworkReply* reply = m_nam->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        const double free = reply->error() == QNetworkReply::NoError
+                            ? QJsonDocument::fromJson(reply->readAll()).object()
+                                  .value(QStringLiteral("freeBytes")).toDouble(-1)
+                            : -1;   // PC éteint, ou Companion d'avant (404) : rien à afficher
+        const qint64 bytes = free >= 0 && free < 1e18 ? qint64(free) : -1;
+        if (bytes != m_hostFreeBytes) {
+            m_hostFreeBytes = bytes;
+            emit hostStorageChanged();
+        }
+    });
+}
+
 void CompanionClient::resync()
 {
     // Après une veille, les connexions gardées ouvertes sont mortes sans le dire.

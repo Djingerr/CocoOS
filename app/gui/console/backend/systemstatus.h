@@ -76,7 +76,6 @@ public:
     QVariantMap wifi() const { return m_wifi; }
     QString deviceName() const;
     // Place libre sur le disque du système, en octets (-1 si inconnue) : lue à la demande.
-    Q_INVOKABLE qint64 freeStorage() const;
     QStringList powerActions() const { return m_powerActions; }
     int latencyMs() const { return m_latencyMs; }
     int jitterMs() const { return m_jitterMs; }
