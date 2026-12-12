@@ -521,6 +521,12 @@ FocusScope {
                         ShaderEffect {
                             id: face
                             anchors.fill: parent
+                            // Une image d'un autre format (fond en paysage) est recadrée au centre.
+                            readonly property real imageRatio: picture.implicitHeight > 0
+                                                               ? picture.implicitWidth / picture.implicitHeight : 0
+                            readonly property point crop: imageRatio === 0 || height <= 0 ? Qt.point(1, 1)
+                                : imageRatio > width / height ? Qt.point(width / height / imageRatio, 1)
+                                : Qt.point(1, imageRatio * height / width)
                             readonly property size coverSize: Qt.size(width, height)
                             readonly property real itemHeight: height
                             readonly property real radius: Theme.radiusCover
@@ -558,6 +564,7 @@ FocusScope {
                             readonly property real mirror: 1
                             readonly property real mirrorAlpha: root.mix(Theme.coverReflectAlpha, Theme.ficheReflectAlpha, slot.fiche)
                             readonly property real mirrorSpan: root.mix(Theme.coverReflectSpan, Theme.ficheReflectSpan, slot.fiche)
+                            readonly property point crop: face.crop
                             readonly property var source: picture
                             fragmentShader: "shaders/Cover.frag.qsb"
                         }

@@ -398,12 +398,12 @@ FocusScope {
         var info = function(name) { return companionGames[name.toLowerCase()] || null }
         var all = ordered.map(function(a) {
             var i = info(a.name)
-            return { name: a.name, appIndex: a.appIndex, boxart: a.boxart, cover: i && i.cover ? i.cover : "",
+            return { name: a.name, appIndex: a.appIndex, boxart: a.boxart, cover: i ? i.cover || i.background || "" : "",   // sans vraie jaquette : le fond, recadré
                      publisher: i ? Format.publisher(i) : "",
                      utility: Library.isUtility(a.name) || (!!i && i.isApplication === true),   // Steam : pas un jeu
                      favorite: favorites.indexOf(a.name) >= 0, gameId: "", pending: false, progress: -1 }
         }).concat(pending.map(function(g) {
-            return { name: g.name, appIndex: -1, boxart: "", cover: g.cover || "", publisher: Format.publisher(g),
+            return { name: g.name, appIndex: -1, boxart: "", cover: g.cover || g.background || "", publisher: Format.publisher(g),
                      favorite: favorites.indexOf(g.name) >= 0, gameId: g.id, pending: true,
                      progress: home.downloadFraction(g.id) }
         }))

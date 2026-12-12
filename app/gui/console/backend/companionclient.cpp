@@ -627,7 +627,10 @@ QVariantList CompanionClient::games() const
         const QString id = game.value(QStringLiteral("id")).toString();
         game.insert(QStringLiteral("background"), m_media.value(QStringLiteral("bg:") + id));
         game.insert(QStringLiteral("logo"), m_media.value(QStringLiteral("logo:") + id));
-        game.insert(QStringLiteral("cover"), m_media.value(QStringLiteral("cover:") + id));
+        // Playnite enregistre parfois un aplat gris de 4,5 Ko en guise de jaquette : ce n'en est pas une.
+        const QString cover = m_media.value(QStringLiteral("cover:") + id);
+        game.insert(QStringLiteral("cover"), !cover.isEmpty() && QFileInfo(QUrl(cover).toLocalFile()).size() < 6000
+                                             ? QString() : cover);
         list.append(game);
     }
     return list;
