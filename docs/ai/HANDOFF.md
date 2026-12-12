@@ -1,94 +1,76 @@
-# Passation — console-ui : stats de débogage, téléchargement à distance, actualisation
+# Passation — console-ui : latence, reconnexion, accueil, audit fusionné
 
-Updated: 2026-12-11
+Updated: 2026-12-12
 Project: CocoOS
 Branch: console-ui
-Base: 0817bb38ad6825000b4b0240bda6741476fbb7b3
+Base: d3b6edb6
 
 ## Objectif
 
-Rendre le flux diagnosticable et le téléchargement à distance (CocoOS ↔ HostCompanion sur
-DJINGER) lisible et fiable.
+Flux stable et mesurable (diagnostic `docs/perf/diagnostic.md`), et un accueil lisible alimenté par
+le HostCompanion.
 
 ## Termine
 
-- 2026-12-12 : accueil revu avec Coco (carrousel centré, photo Steam, boutons, jaquettes composées,
-  logiciels dans « Apps », barre d'espace) ; réglages : place libre du PC. Companion `d4fb9f0`
-  déployé sur DJINGER. Suite 40/40. Ouverture de session automatique de DJINGER non fonctionnelle.
-- Fin de la phase 1 du diagnostic (2026-12-11) : overlays recadrés sur la bande du haut, session de
-  flux libérée, avertissement Moonlight en double désactivé. Suite 40/40 ; pas d'essai en flux réel.
-- Audit de nuit fusionné dans `console-ui` (`d409b60f`, 2026-12-11) : 40/40 suites, build, fumée,
-  i18n PASS ; essai rapide de Coco sans manette (« semble bien marcher »). À vérifier à la manette.
-  Reste à trancher : le garde-fou durci et `captures/` à la racine.
-- Phase 1, actions 1 à 3 : résolution native (`28d1ee5f`), journal CSV dans
+- Coupures et gel : menu visible, écran « Connexion interrompue », reconnexion automatique, aucun
+  dialogue de bureau (`88b38576`…`a43506ef`, `ffd93554`).
+- Latence, phase 1 : résolution native (`28d1ee5f`), journal CSV par seconde dans
   `~/.local/share/Moonlight Game Streaming Project/Moonlight/stats/` (`caf95e18`), « Vidéo ≈ »
-  (`64774467`) ; carte de gel à la bonne taille (`ffd93554`). Suite 19/19 ; journal et résolution
-  pas encore relus sur un vrai flux. Test du journal : `backend/tests/streamlog/main.cpp`.
-- Priorité 1 du diagnostic (`docs/perf/diagnostic.md`) : menu visible pendant un gel (`88b38576`),
-  écran « Connexion interrompue » (`d6ac9d7a`), plus de dialogue de bureau (`fc72225a`),
-  reconnexion automatique (`a43506ef`). 2026-12-11 : suite 19/19, build embedded et test de fumée
-  PASS ; coupure réelle NON EXÉCUTÉE.
-- Statistiques « Détaillées » : panneau façon F3, graphique 60 s à cinq courbes (`46a1093e`).
-- Île « Réseau instable » : ping et gigue relus toutes les 200 ms (`cb79484e`).
-- Téléchargement (`0817bb38`) : `DownloadBar` (accueil et fiche) avec pourcentage, octets,
-  pause, attente ; QUEUED ; STEAM_ACCOUNT_MISMATCH en dialogue ; WebSocket mort détecté par
-  ping ; relevés de bibliothèque (réveil, retour de jeu, fiche, 20 s) ; jeu retiré proposé
-  aussitôt au téléchargement ; ancien « DONE » oublié.
-- Validé par Coco sur DJINGER : installer, désinstaller, progression qui avance.
+  (`64774467`), overlays recadrés, session libérée, avertissement en double coupé.
+- Audit de nuit fusionné (`d409b60f`).
+- Accueil (2026-12-11/12, avec Coco) : carrousel au milieu, photo Steam nette fondue vers le bas,
+  boutons Jouer / Options, transition 300 ms, grain réparé (nom réservé GLSL), jaquettes composées
+  depuis le fond, logiciels dans « Apps », barre d'espace.
+- Réglages : « PC : X libres » (`GET /v1/storage`).
 
 ## Fichiers
 
-`app/gui/console/{DownloadBar,HeroBlock,GamePage,ConsoleHome}.qml`, `Library.js`, `Format.js`,
-`backend/{companionclient,streammenu,streampainter}.*`, `backend/{downloadprotocol,wskeepalive}.h`,
-`backend/tests/downloadprotocol/`, `scripts/dev/test-download.sh`.
+`app/gui/console/` (`ConsoleHome`, `BackdropLayer`, `CoverFlow`, `KeyboardPanel`, `Theme`,
+`Library.js`, `shaders/`), `backend/{streammenu,streampainter,companionclient}.*`,
+`backend/streamlog.h` (+ `backend/tests/streamlog/`). Coutures : `.agents/seams.txt`, liste figée.
 
 ## Decisions
 
-- Contrat : HostCompanion `docs/protocol.md`. `bytesDone/bytesTotal` = octets **installés**
-  (barre « Installation des fichiers » de Steam), estimés par le host.
-- Le pourcentage est à côté de la barre, pas dans la note du héros (qui s'anime à chaque
-  changement).
+- Coutures : liste figée ; toute nouvelle est d'abord proposée dans le diagnostic.
+- Apollo non modifié ; débit adaptatif reporté jusqu'au test 10 / 40 Mb/s. Pas de fork.
+- Cible : noyau standard (V4L2) ; noyau Rockchip accepté en repli derrière une abstraction.
+- Un commit par correctif, avec la mesure avant/après.
+- L'accueil s'écarte de la maquette (photo, carrousel centré) à la demande de Coco.
 
 ## Tests
 
-2026-12-10, Fedora 43 : `scripts/dev/test.sh` 19/19 PASS ; `scripts/dev/test-download.sh`
-PASS (12 cas, dont WebSocket mort) ; build embedded, `smoke.sh 8` et `i18n.sh --check` PASS.
-NON EXÉCUTÉ : build vanilla, reconnexion après une vraie veille, QUEUED et
-STEAM_ACCOUNT_MISMATCH sur le vrai host, panneau de stats en flux observé par l'agent,
-Orange Pi.
-
-Pour voir la sortie des tests Qt sur ce poste : `QT_FORCE_STDERR_LOGGING=1` (sinon elle part
-au journal). Un test seul : `qmltestrunner-qt6 -import stubs -input tst_ConsoleHome.qml
-ConsoleHome::<fonction>` depuis `docs/ui/ambiant/harness/`.
+2026-12-12, Fedora 43 : `scripts/dev/test.sh` 40/40, build embedded, `smoke.sh 8`, i18n `--check`,
+tests C++ `companionclient` 12/12. NON EXÉCUTÉ : build vanilla, coupure réelle, essais à la
+manette, Orange Pi. Les shaders se recompilent avec `app/gui/console/shaders/build-shaders.sh`.
+Capture de l'accueil avec le vrai GPU, sans écran : `docs/ui/ambiant/harness/shot.sh`.
 
 ## Problemes
 
-- `app/main.cpp` : modification non commitée (identité de fenêtre « CocoOS » pour le dock,
-  2026-12-10 12:54), pas de cette session ; elle est dans le binaire courant.
-- Vue `HomeDemo` du harnais cassée (`optionsHost` n'existe plus).
+- DJINGER : après un redémarrage (Windows Update), la session ne s'ouvre PAS toute seule ; le
+  Companion reste arrêté jusqu'à une connexion (Moonlight → « Virtual Display »).
+- Quand le Companion est injoignable, la console ne le dit pas (jaquettes seules).
 - Fichiers non suivis laissés tels quels : `STREAM-OPTIMISATION.md`, deux `.patch`,
   `cocoos-micro-handoff/`.
+- Audit fusionné : garde-fou `.claude/hooks/upstream-guard.sh` durci et `captures/` à la racine, à
+  trancher par Coco.
 
 ## Non resolu
 
-- Taille d'un jeu **avant** téléchargement : le host ne l'a pas (Playnite ne la connaît
-  qu'installé) ; CocoOS l'affiche dès que `installSizeBytes` est fourni.
-- La fiche et l'accueil n'ont pas de passage en tête de file (Steam ne l'offre pas).
-- Hérité : touche micro en jeu, défauts de revue de `feat/micro-ui`, branches `audit/*`
-  (86 + 23 correctifs) non fusionnées, `fix/beta-*` et `feat/discord-web` à recaler.
+- Jeux hors Steam sans bonne image (SteamGridDB demanderait une clé).
+- Latence : H2 (débit 10 / 40 Mb/s) et H6 (coupures) à faire sur un bon réseau.
+- Hérité : touche micro en jeu, défauts de revue de `feat/micro-ui`, `fix/beta-*`, `feat/discord-web`.
 
 ## Prochaine action
 
-Essai H6 (couper le Wi-Fi 5, 15, 60 s en jeu), puis phase 0 (H1 à H3, sans code), puis phase 1 en
-commençant par la résolution native. Coutures figées : `.agents/seams.txt`.
-
-Ensuite : relire avec Coco la roadmap HostCompanion ; côté CocoOS, essayer à la manette puis fusionner
-`audit/suite-blocs-1-2`.
+Proposé à Coco, en attente de son feu vert : (1) message « Informations du PC indisponibles », puis
+(2) reprise rapide (carte « Reprendre <jeu> » au réveil). Ensuite : fermeture après inactivité,
+mélangeur de volume (`next_steps.md`, « Plus tard »).
 
 ## Commits
 
-`46a1093e` (stats), `cb79484e` (île), `0817bb38` (téléchargement et actualisation).
+`88b38576`…`a43506ef` (coupures), `28d1ee5f`, `caf95e18`, `64774467`, `d409b60f` (audit),
+`642f14db`…`40a8c0eb` (accueil), `d3b6edb6` (place du PC).
 
 ## Dependances croisees
 
-HostCompanion `main` ≥ `45fcaf9`, déployé sur DJINGER par `tools/deploy-djinger.ps1`.
+HostCompanion `main` ≥ `d4fb9f0`, déployé sur DJINGER le 2026-12-12.

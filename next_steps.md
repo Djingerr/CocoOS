@@ -1,29 +1,30 @@
 # Prochaines étapes
 
 <!-- memory:current:start -->
-## État courant — 2026-12-11
+## État courant — 2026-12-12
 
-Portée : `console-ui` jusqu'à `0817bb38`, poussée sur `origin`. Raccourci du bureau de Coco
+Portée : `console-ui`, poussée sur `origin`. Raccourci du bureau de Coco
 (`~/Desktop/CocoOS.desktop`) : ce checkout. Host : DJINGER (`ssh djing@pc-djinger`), HostCompanion
-`45fcaf9` déployé par `tools/deploy-djinger.ps1`. Passation : `docs/ai/HANDOFF.md`.
+`d4fb9f0` déployé par `tools/deploy-djinger.ps1`. Passation : `docs/ai/HANDOFF.md`.
 Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À vérifier.
 
 | Chantier | Statut | Preuve / prochaine porte |
 |---|---|---|
-| Coupure et gel du flux : écran, reconnexion, menu (`docs/perf/diagnostic.md`) | À vérifier | `88b38576`…`a43506ef` ; suite 19/19 ; coupure réelle (H6) à faire |
-| Latence : phase 0 (H1-H3) puis phase 1 (résolution d'abord) | À faire | plan validé par Coco, 2026-12-11 |
-| Statistiques détaillées façon F3 | À vérifier | `46a1093e` ; rendu harnais + build. Retour de Coco : « très bien » ; courbes pendant des à-coups réels non commentées |
-| Téléchargement / désinstallation à distance | Terminée | Coco, 2026-12-10 : installer, désinstaller, barre qui avance (Brawlhalla, Worms) |
-| Pourcentage calé sur « Installation » de Steam, après pause | À vérifier | Host `45fcaf9`, tests rejoués ; pas d'essai réel avec pause depuis |
-| QUEUED, STEAM_ACCOUNT_MISMATCH | À vérifier | Tests seulement |
-| Reconnexion après veille (ping WebSocket) | À vérifier | Test relais gelé PASS ; pas revue après une vraie veille |
-| Audit de nuit `audit/suite-blocs-1-2` | À vérifier | Fusionné `d409b60f`, 40/40 ; essais à la manette à faire |
+| Message « Informations du PC indisponibles » | À faire | proposé 2026-12-12 |
+| Reprise rapide au réveil | À faire | proposé 2026-12-12 |
+| Coupure et gel du flux | À vérifier | suite 40/40 ; coupure réelle (H6) |
+| Latence (`docs/perf/diagnostic.md`) : phase 1 faite | À vérifier | H1 fait ; H2 sur un bon réseau |
+| Accueil revu (photo, carrousel, jaquettes, Apps) | À vérifier | rendus au harnais ; retours de Coco intégrés |
+| Audit de nuit fusionné (`d409b60f`) | À vérifier | essais à la manette |
+| Téléchargement / désinstallation à distance | Terminée | Coco, 2026-12-10 |
+| Pause d'un téléchargement face à Steam, QUEUED, mauvais compte | À vérifier | tests seulement |
+| Ouverture de session automatique de DJINGER | Bloquée | à faire par Coco (Autologon) |
 | Micro en jeu (touche), défauts de revue | À faire | `docs/ai/HANDOFF.md` |
-| Veille/netteté/format, kiosk RK3588S, optimisation du flux | À vérifier / À faire | Orange Pi pas encore disponible |
-| Fonctions liées au PC (fermeture après inactivité, reprise, mélangeur…) | À faire | « Plus tard » ci-dessous |
+| Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi pas encore disponible |
+| Fermeture après inactivité, mélangeur de volume… | À faire | « Plus tard » ci-dessous |
 
-Prochaine action : au prochain téléchargement réel, mettre en pause puis reprendre et comparer à
-Steam ; ensuite l'audit de nuit. Décisions : `docs/ai/decisions/README.md`.
+Prochaine action : message « PC indisponible » puis reprise rapide, après feu vert de Coco.
+Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
 
