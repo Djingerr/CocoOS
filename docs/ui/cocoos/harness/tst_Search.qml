@@ -36,6 +36,17 @@ TestCase {
         compare(Search.topGenres([{ name: "x" }], 5), [])
     }
 
+    function test_features() {
+        var list = [ { name: "Hades", features: ["solo", "controller"] },
+                     { name: "It Takes Two", features: ["coop", "local", "controller"], genres: ["Aventure"] } ]
+        compare(Search.topFeatures(list), ["Coop", "Écran partagé", "Manette"])   // pas « solo »
+        compare(Search.topFeatures([{ name: "x" }]), [])
+        var r = Search.results(list, "coop")
+        compare(r.map(function(x) { return x.name }), ["It Takes Two"])
+        compare(r[0].why, "Coop")
+        compare(Search.results(list, "manette").length, 2)
+    }
+
     function test_randomGame() {
         var list = [ { name: "Desktop", utility: true }, { name: "Hades" }, { name: "Celeste", installed: false },
                      { name: "Hollow Knight", installed: true } ]

@@ -2839,19 +2839,39 @@ or wake it remotely.</translation>
 <context>
     <name>Search</name>
     <message>
-        <location filename="../Search.js" line="27"/>
+        <location filename="../Search.js" line="28"/>
         <source>titre contient « %1 »</source>
         <translation>title contains “%1”</translation>
     </message>
     <message>
-        <location filename="../Search.js" line="28"/>
+        <location filename="../Search.js" line="29"/>
         <source>studio : %1</source>
         <translation>studio: %1</translation>
     </message>
     <message>
-        <location filename="../Search.js" line="29"/>
+        <location filename="../Search.js" line="30"/>
         <source>genre : %1</source>
         <translation>genre: %1</translation>
+    </message>
+    <message>
+        <location filename="../Search.js" line="62"/>
+        <source>Coop</source>
+        <translation>Co-op</translation>
+    </message>
+    <message>
+        <location filename="../Search.js" line="62"/>
+        <source>Écran partagé</source>
+        <translation>Split screen</translation>
+    </message>
+    <message>
+        <location filename="../Search.js" line="62"/>
+        <source>Multijoueur</source>
+        <translation>Multiplayer</translation>
+    </message>
+    <message>
+        <location filename="../Search.js" line="62"/>
+        <source>Manette</source>
+        <translation type="unfinished">Controller</translation>
     </message>
 </context>
 <context>
@@ -2887,37 +2907,37 @@ or wake it remotely.</translation>
         <translation>Recent searches</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="425"/>
+        <location filename="../SearchScreen.qml" line="428"/>
         <source>Suggestions</source>
         <translation>Suggestions</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="427"/>
+        <location filename="../SearchScreen.qml" line="430"/>
         <source>Rechercher</source>
         <translation>Search</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="428"/>
+        <location filename="../SearchScreen.qml" line="431"/>
         <source>Effacer</source>
         <translation>Delete</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="428"/>
+        <location filename="../SearchScreen.qml" line="431"/>
         <source>Espace</source>
         <translation>Space</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="429"/>
+        <location filename="../SearchScreen.qml" line="432"/>
         <source>Majuscule</source>
         <translation>Shift</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="429"/>
+        <location filename="../SearchScreen.qml" line="432"/>
         <source>Voir les résultats</source>
         <translation>See results</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="430"/>
+        <location filename="../SearchScreen.qml" line="433"/>
         <source>Fermer</source>
         <translation>Close</translation>
     </message>

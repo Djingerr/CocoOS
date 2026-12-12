@@ -21,12 +21,14 @@ function results(games, query) {
         var studios = (g.developers || []).concat(g.publishers || [])
         var studio = studios.filter(function(s) { return normalize(s).indexOf(q) >= 0 })[0]
         var genre = (g.genres || []).filter(function(s) { return normalize(s).indexOf(q) >= 0 })[0]
+        var feature = featuresOf(g).filter(function(s) { return normalize(s).indexOf(q) === 0 })[0]
         var year = /^(\d{4})/.exec(g.releaseDate || "")
         var r = title.indexOf(q) === 0
                 ? { rank: 0, hit: q.length, why: [studios[0] || "", year ? year[1] : ""].filter(Boolean).join(" · ") }
               : title.indexOf(q) > 0 ? { rank: 1, hit: 0, why: qsTr("titre contient « %1 »").arg(query.trim()) }
               : studio ? { rank: 2, hit: 0, why: qsTr("studio : %1").arg(studio) }
               : genre ? { rank: 3, hit: 0, why: qsTr("genre : %1").arg(genre.toLowerCase()) }
+              : feature ? { rank: 3, hit: 0, why: feature }
               : null
         if (r) found.push({ index: index, name: g.name, hit: r.hit, why: r.why, rank: r.rank })
     })
@@ -52,6 +54,23 @@ function suggestions(games, query, max) {
         if (normalize(name).indexOf(q) === 0 && name.indexOf(" ") > 0 && titles.indexOf(name) < 0) titles.push(name)
     })
     return words.concat(titles.filter(function(t) { return words.indexOf(t) < 0 })).slice(0, max || 3)
+}
+
+// Ce que le jeu permet (GameInfo.features, fiche Steam Store du Companion), dans cet ordre :
+// recherché comme un genre et proposé en pastille. « solo » et « controller-partial » ne disent rien.
+function featureNames() {
+    return { coop: qsTr("Coop"), local: qsTr("Écran partagé"), multiplayer: qsTr("Multijoueur"), controller: qsTr("Manette") }
+}
+function featuresOf(g) {
+    var names = featureNames()
+    return Object.keys(names).filter(function(k) { return (g.features || []).indexOf(k) >= 0 })
+                             .map(function(k) { return names[k] })
+}
+// Les possibilités qu'a au moins un jeu de `games`, dans l'ordre de featureNames.
+function topFeatures(games) {
+    var names = featureNames(), present = {}
+    ;(games || []).forEach(function(g) { (g.features || []).forEach(function(f) { present[f] = true }) })
+    return Object.keys(names).filter(function(k) { return present[k] }).map(function(k) { return names[k] })
 }
 
 // Parcourir par genre : les `max` genres les plus fréquents de `games` (à égalité, par nom),
