@@ -61,7 +61,6 @@ int main()
     for (const QJsonValue& v : QJsonDocument::fromJson(read("../sounds/manifest.json")).object().value("sounds").toArray()) {
         sounds << v.toObject().value("id").toString();
     }
-    sounds << "nav_move";   // tourne sur nav_move_1/2/3
 
     const QVector<Haptics::Pattern> patterns = Haptics::parse(json);
     const QJsonArray raw = QJsonDocument::fromJson(json).object().value("patterns").toArray();

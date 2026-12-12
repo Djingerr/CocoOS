@@ -2,8 +2,9 @@ import QtQuick
 import QtTest
 import "../../../../app/gui/console"
 
-// Pack de sons CocoOS : chaque son du manifeste et chaque ancien nom (alias) se résout
-// vers un fichier présent dans app/gui/console/sounds/ et déclaré dans console.qrc.
+// Pack de sons CocoOS : chaque son logique du manifeste a son fichier dans
+// app/gui/console/sounds/, déclaré dans console.qrc, et c'est celui que joue SoundBank ;
+// chaque ancien nom (alias) se résout vers un son logique.
 // Lit des fichiers locaux : lancer avec QML_XHR_ALLOW_FILE_READ=1.
 TestCase {
     name: "Sounds"
@@ -16,59 +17,53 @@ TestCase {
         xhr.send()
         return xhr.responseText
     }
-    function manifestIds() {
-        return JSON.parse(read(Qt.resolvedUrl("../sounds/manifest.json"))).sounds.map(function(s) { return s.id })
+    function manifest() {
+        return JSON.parse(read(Qt.resolvedUrl("../sounds/manifest.json"))).sounds
     }
-    function exists(name) {
+    function exists(file) {
         var xhr = new XMLHttpRequest()
-        xhr.open("GET", consoleDir + "sounds/" + name + ".wav", false)
+        xhr.open("GET", consoleDir + file, false)
         xhr.responseType = "arraybuffer"
         xhr.send()
         return xhr.response !== null && xhr.response.byteLength > 44   // plus qu'un en-tête WAV
     }
-    // Ce que SoundBank joue pour un nom du pack : nav_move tourne sur trois variantes.
-    function files(name) {
-        return name === "nav_move" ? ["nav_move_1", "nav_move_2", "nav_move_3"] : [name]
-    }
 
     function test_manifestFilesExistAndAreInTheQrc() {
         var qrc = read(consoleDir + "console.qrc")
-        var ids = manifestIds()
-        compare(ids.length, 68)
-        ids.forEach(function(id) {
-            verify(exists(id), id)
-            verify(qrc.indexOf("<file>sounds/" + id + ".wav</file>") >= 0, id + " absent de console.qrc")
+        var sounds = manifest()
+        compare(sounds.length, 56)
+        sounds.forEach(function(s) {
+            verify(exists(s.file), s.id + " : " + s.file)
+            verify(qrc.indexOf("<file>" + s.file + "</file>") >= 0, s.file + " absent de console.qrc")
         })
     }
 
-    function test_aliasesResolveToFiles() {
-        var ids = manifestIds()
+    function test_aliasesResolveToSounds() {
+        var ids = manifest().map(function(s) { return s.id })
         Object.keys(Sounds.aliases).forEach(function(old) {
             var name = Sounds.resolve(old)
             if (name === "")
                 return                                  // boot-close : plus de son (SPEC §2)
-            files(name).forEach(function(f) { verify(ids.indexOf(f) >= 0, old + " → " + f) })
+            verify(ids.indexOf(name) >= 0, old + " → " + name)
         })
-        compare(Sounds.resolve("select"), "select")     // un nom du pack reste tel quel
+        compare(Sounds.resolve("select"), "select")     // un nom logique reste tel quel
     }
 
-    // Les sons ponctuels et connecting_loop sont préchargés, les ambiances (amb_*) lues à
-    // la demande : à eux trois, tout le manifeste.
+    // SoundBank joue, pour chaque son du manifeste, le fichier qu'il annonce ; les sons
+    // ponctuels et connecting_loop sont préchargés, les ambiances (amb_*) lues à la demande.
     function test_soundBankCoversTheManifest() {
         var bank = Qt.createComponent(consoleDir + "SoundBank.qml").createObject(null)
         verify(bank, "SoundBank (QtMultimedia) ne se charge pas")
-        var manifest = JSON.parse(read(Qt.resolvedUrl("../sounds/manifest.json"))).sounds
-        manifest.forEach(function(s) {
+        var sounds = manifest()
+        compare(Object.keys(bank.files).length, sounds.length)
+        sounds.forEach(function(s) {
             var ambiance = s.id.indexOf("amb_") === 0
+            compare(bank.file(s.id), s.file, s.id)
             compare(bank.oneShots.indexOf(s.id) >= 0, !s.loop, s.id)
             compare(bank.loops.indexOf(s.id) >= 0, s.loop && !ambiance, s.id)
             verify(!ambiance || s.loop, s.id)
         })
-        // Sons maison ajoutés hors du pack de la refonte (interface Micro, docs/design/micro).
-        var extras = ["mic_on", "mic_off"]
-        extras.forEach(function(id) { verify(bank.oneShots.indexOf(id) >= 0, id) })
-        compare(bank.preloaded.length,
-                manifest.filter(function(s) { return s.id.indexOf("amb_") !== 0 }).length + extras.length)
+        compare(bank.preloaded.length, sounds.filter(function(s) { return s.id.indexOf("amb_") !== 0 }).length)
         bank.destroy()
     }
 

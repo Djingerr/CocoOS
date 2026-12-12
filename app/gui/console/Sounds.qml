@@ -1,8 +1,8 @@
 pragma Singleton
 import QtQuick
 
-// Sons de l'interface, pack CocoOS (docs/ui/cocoos/sounds/manifest.json) :
-// Sounds.play("sheet_open"), "nav_move" (alterne nav_move_1/2/3), "nav_move_fast" (flèche
+// Sons de l'interface, par nom logique (docs/ui/cocoos/sounds/manifest.json ; le fichier joué
+// pour chacun : SoundBank.files) : Sounds.play("sheet_open"), "nav_move", "nav_move_fast" (flèche
 // maintenue, 11 par seconde au plus)… ; Sounds.stop("hold_fill") ; Sounds.ambiance("amb_veille")
 // pour une boucle (fondu croisé), ambiance("") pour l'arrêter.
 // Les anciens noms (« Ambiant ») restent valides par alias (SPEC §2).

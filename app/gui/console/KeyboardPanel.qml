@@ -108,7 +108,7 @@ FocusScope {
         lastTyped = s.length === 1 ? cursor - 1 : -1
         typedFade.restart()
         if (caps && keyLayer === "abc") caps = false
-        Sounds.play("nav_move_fast")
+        Sounds.play("key")
     }
     Timer { id: typedFade; interval: Theme.kbClearHold; onTriggered: root.lastTyped = -1 }
     // Tout le texte, d'un coup (une suggestion, une recherche récente).
@@ -125,7 +125,7 @@ FocusScope {
         text = text.slice(0, cursor - 1) + text.slice(cursor)
         cursor--
         lastTyped = -1
-        Sounds.play("back")
+        Sounds.play("key_delete")
     }
     function space() { insert(" ") }
     function shift() {
