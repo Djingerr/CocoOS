@@ -2871,7 +2871,7 @@ or wake it remotely.</translation>
     <message>
         <location filename="../Search.js" line="62"/>
         <source>Manette</source>
-        <translation type="unfinished">Controller</translation>
+        <translation>Controller</translation>
     </message>
 </context>
 <context>
