@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 
 // Liste groupée CocoOS (OptionsFeuille, MotionOptions, Reglages*) : des cartes de lignes,
 // chacune sous son intitulé, une note dessous. Haut / bas choisissent une ligne, gauche /
@@ -42,7 +43,6 @@ FocusScope {
 
     property var rows: []
     property var metrics: Theme.listSheet            // gabarit : Theme.listSheet, listSettings, listMenu
-    property color fadeColor: Theme.background       // couleur sous la liste (fondus des bords)
     // Faux le temps d'un changement d'onglet ou de page : les lignes, réutilisées, prennent
     // leurs nouvelles valeurs sans les animer.
     property bool live: true
@@ -1351,24 +1351,44 @@ FocusScope {
         }
     }
 
-    // Fondus aux bords, s'il reste des lignes à voir de ce côté.
-    Rectangle {
-        width: parent.width; height: Theme.sheetEdgeFade
-        opacity: root.scroll > 0 ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.sheetFocusFade } }
-        gradient: Gradient {
-            GradientStop { position: 0; color: root.fadeColor }
-            GradientStop { position: 1; color: Qt.rgba(root.fadeColor.r, root.fadeColor.g, root.fadeColor.b, 0) }
+    // Fondus aux bords, s'il reste des lignes à voir de ce côté : la liste elle-même s'efface
+    // (masque alpha). Un dégradé peint par-dessus faisait une bande sombre sur le verre
+    // translucide du panneau d'options. Le calque n'existe que le temps d'un fondu.
+    property real topFade: scroll > 0 ? 1 : 0
+    property real bottomFade: layout.height - scroll > height + 1 ? 1 : 0
+    Behavior on topFade { NumberAnimation { duration: Theme.sheetFocusFade } }
+    Behavior on bottomFade { NumberAnimation { duration: Theme.sheetFocusFade } }
+    layer.enabled: (topFade > 0 || bottomFade > 0)
+                   && GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
+    // (le canevas est mis à l'échelle : un calque à la taille de l'élément serait pixellisé)
+    layer.smooth: true
+    layer.textureSize: Qt.size(Math.ceil(width * Theme.scale), Math.ceil(height * Theme.scale))
+    // (seuil 0,5 et étalement 1 : le masque suit son alpha de 0 à 1 ; avec un seuil à 0, rien n'est masqué)
+    layer.effect: MultiEffect { maskEnabled: true; maskSource: edgeMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+    Item {
+        id: edgeMask
+        width: root.width; height: root.height
+        visible: false
+        layer.enabled: true
+        Rectangle {
+            width: parent.width; height: Theme.sheetEdgeFade
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 1 - root.topFade) }
+                GradientStop { position: 1; color: "black" }
+            }
         }
-    }
-    Rectangle {
-        y: parent.height - height
-        width: parent.width; height: Theme.sheetEdgeFade
-        opacity: root.layout.height - root.scroll > root.height + 1 ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.sheetFocusFade } }
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.rgba(root.fadeColor.r, root.fadeColor.g, root.fadeColor.b, 0) }
-            GradientStop { position: 1; color: root.fadeColor }
+        Rectangle {
+            y: Theme.sheetEdgeFade
+            width: parent.width; height: parent.height - 2 * Theme.sheetEdgeFade
+            color: "black"
+        }
+        Rectangle {
+            y: parent.height - height
+            width: parent.width; height: Theme.sheetEdgeFade
+            gradient: Gradient {
+                GradientStop { position: 0; color: "black" }
+                GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 1 - root.bottomFade) }
+            }
         }
     }
 

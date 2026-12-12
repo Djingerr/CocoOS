@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 
 // Choix du PC (ChoixPC) : un menu de verre sous la pastille du PC, « Jouer depuis » : les PC
 // appairés (connecté et coché, en veille avec « Réveiller », introuvable), puis « Ajouter un
@@ -106,17 +105,22 @@ FocusScope {
         width: Theme.pickerWidth
         height: root.viewHeight
         radius: Theme.pickerRadius
-        color: Theme.glassDialog
+        // Opaque, comme les fiches Wi-Fi et batterie de la même barre : sous un verre translucide,
+        // l'ombre se voyait au travers et l'accueil faisait des taches (demande de Coco).
+        color: Theme.islandFill
         border.color: Theme.hairline
         opacity: Math.min(1, root.reveal)
         scale: Theme.reducedMotion ? 1 : Theme.pickerFrom + (1 - Theme.pickerFrom) * root.reveal
         transformOrigin: Item.TopRight
-        layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowColor: Theme.offlineShadow
-            shadowVerticalOffset: Theme.offlineShadowY
-            shadowBlur: 1
+
+        // L'ombre de l'île (pré-calculée), étirée à la taille du panneau ; pas de calque (texte net).
+        BorderImage {
+            z: -1
+            anchors.fill: parent
+            anchors.margins: -Theme.islandShadowPad
+            source: "shadows/island.png"
+            border { left: shadowBorder; right: shadowBorder; top: shadowBorder; bottom: shadowBorder }
+            readonly property int shadowBorder: Theme.islandShadowPad + Theme.islandRadius
         }
 
         Item {                                  // fenêtre sur la liste : elle défile derrière

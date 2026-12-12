@@ -60,6 +60,16 @@ TestCase {
         })
     }
 
+    // Le O prend l'accent choisi (Réglages › Général) : l'orange garde le clair du prototype,
+    // un autre accent (ici le blanc) finit sur lui-même, sans trace d'orange.
+    function test_oColorFollowsAccent() {
+        compare(Boot.brightOf(Boot.ORANGE), Boot.BRIGHT)
+        var white = [245 / 255, 245 / 255, 247 / 255]
+        var end = Boot.oColor(5000, white, Boot.brightOf(white))
+        for (var i = 0; i < 3; i++) near(end[i], white[i], 1e-6, "fin du tracé : l'accent")
+        verify(Boot.brightOf(white)[2] > Boot.BRIGHT[2], "clair du blanc : pas l'orange clair")
+    }
+
     // BOOT_ANIMATION.md §11.2 (boot rapide).
     function test_controlPoints() {
         near(Boot.draw(500).len, 0.15, 0.04, "O tracé à 500 ms")

@@ -333,6 +333,7 @@ QtObject {
 
     // --- Onglets de catégories (CategoryTabs ; AccueilCarrousel, MotionCategories) ---
     readonly property int tabsTop: 28                // haut de la rangée, px du canevas
+    readonly property int tabsHostGap: 16            // écart minimal entre RB et la pastille du PC
     readonly property int tabsPad: 4                 // marge de la pastille de verre
     readonly property int tabsLabelPadH: 18
     readonly property int tabsLabelPadV: 7
@@ -447,6 +448,7 @@ QtObject {
     readonly property int ficheIn: 1000
     readonly property int ficheInTravel: 18
     readonly property real ficheInBlur: 8
+    readonly property real ficheBlurEnd: 0.6         // opacité où le flou d'entrée est nul (puis plus de calque)
     readonly property int ficheOut: 220              // sortie : tout part ensemble
     readonly property int homeLeaveTravel: 14        // le bloc titre de l'accueil part de 14 px vers le haut…
     readonly property int homeReturnDelay: 300       // …et revient 300 ms après la fermeture
@@ -939,7 +941,6 @@ QtObject {
     readonly property int optPaneMove: 420
     readonly property int optLegendGap: 22
     readonly property int optListBottom: 12          // entre la liste et la légende
-    readonly property color optFadeColor: "#161618"  // le verre sur l'accueil assombri (fondus de la liste)
     readonly property real optClosedOpacity: 0.6     // fermée, elle s'efface jusque-là en glissant
     readonly property int optFadeIn: 200
     readonly property int optFadeOut: 300

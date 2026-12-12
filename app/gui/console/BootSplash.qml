@@ -272,8 +272,12 @@ FocusScope {
         visible: root.mode === "cold" && ((root.t >= Boot.T.drawStart && root.t < Boot.revealEnd) || root.loading)
         text: "O"
         font: bigMetrics.font
+        // L'accent choisi (Réglages › Général), pas l'orange du prototype en dur.
+        readonly property var base: Qt.colorEqual(Theme.accent, Theme.brand) ? Boot.ORANGE
+                                    : [Theme.accent.r, Theme.accent.g, Theme.accent.b]
+        readonly property var bright: Boot.brightOf(base)
         color: {
-            var c = root.loading ? Boot.mix(Boot.ORANGE, Boot.BRIGHT, 0.8 * bump) : Boot.oColor(root.t)
+            var c = root.loading ? Boot.mix(base, bright, 0.8 * bump) : Boot.oColor(root.t, base, bright)
             return Qt.rgba(c[0], c[1], c[2], 1)
         }
         x: logo.screenX + logo.oState.x - localCx

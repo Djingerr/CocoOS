@@ -134,11 +134,15 @@ FocusScope {
         transform: Translate { y: block.lift }
         readonly property bool blurred: GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Software
                                         && !Theme.reducedMotion
-        layer.enabled: blurred && opacity > 0 && opacity < 1
-        // (le canevas est mis à l'échelle : un calque à la taille de l'élément serait pixellisé)
+        // Le flou de MultiEffect est rendu à la taille du canevas, pas de l'écran : le texte y est
+        // pixellisé. Il s'annule donc à `ficheBlurEnd` d'opacité, et le calque part avec lui.
+        layer.enabled: blurred && opacity > 0 && opacity < Theme.ficheBlurEnd
         layer.smooth: true
         layer.textureSize: Qt.size(Math.ceil(width * Theme.scale), Math.ceil(height * Theme.scale))
-        layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: (1 - block.opacity) * Theme.ficheInBlur / 16 }
+        layer.effect: MultiEffect {
+            blurEnabled: true; blurMax: 16
+            blur: Math.max(0, 1 - block.opacity / Theme.ficheBlurEnd) * Theme.ficheInBlur / 16
+        }
         Connections {
             target: root
             function onShownChanged() {

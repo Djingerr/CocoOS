@@ -268,7 +268,6 @@ FocusScope {
                     width: body.width; height: body.height
                     rows: root.tabs[index] ? root.tabs[index].rows : []
                     metrics: Theme.listSheet
-                    fadeColor: Theme.optFadeColor
                     focus: index === root.tab
                     live: root.opened
                     opacity: offset === 0 ? 1 : 0
