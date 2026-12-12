@@ -1,5 +1,6 @@
 #include "companionclient.h"
 #include "micstreamer.h"
+#include "audiomixerclient.h"
 #include "downloadprotocol.h"
 #include "wskeepalive.h"
 
@@ -432,6 +433,15 @@ void CompanionClient::setStreamActive(bool active)
 {
     m_streamActive = active;
     updateMic();
+    // Le mixeur du menu en jeu (Qt suspendu pendant le flux) : identifiants transmis avant.
+    if (active) {
+        const bool ok = paired();
+        QMetaObject::invokeMethod(AudioMixerClient::instance(), "configure", Qt::QueuedConnection,
+                                  Q_ARG(QString, ok ? m_hostAddress.toString() : QString()),
+                                  Q_ARG(quint16, ok ? m_port : quint16(0)),
+                                  Q_ARG(QString, ok ? m_token : QString()),
+                                  Q_ARG(QString, ok ? m_pinnedFingerprint : QString()));
+    }
 }
 
 void CompanionClient::updateMic()

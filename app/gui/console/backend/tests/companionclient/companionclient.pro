@@ -7,5 +7,5 @@ PKGCONFIG += opus
 ROOT = $$clean_path($$PWD/../../../../../..)
 INCLUDEPATH += $$PWD/../.. $$ROOT/qmdnsengine/qmdnsengine/src/include $$ROOT/qmdnsengine
 LIBS += -L$$ROOT/qmdnsengine -lqmdnsengine
-SOURCES += tst_companionclient.cpp ../../companionclient.cpp ../../micstreamer.cpp ../../miccontroller.cpp ../../micsystem.cpp
-HEADERS += ../../companionclient.h ../../micstreamer.h ../../miccontroller.h ../../micsystem.h
+SOURCES += tst_companionclient.cpp ../../companionclient.cpp ../../audiomixerclient.cpp ../../micstreamer.cpp ../../miccontroller.cpp ../../micsystem.cpp
+HEADERS += ../../companionclient.h ../../audiomixerclient.h ../../micstreamer.h ../../miccontroller.h ../../micsystem.h
