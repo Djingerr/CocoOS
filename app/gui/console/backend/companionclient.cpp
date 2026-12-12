@@ -631,6 +631,63 @@ void CompanionClient::refreshStorage()
     });
 }
 
+void CompanionClient::refreshAudio()
+{
+    if (m_hostAddress.isNull() || m_token.isEmpty()) {
+        return;
+    }
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/audio"));
+    req.setTransferTimeout(10000);
+    QNetworkReply* reply = m_nam->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        // PC éteint, sans sortie audio, ou Companion d'avant (404) : liste vide.
+        const QVariantList apps = reply->error() == QNetworkReply::NoError
+                                  ? QJsonDocument::fromJson(reply->readAll()).object()
+                                        .value(QStringLiteral("apps")).toArray().toVariantList()
+                                  : QVariantList();
+        if (apps != m_audioApps) {
+            m_audioApps = apps;
+            emit audioAppsChanged();
+        }
+    });
+}
+
+void CompanionClient::setAppVolume(const QString& id, double volume)
+{
+    postAudio(id, QStringLiteral("volume"), qBound(0.0, volume, 1.0));
+}
+
+void CompanionClient::setAppMuted(const QString& id, bool muted)
+{
+    postAudio(id, QStringLiteral("muted"), muted);
+}
+
+void CompanionClient::postAudio(const QString& id, const QString& key, const QJsonValue& value)
+{
+    if (m_hostAddress.isNull() || m_token.isEmpty()) {
+        return;
+    }
+    for (QVariant& app : m_audioApps) {
+        QVariantMap map = app.toMap();
+        if (map.value(QStringLiteral("id")).toString() == id) {
+            map.insert(key, value.toVariant());
+            app = map;
+        }
+    }
+    emit audioAppsChanged();
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/audio/") + QString::fromUtf8(QUrl::toPercentEncoding(id)));
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    req.setTransferTimeout(10000);
+    QNetworkReply* reply = m_nam->post(req, QJsonDocument(QJsonObject{ { key, value } }).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            refreshAudio();     // application fermée entre-temps (404), PC injoignable : on relit
+        }
+    });
+}
+
 void CompanionClient::resync()
 {
     // Après une veille, les connexions gardées ouvertes sont mortes sans le dire.

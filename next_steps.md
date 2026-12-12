@@ -22,9 +22,10 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Micro en jeu (touche), défauts de revue | À faire | `docs/ai/HANDOFF.md` |
 | Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi pas encore disponible |
 | Fermeture du jeu après inactivité (défaut 30 min) | À vérifier | `test_9k2`, captures de veille ; vrai jeu sur DJINGER |
-| Mélangeur de volume (volume + muet par appli) | En cours | HostCompanion puis console ; déploiement accordé |
+| Mélangeur de volume, page « Son du PC » des Réglages | À vérifier | `test_5c92`, C++ 13/13, capture ; API HostCompanion à pousser et déployer |
+| Mélangeur en jeu (appui long sur la tuile Volume) | À faire | QPainter + réseau hors du fil Qt suspendu (~1,5 j) |
 
-Prochaine action : mélangeur de volume ; essais réels des chantiers « À vérifier » avec Coco.
+Prochaine action : pousser et déployer `/v1/audio` (HostCompanion), essais réels des chantiers « À vérifier » avec Coco, puis mélangeur en jeu.
 Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->

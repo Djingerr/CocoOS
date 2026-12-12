@@ -43,6 +43,7 @@ Item {
         Component.onCompleted: {
             setupDone = demo.args.setup !== "1"
             if (demo.args.nonet === "1") WifiSetup.online = false
+            if (demo.args.paired === "1") CompanionClient.paired = true     // Companion appairé (Son du PC…)
             if (demo.args.nowifi === "1") { WifiSetup.currentNetwork = ""; WifiSetup.networks = [] }
             if (demo.args.pads === "1")     // deux manettes branchées (ReglagesManettes)
                 InputStatus.controllers = [ { name: "Manette intégrée", family: "xbox", battery: -1 },

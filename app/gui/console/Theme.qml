@@ -1118,6 +1118,7 @@ QtObject {
     readonly property color setTilePads: "#5E5CE6"
     readonly property color setTileScreen: "#0A84FF"
     readonly property color setTileMic: "#FF9F0A"
+    readonly property color setTilePcSound: "#FF375F"
     // Micro (docs/design/micro/tokens.json) : vu-mètre des Réglages.
     readonly property int micScaleDb: 60
     readonly property int micFloorDb: -90
