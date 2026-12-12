@@ -1039,14 +1039,17 @@ void drawSub(QPainter& p, const QRectF& box, int align, const QString& text, con
     p.setOpacity(base);
 }
 
-// Une barre de niveau : 4 px au repos, jusqu'à 19 selon la voix.
+// Une barre de niveau : 4 px au repos, jusqu'à 19 selon la voix. La hauteur suit la crête de la
+// voix (MicBallistics : monte aussitôt, retombe en 300 ms) : plates dans le silence, elles bougent
+// avec les syllabes ; chaque barre a sa taille, et un léger frémissement les distingue.
 void drawLevelBars(QPainter& p, QPointF topRight, int count, qreal height, const StreamPainter::Mic& mic)
 {
-    const qreal env = qBound<qreal>(0, (mic.levelDb + 60) / 60, 1);
+    static const qreal weights[] = { 0.6, 1.0, 0.8, 0.95, 0.7 };
+    const qreal env = qBound<qreal>(0, (mic.levelDb + 48) / 40, 1);   // -48 dB : rien ; -8 dB : plein
     p.setPen(Qt::NoPen);
     p.setBrush(ACCENT);
     for (int i = 0; i < count; i++) {
-        const qreal h = 4 + 15 * env * qAbs(qSin(mic.barsPhase / 95 + i * 1.9));
+        const qreal h = 4 + 15 * env * weights[i % 5] * (0.8 + 0.2 * qAbs(qSin(mic.barsPhase / 110 + i * 1.9)));
         const qreal x = topRight.x() - (count - i) * 3 - (count - 1 - i) * 3;
         p.drawRoundedRect(QRectF(x, topRight.y() + (height - h) / 2, 3, h), 1.5, 1.5);
     }
