@@ -90,13 +90,15 @@ TestCase {
         compare(names(Library.collection(items, "all", played)), ["A", "B", "C"])
         compare(names(Library.collection(items, "favorites", played)), ["A"])
         compare(names(Library.collection(items, "recent", played)), ["C", "B"])
-        compare(Library.collections(items, played), ["all", "favorites", "recent"])
+        compare(Library.collections(items, played), ["all", "favorites", "recent", "unplayed"])
+        compare(names(Library.collection(items, "unplayed", played)), ["A"])
         items[0].favorite = false
         compare(Library.collections(items, function() { return 0 }), ["all", "favorites"])
         compare(Library.collections(items.concat([{ name: "Desktop" }]), never), ["all", "favorites", "apps"])
         // Des jeux à télécharger : « Installés » les retire.
         var withPending = items.concat([{ name: "Hades II", pending: true }])
-        compare(Library.collections(withPending, never), ["all", "installed", "favorites"])
+        compare(Library.collections(withPending, never), ["all", "installed", "favorites"])   // rien de joué : pas d'« À découvrir »
+        compare(names(Library.collection(withPending, "unplayed", played)), ["A"])              // pas ceux à télécharger
         compare(Library.collection(withPending, "installed", never).length, items.length)
         compare(Library.collection(withPending, "all", never).length, items.length + 1)
     }

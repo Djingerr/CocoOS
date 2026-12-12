@@ -420,7 +420,8 @@ FocusScope {
         y: root.height - Theme.srchKeyboardBottom - height
         focus: true
         live: root.opened
-        chips: root.query.trim() === "" ? [root.randomLabel] : root.suggestions
+        // Champ vide : « Jeu au hasard » et les genres de la bibliothèque (parcourir par genre).
+        chips: root.query.trim() === "" ? [root.randomLabel].concat(Search.topGenres(root.games, Theme.srchGenres)) : root.suggestions
         chipsHint: root.query.trim() === "" ? "" : root.suggestions.length > 0 ? qsTr("Suggestions") : ""
         chipsGlyph: "↑"
         okLabel: qsTr("Rechercher")

@@ -738,6 +738,11 @@
         <translation>Installed</translation>
     </message>
     <message>
+        <location filename="../ConsoleHome.qml" line="331"/>
+        <source>À découvrir</source>
+        <translation>Unplayed</translation>
+    </message>
+    <message>
         <location filename="../ConsoleHome.qml" line="747"/>
         <source>%1 % · %2 / %3</source>
         <translation>%1 % · %2 / %3</translation>
@@ -2882,37 +2887,37 @@ or wake it remotely.</translation>
         <translation>Recent searches</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="424"/>
+        <location filename="../SearchScreen.qml" line="425"/>
         <source>Suggestions</source>
         <translation>Suggestions</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="426"/>
+        <location filename="../SearchScreen.qml" line="427"/>
         <source>Rechercher</source>
         <translation>Search</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="427"/>
+        <location filename="../SearchScreen.qml" line="428"/>
         <source>Effacer</source>
         <translation>Delete</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="427"/>
+        <location filename="../SearchScreen.qml" line="428"/>
         <source>Espace</source>
         <translation>Space</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="428"/>
+        <location filename="../SearchScreen.qml" line="429"/>
         <source>Majuscule</source>
         <translation>Shift</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="428"/>
+        <location filename="../SearchScreen.qml" line="429"/>
         <source>Voir les résultats</source>
         <translation>See results</translation>
     </message>
     <message>
-        <location filename="../SearchScreen.qml" line="429"/>
+        <location filename="../SearchScreen.qml" line="430"/>
         <source>Fermer</source>
         <translation>Close</translation>
     </message>
