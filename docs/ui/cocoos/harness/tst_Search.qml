@@ -30,6 +30,14 @@ TestCase {
         compare(Search.results(games, "zelda").length, 0)
     }
 
+    function test_randomGame() {
+        var list = [ { name: "Desktop", utility: true }, { name: "Hades" }, { name: "Celeste", installed: false },
+                     { name: "Hollow Knight", installed: true } ]
+        compare(Search.randomIndex(list, function() { return 0 }), 1)        // ni logiciel, ni à télécharger
+        compare(Search.randomIndex(list, function() { return 0.99 }), 3)
+        compare(Search.randomIndex([{ name: "Desktop", utility: true }]), -1)
+    }
+
     function test_suggestionsAndRecent() {
         compare(Search.suggestions(games, "ho", 3), ["hollow", "horizon", "hollow knight"])
         compare(Search.suggestions(games, "", 3), [])

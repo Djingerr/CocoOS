@@ -79,6 +79,19 @@ FocusScope {
         zones.forceActiveFocus()
         Sounds.play("tick")
     }
+    // « Jeu au hasard » (la rangée du haut, champ vide) : un jeu installé, choisi comme un résultat.
+    readonly property string randomLabel: qsTr("Jeu au hasard")
+    function chooseRandom() {
+        var i = Search.randomIndex(games)
+        if (i < 0) {
+            Sounds.play("deny")
+            return
+        }
+        Sounds.play("select")
+        opened = false
+        chosen(i, "")
+        closed()
+    }
     function choose(i) {
         var r = found[i]
         if (!r) return
@@ -407,8 +420,8 @@ FocusScope {
         y: root.height - Theme.srchKeyboardBottom - height
         focus: true
         live: root.opened
-        chips: root.suggestions
-        chipsHint: root.suggestions.length > 0 ? qsTr("Suggestions") : ""
+        chips: root.query.trim() === "" ? [root.randomLabel] : root.suggestions
+        chipsHint: root.query.trim() === "" ? "" : root.suggestions.length > 0 ? qsTr("Suggestions") : ""
         chipsGlyph: "↑"
         okLabel: qsTr("Rechercher")
         hints: [ { glyph: "X", label: qsTr("Effacer") }, { glyph: "Y", label: qsTr("Espace") },
@@ -416,7 +429,10 @@ FocusScope {
                  { glyph: "B", label: qsTr("Fermer") } ]
         onSubmitted: root.toResults()
         onCancelled: root.close()
-        onChipChosen: function(chip) { panel.setText(chip); Sounds.play("tick") }
+        onChipChosen: function(chip) {
+            if (root.query.trim() === "" && chip === root.randomLabel) root.chooseRandom()
+            else { panel.setText(chip); Sounds.play("tick") }
+        }
         onUpRequested: root.found.length > 0 ? root.toResults() : root.toRecent()
     }
 
