@@ -432,6 +432,11 @@ QtObject {
     // autres s'écartent de ficheSpread px en s'effaçant.
     readonly property rect ficheCover: Qt.rect(96, 150, 300, 424)
     readonly property real ficheCoverBrightness: 0.66
+    // Voile de la fiche, du bord droit de la jaquette (transparent) à ficheScrimRamp plus loin
+    // (ficheScrim), jusqu'au bord de l'écran : le texte reste lisible sur une photo claire.
+    readonly property color ficheScrim: Qt.rgba(0.03, 0.03, 0.04, 0.72)
+    readonly property int ficheScrimRamp: 200
+    readonly property int ficheScrimIn: 500
     readonly property var ficheTilt: [9, 3]          // rotateY (°), aller-retour en ficheTiltPeriod
     readonly property int ficheTiltPeriod: 18000
     readonly property int ficheSpread: 340
