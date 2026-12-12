@@ -1,0 +1,100 @@
+#pragma once
+
+// AudioMixerClient — le mélangeur du PC (GET / POST /v1/audio, HostCompanion docs/protocol.md)
+// pour le mixeur du menu en jeu (docs/design/mixer/SPEC.md §6). Build `embedded` seulement.
+//
+// Pendant le flux, Qt est suspendu sur le fil principal : ce client vit sur son propre fil,
+// comme MicStreamer. CompanionClient lui passe hôte, port, jeton et empreinte TLS épinglée
+// (configure) ; le menu en jeu (fil SDL) lit un instantané sous mutex et y dépose ses réglages,
+// sans jamais attendre le réseau. L'écran change tout de suite ; un seul POST en vol par appli,
+// la dernière valeur part ensuite ; un GET n'écrase pas une valeur pas encore confirmée.
+
+#include <QHash>
+#include <QMutex>
+#include <QObject>
+#include <QSet>
+#include <QString>
+#include <QVector>
+
+class QNetworkAccessManager;
+class QNetworkReply;
+class QThread;
+class QTimer;
+
+class AudioMixerClient : public QObject
+{
+    Q_OBJECT
+
+public:
+    enum Status {
+        Idle,          // fermé
+        Loading,       // ouvert, première réponse attendue
+        Ready,         // liste reçue (éventuellement vide)
+        Unavailable,   // PC injoignable, 404 (pas de sortie ou Companion ancien), pas appairé
+        Unauthorized   // 401 : appairer de nouveau
+    };
+    struct App {
+        QString id;
+        QString name;
+        double volume = 1;
+        bool muted = false;
+        bool active = false;   // joue du son (facultatif côté PC)
+        bool game = false;     // le jeu en cours (facultatif côté PC)
+    };
+    struct Snapshot {
+        Status status = Idle;
+        QVector<App> apps;
+        quint64 revision = 0;  // change à chaque modification
+    };
+
+    // Le client partagé, sur son fil (créé au premier appel : depuis le fil principal).
+    static AudioMixerClient* instance();
+
+    explicit AudioMixerClient(QObject* parent = nullptr);
+    ~AudioMixerClient() override;
+
+    // N'importe quel fil, jamais bloquant.
+    Snapshot snapshot() const;
+    void open();     // GET tout de suite, puis toutes les secondes
+    void close();
+    void setVolume(const QString& id, double volume);   // 0..1 ; remet aussi le son
+    void setMuted(const QString& id, bool muted);
+
+    // Pour les tests.
+    void setPollInterval(int ms) { m_pollMs = ms; }
+    void setTimeout(int ms) { m_timeoutMs = ms; }
+
+public slots:
+    // Fil du client. Vide : non appairé (Unavailable). Idempotent.
+    void configure(const QString& host, quint16 port, const QString& token, const QString& pinnedFingerprint);
+
+private slots:
+    void pump();     // GET si dû, POST en attente
+
+private:
+    struct Change { bool hasVolume = false; double volume = 0; bool hasMuted = false; bool muted = false; };
+    void ensureNetwork();
+    void requestList();
+    void post(const QString& id, const Change& change);
+    void applyList(const QByteArray& body);
+    void setStatusLocked(Status status);
+    bool pinOk(QNetworkReply* reply) const;
+    QString url(const QString& path) const;
+
+    mutable QMutex m_lock;           // tout ce qui suit, sauf mention
+    Snapshot m_snapshot;
+    bool m_open = false;
+    QHash<QString, Change> m_pending;   // réglages pas encore envoyés
+    QSet<QString> m_inFlight;           // POST en cours, par appli
+
+    // Fil du client seulement.
+    QString m_host;
+    quint16 m_port = 0;
+    QString m_token;
+    QString m_pinned;
+    QNetworkAccessManager* m_nam = nullptr;
+    QTimer* m_poll = nullptr;
+    bool m_listInFlight = false;
+    int m_pollMs = 1000;
+    int m_timeoutMs = 2000;
+};
