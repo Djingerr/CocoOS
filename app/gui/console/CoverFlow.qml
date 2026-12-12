@@ -79,6 +79,17 @@ FocusScope {
     function mix(a, b, t) { return a + (b - a) * t }
 
     // --- Position animée ---
+    // En boucle (demande de Coco : autant de jeux à gauche qu'à droite au démarrage) dès qu'il y a
+    // assez de jaquettes pour que celle qui passe d'un bord à l'autre le fasse hors de vue
+    // (|o| = 4) ; en dessous, une liste avec butées. `position` n'est alors plus bornée : chaque
+    // jaquette prend sa distance la plus courte au centre (`offset`).
+    readonly property bool looping: count >= 8
+    function offset(i) {
+        var o = i - position
+        if (!looping) return o
+        o = ((o % count) + count) % count
+        return o > count / 2 ? o - count : o
+    }
     property real position: currentIndex
     property bool fast: false            // flèche maintenue : pas rapides, sans rebond
     property real bump: 0                // butée : tout le carrousel recule
@@ -86,8 +97,12 @@ FocusScope {
     property bool completed: false
 
     onCurrentIndexChanged: {
-        if (currentIndex !== lastIndex)
-            direction = currentIndex > lastIndex ? 1 : -1
+        // En boucle, le chemin le plus court (de la dernière à la première : un cran à droite).
+        var delta = currentIndex - lastIndex
+        if (looping && Math.abs(delta) > count / 2)
+            delta -= Math.sign(delta) * count
+        if (delta !== 0)
+            direction = delta > 0 ? 1 : -1
         lastIndex = currentIndex
         if (!completed) {
             slide.stop()
@@ -110,7 +125,8 @@ FocusScope {
         }
         slide.duration = fast ? Theme.coverMoveFast : Theme.coverMove
         slide.easing.bezierCurve = fast ? Theme.curveCoverFast : Theme.curveCoverMove
-        slide.to = currentIndex
+        // La place de currentIndex la plus proche de là où en est le carrousel (interruptible).
+        slide.to = position + offset(currentIndex)
         slide.restart()
     }
     NumberAnimation {
@@ -128,9 +144,10 @@ FocusScope {
     // fin du remplissage avant de ramener la sélection dans la liste.
     onCountChanged: Qt.callLater(function() { if (count > 0 && currentIndex >= count) currentIndex = count - 1 })
 
-    // Déplace la sélection d'un cran ; en bout de liste, le carrousel bute.
+    // Déplace la sélection d'un cran ; en bout de liste, le carrousel bute (sauf en boucle).
     function move(dir) {
         var next = currentIndex + dir
+        if (looping && count > 0) next = (next + count) % count
         if (next < 0 || next >= count) {
             bumpAnim.stop()
             bumpOut.to = -dir * Theme.coverBump
@@ -339,7 +356,7 @@ FocusScope {
                 readonly property bool loading: model.loading === true
                 property bool artFailed: false
                 onArtChanged: artFailed = false
-                readonly property real o: index - root.position
+                readonly property real o: root.offset(index)
                 readonly property real k: Math.min(Math.abs(o), 4)
                 readonly property real side: Math.min(k, 1)          // 0 au centre, 1 sur les côtés
                 readonly property var place: root.slotAt(k)
