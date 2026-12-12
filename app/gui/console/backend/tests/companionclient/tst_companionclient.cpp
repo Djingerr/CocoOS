@@ -308,54 +308,6 @@ private slots:
         client.onWsTextMessage(readyMessage.arg(first));
         QCOMPARE(ready.size(), 1);
     }
-    // Mélangeur du PC : GET /v1/audio lu, un réglage appliqué tout de suite et envoyé en POST.
-    void melangeurLuEtRegle() {
-        QTemporaryDir dir;
-        QProcess openssl;
-        openssl.setWorkingDirectory(dir.path());
-        openssl.start(QStringLiteral("openssl"), { "req", "-x509", "-subj", "/CN=pc", "-newkey", "ec", "-pkeyopt",
-                      "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1", "-keyout", "k.pem", "-out", "c.pem" });
-        QVERIFY2(openssl.waitForFinished(15000) && openssl.exitCode() == 0, "openssl indisponible");
-        QFile certFile(dir.filePath(QStringLiteral("c.pem"))), keyFile(dir.filePath(QStringLiteral("k.pem")));
-        QVERIFY(certFile.open(QIODevice::ReadOnly) && keyFile.open(QIODevice::ReadOnly));
-        const QSslCertificate cert(&certFile);
-        QSslServer server;
-        QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
-        ssl.setLocalCertificate(cert);
-        ssl.setPrivateKey(QSslKey(&keyFile, QSsl::Ec));
-        ssl.setPeerVerifyMode(QSslSocket::VerifyNone);
-        server.setSslConfiguration(ssl);
-        QByteArray received;
-        connect(&server, &QSslServer::pendingConnectionAvailable, this, [&] {
-            while (QTcpSocket* s = server.nextPendingConnection())
-                connect(s, &QIODevice::readyRead, this, [&, s] {
-                    const QByteArray chunk = s->readAll();
-                    received += chunk;
-                    if (chunk.contains("GET /v1/audio ")) {
-                        const QByteArray body = "{\"apps\":[{\"id\":\"discord\",\"name\":\"Discord\",\"volume\":0.8,\"muted\":false}]}";
-                        s->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
-                                 + QByteArray::number(body.size()) + "\r\n\r\n" + body);
-                    } else if (chunk.contains("POST /v1/audio/")) {
-                        s->write("HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-                    }
-                });
-        });
-        QVERIFY2(server.listen(QHostAddress::LocalHost), "boucle locale indisponible (ip link set lo up)");
-
-        CompanionClient client;
-        client.m_hostAddress = QHostAddress(QHostAddress::LocalHost);
-        client.m_port = server.serverPort();
-        client.m_token = QStringLiteral("jeton");
-        client.m_pinnedFingerprint = client.m_certFingerprint
-            = QString::fromLatin1(cert.digest(QCryptographicHash::Sha256).toHex());
-        client.refreshAudio();
-        QTRY_COMPARE_WITH_TIMEOUT(client.audioApps().size(), 1, 10000);
-        QCOMPARE(client.audioApps().first().toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Discord"));
-        client.setAppMuted(QStringLiteral("discord"), true);
-        QVERIFY(client.audioApps().first().toMap().value(QStringLiteral("muted")).toBool());   // tout de suite
-        QTRY_VERIFY2_WITH_TIMEOUT(received.contains("POST /v1/audio/discord ") && received.endsWith("{\"muted\":true}"),
-                                  received.constData(), 10000);
-    }
     // SEC-A-11 : le fichier de réglages qui porte le jeton n'est lisible que par son propriétaire,
     // y compris après une réécriture par un autre réglage (Moonlight écrit le même fichier).
     void jetonDansUnFichierPrive() {

@@ -12,22 +12,6 @@ QtObject {
     property double hostFreeBytes: -1
     property int storageRequests: 0
     function refreshStorage() { storageRequests++; hostFreeBytes = 871878361088 }   // 812 Go
-    // Mélangeur du PC : deux applications ; `lastAudio` garde le dernier réglage envoyé.
-    property var audioApps: []
-    property var lastAudio: null
-    function refreshAudio() {
-        audioApps = [ { id: "discord", name: "Discord", volume: 0.8, muted: false },
-                      { id: "system", name: "Sons système", volume: 1, muted: true } ]
-    }
-    function setAudio(id, key, value) {
-        lastAudio = { id: id, key: key, value: value }
-        audioApps = audioApps.map(function(a) {
-            if (a.id !== id) return a
-            var b = Object.assign({}, a); b[key] = value; return b
-        })
-    }
-    function setAppVolume(id, volume) { setAudio(id, "volume", volume) }
-    function setAppMuted(id, muted) { setAudio(id, "muted", muted) }
     property bool eventsConnected: false
     property string certFingerprint: ""
     property string hostName: "Djinger"

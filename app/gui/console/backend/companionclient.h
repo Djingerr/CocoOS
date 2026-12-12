@@ -61,7 +61,6 @@ class CompanionClient : public QObject
     Q_PROPERTY(QString libraryEtag READ libraryEtag NOTIFY libraryChanged)
     Q_PROPERTY(qint64 hostFreeBytes READ hostFreeBytes NOTIFY hostStorageChanged)   // -1 : inconnue
     Q_PROPERTY(bool eventsConnected READ eventsConnected NOTIFY eventsConnectedChanged)
-    Q_PROPERTY(QVariantList audioApps READ audioApps NOTIFY audioAppsChanged)
 
 public:
     enum State {
@@ -113,12 +112,6 @@ public:
     // La place libre sur les disques de jeux du PC (GET /v1/storage).
     Q_INVOKABLE void refreshStorage();
     qint64 hostFreeBytes() const { return m_hostFreeBytes; }
-    // Mélangeur du PC (GET /v1/audio) : [{ id, name, volume 0..1, muted }] ; vide si inconnu.
-    Q_INVOKABLE void refreshAudio();
-    QVariantList audioApps() const { return m_audioApps; }
-    // POST /v1/audio/{id} : la liste est mise à jour tout de suite, puis relue si le PC refuse.
-    Q_INVOKABLE void setAppVolume(const QString& id, double volume);
-    Q_INVOKABLE void setAppMuted(const QString& id, bool muted);
     // Réveil de la console : liaisons mortes abandonnées, WebSocket rouvert, bibliothèque relue.
     Q_INVOKABLE void resync();
 
@@ -173,7 +166,6 @@ signals:
 
     void libraryChanged();
     void hostStorageChanged();
-    void audioAppsChanged();
     void eventsConnectedChanged();
 
     // Événements poussés par /v1/events (payloads de protocol.md §3).
@@ -226,8 +218,6 @@ private:
     bool m_infoVerified = false;
     bool m_libraryInFlight = false;
     qint64 m_hostFreeBytes = -1;
-    QVariantList m_audioApps;
-    void postAudio(const QString& id, const QString& key, const QJsonValue& value);
     bool m_libraryRefreshPending = false;
     QString m_pinnedFingerprint;              // vide tant que pas appairé (TOFU non figé)
 
