@@ -1018,6 +1018,7 @@ QtObject {
     readonly property color kbGlyphLight: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.4)
     readonly property color kbGlyphDark: Qt.rgba(0, 0, 0, 0.45)
     readonly property real kbFocusScale: 1.08        // la tache blanche de la touche en focus
+    readonly property int kbFocusRefWidth: 90        // au-delà, elle ne s'élargit pas plus qu'à cette largeur
     readonly property real kbPressScale: 0.9         // A enfoncé (110 ms)…
     readonly property real kbHoldScale: 0.94         // …maintenu
     readonly property int kbPressMove: 110

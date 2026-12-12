@@ -24,6 +24,7 @@ layout(std140, binding = 0) uniform buf {
     float mirror;     // 1 : reflet au sol
     float mirrorAlpha;  // opacité du reflet contre la jaquette (0,24)
     float mirrorSpan;   // part de la hauteur sur laquelle il s'efface (0,18)
+    vec2 crop;          // part de l'image montrée : recadrée au centre, jamais étirée
 };
 layout(binding = 1) uniform sampler2D source;
 
@@ -35,7 +36,7 @@ float roundedAlpha(vec2 p) {
 }
 
 vec4 picture(vec2 uv) {
-    uv = (uv - 0.5) / zoom + 0.5;
+    uv = (uv - 0.5) * crop / zoom + 0.5;
     if (blurPx < 0.01)
         return texture(source, uv);
     vec2 step = blurPx / coverSize;

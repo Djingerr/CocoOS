@@ -453,12 +453,17 @@ FocusScope {
             radius: root.row === 0 ? height / 2 : root.m.keyRadius
             color: Theme.ink
             opacity: root.accent >= 0 ? Theme.kbSpotDim : 1
-            scale: root.pressing ? (root.holding ? Theme.kbHoldScale : Theme.kbPressScale) : Theme.kbFocusScale
+            objectName: "spot"
+            property real zoom: root.pressing ? (root.holding ? Theme.kbHoldScale : Theme.kbPressScale) : Theme.kbFocusScale
+            // En largeur, la barre d'espace grandit des mêmes pixels qu'une touche : en proportion,
+            // elle recouvrait ses voisines.
+            readonly property real xZoom: 1 + (zoom - 1) * Math.min(1, Theme.kbFocusRefWidth / Math.max(1, width))
+            transform: Scale { origin.x: spot.width / 2; origin.y: spot.height / 2; xScale: spot.xZoom; yScale: spot.zoom }
             Behavior on x { enabled: root.live; NumberAnimation { duration: Theme.kbSpotMove.duration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.kbSpotMove.curve } }
             Behavior on y { enabled: root.live; NumberAnimation { duration: Theme.kbSpotMove.duration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.kbSpotMove.curve } }
             Behavior on width { enabled: root.live; NumberAnimation { duration: Theme.kbSpotMove.duration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.kbSpotMove.curve } }
             Behavior on opacity { NumberAnimation { duration: Theme.kbSpotFade } }
-            Behavior on scale {
+            Behavior on zoom {
                 NumberAnimation {
                     duration: root.pressing ? Theme.kbPressMove : Theme.kbSpotGrow.duration
                     easing.type: root.pressing ? Easing.OutQuad : Easing.BezierSpline

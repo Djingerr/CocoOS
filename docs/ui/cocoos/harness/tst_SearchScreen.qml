@@ -55,6 +55,28 @@ Item {
             compare(chosen.count, 0)
         }
 
+        // La touche en focus grandit : la barre d'espace, pas plus que les autres (en pixels).
+        function test_wideKeyDoesNotSpillOverItsNeighbours() {
+            var find = function(item) {
+                if (item.objectName === "spot") return item
+                for (var i = 0; i < item.children.length; i++) {
+                    var found = find(item.children[i])
+                    if (found) return found
+                }
+                return null
+            }
+            var spot = find(wifiKeys)
+            wifiKeys.forceActiveFocus()
+            var bottom = wifiKeys.keys.length - 1
+            for (var row = 0; row <= bottom; row++)
+                for (var col = 0; col < wifiKeys.keys[row].length; col++) {
+                    wifiKeys.row = row; wifiKeys.col = col
+                    wait(Theme.kbSpotMove.duration + 20)
+                    var grown = spot.width * (spot.xZoom - 1)
+                    verify(grown <= 8, "rangée " + row + " colonne " + col + " : +" + grown + " px")
+                }
+        }
+
         // Le globe est à droite de la rangée : ↓ en part vers la touche voisine de droite.
         function test_globeIsOnTheRightForNavigation() {
             var last = wifiKeys.keys[0].length - 1
