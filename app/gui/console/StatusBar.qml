@@ -219,6 +219,15 @@ Item {
         onTriggered: root.notify({ icon: "network", accent: true, title: qsTr("Réseau instable"),
                                    text: qsTr("Latence %1 ms · gigue %2 ms").arg(root.latencyMs).arg(root.jitterMs) })
     }
+    // Le PC répond mais pas son Companion (session Windows fermée…) : jaquettes seules,
+    // ni temps de jeu ni téléchargements. Dit une fois par épisode, après le délai de reconnexion.
+    property bool companionMissing: false
+    Timer {
+        interval: Theme.companionWait
+        running: root.connected && root.companionMissing && root.notificationsAllowed
+        onTriggered: root.notify({ icon: "host", accent: true, title: qsTr("Informations du PC indisponibles"),
+                                   text: qsTr("Les jeux se lancent quand même") })
+    }
 
     // Élément du contenu de l'île : il entre en fondu montant, `order` fois
     // Theme.islandStagger après les autres, et sort en fondu.

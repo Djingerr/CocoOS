@@ -2291,6 +2291,7 @@ FocusScope {
         ambientTint: backdropColor.valid
         hostName: home.activeHostName !== "" ? home.activeHostName : qsTr("Recherche…")
         connected: home.activeHostOnline && home.activeHostPaired
+        companionMissing: CompanionClient.paired && !CompanionClient.eventsConnected
         hostState: home.hostState
         hostOffline: home.hostOffline
         menuShown: hostPicker.opened || powerMenu.opened

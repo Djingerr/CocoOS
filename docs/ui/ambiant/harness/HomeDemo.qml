@@ -77,6 +77,7 @@ HomeScreen {
 
     hostName: "Djinger"
     connected: args.connected !== "0"
+    companionMissing: args.companion === "0"   // île « Informations du PC indisponibles » (après Theme.companionWait)
     latencyMs: 9
     signalStrength: Number(args.signal || 4)
     batteryPercent: Number(args.battery || 82)

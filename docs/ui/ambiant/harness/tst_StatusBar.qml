@@ -26,6 +26,7 @@ Item {
             bar.signalStrength = -1; bar.wifiChangeable = false
             bar.controllerCount = 0; bar.controllerBattery = -1
             bar.batteryPercent = 80; bar.charging = false
+            bar.companionMissing = false
             wait(50)
             bar.notificationsAllowed = true
         }
@@ -92,6 +93,29 @@ Item {
             compare(bar.notification.title, "C")
             wait(Theme.islandSwap + 100)
             compare(bar.notification.title, "C")
+        }
+
+        // Le PC répond, son Companion non : dit après le délai de reconnexion, pas avant ;
+        // rien si le PC lui-même est hors ligne (« perdu » le dit déjà).
+        function test_companionMissing() {
+            bar.connected = false
+            wait(100)
+            bar.dismiss()
+            tryCompare(bar, "islandOpen", false, 1000)
+            bar.companionMissing = true
+            wait(Theme.companionWait + 300)
+            verify(!bar.islandOpen, "PC hors ligne : pas de message Companion")
+            bar.connected = true
+            tryVerify(function() { return bar.islandContentShown
+                                   && bar.notification.title === "Informations du PC indisponibles" },
+                      Theme.companionWait + 1000)
+            bar.dismiss()
+            bar.companionMissing = false                        // reconnecté avant le délai : rien
+            bar.companionMissing = true
+            wait(Theme.companionWait / 2)
+            bar.companionMissing = false
+            wait(Theme.companionWait / 2 + 300)
+            verify(!bar.islandContentShown)
         }
 
         // « retrouvé » ne parle que du PC dont la perte a été vue.
