@@ -30,6 +30,12 @@ TestCase {
         compare(Search.results(games, "zelda").length, 0)
     }
 
+    function test_topGenres() {
+        compare(Search.topGenres(games, 2), ["Action-RPG", "Course"])     // 2 Action-RPG, puis par nom
+        compare(Search.topGenres([{ genres: ["Aventure"] }, { genres: ["aventure", "Puzzle"] }], 5), ["Aventure", "Puzzle"])
+        compare(Search.topGenres([{ name: "x" }], 5), [])
+    }
+
     function test_randomGame() {
         var list = [ { name: "Desktop", utility: true }, { name: "Hades" }, { name: "Celeste", installed: false },
                      { name: "Hollow Knight", installed: true } ]

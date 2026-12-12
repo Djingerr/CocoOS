@@ -54,6 +54,22 @@ function suggestions(games, query, max) {
     return words.concat(titles.filter(function(t) { return words.indexOf(t) < 0 })).slice(0, max || 3)
 }
 
+// Parcourir par genre : les `max` genres les plus fréquents de `games` (à égalité, par nom),
+// sous leur graphie la plus courante.
+function topGenres(games, max) {
+    var count = {}, label = {}
+    ;(games || []).forEach(function(g) {
+        (g.genres || []).forEach(function(genre) {
+            var key = normalize(genre).trim()
+            if (key === "") return
+            count[key] = (count[key] || 0) + 1
+            if (!label[key]) label[key] = String(genre).trim()
+        })
+    })
+    return Object.keys(count).sort(function(a, b) { return count[b] - count[a] || a.localeCompare(b) })
+                 .slice(0, max).map(function(k) { return label[k] })
+}
+
 // « Jeu au hasard » : l'index d'un jeu installé (pas un logiciel) de `games`, -1 s'il n'y en a
 // pas. rnd : un tirage dans [0, 1) (Math.random par défaut).
 function randomIndex(games, rnd) {

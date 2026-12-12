@@ -86,7 +86,7 @@ function sync(model, items) {
 }
 
 // Catégories de l'accueil (onglets CocoOS) : "all" (les jeux, dans l'ordre de `order`),
-// "installed" (les mêmes sans les téléchargeables), "favorites" (les épinglés), "recent" (déjà joués, du plus récent au plus ancien), "apps"
+// "installed" (les mêmes sans les téléchargeables), "favorites" (les épinglés), "recent" (déjà joués, du plus récent au plus ancien), "unplayed" (installés, jamais lancés), "apps"
 // (les utilitaires d'Apollo / Sunshine, par nom). Sans aucun jeu, « Tout » montre les
 // utilitaires (sinon la console ne servirait à rien). items : vignettes ({ name, favorite, … }) ;
 // lastPlayed(name) : date de la dernière partie en ms.
@@ -100,6 +100,8 @@ function collection(items, kind, lastPlayed) {
         return base.filter(function(a) { return !a.pending })
     if (kind === "favorites")
         return base.filter(function(a) { return a.favorite })
+    if (kind === "unplayed")             // « À découvrir » : installés, jamais lancés
+        return base.filter(function(a) { return !a.pending && !(lastPlayed(a.name) > 0) })
     if (kind === "recent")
         return base.filter(function(a) { return lastPlayed(a.name) > 0 })
                    .sort(function(a, b) { return lastPlayed(b.name) - lastPlayed(a.name) })
@@ -108,11 +110,15 @@ function collection(items, kind, lastPlayed) {
 
 // Les onglets à montrer : « Tout » et « Favoris » toujours (Favoris vide a son état,
 // EtatFavorisVide), « Récents » et « Apps » s'ils ont quelque chose, « Installés » s'il diffère
-// de « Tout » (des jeux à télécharger sont affichés).
+// de « Tout » (des jeux à télécharger sont affichés), « À découvrir » s'il diffère d'« Installés ».
 function collections(items, lastPlayed) {
-    return ["all", "installed", "favorites", "recent", "apps"].filter(function(kind) {
+    return ["all", "installed", "favorites", "recent", "unplayed", "apps"].filter(function(kind) {
         if (kind === "installed")
             return items.some(function(a) { return a.pending })
+        if (kind === "unplayed") {           // seulement s'il dit autre chose qu'« Installés »
+            var n = collection(items, kind, lastPlayed).length
+            return n > 0 && n < collection(items, "installed", lastPlayed).length
+        }
         return kind === "all" || kind === "favorites" || collection(items, kind, lastPlayed).length > 0
     })
 }

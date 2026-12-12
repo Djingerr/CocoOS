@@ -328,7 +328,7 @@ FocusScope {
     readonly property bool libraryEmpty: shelfModel.count === 0 && collection === "all"
     property var collections: ["all"]
     readonly property var collectionNames: ({ all: qsTr("Tout"), installed: qsTr("Installés"), favorites: qsTr("Favoris"),
-                                              recent: qsTr("Récents"), apps: qsTr("Apps") })
+                                              recent: qsTr("Récents"), unplayed: qsTr("À découvrir"), apps: qsTr("Apps") })
 
     // LB / RB sur le carrousel : la catégorie voisine ; le carrousel arrive de ce côté.
     function switchCollection(dir) {
