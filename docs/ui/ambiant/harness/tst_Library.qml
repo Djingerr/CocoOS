@@ -19,6 +19,18 @@ TestCase {
                 ["Desktop", "PlayNite", "Steam Big Picture", " virtual display "])
     }
 
+    // Steam dit ce qui n'est pas un jeu (Blender…) : `utility` ; OBS, hors Steam, est dans la liste.
+    function test_applicationsAreNotGames() {
+        var apps = Library.order([{ name: "Hades" }, { name: "Blender", utility: true },
+                                  { name: "OBS Studio (64bit)" }, { name: "Wallpaper Engine", utility: true }], never)
+        compare(names(Library.collection(apps, "all", never)), ["Hades"])
+        compare(names(Library.collection(apps, "apps", never)),
+                ["Blender", "OBS Studio (64bit)", "Wallpaper Engine"])
+        var tiles = Library.pendingTiles([{ id: "a", name: "Pixel Studio", downloadable: true, isApplication: true },
+                                          { id: "b", name: "Brawlhalla", downloadable: true }], [], {})
+        compare(names(tiles), ["Brawlhalla"])
+    }
+
     function test_utilitiesStayWhenThereIsNoGame() {
         var apps = Library.order([{ name: "Steam Big Picture" }, { name: "Desktop" }], never)
         compare(names(Library.collection(apps, "all", never)), ["Desktop", "Steam Big Picture"])

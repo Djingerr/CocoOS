@@ -248,10 +248,12 @@ QtObject {
     readonly property real vignetteIn: 0.25
     // La photo du jeu, nette, en haut de l'accueil (BackdropLayer) : sa part de l'écran, où elle
     // commence à s'effacer vers le bas, le voile qu'elle garde et celui de la barre haute.
-    readonly property real backdropArtHeight: 0.72
-    readonly property real backdropArtFade: 0.45
+    readonly property real backdropArtHeight: 0.82
+    readonly property real backdropArtFade: 0.5
     readonly property real backdropArtDim: 0.18
     readonly property real backdropArtBar: 0.55
+    readonly property real backdropShade: 0.82       // le bas de l'écran, sous la photo : presque noir
+    readonly property real backdropShadeFrom: 0.5    // …à partir de cette hauteur
     readonly property real backdropArtRatio: 1.5     // en dessous (jaquette, capture 4:3), pas de photo
     readonly property real vignetteOut: 0.85
     readonly property real vignetteOutEmpty: 0.9     // état vide (EtatFavorisVide)
