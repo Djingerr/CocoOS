@@ -460,6 +460,19 @@ Item {
             verify(!StreamingPreferences.connectionWarnings)
         }
 
+        // En bas des réglages : la place sur le PC (là où les jeux s'installent), pas sur la console.
+        function test_5c91_settingsShowTheHostStorage() {
+            var asked = CompanionClient.storageRequests
+            var settings = find(home, "deviceInfo")
+            CompanionClient.paired = true
+            home.openSettings("")
+            compare(CompanionClient.storageRequests, asked + 1)
+            tryVerify(function() { return settings.deviceInfo.indexOf("PC : ") >= 0 }, 2000)
+            verify(settings.deviceInfo.indexOf("812") >= 0, settings.deviceInfo)
+            settings.close()
+            tryCompare(settings, "opened", false)
+        }
+
         // PC pas encore trouvé (état inconnu), sans réveil possible : « Connexion à … », « Nouvelle
         // tentative… », puis « … ne répond pas » ; s'il revient pendant l'attente, le lancement reprend.
         function test_5d_unreachablePc() {

@@ -2663,6 +2663,7 @@ FocusScope {
         // Un hôte découvert pendant la revue visuelle ne doit pas démarrer une capture réelle.
         micPreviewOnly = !mic || !mic.supported
         refreshSettings()
+        CompanionClient.refreshStorage()
         settingsScreen.open(key)
     }
     // Les rubriques et leurs lignes, lues dans la conf console, le système et les manettes.
@@ -3098,9 +3099,10 @@ FocusScope {
             pages: home.settingsPages
             deviceName: SystemStatus.deviceName
             deviceInfo: {
-                var free = opened ? SystemStatus.freeStorage() : -1
+                // La place qui compte est celle du PC : c'est là que les jeux s'installent.
+                var free = opened && CompanionClient.paired ? CompanionClient.hostFreeBytes : -1
                 return ["CocoOS"].concat(SystemStatus.batteryPercent >= 0 ? [qsTr("%1 %").arg(SystemStatus.batteryPercent)] : [],
-                                         free >= 0 ? [qsTr("%1 libres").arg(home.humanSize(free))] : []).join(" · ")
+                                         free >= 0 ? [qsTr("PC : %1 libres").arg(home.humanSize(free))] : []).join(" · ")
             }
             timeText: homeScreen.timeText
             signalStrength: SystemStatus.signalStrength

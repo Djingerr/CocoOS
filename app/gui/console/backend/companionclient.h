@@ -59,6 +59,7 @@ class CompanionClient : public QObject
     Q_PROPERTY(QString certFingerprint READ certFingerprint NOTIFY stateChanged)
     Q_PROPERTY(bool paired READ paired NOTIFY stateChanged)
     Q_PROPERTY(QString libraryEtag READ libraryEtag NOTIFY libraryChanged)
+    Q_PROPERTY(qint64 hostFreeBytes READ hostFreeBytes NOTIFY hostStorageChanged)   // -1 : inconnue
     Q_PROPERTY(bool eventsConnected READ eventsConnected NOTIFY eventsConnectedChanged)
 
 public:
@@ -108,6 +109,9 @@ public:
     // GET /v1/library (Bearer + If-None-Match). 200 → maj du cache + libraryChanged ;
     // 304 → rien. Appelé automatiquement après appairage et sur LIBRARY_UPDATED.
     Q_INVOKABLE void refreshLibrary();
+    // La place libre sur les disques de jeux du PC (GET /v1/storage).
+    Q_INVOKABLE void refreshStorage();
+    qint64 hostFreeBytes() const { return m_hostFreeBytes; }
     // Réveil de la console : liaisons mortes abandonnées, WebSocket rouvert, bibliothèque relue.
     Q_INVOKABLE void resync();
 
@@ -161,6 +165,7 @@ signals:
     void errorOccurred(const QString& message);
 
     void libraryChanged();
+    void hostStorageChanged();
     void eventsConnectedChanged();
 
     // Événements poussés par /v1/events (payloads de protocol.md §3).
@@ -212,6 +217,7 @@ private:
     bool m_infoInFlight = false;
     bool m_infoVerified = false;
     bool m_libraryInFlight = false;
+    qint64 m_hostFreeBytes = -1;
     bool m_libraryRefreshPending = false;
     QString m_pinnedFingerprint;              // vide tant que pas appairé (TOFU non figé)
 

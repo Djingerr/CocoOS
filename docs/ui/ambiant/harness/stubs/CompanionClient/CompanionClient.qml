@@ -9,6 +9,9 @@ import "../.." as Harness
 // méthodes et signaux que le vrai, pour ce qu'en fait ConsoleHome.
 QtObject {
     property bool paired: false
+    property double hostFreeBytes: -1
+    property int storageRequests: 0
+    function refreshStorage() { storageRequests++; hostFreeBytes = 871878361088 }   // 812 Go
     property bool eventsConnected: false
     property string certFingerprint: ""
     property string hostName: "Djinger"
