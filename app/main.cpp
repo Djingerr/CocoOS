@@ -945,6 +945,12 @@ int main(int argc, char *argv[])
     app.setDesktopFileName("com.moonlight_stream.Moonlight");
     qputenv("SDL_VIDEO_WAYLAND_WMCLASS", "com.moonlight_stream.Moonlight");
     qputenv("SDL_VIDEO_X11_WMCLASS", "com.moonlight_stream.Moonlight");
+#ifdef CONSOLE_UI
+    // Identité de fenêtre CocoOS : le dock la range sous CocoOS.desktop
+    app.setDesktopFileName("CocoOS");
+    qputenv("SDL_VIDEO_WAYLAND_WMCLASS", "CocoOS");
+    qputenv("SDL_VIDEO_X11_WMCLASS", "CocoOS");
+#endif
 
     // Register our C++ types for QML
     qmlRegisterType<ComputerModel>("ComputerModel", 1, 0, "ComputerModel");
