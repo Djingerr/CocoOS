@@ -5,7 +5,7 @@
 
 Portée : `console-ui`, poussée sur `origin`. Raccourci du bureau de Coco
 (`~/Desktop/CocoOS.desktop`) : ce checkout. Host : DJINGER (`ssh djing@pc-djinger`), HostCompanion
-`d4fb9f0` déployé par `tools/deploy-djinger.ps1`. Passation : `docs/ai/HANDOFF.md`.
+`9b4b17a` déployé par `tools/deploy-djinger.ps1`. Passation : `docs/ai/HANDOFF.md`.
 Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À vérifier.
 
 | Chantier | Statut | Preuve / prochaine porte |
@@ -22,9 +22,9 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Micro en jeu (touche), défauts de revue | À faire | `docs/ai/HANDOFF.md` |
 | Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi pas encore disponible |
 | Fermeture du jeu après inactivité (défaut 30 min) | À vérifier | `test_9k2`, captures de veille ; vrai jeu sur DJINGER |
-| Mixeur de volume en jeu (`docs/design/mixer/`) | À vérifier | console `9a0c93d3`, `0722aaa7` (tests, captures) ; HostCompanion `9b4b17a` (active, game) à pousser et déployer après accord ; vrai flux à la manette, Orange Pi |
+| Mixeur de volume en jeu (`docs/design/mixer/`) | À vérifier | console `9a0c93d3`, `0722aaa7` (tests, captures) ; HostCompanion `9b4b17a` déployé sur DJINGER (capacité `audio`) ; vrai flux à la manette, Orange Pi |
 
-Prochaine action : essai du mixeur en jeu sur DJINGER (après déploiement de `9b4b17a`) ; essais réels
+Prochaine action : essai du mixeur en jeu sur DJINGER ; essais réels
 des chantiers « À vérifier » avec Coco.
 Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.

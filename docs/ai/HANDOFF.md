@@ -75,9 +75,9 @@ mixeur), dessin et plongée cuite dans `streampainter`, état et navigation dans
 Harnais : `streammenu-shot page=mixer` (P4, F1, F2), `focus=2 vpress= vhold= vmuted=1` (P2).
 Coût d'une image de la plongée (ce PC) : 6–7 ms en 720p, 12–15 ms en 1080p, 26–30 ms en 1600p ;
 cuisson ≈ 31 ms en 1080p (une image sautée à l'ouverture). Orange Pi : NON EXÉCUTÉ.
-HostCompanion `9b4b17a` (`active`, `game`, capacité `audio`) : local, ni poussé ni déployé ; sans
-lui, pas de jeu en tête ni de barres d'activité. Ensuite : déployer (accord), essai réel à la
-manette. Ouverture de session automatique de DJINGER : Autologon à faire par Coco.
+HostCompanion `9b4b17a` (`active`, `game`, capacité `audio`) poussé et déployé sur DJINGER le
+2026-12-12 à 16 h 18 (`/v1/info` répond depuis le Fedora, capacité `audio`). Ensuite : essai réel à la
+manette (GET `/v1/audio` avec un jeu et Discord : NON EXÉCUTÉ, jeton de la console non lu). Ouverture de session automatique de DJINGER : Autologon à faire par Coco.
 Mémoire : jamais `graphify update` sans `MemoryMax=4G`, `tst_ConsoleHome` seul (OOM du 2026-12-12).
 
 ## Commits
@@ -88,4 +88,5 @@ Mémoire : jamais `graphify update` sans `MemoryMax=4G`, `tst_ConsoleHome` seul 
 
 ## Dependances croisees
 
-HostCompanion `main` ≥ `22e3933` (`/v1/audio`), déployé sur DJINGER le 2026-12-12 à 14 h 13.
+HostCompanion `main` ≥ `9b4b17a` (`/v1/audio` avec `active` et `game`), déployé sur DJINGER le
+2026-12-12 à 16 h 18.
