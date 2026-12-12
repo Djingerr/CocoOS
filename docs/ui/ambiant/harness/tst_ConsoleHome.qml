@@ -825,8 +825,8 @@ Item {
         // même sons coupés.
         function test_9b_rumbleFollowsSounds() {
             InputStatus.feedbacks = []
-            keyClick(Qt.Key_Left)                           // tout à gauche : une butée
-            verify(InputStatus.feedbacks.indexOf("nav_edge") >= 0)   // nom du pack CocoOS
+            keyClick(Qt.Key_Left)                           // (carrousel en boucle : plus de butée)
+            verify(InputStatus.feedbacks.indexOf("nav_move") >= 0, JSON.stringify(InputStatus.feedbacks))   // nom du pack CocoOS
         }
 
         // « Réduire les animations » : plus de ressort, tout de suite. (Le flou des textes en
