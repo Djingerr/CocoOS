@@ -1285,6 +1285,7 @@ FocusScope {
                 homeScreen.toast(qsTr("Le jeu n'a pas pu être fermé."))
                 return
             }
+            Sounds.play("quit_game")
             if (home.afterQuitAppId < 0 || !home.appModel || home.appModel.getRunningAppId() !== 0) return
             var id = home.afterQuitAppId
             home.afterQuitAppId = -1

@@ -1,6 +1,6 @@
 <!DOCTYPE RCC>
 <!-- Ressources de la console embarquées par le build `embedded` seulement (app.pro) :
-     le pack de sons CocoOS (docs/ui/cocoos/sounds/) ne doit pas peser sur Moonlight vanilla ;
+     le pack de sons CocoOS (cocoos_sons_grave/, table dans SoundBank.qml) ne doit pas peser sur Moonlight vanilla ;
      les motifs de vibration (docs/ui/cocoos/motion/haptics.json, lus par backend/haptics). -->
 <RCC>
     <qresource prefix="/gui/console">
@@ -10,81 +10,61 @@
         <file>shaders/Cover.frag.qsb</file>
         <file>shadows/cover.png</file>
         <file>shadows/coverSide.png</file>
-        <file>sounds/amb_accueil.wav</file>
         <file>sounds/amb_appairage.wav</file>
-        <file>sounds/amb_mise_a_jour.wav</file>
-        <file>sounds/amb_repos.wav</file>
         <file>sounds/amb_veille.wav</file>
-        <file>sounds/back.wav</file>
-        <file>sounds/battery_critical.wav</file>
-        <file>sounds/battery_low.wav</file>
-        <file>sounds/boot.wav</file>
-        <file>sounds/brightness_tick.wav</file>
-        <file>sounds/capture.wav</file>
-        <file>sounds/category_next.wav</file>
-        <file>sounds/category_prev.wav</file>
-        <file>sounds/charging_start.wav</file>
-        <file>sounds/charging_stop.wav</file>
-        <file>sounds/connecting_loop.wav</file>
-        <file>sounds/controller_connected.wav</file>
-        <file>sounds/controller_disconnected.wav</file>
-        <file>sounds/deny.wav</file>
-        <file>sounds/download_complete.wav</file>
-        <file>sounds/favorite_add.wav</file>
-        <file>sounds/favorite_remove.wav</file>
-        <file>sounds/fiche_close.wav</file>
-        <file>sounds/fiche_open.wav</file>
-        <file>sounds/focus_tick.wav</file>
-        <file>sounds/hold_done.wav</file>
-        <file>sounds/hold_fill.wav</file>
-        <file>sounds/host_online.wav</file>
-        <file>sounds/host_unreachable.wav</file>
-        <file>sounds/host_wake_send.wav</file>
-        <file>sounds/idle_enter.wav</file>
-        <file>sounds/idle_exit.wav</file>
-        <file>sounds/ingame_menu_close.wav</file>
-        <file>sounds/ingame_menu_open.wav</file>
-        <file>sounds/launch_ready.wav</file>
-        <file>sounds/launch_start.wav</file>
-        <file>sounds/library_ready.wav</file>
-        <file>sounds/nav_edge.wav</file>
-        <file>sounds/nav_move_1.wav</file>
-        <file>sounds/nav_move_2.wav</file>
-        <file>sounds/nav_move_3.wav</file>
-        <file>sounds/nav_move_fast.wav</file>
-        <file>sounds/network_cellular.wav</file>
-        <file>sounds/network_quality_down.wav</file>
-        <file>sounds/network_restored.wav</file>
-        <file>sounds/network_unstable.wav</file>
-        <file>sounds/notification.wav</file>
-        <file>sounds/pairing_code.wav</file>
-        <file>sounds/pairing_success.wav</file>
-        <file>sounds/quit_confirm.wav</file>
-        <file>sounds/quit_prompt.wav</file>
-        <file>sounds/select.wav</file>
-        <file>sounds/sheet_close.wav</file>
-        <file>sounds/sheet_open.wav</file>
-        <file>sounds/shutdown.wav</file>
-        <file>sounds/sleep.wav</file>
-        <file>sounds/slider_limit.wav</file>
-        <file>sounds/slider_tick.wav</file>
-        <file>sounds/tab_switch.wav</file>
-        <file>sounds/toggle_off.wav</file>
-        <file>sounds/toggle_on.wav</file>
-        <file>sounds/mic_on.wav</file>
-        <file>sounds/mic_off.wav</file>
+        <file>sounds/cc_fermeture.wav</file>
+        <file>sounds/cc_mixeur_fermeture.wav</file>
+        <file>sounds/cc_mixeur_ouverture.wav</file>
+        <file>sounds/cc_ouverture.wav</file>
+        <file>sounds/jeu_connexion_etablie.wav</file>
+        <file>sounds/jeu_connexion_perdue.wav</file>
+        <file>sounds/jeu_lancement.wav</file>
+        <file>sounds/jeu_quitter.wav</file>
+        <file>sounds/jeu_reconnexion.wav</file>
+        <file>sounds/jeu_retour_au_jeu.wav</file>
+        <file>sounds/manette_connectee.wav</file>
+        <file>sounds/manette_deconnectee.wav</file>
+        <file>sounds/micro_actif.wav</file>
+        <file>sounds/micro_coupe.wav</file>
+        <file>sounds/nav_butee.wav</file>
+        <file>sounds/nav_deplacement.wav</file>
+        <file>sounds/nav_deplacement_rapide.wav</file>
+        <file>sounds/nav_erreur.wav</file>
+        <file>sounds/nav_favori_ajout.wav</file>
+        <file>sounds/nav_favori_retrait.wav</file>
+        <file>sounds/nav_fiche_fermeture.wav</file>
+        <file>sounds/nav_fiche_ouverture.wav</file>
+        <file>sounds/nav_onglet.wav</file>
+        <file>sounds/nav_retour.wav</file>
+        <file>sounds/nav_validation.wav</file>
+        <file>sounds/pc_appairage_reussi.wav</file>
+        <file>sounds/pc_connexion_boucle.wav</file>
+        <file>sounds/pc_en_ligne.wav</file>
+        <file>sounds/pc_injoignable.wav</file>
+        <file>sounds/pc_reveil_envoye.wav</file>
+        <file>sounds/reg_clavier_effacer.wav</file>
+        <file>sounds/reg_clavier_touche.wav</file>
+        <file>sounds/reg_curseur_cran.wav</file>
+        <file>sounds/reg_maintien_charge.wav</file>
+        <file>sounds/reg_maintien_valide.wav</file>
+        <file>sounds/reg_toggle_off.wav</file>
+        <file>sounds/reg_toggle_on.wav</file>
+        <file>sounds/reg_volume_cran.wav</file>
+        <file>sounds/salon_bascule_tv.wav</file>
+        <file>sounds/sys_batterie_faible.wav</file>
+        <file>sounds/sys_bibliotheque_prete.wav</file>
+        <file>sounds/sys_capture.wav</file>
+        <file>sounds/sys_charge_branchee.wav</file>
+        <file>sounds/sys_demarrage.wav</file>
+        <file>sounds/sys_extinction.wav</file>
+        <file>sounds/sys_notification.wav</file>
+        <file>sounds/sys_reveil.wav</file>
+        <file>sounds/sys_veille.wav</file>
         <file>icons/mic.svg</file>
         <file>icons/mic-off.svg</file>
         <file>icons/headset.svg</file>
         <file>VuMeter.qml</file>
         <file>MicUiPreview.qml</file>
         <file>DialogCard.qml</file>
-        <file>sounds/tv_connected.wav</file>
-        <file>sounds/tv_disconnected.wav</file>
-        <file>sounds/update_installed.wav</file>
-        <file>sounds/update_restart.wav</file>
-        <file>sounds/volume_limit.wav</file>
-        <file>sounds/volume_tick.wav</file>
-        <file>sounds/wake.wav</file>
     </qresource>
 </RCC>

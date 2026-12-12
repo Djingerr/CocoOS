@@ -1,44 +1,61 @@
 import QtQuick
 import QtMultimedia
 
-// Les sons de l'interface (sounds/*.wav, pack CocoOS, déjà mastérisés : ne pas les
-// renormaliser). Voir Sounds.qml. Les sons ponctuels et connecting_loop (en boucle jusqu'à
-// Sounds.stop) sont préchargés : ils doivent répondre tout de suite. Les ambiances (amb_*,
-// 24 à 48 s) ne sont lues qu'à la demande.
+// Les sons de l'interface (sounds/*.wav, pack « Mat C Grave » de cocoos_sons_grave/, déjà
+// mastérisés : ne pas les renormaliser). Voir Sounds.qml. Le code joue des noms logiques
+// (« select », « nav_edge »… : les vibrations de haptics.json y sont attachées) ; `files` dit
+// quel fichier du pack sonne pour chacun. Les sons ponctuels et la boucle de connexion sont
+// préchargés : ils doivent répondre tout de suite. Les ambiances (amb_*, 32 et 48 s) ne sont
+// lues qu'à la demande.
 // ponytail: QtMultimedia charge tout son moteur (FFmpeg, sondage VA-API). Si le démarrage
 // en souffre sur la carte cible, les jouer par SDL (déjà lié à Moonlight) depuis un
 // petit backend C++.
 Item {
     id: bank
 
-    readonly property var oneShots: [
-        "nav_move_1", "nav_move_2", "nav_move_3", "nav_move_fast", "nav_edge", "select", "back",
-        "category_next", "category_prev", "focus_tick", "fiche_open", "fiche_close", "library_ready",
-        "sheet_open", "sheet_close", "tab_switch", "toggle_on", "toggle_off", "mic_on", "mic_off", "slider_tick", "slider_limit",
-        "hold_fill", "hold_done", "deny", "launch_start", "launch_ready", "host_unreachable",
-        "ingame_menu_open", "ingame_menu_close", "quit_prompt", "quit_confirm", "capture",
-        "favorite_add", "favorite_remove", "volume_tick", "volume_limit", "brightness_tick", "notification",
-        "controller_connected", "controller_disconnected", "battery_low", "battery_critical",
-        "network_cellular", "network_quality_down", "network_restored", "network_unstable",
-        "pairing_code", "pairing_success", "host_wake_send", "host_online", "tv_connected",
-        "tv_disconnected", "download_complete", "boot", "shutdown", "sleep", "wake", "idle_enter",
-        "idle_exit", "charging_start", "charging_stop", "update_restart", "update_installed"
-    ]
+    // Nom logique → fichier du pack (sans .wav). Même table, pour ses sons, dans
+    // backend/streammenu.cpp (SOUND_FILES).
+    readonly property var files: ({
+        // Navigation
+        "nav_move": "nav_deplacement", "nav_move_fast": "nav_deplacement_rapide", "focus_tick": "nav_deplacement",
+        "nav_edge": "nav_butee", "slider_limit": "nav_butee", "volume_limit": "nav_butee",
+        "select": "nav_validation", "back": "nav_retour", "deny": "nav_erreur",
+        "category_next": "nav_onglet", "category_prev": "nav_onglet", "tab_switch": "nav_onglet",
+        "fiche_open": "nav_fiche_ouverture", "fiche_close": "nav_fiche_fermeture",
+        "favorite_add": "nav_favori_ajout", "favorite_remove": "nav_favori_retrait",
+        // Panneaux (centre de contrôle), menu en jeu, mélangeur
+        "sheet_open": "cc_ouverture", "sheet_close": "cc_fermeture",
+        "ingame_menu_open": "cc_ouverture", "ingame_menu_close": "jeu_retour_au_jeu",
+        "mixer_open": "cc_mixeur_ouverture", "mixer_close": "cc_mixeur_fermeture",
+        // Réglages
+        "toggle_on": "reg_toggle_on", "toggle_off": "reg_toggle_off",
+        "slider_tick": "reg_curseur_cran", "brightness_tick": "reg_curseur_cran", "volume_tick": "reg_volume_cran",
+        "hold_fill": "reg_maintien_charge", "hold_done": "reg_maintien_valide",
+        "key": "reg_clavier_touche", "key_delete": "reg_clavier_effacer",
+        "mic_on": "micro_actif", "mic_off": "micro_coupe",
+        // Jeu et PC
+        "launch_start": "jeu_lancement", "launch_ready": "jeu_connexion_etablie", "quit_game": "jeu_quitter",
+        "network_unstable": "jeu_connexion_perdue",
+        "host_wake_send": "pc_reveil_envoye", "host_online": "pc_en_ligne", "host_unreachable": "pc_injoignable",
+        "pairing_success": "pc_appairage_reussi", "connecting_loop": "pc_connexion_boucle",
+        // Système
+        "boot": "sys_demarrage", "shutdown": "sys_extinction", "sleep": "sys_veille", "wake": "sys_reveil",
+        "idle_exit": "sys_reveil", "notification": "sys_notification", "battery_critical": "sys_batterie_faible",
+        "charging_start": "sys_charge_branchee", "capture": "sys_capture", "library_ready": "sys_bibliotheque_prete",
+        "controller_connected": "manette_connectee", "controller_disconnected": "manette_deconnectee",
+        // Ambiances
+        "amb_appairage": "amb_appairage", "amb_veille": "amb_veille"
+    })
     readonly property var loops: ["connecting_loop"]
-    readonly property var preloaded: oneShots.concat(loops)
-    // Correction par son (dB), par-dessus le mastering des fichiers (SoundBank de référence).
-    readonly property var trims: ({ "brightness_tick": -3, "slider_tick": -2 })
+    readonly property var preloaded: Object.keys(files).filter(function(n) { return n.indexOf("amb_") !== 0 })
+    readonly property var oneShots: preloaded.filter(function(n) { return loops.indexOf(n) < 0 })
+    function file(name) { return "sounds/" + (files[name] || name) + ".wav" }
 
-    property var effects: ({})
-    property int navIndex: 0
     property double lastFast: 0
 
-    function gain(name) {
-        return Math.max(0, Math.min(1, Theme.soundVolume * Math.pow(10, (trims[name] || 0) / 20)))
-    }
+    property var effects: ({})
+
     function play(name) {
-        if (name === "nav_move")
-            name = "nav_move_" + (1 + navIndex++ % 3)   // trois variantes : jamais mécanique
         if (name === "nav_move_fast") {
             var now = Date.now()
             if (now - lastFast < Theme.navFastInterval)
@@ -63,8 +80,8 @@ Item {
     Instantiator {
         model: bank.preloaded
         delegate: SoundEffect {
-            source: "sounds/" + modelData + ".wav"
-            volume: bank.gain(modelData)
+            source: bank.file(modelData)
+            volume: Math.min(1, Theme.soundVolume)
             loops: bank.loops.indexOf(modelData) >= 0 ? SoundEffect.Infinite : 1
         }
         onObjectAdded: function(index, object) { bank.effects[bank.preloaded[index]] = object }
@@ -105,7 +122,7 @@ Item {
             fadeOut.stop()
             fading = null
         }
-        next.source = "sounds/" + name + ".wav"
+        next.source = file(name)
         next.volume = 0
         next.play()
         fadeIn.target = next

@@ -168,15 +168,23 @@ const Uint32 REPEAT_AFTER_MS = 20;
 
 // Sons du pack CocoOS (sounds/*.wav, 48 kHz stéréo 16 bits), joués par SDL :
 // QtMultimedia ne tourne pas pendant un flux. Seuls ceux qui ont leur place par-dessus
-// le jeu (SPEC §2 : menu en jeu, curseurs, volume).
+// le jeu (SPEC §2 : menu en jeu, curseurs, volume). Nom logique → fichier du pack : la
+// même table que SoundBank.files (QML).
 const int SOUND_RATE = 48000;
 const int SOUND_CHANNELS = 2;
 const double SOUND_VOLUME = 0.8;  // Theme.soundVolume
-const char* const SOUND_NAMES[] = { "ingame_menu_open", "ingame_menu_close", "focus_tick", "nav_edge", "select",
-                                    "hold_fill", "hold_done", "volume_tick", "volume_limit", "brightness_tick",
-                                    "slider_limit", "battery_critical", "controller_disconnected", "controller_connected",
-                                    "capture", "network_unstable", "deny", "sheet_open", "sheet_close",
-                                    "toggle_on", "toggle_off", "slider_tick", "notification", "mic_on", "mic_off" };
+const char* const SOUND_FILES[][2] = {
+    { "ingame_menu_open", "cc_ouverture" }, { "ingame_menu_close", "jeu_retour_au_jeu" },
+    { "focus_tick", "nav_deplacement" }, { "nav_edge", "nav_butee" }, { "select", "nav_validation" },
+    { "hold_fill", "reg_maintien_charge" }, { "hold_done", "reg_maintien_valide" },
+    { "volume_tick", "reg_volume_cran" }, { "volume_limit", "nav_butee" }, { "brightness_tick", "reg_curseur_cran" },
+    { "slider_limit", "nav_butee" }, { "battery_critical", "sys_batterie_faible" },
+    { "controller_disconnected", "manette_deconnectee" }, { "controller_connected", "manette_connectee" },
+    { "capture", "sys_capture" }, { "network_unstable", "jeu_connexion_perdue" }, { "deny", "nav_erreur" },
+    { "sheet_open", "cc_ouverture" }, { "sheet_close", "cc_fermeture" },
+    { "mixer_open", "cc_mixeur_ouverture" }, { "mixer_close", "cc_mixeur_fermeture" },
+    { "toggle_on", "reg_toggle_on" }, { "toggle_off", "reg_toggle_off" }, { "slider_tick", "reg_curseur_cran" },
+    { "notification", "sys_notification" }, { "mic_on", "micro_actif" }, { "mic_off", "micro_coupe" } };
 
 // Une valeur qui va de `from` à `to` en `duration` ms à partir de `start`.
 struct Anim {
@@ -848,8 +856,9 @@ void loadSounds()
     if (!s_sounds.isEmpty()) {
         return;
     }
-    for (const char* name : SOUND_NAMES) {
-        QFile file(QStringLiteral(":/gui/console/sounds/%1.wav").arg(QLatin1String(name)));
+    for (const auto& entry : SOUND_FILES) {
+        const char* name = entry[0];
+        QFile file(QStringLiteral(":/gui/console/sounds/%1.wav").arg(QLatin1String(entry[1])));
         if (!file.open(QIODevice::ReadOnly)) {
             continue;
         }
@@ -1630,7 +1639,7 @@ void mixerOpen(Uint32 now)
     s_mixerBakeWanted = true;
     AudioMixerClient::instance()->open();
     mixerSync(now);
-    play("sheet_open");
+    play("mixer_open");
     s_dirty = true;
 }
 
@@ -1665,7 +1674,7 @@ void mixerClose(Uint32 now, bool toMenu)
         s_mixerOpacity.go(0, 200, now);
     }
     s_mixerBakeWanted = true;   // le centre de contrôle tel qu'il est maintenant
-    play("sheet_close");
+    play("mixer_close");
     s_dirty = true;
 }
 

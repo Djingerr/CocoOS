@@ -185,23 +185,28 @@ Item {
         seen = now
         if (!was || !notificationsAllowed) return
         if (now.pads > was.pads)
-            notify({ icon: "pad", title: qsTr("Manette connectée"), text: familyName(controllerFamily) })
+            notify({ icon: "pad", sound: "controller_connected", title: qsTr("Manette connectée"),
+                     text: familyName(controllerFamily) })
         else if (now.pads < was.pads)
-            notify({ icon: "pad", title: qsTr("Manette déconnectée") })
+            notify({ icon: "pad", sound: "controller_disconnected", title: qsTr("Manette déconnectée") })
         else if (now.pad >= 0 && now.pad <= 1 && was.pad > 1)
             notify({ icon: "pad", accent: true, title: qsTr("Manette presque vide"), text: qsTr("Pensez à la recharger") })
         if (!now.charging && now.battery >= 0 && now.battery < Theme.batteryLow
                 && (was.battery >= Theme.batteryLow || was.charging))
-            notify({ icon: "battery", accent: true, title: qsTr("Batterie faible"), text: qsTr("Branchez la console"),
+            notify({ icon: "battery", accent: true, sound: "battery_critical", title: qsTr("Batterie faible"),
+                     text: qsTr("Branchez la console"),
                      value: qsTr("%1 %").arg(now.battery) })
+        if (now.charging && !was.charging) Sounds.play("charging_start")   // sans île : la batterie s'en charge
         if (now.host !== was.host) hostLost = false      // la perte était celle de l'autre PC
         if (now.host !== "" && now.host === was.host) {
             if (was.connected && !now.connected) {
                 hostLost = true
-                notify({ icon: "host", accent: true, title: qsTr("%1 perdu").arg(now.host), text: qsTr("Reconnexion…") })
+                notify({ icon: "host", accent: true, sound: "host_unreachable", title: qsTr("%1 perdu").arg(now.host),
+                         text: qsTr("Reconnexion…") })
             } else if (!was.connected && now.connected && hostLost) {
                 hostLost = false
-                notify({ icon: "host", title: qsTr("%1 retrouvé").arg(now.host), text: qsTr("Connexion rétablie"),
+                notify({ icon: "host", sound: "host_online", title: qsTr("%1 retrouvé").arg(now.host),
+                         text: qsTr("Connexion rétablie"),
                          value: latencyMs >= 0 ? qsTr("%1 ms").arg(latencyMs) : "" })
             }
         }
