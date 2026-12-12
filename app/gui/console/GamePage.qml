@@ -6,8 +6,9 @@ import QtQuick.Effects
 // pose à droite l'éditeur, le titre, la méta et ses pastilles, la description (qui défile par
 // lignes entières), les chiffres, les faits et les boutons, en cascade ; en haut à gauche
 // « ↑ Bibliothèque », en bas l'aide. Un champ absent disparaît (CasLimites).
-// Pad : bas fait défiler la description, puis, s'il y en a un, va sur « Désinstaller » ; haut
-// remonte, puis referme une fois en haut ; B referme ; A joue (ou désinstalle, sur ce bouton) ;
+// Pad : bas fait défiler la description, puis va sur « Gérer le jeu » (jaquette, fond, masquer,
+// désinstaller : le menu de l'appelant) ; haut remonte, puis referme une fois en haut ; B
+// referme ; A joue (ou ouvre ce menu, sur ce bouton) ;
 // X : favori ; Y : options. Présentation pure, en pixels du canevas : à poser dans
 // HomeScreen.detailStage.
 FocusScope {
@@ -25,8 +26,8 @@ FocusScope {
     // Faits : [{ label, value }] (Développeur, Sortie, Bibliothèque, Dernière session).
     property var details: []
     property bool favorite: false
-    property bool canUninstall: false
-    property bool uninstalling: false    // désinstallation en cours sur le PC
+    property bool manageable: true       // « Gérer le jeu » (un jeu du Companion)
+    property bool uninstalling: false    // désinstallation en cours sur le PC (le bouton l'affiche)
     property string playLabel: ""        // autre libellé du bouton A (jeu à télécharger) ; vide = Jouer
     property real downloadFraction: -1   // téléchargement à distance (DownloadBar) ; -1 : aucun
     property bool downloadBusy: false
@@ -38,15 +39,15 @@ FocusScope {
     signal playRequested()
     signal favoriteRequested()
     signal optionsRequested()
-    signal uninstallRequested()
+    signal manageRequested()
 
-    property bool onButton: false        // « Désinstaller » a le focus (sinon la description)
+    property bool onButton: false        // « Gérer le jeu » a le focus (sinon la description)
     // A enfoncé sur la fiche : le bouton en focus s'écrase ; A valide au relâché.
     property bool pressing: false
     // Défilement voulu de la description : la cible, pas la valeur animée.
     property real scrollY: 0
     readonly property real lineHeight: Theme.ficheTextSize * Theme.ficheTextLineHeight
-    readonly property bool hasButton: canUninstall || uninstalling
+    readonly property bool hasButton: manageable || uninstalling
     readonly property real maxScroll: Math.max(0, body.contentHeight - textBox.height)
 
     onHasButtonChanged: if (!hasButton) onButton = false
@@ -113,9 +114,9 @@ FocusScope {
         if (!pressing) return            // seul un appui fait ici valide (pas le relâché d'un A venu d'ailleurs)
         pressing = false
         if (onButton) {
-            if (canUninstall && !uninstalling) {
+            if (!uninstalling) {
                 Sounds.play("select")
-                uninstallRequested()
+                manageRequested()
             }
         } else {
             playRequested()
@@ -445,14 +446,14 @@ FocusScope {
                     glyph: "Y"; text: qsTr("Options")
                     onClicked: root.optionsRequested()
                 }
-                // (Absent de la maquette : la désinstallation à distance d'un jeu Steam, qui existait déjà.)
+                // (Absent de la maquette : jaquette, fond, masquer, désinstaller — demandes de Coco.)
                 PillButton {
                     visible: root.hasButton
                     glyph: "A"
-                    text: root.uninstalling ? qsTr("Désinstallation…") : qsTr("Désinstaller")
+                    text: root.uninstalling ? qsTr("Désinstallation…") : qsTr("Gérer le jeu")
                     focused: root.onButton && root.activeFocus
                     held: root.pressing && root.onButton
-                    onClicked: if (root.canUninstall && !root.uninstalling) { Sounds.play("select"); root.uninstallRequested() }
+                    onClicked: if (!root.uninstalling) { Sounds.play("select"); root.manageRequested() }
                 }
             }
         }

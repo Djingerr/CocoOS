@@ -107,6 +107,7 @@ FocusScope {
         // profils, les réglages à part d'un jeu. Éteint, l'essentiel seulement.
         property bool advancedSettings: false
         property string recentSearches: "[]"   // recherches récentes, la dernière en tête (JSON)
+        property string hiddenGames: "[]"      // jeux masqués (« Gérer le jeu » de la fiche), par nom (JSON)
         property string volumeHud: "left"      // indicateur du volume : left, center, right
         property string preferredHost: ""      // PC choisi (ChoixPC) ; vide : le premier trouvé
     }
@@ -369,10 +370,12 @@ FocusScope {
         var apps = []
         // Désinstallé du PC : son app traîne encore dans la liste de Moonlight, on ne l'affiche plus.
         var removed = activeHostOnline && consoleConfig.showUninstalled ? Library.removedNames(companionList) : {}
+        var hidden = Library.parse(consoleConfig.hiddenGames, [])
         for (var i = 0; i < appViewer.count; i++) {
             var it = appViewer.objectAt(i)
             if (!it || removed[it.name.toLowerCase()] === true && !it.running) continue
             if (Library.isHidden(it.name)) continue     // serveur de test, outil : pas un jeu
+            if (hidden.indexOf(it.name) >= 0 && !it.running) continue   // masqué par l'utilisateur
             var art = it.boxart.toString()
             // (Moonlight donne une icône générique aux apps sans jaquette : l'étagère
             // dessine plutôt son propre repli.)
@@ -394,7 +397,8 @@ FocusScope {
         // Puis, en fin d'étagère, les jeux du PC pas encore installés (téléchargeables) — PC en
         // ligne seulement : hors ligne, l'accueil doit rester sur l'écran de recherche / réveil.
         var pending = activeHostOnline && consoleConfig.showUninstalled
-            ? Library.pendingTiles(companionList, apps.map(function(a) { return a.name }), downloads) : []
+            ? Library.pendingTiles(companionList, apps.map(function(a) { return a.name }), downloads)
+                     .filter(function(g) { return hidden.indexOf(g.name) < 0 }) : []
         // Jaquette : celle de Playnite (Companion, 600 × 848, le format du carrousel) d'abord,
         // celle d'Apollo (600 × 800) à défaut.
         var info = function(name) { return companionGames[name.toLowerCase()] || null }
@@ -829,6 +833,59 @@ FocusScope {
     function gameName(gameId) {
         var game = companionList.find(function(g) { return g.id === gameId })
         return game ? game.name : ""
+    }
+
+    // --- « Gérer le jeu » (fiche) : jaquette, fond, masquer, désinstaller ---
+    function openGameMenu(info) {
+        if (!info) return
+        var actions = []
+        if ((info.coverChoices || []).length > 1) actions.push({ label: qsTr("Changer la jaquette"), key: "cover" })
+        if ((info.backgroundChoices || []).length > 1) actions.push({ label: qsTr("Changer le fond"), key: "bg" })
+        actions.push({ label: qsTr("Masquer ce jeu"), key: "hide" })
+        if (info.uninstallable === true) actions.push({ label: qsTr("Désinstaller du PC"), key: "uninstall" })
+        gameMenu.info = info
+        gameMenu.title = info.name
+        gameMenu.actions = actions
+        gameMenu.open()
+    }
+    function gameMenuChosen(key) {
+        var info = gameMenu.info
+        if (key === "uninstall") confirmUninstall(info)
+        else if (key === "hide") hideGame(info.name)
+        else if (key === "cover" || key === "bg") Qt.callLater(function() { home.openArtPicker(info, key) })
+    }
+    function hideGame(name) {
+        var hidden = Library.parse(consoleConfig.hiddenGames, [])
+        if (hidden.indexOf(name) < 0) consoleConfig.hiddenGames = JSON.stringify(hidden.concat([name]))
+        gamePage.close()
+        rebuildShelf()
+        homeScreen.toast(qsTr("%1 est masqué. Réglages › Général pour le réafficher.").arg(name))
+    }
+    // Les aperçus arrivent un à un (CompanionClient.artChoiceReady).
+    function openArtPicker(info, kind) {
+        var choices = kind === "cover" ? info.coverChoices : info.backgroundChoices
+        artPicker.gameId = info.id
+        artPicker.open(info.name, kind, choices.length, (kind === "cover" ? info.coverChoice : info.backgroundChoice) || 0)
+        for (var i = 0; i < choices.length; i++) CompanionClient.fetchArtChoice(info.id, kind, i)
+    }
+    Connections {
+        target: CompanionClient
+        function onArtChoiceReady(gameId, kind, index, url) {
+            if (!artPicker.opened || gameId !== artPicker.gameId || kind !== artPicker.kind) return
+            var list = artPicker.previews.slice()
+            list[index] = url !== "" ? url : "-"   // (« - » : indisponible)
+            artPicker.previews = list
+        }
+        function onArtChosen(gameId, ok) {
+            if (gameId !== artPicker.gameId) return
+            artPicker.busy = false
+            if (!ok) {
+                homeScreen.toast(qsTr("Le PC n’a pas pu changer l’image."))
+                return
+            }
+            homeScreen.toast(artPicker.kind === "cover" ? qsTr("Jaquette changée.") : qsTr("Fond changé."))
+            artPicker.close()
+        }
     }
 
     function confirmUninstall(info) {
@@ -2379,7 +2436,8 @@ FocusScope {
 
         staged: searchScreen.shown || pinScreen.shown || companionPairing.shown
         detailOpen: gamePage.shown
-        panelOpen: confirmDialog.opened || homeMenu.opened || settingsScreen.opened || findScreen.opened
+        panelOpen: confirmDialog.opened || homeMenu.opened || gameMenu.opened || settingsScreen.opened || findScreen.opened
+                   || artPicker.opened
                    || hostPicker.opened || powerMenu.opened
                    || downloadMenu.opened || accountDialog.opened || micIntro.opened || micPreview.opened || micSourceMenu.opened
 
@@ -2639,6 +2697,7 @@ FocusScope {
         consoleConfig.lastGame = ""
         consoleConfig.gameProfiles = "{}"
         consoleConfig.recentSearches = "[]"
+        consoleConfig.hiddenGames = "[]"
         consoleConfig.accent = Theme.accentChoices[0]
         consoleConfig.showUninstalled = true
         setupFlow.firstStep = "hello"
@@ -2821,19 +2880,25 @@ FocusScope {
                                options: labels(c.closeGame), index: indexOf(c.closeGame, consoleConfig.closeGameMinutes),
                                group: "sleep" } ] })
 
+        var hiddenCount = Library.parse(consoleConfig.hiddenGames, []).length
         pages.push({ key: "general", label: qsTr("Général"), tile: { color: Theme.setTileGeneral, icon: "general" },
                      group: "system",
                      rows: [ { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentChoices,
                                options: [qsTr("Orange"), qsTr("Blanc"), qsTr("Bleu"), qsTr("Vert"), qsTr("Rose")],
                                index: Math.max(0, Theme.accentChoices.indexOf(consoleConfig.accent)), group: "look",
-                               section: qsTr("Apparence") },
+                               section: qsTr("Apparence") } ]
+                           .concat(hiddenCount > 0 ? [
+                             { key: "hidden", label: qsTr("Réafficher les jeux masqués"), value: String(hiddenCount), hold: true,
+                               doneLabel: qsTr("Jeux réaffichés"), group: "hidden", section: qsTr("Bibliothèque"),
+                               footnote: Library.parse(consoleConfig.hiddenGames, []).join(" · ") } ] : [])
+                           .concat([
                              { key: "about:name", label: qsTr("Nom"), value: SystemStatus.deviceName, group: "about",
                                section: qsTr("À propos") },
                              { key: "about:version", label: qsTr("Version"), group: "about",
                                value: qsTr("CocoOS Alpha · moonlight-qt %1").arg(Qt.application.version) },
                              { key: "reset", label: qsTr("Réinitialiser la console"), hold: true,
                                doneLabel: qsTr("Réinitialisation"), group: "reset",
-                               footnote: qsTr("Oublie les PC et les préférences, puis relance la première configuration.") } ] })
+                               footnote: qsTr("Oublie les PC et les préférences, puis relance la première configuration.") } ]) })
         pages.push({ key: "accessibility", label: qsTr("Accessibilité"), tile: { color: Theme.setTileScreen, icon: "accessibility" },
                      group: "system",
                      rows: [ { key: "motion", label: qsTr("Réduire les animations"), toggle: true, options: labels(c.motion),
@@ -2888,6 +2953,12 @@ FocusScope {
         if (key === "reset") {
             settingsScreen.close()
             resetConsole()
+            return
+        }
+        if (key === "hidden") {                     // « Réafficher les jeux masqués », maintenu
+            consoleConfig.hiddenGames = "[]"
+            rebuildShelf()
+            refreshSettings()
             return
         }
         if (key === "forget") {
@@ -3155,6 +3226,15 @@ FocusScope {
             onChosen: function(index, query) { home.searchChosen(index, query) }
             onClosed: homeScreen.forceActiveFocus()
         }
+        ArtPicker {
+            id: artPicker
+            property string gameId
+            anchors.fill: parent
+            onChosen: function(index) {
+                CompanionClient.chooseArt(gameId, kind === "cover" ? index : -1, kind === "bg" ? index : -1)
+            }
+            onClosed: homeScreen.forceActiveFocus()
+        }
         PowerMenu {
             id: powerMenu
             anchors.fill: parent
@@ -3204,6 +3284,15 @@ FocusScope {
         }
         onCancelled: settingsScreen.opened ? settingsScreen.forceActiveFocus()
                    : setupFlow.shown ? setupFlow.focusStep() : home.openWifi()
+    }
+
+    // --- « Gérer le jeu » : le menu de la fiche ---
+    ConsoleDialog {
+        id: gameMenu
+        property var info: null
+        anchors.fill: parent
+        onChosen: function(key) { home.gameMenuChosen(key) }
+        onClosed: if (!confirmDialog.opened) homeScreen.forceActiveFocus()
     }
 
     // --- Menu Home : reprendre ou quitter le jeu en cours, veille, redémarrage, extinction ---
@@ -3455,14 +3544,14 @@ FocusScope {
                           .concat(info.installSizeBytes > 0 ? [home.humanSize(info.installSizeBytes)] : [])
                           .join(" · ") : ""
         credits: info ? Format.credits(info) : ""
-        canUninstall: info ? info.uninstallable === true : false
+        manageable: !!info
         uninstalling: info ? home.uninstalls[info.id] === "UNINSTALLING" : false
         playLabel: homeScreen.playLabel                 // « Télécharger », « Pause / Annuler »… comme l'accueil
         downloadFraction: homeScreen.downloadFraction
         downloadBusy: homeScreen.downloadBusy
         downloadText: homeScreen.downloadText
         banner: homeScreen.favoriteBanner
-        onUninstallRequested: home.confirmUninstall(info)
+        onManageRequested: home.openGameMenu(info)
         onFavoriteRequested: home.toggleFavorite()
         onOptionsRequested: homeScreen.options.open()
         onPlayRequested: homeScreen.launchRequested(homeScreen.currentIndex)

@@ -153,6 +153,11 @@ public:
     Q_INVOKABLE void cancelDownload(const QString& gameId); // supprime aussi les fichiers sur le PC
     // POST /v1/games/{id}/uninstall — désinstalle le jeu du PC ; la suite en uninstallStateChanged.
     Q_INVOKABLE void uninstall(const QString& gameId);
+    // Choix de la jaquette (kind "cover") ou du fond ("bg") : GET /v1/media/{id}/{kind}-{index},
+    // l'aperçu de la index-ième de coverChoices / backgroundChoices, mis en cache → artChoiceReady.
+    Q_INVOKABLE void fetchArtChoice(const QString& gameId, const QString& kind, int index);
+    // POST /v1/games/{id}/art : la jaquette et le fond servis (-1 : inchangé, 0 : par défaut) → artChosen.
+    Q_INVOKABLE void chooseArt(const QString& gameId, int cover, int background);
 
 signals:
     void stateChanged();
@@ -186,6 +191,8 @@ signals:
     // UNINSTALL_STATE : state ∈ UNINSTALLING | DONE | FAILED ; un refus REST émet uninstallFailed.
     void uninstallStateChanged(const QString& gameId, const QString& state);
     void uninstallFailed(const QString& gameId, const QString& code);
+    void artChoiceReady(const QString& gameId, const QString& kind, int index, const QString& url); // url vide : échec
+    void artChosen(const QString& gameId, bool ok);
 
 private slots:
     void onServiceAdded(const QMdnsEngine::Service& service);
@@ -209,6 +216,7 @@ private:
     void persist();
     void sendLaunchCancel(const QString& sessionId);
     void cacheMedia();                        // indexe le cache, télécharge ce qui manque
+    bool storeImage(const QByteArray& bytes, const QString& file); // image valide, cache sous 256 Mo
     void downloadRequest(const QString& gameId, bool cancel, const QString& suffix); // /v1/downloads/…
 
     // Réseau (TLS auto-signé → pinning TOFU sur le SHA-256 du cert DER)

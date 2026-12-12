@@ -1049,6 +1049,21 @@ QtObject {
     readonly property color kbGlowAccent: Qt.rgba(accent.r, accent.g, accent.b, 0.34)
     readonly property color kbGlowBlue: Qt.rgba(110 / 255, 155 / 255, 1, 0.16)
 
+    // --- Choix de la jaquette ou du fond (ArtPicker, « Gérer le jeu » de la fiche) ---
+    readonly property real artPickVeil: 0.94         // voile noir sur l'accueil
+    readonly property int artPickSide: 96            // marge gauche du titre
+    readonly property int artPickTop: 96             // haut du titre
+    readonly property int artPickTitleSize: 28
+    readonly property int artPickSubSize: 14
+    readonly property int artPickCenterOffset: 20    // aperçus : un peu sous le centre (le titre au-dessus)
+    readonly property int artPickCoverHeight: 380    // aperçu d'une jaquette (3:4)
+    readonly property int artPickBgWidth: 560        // aperçu d'un fond (16:9)
+    readonly property int artPickGap: 32
+    readonly property real artPickSideScale: 0.86    // aperçus voisins : plus petits…
+    readonly property real artPickDim: 0.5           // …et estompés
+    readonly property int artPickRing: 3             // anneau de l'aperçu choisi (accent)
+    readonly property int artPickLegendBottom: 40
+
     // --- Recherche (Recherche) ---
     readonly property int srchSuggestions: 3         // suggestions au-dessus du clavier
     readonly property int srchGenres: 5              // champ vide : les genres les plus fréquents, après « Jeu au hasard »

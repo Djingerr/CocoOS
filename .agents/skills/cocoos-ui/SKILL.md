@@ -122,8 +122,11 @@ Fichiers (dans `app/gui/console/`) :
 - `GamePage.qml` — fiche du jeu sélectionné (bas du pad sur l'étagère), posée dans `stage` comme
   un écran de message, sur le fond du jeu : logo ou titre, faits (`Format.facts` : genres, année,
   PEGI, + taille), studios (`Format.credits`), description (`Format.plainText` : HTML Playnite →
-  texte) qui défile par lignes entières, puis « Désinstaller » (jeux Steam, Companion :
-  `POST /v1/games/{id}/uninstall`, confirmé). Haut une fois en haut, ou B, la referme
+  texte) qui défile par lignes entières, puis « Gérer le jeu » : menu (`ConsoleHome.openGameMenu`)
+  jaquette, fond (`ArtPicker`), masquer (`consoleConfig.hiddenGames`, réaffichés dans Réglages ›
+  Général), désinstaller du PC (jeux Steam, confirmé). Haut une fois en haut, ou B, la referme
+- `ArtPicker.qml` — choix de la jaquette ou du fond parmi les images du PC (`coverChoices` /
+  `backgroundChoices`, aperçus par `CompanionClient.fetchArtChoice`, choix par `chooseArt`)
 - `MessageScreen.qml` — écran de message à la place du héros : titre, texte, code en grandes
   cases, ligne d'état, piste d'attente. Sert à la recherche du PC, au chargement et à la
   liaison Moonlight (code à saisir sur le PC), instanciés dans `ConsoleHome`

@@ -217,6 +217,30 @@ private slots:
                                           QJsonObject{{"name", "JEU"}, {"id", "b"}}};
         QVERIFY(client.gameIdForName(QStringLiteral("jeu")).isEmpty());
     }
+
+    // Choix de l'image : rien ne part vers le PC pour un id douteux, un type inconnu, un index
+    // hors de la liste ou une console non appairée ; chaque refus est signalé tout de suite.
+    void choixDImageRefusesSansReseau() {
+        CompanionClient client;
+        const QString id = QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c");
+        client.m_libraryGames = QJsonArray{QJsonObject{{"id", id}, {"name", "Jeu"},
+                                                       {"coverChoices", QJsonArray{"C:/a.jpg", "https://b"}}}};
+        QSignalSpy ready(&client, &CompanionClient::artChoiceReady);
+        QSignalSpy chosen(&client, &CompanionClient::artChosen);
+        client.fetchArtChoice(id, QStringLiteral("cover"), 1);          // pas de jeton
+        client.m_token = QStringLiteral("test");
+        client.fetchArtChoice(QStringLiteral("../quit"), QStringLiteral("cover"), 0);
+        client.fetchArtChoice(id, QStringLiteral("logo"), 0);
+        client.fetchArtChoice(id, QStringLiteral("cover"), 2);           // hors de coverChoices
+        client.fetchArtChoice(id, QStringLiteral("bg"), 0);              // aucun fond proposé
+        QCOMPARE(ready.size(), 5);
+        for (const auto& args : ready) QVERIFY(args.at(3).toString().isEmpty());
+        client.chooseArt(QStringLiteral("../quit"), 1, -1);
+        client.m_token.clear();
+        client.chooseArt(id, 1, -1);
+        QCOMPARE(chosen.size(), 2);
+        for (const auto& args : chosen) QVERIFY(!args.at(1).toBool());
+    }
     void oubliCoupeEtEfface() {
         CompanionClient client;
         client.m_token = QStringLiteral("test");

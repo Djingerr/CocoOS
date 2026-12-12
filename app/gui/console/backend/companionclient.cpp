@@ -717,30 +717,88 @@ void CompanionClient::cacheMedia()
                     qWarning() << "CompanionClient:" << key << "failed:" << reply->errorString();
                     return;
                 }
-                const QByteArray bytes = reply->readAll();
-                QBuffer buffer;
-                buffer.setData(bytes);
-                buffer.open(QIODevice::ReadOnly);
-                QImageReader reader(&buffer);
-                const QSize size = reader.size();
-                if (!reader.canRead() || !size.isValid() || size.width() > 8192 || size.height() > 8192
-                        || qint64(size.width()) * size.height() > 32000000) return;
-                QDir().mkpath(m_cacheDir);
-                qint64 used = 0;
-                const auto files = QDir(m_cacheDir).entryInfoList(QDir::Files);
-                for (const auto& entry : files) used += entry.size();
-                if (used + bytes.size() > 256 * 1024 * 1024) return;
-                QSaveFile out(file);
-                if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit()) {
-                    qWarning() << "CompanionClient: cannot write" << file;
-                    return;
-                }
+                if (!storeImage(reply->readAll(), file)) return;
                 m_media.insert(key, QUrl::fromLocalFile(file).toString());
                 emit libraryChanged();
                 QTimer::singleShot(0, this, &CompanionClient::cacheMedia);
             });
         }
     }
+}
+
+// Une image reçue du PC, vérifiée (lisible, pas démesurée), écrite dans le cache s'il reste
+// sous 256 Mo.
+bool CompanionClient::storeImage(const QByteArray& bytes, const QString& file)
+{
+    QBuffer buffer;
+    buffer.setData(bytes);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer);
+    const QSize size = reader.size();
+    if (!reader.canRead() || !size.isValid() || size.width() > 8192 || size.height() > 8192
+            || qint64(size.width()) * size.height() > 32000000) return false;
+    QDir().mkpath(m_cacheDir);
+    qint64 used = 0;
+    const auto files = QDir(m_cacheDir).entryInfoList(QDir::Files);
+    for (const auto& entry : files) used += entry.size();
+    if (used + bytes.size() > 256 * 1024 * 1024) return false;
+    QSaveFile out(file);
+    if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit()) {
+        qWarning() << "CompanionClient: cannot write" << file;
+        return false;
+    }
+    return true;
+}
+
+void CompanionClient::fetchArtChoice(const QString& gameId, const QString& kind, int index)
+{
+    QString source;
+    for (const QJsonValue& v : m_libraryGames) {
+        const QJsonObject game = v.toObject();
+        if (game.value(QStringLiteral("id")).toString() != gameId) continue;
+        const QJsonArray choices = game.value(kind == QLatin1String("cover") ? QStringLiteral("coverChoices")
+                                                                             : QStringLiteral("backgroundChoices")).toArray();
+        source = choices.at(index).toString();
+    }
+    if (!validId(gameId) || (kind != QLatin1String("cover") && kind != QLatin1String("bg")) || index < 0
+            || source.isEmpty() || m_token.isEmpty()) {
+        emit artChoiceReady(gameId, kind, index, QString());
+        return;
+    }
+    // Comme cacheMedia : la source côté PC entre dans le nom, l'aperçu sert ensuite de cache au choix.
+    const QString file = m_cacheDir + QLatin1Char('/') + kind + QLatin1Char('-') + QString::fromLatin1(
+        QCryptographicHash::hash((gameId + QLatin1Char('\n') + source).toUtf8(), QCryptographicHash::Sha1).toHex());
+    if (QFile::exists(file)) {
+        emit artChoiceReady(gameId, kind, index, QUrl::fromLocalFile(file).toString());
+        return;
+    }
+    QNetworkReply* reply = m_nam->get(authedRequest(QStringLiteral("/v1/media/") + gameId + QLatin1Char('/')
+                                                    + kind + QLatin1Char('-') + QString::number(index)));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, gameId, kind, index, file]() {
+        reply->deleteLater();
+        const bool ok = reply->error() == QNetworkReply::NoError && storeImage(reply->readAll(), file);
+        emit artChoiceReady(gameId, kind, index, ok ? QUrl::fromLocalFile(file).toString() : QString());
+    });
+}
+
+void CompanionClient::chooseArt(const QString& gameId, int cover, int background)
+{
+    if (!validId(gameId) || m_token.isEmpty()) {
+        emit artChosen(gameId, false);
+        return;
+    }
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/games/") + gameId + QStringLiteral("/art"));
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    QJsonObject body;
+    if (cover >= 0) body.insert(QStringLiteral("cover"), cover);
+    if (background >= 0) body.insert(QStringLiteral("background"), background);
+    QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, gameId]() {
+        reply->deleteLater();
+        const bool ok = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200;
+        emit artChosen(gameId, ok);
+        if (ok) refreshLibrary();   // (LIBRARY_UPDATED suit aussi ; sans WS, tout de suite)
+    });
 }
 
 // ---------------------------------------------------------------------------
