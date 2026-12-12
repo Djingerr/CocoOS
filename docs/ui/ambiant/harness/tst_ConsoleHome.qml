@@ -1206,6 +1206,49 @@ Item {
             apps.runningName = ""
         }
 
+        // Fermeture après inactivité : l'écran de veille couvre un jeu ouvert ; passé le délai
+        // (30 min par défaut), il est fermé comme par « Quitter », et un toast le dit au réveil.
+        // Une touche avant le délai annule.
+        function test_9k2_idleClosesTheGame() {
+            var apps = home.appModel, tile = home.currentTile()
+            for (var i = 0; i < apps.count; i++) apps.setProperty(i, "running", false)
+            compare(home.closeGameDelay, 30 * 60000)
+            home.closeGameDelay = 400
+            apps.setProperty(tile.appIndex, "running", true)
+            apps.runningName = tile.name
+            var quits = apps.quits
+            sleepScreen.sleep()
+            verify(home.idleStatus.session.closeAt instanceof Date)
+            keyClick(Qt.Key_Down)                         // réveillée avant le délai : annulé
+            wait(700)
+            compare(apps.quits, quits)
+            compare(home.idleStatus.session.closeAt, null)
+            sleepScreen.sleep()
+            tryCompare(apps, "quits", quits + 1, 2000)    // délai passé : fermé
+            apps.setProperty(tile.appIndex, "running", false)
+            apps.runningName = ""
+            keyClick(Qt.Key_Down)
+            var toast = (function seek(item) {
+                for (var j = 0; j < item.children.length; j++) {
+                    var c = item.children[j]
+                    if (c.show !== undefined && c.shown !== undefined && c.text !== undefined) return c
+                    var deeper = seek(c)
+                    if (deeper) return deeper
+                }
+                return null
+            })(screen)
+            tryVerify(function() { return toast.shown && toast.text === tile.name + " a été fermé pendant la veille" },
+                      1000, toast.text)
+            home.applyOption("closeGame", 3)              // Jamais : plus de fermeture
+            apps.setProperty(tile.appIndex, "running", true)
+            sleepScreen.sleep()
+            compare(home.idleStatus.session.closeAt, null)
+            keyClick(Qt.Key_Down)
+            apps.setProperty(tile.appIndex, "running", false)
+            home.applyOption("closeGame", 1)              // (remis : 30 min)
+            home.closeGameDelay = 30 * 60000
+        }
+
         // Réglages à part pour un jeu : ils ne touchent pas aux réglages communs, et ne
         // remplacent ceux-ci que le temps de sa session.
         function test_9m_gameWithItsOwnStreamSettings() {

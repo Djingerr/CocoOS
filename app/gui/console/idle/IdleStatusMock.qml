@@ -10,6 +10,8 @@ IdleStatus {
     property string scenario: "game"       // "game", "gameDownload", "download", "rest"
     property string networkKind: ""        // remplace le réseau du mock ("4g", "5g"…) ; vide : le Wi-Fi
     onNetworkKindChanged: load()
+    property int closeInMinutes: 0         // jeu fermé dans tant de minutes (« Fermer le jeu après ») ; 0 : non
+    onCloseInMinutesChanged: load()
 
     // Les horodatages relatifs du mock deviennent absolus par rapport à `now`.
     function ago(seconds) { return new Date(root.now.getTime() - seconds * 1000) }
@@ -26,6 +28,7 @@ IdleStatus {
         if (s.active) {
             s.connectedAt = ago(s.connectedSecondsAgo)
             s.game = resolveGame(s.game)
+            s.closeAt = closeInMinutes > 0 ? ago(-closeInMinutes * 60 + 1) : null
         }
         session = s
         var dl = Object.assign({}, d.download)

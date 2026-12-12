@@ -80,6 +80,27 @@ CoverScreen {
         }
     }
 
+    // Fermeture prévue (Réglages › « Fermer le jeu après ») : « Minecraft sera fermé sur
+    // DJINGER dans 14 min » ; toute touche l'annule.
+    readonly property var closeAt: root.status.session.closeAt || null
+    Item { visible: !!root.closeAt; width: 1; height: 24 }
+    EntryReveal {
+        visible: !!root.closeAt
+        started: root.entryStarted
+        delay: IdleTheme.entryDelays.statusLine
+        width: 660; height: closeLine.implicitHeight
+        IdleText {
+            id: closeLine
+            width: 660
+            elide: Text.ElideRight
+            text: !root.closeAt ? ""
+                : qsTr("%1 sera fermé sur %2 dans %n min", "", Math.max(1, Math.ceil((root.closeAt - root.status.now) / 60000)))
+                      .arg(root.game.title).arg(root.status.host.name)
+            textStyle: IdleTheme.caption
+            color: IdleTheme.textTertiary
+        }
+    }
+
     // Écran 10 : la ligne du téléchargement.
     Item { visible: root.showDownload; width: 1; height: 36 }
     EntryReveal {

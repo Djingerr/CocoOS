@@ -21,9 +21,10 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Ouverture de session automatique de DJINGER | Bloquée | à faire par Coco (Autologon) |
 | Micro en jeu (touche), défauts de revue | À faire | `docs/ai/HANDOFF.md` |
 | Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi pas encore disponible |
-| Fermeture après inactivité, mélangeur de volume… | À faire | « Plus tard » ci-dessous |
+| Fermeture du jeu après inactivité (défaut 30 min) | À vérifier | `test_9k2`, captures de veille ; vrai jeu sur DJINGER |
+| Mélangeur de volume (volume + muet par appli) | En cours | HostCompanion puis console ; déploiement accordé |
 
-Prochaine action : essais réels des deux chantiers ci-dessus, puis fermeture après inactivité.
+Prochaine action : mélangeur de volume ; essais réels des chantiers « À vérifier » avec Coco.
 Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
