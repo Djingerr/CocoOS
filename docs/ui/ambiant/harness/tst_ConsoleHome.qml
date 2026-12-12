@@ -640,6 +640,35 @@ Item {
             tryVerify(function() { InputStatus.activity(); return !screen.napping }, Theme.sleepAfter + 3000)
         }
 
+        // Reprise rapide : au réveil de la console, l'accueil se place sur le jeu qui tourne encore
+        // sur le PC, même si son état n'arrive qu'après le réveil ; pas au-delà de companionWait.
+        function test_5i2_wakeFocusesTheRunningGame() {
+            var apps = home.appModel
+            for (var i = 0; i < apps.count; i++) apps.setProperty(i, "running", false)
+            screen.currentIndex = 2
+            var tile = home.currentTile()
+            screen.currentIndex = 0
+            apps.setProperty(tile.appIndex, "running", true)
+            SystemStatus.resumed()                        // déjà connu au réveil
+            tryCompare(screen, "currentIndex", 2, 500)
+            verify(screen.running)                        // « Reprendre la partie »
+            apps.setProperty(tile.appIndex, "running", false)
+            screen.currentIndex = 0
+            SystemStatus.resumed()                        // connu un peu après le réveil
+            wait(200)
+            compare(screen.currentIndex, 0)
+            apps.setProperty(tile.appIndex, "running", true)
+            tryCompare(screen, "currentIndex", 2, 500)
+            apps.setProperty(tile.appIndex, "running", false)
+            screen.currentIndex = 0
+            SystemStatus.resumed()                        // trop tard : la sélection ne bouge plus
+            wait(Theme.companionWait + 300)
+            apps.setProperty(tile.appIndex, "running", true)
+            wait(200)
+            compare(screen.currentIndex, 0)
+            apps.setProperty(tile.appIndex, "running", false)
+        }
+
         // Écran de veille : l'accueil est caché dessous ; à la sortie, il revient en éventail
         // (MotionReveil, returnStyle « idle »).
         function test_5j_idleExitFansTheCovers() {

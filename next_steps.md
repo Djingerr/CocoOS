@@ -10,8 +10,8 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 
 | Chantier | Statut | Preuve / prochaine porte |
 |---|---|---|
-| Message « Informations du PC indisponibles » | À faire | proposé 2026-12-12 |
-| Reprise rapide au réveil | À faire | proposé 2026-12-12 |
+| Message « Informations du PC indisponibles » | À vérifier | île après `Theme.companionWait` (`tst_StatusBar`, capture) ; vrai PC sans session |
+| Reprise rapide au réveil | À vérifier | au réveil, l'accueil se place sur le jeu en cours (`test_5i2`) ; vraie veille |
 | Coupure et gel du flux | À vérifier | suite 40/40 ; coupure réelle (H6) |
 | Latence (`docs/perf/diagnostic.md`) : phase 1 faite | À vérifier | H1 fait ; H2 sur un bon réseau |
 | Accueil revu (photo, carrousel, jaquettes, Apps) | À vérifier | rendus au harnais ; retours de Coco intégrés |
@@ -23,7 +23,7 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi pas encore disponible |
 | Fermeture après inactivité, mélangeur de volume… | À faire | « Plus tard » ci-dessous |
 
-Prochaine action : message « PC indisponible » puis reprise rapide, après feu vert de Coco.
+Prochaine action : essais réels des deux chantiers ci-dessus, puis fermeture après inactivité.
 Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
