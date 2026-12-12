@@ -76,8 +76,15 @@ function draw(t) {
     var p = clamp01((t - T.drawStart) / T.drawDur)
     return { len: E_DRAW(p), a0: -Math.PI / 2 - 0.6 * (1 - E_OUT(p)) }
 }
-// Couleur du O : clair pendant le tracé, puis l'accent.
-function oColor(t) { return mix(BRIGHT, ORANGE, E_OUT(clamp01((t - drawEnd) / 400))) }
+// Couleur du O : clair pendant le tracé, puis l'accent (ORANGE par défaut ; `base` et `bright` :
+// l'accent choisi dans les réglages et sa version claire).
+function oColor(t, base, bright) {
+    return mix(bright || BRIGHT, base || ORANGE, E_OUT(clamp01((t - drawEnd) / 400)))
+}
+// Version claire d'un accent [r, g, b] : celle du prototype pour l'orange, sinon 40 % vers le blanc.
+function brightOf(base) {
+    return base[0] === ORANGE[0] && base[1] === ORANGE[1] && base[2] === ORANGE[2] ? BRIGHT : mix(base, [1, 1, 1], 0.4)
+}
 
 // ---------- Déploiement ----------
 // Le O : centre x (de `cx`, le centre de l'écran, à `ocx`, sa place) et échelle.

@@ -379,7 +379,8 @@ FocusScope {
                 // Catégories, au centre de la barre haute.
                 CategoryTabs {
                     id: tabs
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    // Centrées ; décalées à gauche si elles toucheraient la pastille du PC.
+                    x: Math.min((parent.width - width) / 2, status.hostLeft - Theme.tabsHostGap - width)
                     y: Theme.tabsTop
                     labels: root.collectionLabels
                     currentIndex: root.collectionIndex

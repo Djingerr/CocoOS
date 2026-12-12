@@ -29,6 +29,8 @@ Item {
     // Le logotype, à gauche : cible de l'animation de démarrage, qui le masque le
     // temps de voler jusqu'à lui (BootSplash).
     readonly property alias logo: logo
+    // Bord gauche de la pastille du PC au repos (repère de la barre) : les catégories s'arrêtent avant.
+    readonly property real hostLeft: Theme.marginScreen + bar.width - sysRow.width - Theme.sysGap - pill.idleWidth
     property bool logoShown: true
     property real logoFade: 1            // la fiche le remplace par « ↑ Bibliothèque »
     // Pastille de l'hôte, horloge, Wi-Fi, batterie : en fondu à l'entrée de l'accueil.
@@ -556,6 +558,7 @@ Item {
     }
 
     Item {
+        id: bar
         x: Theme.marginScreen; y: Theme.topBarY
         width: root.width - Theme.marginScreen - Theme.statusRight
         height: Theme.topBarHeight
@@ -728,10 +731,11 @@ Item {
                     }
                 ]
 
-                // Point d'état, accent : il respire une fois connecté (cocoLive), clignote
-                // pendant la connexion. La qualité du réseau ne colore plus que les
-                // statistiques en jeu (SPEC §1).
+                // Point d'état : clignote pendant la connexion ; gris en veille, rouge hors ligne.
+                // Connecté, il disparaît (demande de Coco : la pastille touchait RB). La qualité
+                // du réseau ne colore plus que les statistiques en jeu (SPEC §1).
                 Rectangle {
+                    visible: !root.connected || still
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.hostDotSize; height: width; radius: width / 2
                     // En veille : gris, immobile ; hors ligne : rouge, immobile.
