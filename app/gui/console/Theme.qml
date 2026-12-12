@@ -1052,6 +1052,7 @@ QtObject {
     // --- Recherche (Recherche) ---
     readonly property int srchSuggestions: 3         // suggestions au-dessus du clavier
     readonly property int srchGenres: 5              // champ vide : les genres les plus fréquents, après « Jeu au hasard »
+    readonly property int srchChipsMax: 8            // …et pas plus de pastilles en tout (la rangée du clavier)
     readonly property real srchBackdropOpacity: 0.75 // fond : le premier résultat, flouté
     readonly property color srchVeilTop: Qt.rgba(0, 0, 0, 0.35)
     readonly property color srchVeilBottom: Qt.rgba(0, 0, 0, 0.8)
