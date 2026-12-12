@@ -1866,7 +1866,8 @@ Item {
         }
 
         // Bas sur un jeu : sa fiche sur le même fond (la jaquette glisse à gauche) ; B, ou haut
-        // une fois en haut, la referme. Tout en bas, « Désinstaller » → confirmation → le PC.
+        // une fois en haut, la referme. Tout en bas, « Gérer le jeu » → « Désinstaller du PC » →
+        // confirmation → le PC.
         function test_9r_gamePageAndUninstall() {
             CompanionClient.paired = true
             CompanionClient.eventsConnected = true
@@ -1880,7 +1881,7 @@ Item {
             compare(page.facts, "Action · RPG · 2022 · PEGI 16 · 49,7 Go")
             compare(page.credits, "FromSoftware · Bandai Namco")
             compare(page.description.indexOf("Lève-toi, Sans-éclat"), 0)
-            verify(page.canUninstall)
+            verify(page.manageable)
             keyClick(Qt.Key_Escape)                         // B
             tryCompare(page, "shown", false)
             verify(!screen.detailOpen)
@@ -1896,6 +1897,11 @@ Item {
             for (var i = 0; i < 40 && !page.onButton; i++) keyClick(Qt.Key_Down)   // la description défile…
             verify(page.onButton)                           // …puis le bouton
             keyClick(Qt.Key_Return)
+            var menu = dialog("Elden Ring")
+            verify(menu)
+            compare(menu.labels, ["Changer la jaquette", "Changer le fond", "Masquer ce jeu", "Désinstaller du PC"])
+            for (var k = 0; k < 3; k++) keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Return)
             verify(dialog("Désinstaller Elden Ring ?"))
             keyClick(Qt.Key_Right); holdA()                 // confirmer : A maintenu
             compare(CompanionClient.uninstallCalls[CompanionClient.uninstallCalls.length - 1], "game-1")
@@ -1904,6 +1910,52 @@ Item {
             CompanionClient.uninstallStateChanged("game-1", "DONE")
             tryCompare(page, "shown", false)
             verify(!page.uninstalling)
+        }
+
+        // « Gérer le jeu » : le fond, parmi les images du PC (aperçus, l'actuelle d'abord), puis
+        // « Masquer ce jeu » (hors du carrousel ; Réglages › Général, maintenu, le réaffiche).
+        function test_9r_gamePageArtAndHide() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            CompanionClient.artCalls = []
+            CompanionClient.artPreview = Qt.resolvedUrl("art/elden.jpg")
+            var page = find(home, "uninstalling")
+            var picker = find(home, "previews")
+            for (var j = 0; j < screen.count && screen.title !== "Elden Ring"; j++) screen.currentIndex = j
+            keyClick(Qt.Key_Down)
+            tryCompare(page, "shown", true)
+            for (var i = 0; i < 40 && !page.onButton; i++) keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Return)
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)  // « Changer le fond »
+            tryVerify(function() { return picker.opened && picker.activeFocus }, 1000)
+            compare(picker.kind, "bg")
+            compare(picker.previews.length, 3)
+            verify(picker.previews.every(function(u) { return u !== "" }))   // aperçus arrivés
+            keyClick(Qt.Key_Return)                         // l'actuelle : rien ne change
+            verify(!picker.opened)
+            compare(CompanionClient.artCalls.length, 0)
+            tryVerify(function() { return page.activeFocus || page.onButton }, 1000)
+
+            keyClick(Qt.Key_Return)
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)
+            tryVerify(function() { return picker.opened }, 1000)
+            keyClick(Qt.Key_Right); keyClick(Qt.Key_Return)
+            compare(CompanionClient.artCalls, ["game-1:-1:1"])
+            verify(picker.busy)
+            CompanionClient.artChosen("game-1", true)
+            verify(!picker.opened)
+
+            keyClick(Qt.Key_Return)
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)   // « Masquer ce jeu »
+            tryCompare(page, "shown", false)
+            for (var n = 0; n < screen.count; n++) {
+                screen.currentIndex = n
+                verify(screen.title !== "Elden Ring")
+            }
+            home.applySetting("hidden", 0)                  // « Réafficher les jeux masqués », maintenu
+            var back = false
+            for (var m = 0; m < screen.count && !back; m++) { screen.currentIndex = m; back = screen.title === "Elden Ring" }
+            verify(back)
         }
 
         // Sans fiche Companion (console non appairée) : bas reste une butée.

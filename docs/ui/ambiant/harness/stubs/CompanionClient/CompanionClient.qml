@@ -62,10 +62,15 @@ QtObject {
     // Jeux du PC hors démo (non installés…) : { id, name, isInstalled, downloadable, cover }
     property var extraGames: []
     property var uninstallCalls: []     // gameId de chaque désinstallation demandée
+    property var artCalls: []           // « <id>:<cover>:<background> » de chaque choix d'image
+    property string artPreview: ""      // l'URL rendue pour tout aperçu (vide : indisponible)
     // Fiche de démo (GamePage) : champs de GameInfo en plus, par gameId (Elden Ring).
     property var details: ({
         "game-1": {
             isInstalled: true, uninstallable: true,
+            coverChoices: ["C:\\pn\\elden.jpg", "https://cdn/elden-600x900.jpg"],
+            backgroundChoices: ["C:\\steam\\library_hero.jpg", "https://cdn/ss1.jpg", "https://cdn/ss2.jpg"],
+            coverChoice: 0, backgroundChoice: 0,
             genres: ["Action", "RPG", "Monde ouvert"], releaseDate: "2022-02-25T00:00:00",
             developers: ["FromSoftware"], publishers: ["Bandai Namco", "FromSoftware"],
             ageRatings: ["ESRB M", "PEGI 16"], installSizeBytes: 53365000000,
@@ -91,6 +96,8 @@ QtObject {
     signal downloadFailed(string gameId, string code, var details)
     signal uninstallStateChanged(string gameId, string state)
     signal uninstallFailed(string gameId, string code)
+    signal artChoiceReady(string gameId, string kind, int index, string url)
+    signal artChosen(string gameId, bool ok)
 
     function startDiscovery() {}
     function connectToHost(address) { probedAddress = address }
@@ -127,4 +134,6 @@ QtObject {
     function pauseDownload(gameId) { downloadCalls = downloadCalls.concat(["pause:" + gameId]) }
     function cancelDownload(gameId) { downloadCalls = downloadCalls.concat(["cancel:" + gameId]) }
     function uninstall(gameId) { uninstallCalls = uninstallCalls.concat([gameId]) }
+    function fetchArtChoice(gameId, kind, index) { artChoiceReady(gameId, kind, index, artPreview) }
+    function chooseArt(gameId, cover, background) { artCalls = artCalls.concat([gameId + ":" + cover + ":" + background]) }
 }

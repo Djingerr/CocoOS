@@ -7,17 +7,18 @@ import "../../../../app/gui/console"
 Item {
     width: 1280; height: 800
 
-    GamePage { id: page; canUninstall: true; description: "Une description." }
+    GamePage { id: page; manageable: true; description: "Une description." }
     SignalSpy { id: played; target: page; signalName: "playRequested" }
-    SignalSpy { id: removed; target: page; signalName: "uninstallRequested" }
+    SignalSpy { id: managed; target: page; signalName: "manageRequested" }
 
     TestCase {
         name: "GamePage"
         when: windowShown
 
         function init() {
-            played.clear(); removed.clear()
-            page.canUninstall = true
+            played.clear(); managed.clear()
+            page.manageable = true
+            page.uninstalling = false
             page.open()
             page.forceActiveFocus()
         }
@@ -53,22 +54,25 @@ Item {
             compare(played.count, 1)
         }
 
-        function test_uninstallButtonWentAway() {
-            page.step(1)                                // pas de défilement : sur « Désinstaller »
+        function test_manageButtonWentAway() {
+            page.step(1)                                // pas de défilement : sur « Gérer le jeu »
             compare(page.onButton, true)
-            page.canUninstall = false
+            page.manageable = false
             compare(page.onButton, false)
             keyClick(Qt.Key_Return)
             compare(played.count, 1)
-            compare(removed.count, 0)
+            compare(managed.count, 0)
         }
 
-        function test_uninstallOnButton() {
+        function test_manageOnButton() {
             page.step(1)
             compare(page.onButton, true)
             keyClick(Qt.Key_Return)
-            compare(removed.count, 1)
+            compare(managed.count, 1)
             compare(played.count, 0)
+            page.uninstalling = true                    // « Désinstallation… » : rien à ouvrir
+            keyClick(Qt.Key_Return)
+            compare(managed.count, 1)
         }
     }
 }
