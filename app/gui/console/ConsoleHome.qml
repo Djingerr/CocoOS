@@ -436,7 +436,8 @@ FocusScope {
             var i = companionGames[t.name.toLowerCase()] || {}
             return { name: t.name, developers: i.developers || [], publishers: i.publishers || [],
                      genres: i.genres || [], releaseDate: i.releaseDate || "",
-                     cover: t.cover || t.boxart || "", background: i.background || "" }
+                     cover: t.cover || t.boxart || "", background: i.background || "",
+                     installed: !t.pending, utility: !!t.utility || Library.isUtility(t.name) }
         })
         findScreen.open()
     }

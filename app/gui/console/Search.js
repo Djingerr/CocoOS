@@ -54,6 +54,15 @@ function suggestions(games, query, max) {
     return words.concat(titles.filter(function(t) { return words.indexOf(t) < 0 })).slice(0, max || 3)
 }
 
+// « Jeu au hasard » : l'index d'un jeu installé (pas un logiciel) de `games`, -1 s'il n'y en a
+// pas. rnd : un tirage dans [0, 1) (Math.random par défaut).
+function randomIndex(games, rnd) {
+    var pool = []
+    games.forEach(function(g, i) { if (g.installed !== false && !g.utility) pool.push(i) })
+    if (pool.length === 0) return -1
+    return pool[Math.floor((rnd || Math.random)() * pool.length) % pool.length]
+}
+
 // Les recherches récentes : `query` en tête, sans doublon, `max` au plus.
 function remember(recent, query, max) {
     var q = String(query || "").trim()
