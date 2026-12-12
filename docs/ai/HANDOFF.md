@@ -12,6 +12,9 @@ DJINGER) lisible et fiable.
 
 ## Termine
 
+- 2026-12-12 : accueil revu avec Coco (carrousel centré, photo Steam, boutons, jaquettes composées,
+  logiciels dans « Apps », barre d'espace) ; réglages : place libre du PC. Companion `d4fb9f0`
+  déployé sur DJINGER. Suite 40/40. Ouverture de session automatique de DJINGER non fonctionnelle.
 - Fin de la phase 1 du diagnostic (2026-12-11) : overlays recadrés sur la bande du haut, session de
   flux libérée, avertissement Moonlight en double désactivé. Suite 40/40 ; pas d'essai en flux réel.
 - Audit de nuit fusionné dans `console-ui` (`d409b60f`, 2026-12-11) : 40/40 suites, build, fumée,
