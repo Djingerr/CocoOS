@@ -1435,6 +1435,28 @@ FocusScope {
         console.info("[launch] t=" + now + " +" + (launchT0 > 0 ? now - launchT0 : 0) + " ms : " + step)
     }
 
+    // Le PC signale une mise à jour en attente (GameInfo.updateRequired) : le bouton A dit
+    // « Mettre à jour », et le lancement l'accepte sans redemander. Pas pour un jeu déjà ouvert.
+    function updatePending(info, app) {
+        return !!info && info.updateRequired === true && info.isInstalled !== false && !(app && app.running)
+    }
+    property bool launchUpdateKnown: false
+
+    // Codes LAUNCH_ERROR (protocol.md §3) : le message du PC n'est qu'une note de débogage en
+    // français, gardée dans le journal.
+    function launchErrorText(code) {
+        var pc = launchHost || activeHostName
+        switch (code) {
+        case "UPDATE_FAILED": return qsTr("Steam n'a pas pu mettre le jeu à jour sur %1. Réessayez dans un instant.").arg(pc)
+        case "LAUNCH_TIMEOUT": return qsTr("Le jeu ne s'est pas ouvert sur %1.").arg(pc)
+        case "SESSION_ACTIVE": return qsTr("Un autre jeu est déjà en cours sur %1.").arg(pc)
+        case "GAME_NOT_INSTALLED": return qsTr("Ce jeu n'est plus installé sur %1.").arg(pc)
+        case "APOLLO_UNAVAILABLE":
+        case "PLAYNITE_UNAVAILABLE": return qsTr("%1 n'est pas encore prêt à lancer des jeux. Réessayez dans un instant.").arg(pc)
+        default: return qsTr("%1 n'a pas pu ouvrir le jeu. Réessayez dans un instant.").arg(pc)
+        }
+    }
+
     function findAppIndexByName(name) {
         for (var i = 0; i < appViewer.count; i++) {
             var it = appViewer.objectAt(i)
@@ -1649,6 +1671,7 @@ FocusScope {
         lastLaunchIndex = index
         launchResume = runningId === item.appid
         launchReady = gameId === ""
+        launchUpdateKnown = gameId !== "" && !launchResume && updatePending(companionGames[item.name.toLowerCase()], null)
         if (!afterWake && !kept) {
             launchOpened = false
             launchScreen.image = homeScreen.backdrop
@@ -2389,12 +2412,17 @@ FocusScope {
         collectionIndex: home.collections.indexOf(home.collection)
         onCollectionRequested: function(direction) { home.switchCollection(direction) }
         playLabel: tile && (tile.utility || Library.isUtility(tile.name)) ? qsTr("Ouvrir")
+                 : home.updatePending(info, app) ? qsTr("Mettre à jour")   // pas « Jouer » : il faudra attendre
                  : !pending || info && info.isInstalled ? ""
                  : !home.downloads[tile.gameId] ? qsTr("Télécharger")
                  : home.downloads[tile.gameId].state === "DONE" ? ""
                  : home.downloads[tile.gameId].state === "PAUSED" ? qsTr("Reprendre / Annuler") : qsTr("Pause / Annuler")
         updateNote: pending ? home.pendingNote(tile.gameId, info)
-                  : info && home.uninstalls[info.id] ? qsTr("Désinstallation en cours") : ""
+                  : info && home.uninstalls[info.id] ? qsTr("Désinstallation en cours")
+                  : home.updatePending(info, app) ? (info.updateSizeBytes > 0
+                        ? qsTr("Mise à jour disponible · %1").arg(home.humanSize(info.updateSizeBytes))
+                        : qsTr("Mise à jour disponible"))
+                  : ""
         downloadFraction: pending ? home.downloadFraction(tile.gameId) : -1
         downloadBusy: pending && home.downloadBusy(tile.gameId)
         downloadText: pending ? home.downloadText(tile.gameId) : ""
@@ -3524,7 +3552,8 @@ FocusScope {
             // confirmed() PUIS closed() quand on valide → sans ce flag on enverrait
             // accept=true puis accept=false.
             property bool answered: false
-            onConfirmed: {
+            onConfirmed: accept()
+            function accept() {
                 answered = true
                 CompanionClient.respondUpdate(true)
                 // Une étape de plus, juste après la préparation.
@@ -3713,7 +3742,8 @@ FocusScope {
                 ? qsTr("Ce jeu doit être mis à jour (%1) avant d'y jouer.").arg(updateDialog.size)
                 : qsTr("Ce jeu doit être mis à jour avant d'y jouer.")
             updateDialog.answered = false
-            updateDialog.open()
+            if (home.launchUpdateKnown) updateDialog.accept()   // « Mettre à jour » : déjà demandé
+            else updateDialog.open()
         }
         function onUpdateProgress(sessionId, pct, bytesDone, bytesTotal) {
             if (home.launchIndex >= 0)
@@ -3732,7 +3762,9 @@ FocusScope {
         }
         function onLaunchFailed(sessionId, code, message) {
             if (home.launchIndex < 0) return
-            home.launchFailed((message && message !== "") ? message : code)
+            home.launchLog("échec du PC : " + code + (message ? " (" + message + ")" : ""))
+            home.launchFailed(home.launchErrorText(code))
+            if (code === "UPDATE_FAILED") launchScreen.errorTitle = qsTr("La mise à jour a échoué")
         }
     }
 }
