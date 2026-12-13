@@ -99,6 +99,22 @@ void AudioMixerClient::setMuted(const QString& id, bool muted)
     QMetaObject::invokeMethod(this, "pump", Qt::QueuedConnection);
 }
 
+AudioMixerClient::Launch AudioMixerClient::launch() const
+{
+    QMutexLocker locker(&m_lock);
+    return m_launch;
+}
+
+void AudioMixerClient::watchLaunch(bool on)
+{
+    {
+        QMutexLocker locker(&m_lock);
+        m_watchLaunch = on;
+        m_launch = Launch();
+    }
+    QMetaObject::invokeMethod(this, "pump", Qt::QueuedConnection);
+}
+
 void AudioMixerClient::configure(const QString& host, quint16 port, const QString& token, const QString& pinnedFingerprint)
 {
     if (host == m_host && port == m_port && token == m_token && pinnedFingerprint == m_pinned) return;
@@ -133,6 +149,8 @@ void AudioMixerClient::ensureNetwork()
     });
     m_poll = new QTimer(this);
     connect(m_poll, &QTimer::timeout, this, &AudioMixerClient::requestList);
+    m_launchPoll = new QTimer(this);
+    connect(m_launchPoll, &QTimer::timeout, this, &AudioMixerClient::requestLaunch);
 }
 
 bool AudioMixerClient::pinOk(QNetworkReply* reply) const
@@ -156,10 +174,12 @@ void AudioMixerClient::pump()
     ensureNetwork();
     const bool configured = !m_host.isEmpty() && !m_token.isEmpty() && !m_pinned.isEmpty();
     bool open;
+    bool watchLaunch;
     QVector<QPair<QString, Change>> toSend;
     {
         QMutexLocker locker(&m_lock);
         open = m_open;
+        watchLaunch = m_watchLaunch;
         if (open && !configured) setStatusLocked(Unavailable);
         if (configured) {
             for (auto it = m_pending.begin(); it != m_pending.end();) {
@@ -178,6 +198,36 @@ void AudioMixerClient::pump()
         m_poll->stop();
     }
     for (const auto& item : toSend) post(item.first, item.second);
+    if (watchLaunch && configured && !m_launchPoll->isActive()) {
+        m_launchPoll->start(250);
+        requestLaunch();
+    }
+    else if (!watchLaunch) {
+        m_launchPoll->stop();
+    }
+}
+
+void AudioMixerClient::requestLaunch()
+{
+    if (m_launchInFlight || m_host.isEmpty()) return;
+    QNetworkRequest req{ QUrl(url(QStringLiteral("/v1/session"))) };
+    req.setRawHeader("Authorization", "Bearer " + m_token.toUtf8());
+    req.setTransferTimeout(m_timeoutMs);
+    m_launchInFlight = true;
+    QNetworkReply* reply = m_nam->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        reply->deleteLater();
+        m_launchInFlight = false;
+        const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (reply->error() != QNetworkReply::NoError || http != 200) return;   // 404 : Companion ancien
+        const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
+        QMutexLocker locker(&m_lock);
+        if (!m_watchLaunch) return;
+        m_launch.known = true;
+        m_launch.state = o.value(QStringLiteral("state")).toString();
+        m_launch.gameVisible = o.value(QStringLiteral("gameVisible")).toBool();
+        m_launch.steamPrompt = o.value(QStringLiteral("steamPrompt")).toBool();
+    });
 }
 
 void AudioMixerClient::requestList()

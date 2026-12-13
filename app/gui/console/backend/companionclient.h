@@ -183,7 +183,8 @@ signals:
     // Événements poussés par /v1/events (payloads de protocol.md §3).
     void launchStateChanged(const QString& sessionId, const QString& gameId, const QString& state);
     void updateRequired(const QString& sessionId, const QString& gameId, double sizeBytes);
-    void updateProgress(const QString& sessionId, int pct, double bytesDone, double bytesTotal);
+    // `retryInSec` : Steam a raté un essai et réessaie dans tant de secondes ; -1 : il télécharge.
+    void updateProgress(const QString& sessionId, int pct, double bytesDone, double bytesTotal, int retryInSec);
     void launchStarted(const QString& sessionId);   // POST /v1/launch accepté
     void launchReady(const QString& sessionId, const QString& apolloAppId);
     void launchFailed(const QString& sessionId, const QString& code, const QString& message);

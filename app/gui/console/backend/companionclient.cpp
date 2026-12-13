@@ -966,7 +966,8 @@ void CompanionClient::onWsTextMessage(const QString& message)
         emit updateProgress(p.value("sessionId").toString(),
                             p.value("pct").toInt(),
                             p.value("bytesDone").toDouble(),
-                            p.value("bytesTotal").toDouble());
+                            p.value("bytesTotal").toDouble(),
+                            p.value("retryInSec").toInt(-1));
     } else if (type == QLatin1String("READY")) {
         m_micSession = true;
         updateMic();
@@ -1042,9 +1043,10 @@ void CompanionClient::launch(const QString& gameId)
         }
         if (cancelled) return;
         m_earlyLaunchEvents.clear();
-        const QString code = obj.value(QStringLiteral("error")).toObject()
-                                 .value(QStringLiteral("code")).toString(QStringLiteral("LAUNCH_REJECTED"));
-        emit launchFailed(QString(), code, QString());
+        const QJsonObject error = obj.value(QStringLiteral("error")).toObject();
+        const QString code = error.value(QStringLiteral("code")).toString(QStringLiteral("LAUNCH_REJECTED"));
+        // SESSION_ACTIVE : le jeu en cours sur le PC (HostCompanion ≥ 2026-12-13), pour le message.
+        emit launchFailed(QString(), code, error.value(QStringLiteral("gameName")).toString());
     });
 }
 

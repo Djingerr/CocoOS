@@ -298,6 +298,37 @@ private slots:
         QVERIFY(snap().apps.isEmpty());
     }
 
+    // Le rideau du lancement (StreamMenu) : GET /v1/session tant qu'on le suit, plus après.
+    void sessionDeLancement()
+    {
+        m_pc->answer("GET /v1/session", reply(200, R"({"sessionId":"s","gameId":"g","state":"STREAMING","gameVisible":true,"steamPrompt":false,"error":null})"));
+        configure(m_fingerprint);
+        QVERIFY(!m_client->launch().known);
+        m_client->watchLaunch(true);
+        QVERIFY(waitFor([&] { return m_client->launch().known; }));
+        const auto launch = m_client->launch();
+        QCOMPARE(launch.state, QStringLiteral("STREAMING"));
+        QVERIFY(launch.gameVisible && !launch.steamPrompt);
+        QCOMPARE(m_pc->count("GET /v1/audio"), 0);   // le mixeur, lui, reste fermé
+        m_client->watchLaunch(false);
+        QVERIFY(!m_client->launch().known);
+        QThread::msleep(400);
+        const int after = m_pc->count("GET /v1/session");
+        QThread::msleep(400);
+        QCOMPARE(m_pc->count("GET /v1/session"), after);
+    }
+
+    // Companion d'avant /v1/session (404) : jamais « connu », le rideau se lèvera seul.
+    void sessionCompanionAncien()
+    {
+        m_pc->answer("GET /v1/session", reply(404));
+        configure(m_fingerprint);
+        m_client->watchLaunch(true);
+        QVERIFY(waitFor([&] { return m_pc->count("GET /v1/session") >= 2; }));
+        QVERIFY(!m_client->launch().known);
+        m_client->watchLaunch(false);
+    }
+
     void nonAppaire()
     {
         QMetaObject::invokeMethod(m_client, "configure", Qt::BlockingQueuedConnection,

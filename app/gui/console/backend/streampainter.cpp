@@ -2169,6 +2169,10 @@ int StreamPainter::powerAt(const Power& power, QSize screen, QPointF pos)
     return powerCard(width).contains(c) ? -1 : -2;
 }
 
+namespace {
+void drawLaunch(QPainter& p, const StreamPainter::Launch& launch, QSize screen);
+}
+
 bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
 {
     if (image.isNull()) {
@@ -2179,6 +2183,10 @@ bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
     image.setDotsPerMeterY(2835);
     if (frame.curtain >= 1) {
         image.fill(Qt::black);
+        if (frame.launch.show > 0) {
+            QPainter p(&image);
+            drawLaunch(p, frame.launch, screen);
+        }
         return true;
     }
 
@@ -2352,8 +2360,28 @@ bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
     if (frame.curtain > 0) {
         p.resetTransform();
         p.fillRect(image.rect(), QColor(0, 0, 0, qRound(255 * frame.curtain)));
+        if (frame.launch.show > 0) {
+            drawLaunch(p, frame.launch, screen);
+        }
     }
     return solid;
+}
+
+QImage StreamPainter::launchImage(const QImage& source, QSize screen)
+{
+    if (source.isNull() || screen.isEmpty()) {
+        return QImage();
+    }
+    const qreal drift = 1.02;   // Theme.launchDriftFrom
+    const QSize size = source.size().scaled(screen * drift, Qt::KeepAspectRatioByExpanding);
+    QImage image(screen, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::black);
+    QPainter p(&image);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    p.drawImage(QRectF((screen.width() - size.width()) / 2.0, (screen.height() - size.height()) / 2.0,
+                       size.width(), size.height()), source);
+    p.fillRect(image.rect(), QColor(0, 0, 0, qRound(0.58 * 255)));   // Theme.launchDim
+    return image;
 }
 
 namespace {
@@ -2439,6 +2467,28 @@ void drawSpinner(QPainter& p, QPointF c, qreal size, qreal turn)
     p.drawEllipse(c, r, r);
     p.setPen(QPen(ACCENT, stroke, Qt::SolidLine, Qt::RoundCap));
     p.drawArc(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), int((90 - turn * 360) * 16), int(-360 * 12 / 44.0 * 16));
+}
+
+// L'écran de lancement (LaunchScreen) : l'image, l'anneau qui tourne, le nom du jeu et l'état,
+// aux places de Theme.launchColumnTop, ringSize, launchTitle* et launchStatus*.
+void drawLaunch(QPainter& p, const StreamPainter::Launch& launch, QSize screen)
+{
+    p.save();
+    p.resetTransform();
+    p.setOpacity(launch.show);
+    if (launch.image.size() == screen) {
+        p.drawImage(0, 0, launch.image);
+    }
+    beginCanvas(p, screen);
+    const qreal width = canvasWidth(screen);
+    const qreal ring = 49.3, top = 296;
+    drawSpinner(p, QPointF(width / 2, top + ring / 2), ring, launch.spin);
+    const qreal titleY = top + ring + 26;
+    drawText(p, QRectF(0, titleY, width, 28), Qt::AlignHCenter | Qt::AlignVCenter, launch.title,
+             sora(22, QFont::DemiBold), INK);
+    drawText(p, QRectF(0, titleY + 28 + 8, width, 20), Qt::AlignHCenter | Qt::AlignVCenter, launch.status,
+             sora(14, QFont::Medium), QColor(245, 245, 247, qRound(0.62 * 255)));
+    p.restore();
 }
 
 void drawPause(QPainter& p, const StreamPainter::Overlay& o, qreal width)

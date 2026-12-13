@@ -8,6 +8,8 @@
 // (configure) ; le menu en jeu (fil SDL) lit un instantané sous mutex et y dépose ses réglages,
 // sans jamais attendre le réseau. L'écran change tout de suite ; un seul POST en vol par appli,
 // la dernière valeur part ensuite ; un GET n'écrase pas une valeur pas encore confirmée.
+// Il suit aussi la session de lancement (GET /v1/session, 4 fois par seconde) : le rideau du
+// flux attend que le jeu soit à l'écran (StreamMenu). Même fil, même PC, même épinglage.
 
 #include <QHash>
 #include <QMutex>
@@ -47,6 +49,13 @@ public:
         QVector<App> apps;
         quint64 revision = 0;  // change à chaque modification
     };
+    // GET /v1/session (HostCompanion docs/protocol.md §2).
+    struct Launch {
+        bool known = false;        // une réponse du PC est arrivée depuis watchLaunch(true)
+        QString state;             // "READY", "STREAMING", "ERROR", "IDLE"…
+        bool gameVisible = false;  // la fenêtre du jeu est à l'écran
+        bool steamPrompt = false;  // une fenêtre de Steam attend une réponse
+    };
 
     // Le client partagé, sur son fil (créé au premier appel : depuis le fil principal).
     static AudioMixerClient* instance();
@@ -60,6 +69,8 @@ public:
     void close();
     void setVolume(const QString& id, double volume);   // 0..1 ; remet aussi le son
     void setMuted(const QString& id, bool muted);
+    Launch launch() const;
+    void watchLaunch(bool on);   // GET /v1/session tout de suite, puis toutes les 250 ms
 
     // Pour les tests.
     void setPollInterval(int ms) { m_pollMs = ms; }
@@ -76,6 +87,7 @@ private:
     struct Change { bool hasVolume = false; double volume = 0; bool hasMuted = false; bool muted = false; };
     void ensureNetwork();
     void requestList();
+    void requestLaunch();
     void post(const QString& id, const Change& change);
     void applyList(const QByteArray& body);
     void setStatusLocked(Status status);
@@ -87,6 +99,8 @@ private:
     bool m_open = false;
     QHash<QString, Change> m_pending;   // réglages pas encore envoyés
     QSet<QString> m_inFlight;           // POST en cours, par appli
+    Launch m_launch;
+    bool m_watchLaunch = false;
 
     // Fil du client seulement.
     QString m_host;
@@ -96,6 +110,8 @@ private:
     QNetworkAccessManager* m_nam = nullptr;
     QTimer* m_poll = nullptr;
     bool m_listInFlight = false;
+    QTimer* m_launchPoll = nullptr;
+    bool m_launchInFlight = false;
     int m_pollMs = 1000;
     int m_timeoutMs = 2000;
 };
