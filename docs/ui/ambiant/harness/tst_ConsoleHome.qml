@@ -717,6 +717,37 @@ Item {
             compare(CompanionClient.cancels, cancels)
         }
 
+        // Mise à jour en attente annoncée par le PC : « Mettre à jour » au lieu de « Jouer », sa
+        // taille sous le titre, et le lancement l'accepte sans redemander. Son échec est dit en clair.
+        function test_6b_pendingUpdateReplacesPlay() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            var details = CompanionClient.details
+            CompanionClient.details = Object.assign({}, details,
+                { "game-0": { isInstalled: true, updateRequired: true, updateSizeBytes: 377837184 } })
+            CompanionClient.libraryChanged()
+            try {
+                tryCompare(screen, "playLabel", "Mettre à jour", 1000)
+                var answers = CompanionClient.updateAnswers.length
+                keyClick(Qt.Key_Return)
+                tryCompare(launchScreen, "active", true, 1000)
+                CompanionClient.updateRequired("s", "game-0", 377837184)
+                verify(!updateDialog.visible)                                   // pas de seconde question
+                compare(CompanionClient.updateAnswers.length, answers + 1)
+                compare(CompanionClient.updateAnswers[answers], true)
+                compare(launchScreen.steps[1], "Mise à jour de 360,3 Mo sur le PC…")
+                CompanionClient.launchFailed("s", "UPDATE_FAILED", "maj bloquée (aucune progression)")
+                compare(launchScreen.errorTitle, "La mise à jour a échoué")
+                compare(launchScreen.error, "Steam n'a pas pu mettre le jeu à jour sur Djinger. Réessayez dans un instant.")
+                keyClick(Qt.Key_Escape)
+                verify(!screen.launching)
+            } finally {
+                CompanionClient.details = details
+                CompanionClient.libraryChanged()
+            }
+            tryCompare(screen, "playLabel", "", 1000)
+        }
+
         function test_7_companionLaunchCancelledWithB() {
             CompanionClient.paired = true
             CompanionClient.eventsConnected = true
@@ -738,9 +769,9 @@ Item {
             CompanionClient.eventsConnected = true
             keyClick(Qt.Key_Return)
             tryCompare(launchScreen, "active", true, 1000)
-            CompanionClient.launchFailed("s", "GAME_NOT_INSTALLED", "Le jeu n'est pas installé sur le PC.")
+            CompanionClient.launchFailed("s", "GAME_NOT_INSTALLED", "note de débogage du PC")
             compare(launchScreen.errorTitle, "Le lancement a échoué")
-            compare(launchScreen.error, "Le jeu n'est pas installé sur le PC.")
+            compare(launchScreen.error, "Ce jeu n'est plus installé sur Djinger.")   // pas la note du PC
             var cancels = CompanionClient.cancels
             keyClick(Qt.Key_Escape)                 // B ferme l'écran d'erreur, sans rien annuler côté PC
             compare(CompanionClient.cancels, cancels)
