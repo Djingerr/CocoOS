@@ -718,6 +718,7 @@ Item {
             compare(stackView.pushes, before + 1)
             compare(launchScreen.step, 3)
             verify(InputStatus.streamMenuInfo.holdUntilGame)   // le flux garde l'écran de lancement jusqu'au jeu
+            verify(InputStatus.streamMenuInfo.watchSession)    // et se ferme dès que le PC finit la session
             home.appModel.lastSession.sessionFinished(0)
             compare(CompanionClient.cancels, cancels)
         }

@@ -1790,7 +1790,9 @@ FocusScope {
             home.streamStarted = true
             startedAt = Date.now()
             micDuringStream(session, streamHost, streamAddress)
-            if (launchScreen.active) {
+            // Le flux garde l'écran de lancement jusqu'au jeu (StreamMenu, qui sonne « prêt » quand il
+            // paraît) : ni anneau plein ni son ici.
+            if (launchScreen.active && !home.holdsUntilGame()) {
                 launchScreen.complete()
                 Sounds.play("ready")
             }
@@ -1841,6 +1843,8 @@ FocusScope {
 
     // Le menu en jeu (bouton Home pendant le flux) : son titre, ses actions, ses glyphes.
     // L'en-tête du centre de contrôle : jaquette, PC, latence, début de la partie (lancée d'ici).
+    function holdsUntilGame() { return launchCompanion && !launchResume }
+
     function prepareStreamMenu(game) {
         var tile = null
         for (var i = 0; i < allTiles.length && game !== ""; i++)
@@ -1854,8 +1858,10 @@ FocusScope {
             startedAt: launchResume && recent[game] ? recent[game] : Date.now(),  // (une reprise : depuis son lancement)
             // Jeu lancé par le Companion : à la première image, le flux garde l'écran de lancement
             // (son image, l'anneau, le nom) jusqu'à ce que le PC voie le jeu à l'écran.
-            holdUntilGame: launchCompanion && !launchResume,
-            launchImage: String(launchScreen.image || "")
+            holdUntilGame: holdsUntilGame(),
+            launchImage: String(launchScreen.image || ""),
+            // Toute la partie : le flux se ferme dès que le PC finit la session (jeu quitté).
+            watchSession: launchCompanion
         })
     }
 
