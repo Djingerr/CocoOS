@@ -1,9 +1,9 @@
-# Passation — console-ui : latence, reconnexion, accueil, mixeur de volume
+# Passation — console-ui : accueil, mixeur, sons, fiches dans la langue
 
-Updated: 2026-12-12
+Updated: 2026-12-13
 Project: CocoOS
 Branch: console-ui
-Base: d3b6edb68bf757d09b43e9ef954177740661019f
+Base: 3b19ecfebfe8dd249bb50dc477de1b9aef9b0d85
 
 ## Objectif
 
@@ -22,6 +22,11 @@ le HostCompanion.
   boutons Jouer / Options, transition 300 ms, grain réparé (nom réservé GLSL), jaquettes composées
   depuis le fond, logiciels dans « Apps », barre d'espace.
 - Réglages : « PC : X libres » (`GET /v1/storage`).
+- 2026-12-12/13 : retours de Coco (`ed7837f1` logo, pastille, fiche, fondus, « Jouer depuis » ;
+  `70678286` voile de la fiche) ; sons remplacés par le pack « Mat C Grave » (`b854dc08` : table
+  nom logique → fichier dans `SoundBank.files` et `SOUND_FILES` de `streammenu.cpp`, 12 sons générés
+  par `cocoos_sons_grave/cocoos_grave_complements.py`, dossier non suivi) ; fiches dans la langue de
+  la console (`3b19ecfe` + HostCompanion `76ce849`, `GET /v1/library?lang=`).
 
 ## Fichiers
 
@@ -39,6 +44,10 @@ le HostCompanion.
 
 ## Tests
 
+2026-12-13, Fedora 43 : build embedded, 40 fichiers QML PASS (`tst_ConsoleHome` 105/105 en 3 lots :
+en un seul passage il dépasse 6 Go + le swap libre, OOM sans rapport avec le code), `tst_haptics`
+ok, `tst_companionclient` 14/14, HostCompanion 202/202, `smoke.sh 4`. NON EXÉCUTÉ : écoute des sons
+sur la console, console en anglais contre DJINGER, vanilla.
 2026-12-12 (mixeur), Fedora 43 : `check.sh`, `test.sh` 40/40, builds embedded et vanilla,
 `smoke.sh 3`, i18n à jour (0 non traduite), `tst_audiomixerclient` 10/10, `tst_system` 20/20.
 Avant : `smoke.sh 8`, i18n `--check`,
@@ -64,29 +73,22 @@ Capture de l'accueil avec le vrai GPU, sans écran : `docs/ui/ambiant/harness/sh
 
 ## Prochaine action
 
-Faits le 2026-12-12, à vérifier en vrai avec Coco : île « Informations du PC indisponibles »
-(`5a17e220`), reprise rapide au réveil (`15eb8a8c`), fermeture du jeu après 30 min d'écran de veille
-(`3ad8bfc1`). La page Réglages « Son du PC » a été retirée (`ef2d3cbb`) : le mixeur est en jeu
-seulement (`docs/design/mixer/`, la SPEC fait foi).
-
-Mixeur en jeu : client `/v1/audio` sur son propre fil (`9a0c93d3`, `AudioMixerClient`), puis
-`0722aaa7` : `SystemStatus.muted` / `setMuted`, tuile Volume (appui court : muet ; maintien 500 ms :
-mixeur), dessin et plongée cuite dans `streampainter`, état et navigation dans `streammenu`.
-Harnais : `streammenu-shot page=mixer` (P4, F1, F2), `focus=2 vpress= vhold= vmuted=1` (P2).
-Coût d'une image de la plongée (ce PC) : 6–7 ms en 720p, 12–15 ms en 1080p, 26–30 ms en 1600p ;
-cuisson ≈ 31 ms en 1080p (une image sautée à l'ouverture). Orange Pi : NON EXÉCUTÉ.
-HostCompanion `9b4b17a` (`active`, `game`, capacité `audio`) poussé et déployé sur DJINGER le
-2026-12-12 à 16 h 18 (`/v1/info` répond depuis le Fedora, capacité `audio`). Ensuite : essai réel à la
-manette (GET `/v1/audio` avec un jeu et Discord : NON EXÉCUTÉ, jeton de la console non lu). Ouverture de session automatique de DJINGER : Autologon à faire par Coco.
-Mémoire : jamais `graphify update` sans `MemoryMax=4G`, `tst_ConsoleHome` seul (OOM du 2026-12-12).
+HostCompanion `76ce849` (choix d'images `f1538f9` + fiches par langue) déployé sur DJINGER le
+2026-12-13, `/v1/info` 200 depuis le Fedora. À faire avec Coco : écouter les 12 sons générés
+(`cocoos_sons_grave/COMPLEMENTS.md`), essais réels des « À vérifier » de `next_steps.md` (mixeur à
+la manette, Gérer le jeu, fiches en anglais : ~1,5 s par jeu au premier passage). Session
+automatique de DJINGER : `netplwiz` par Coco. Ensuite : thèmes et première configuration.
+Déjà faits le 2026-12-12 : « Informations du PC indisponibles » (`5a17e220`), reprise rapide
+(`15eb8a8c`), fermeture après 30 min (`3ad8bfc1`), mixeur en jeu (`docs/design/mixer/`).
 
 ## Commits
 
 `88b38576`…`a43506ef` (coupures), `28d1ee5f`, `caf95e18`, `64774467`, `d409b60f` (audit),
 `642f14db`…`40a8c0eb` (accueil), `d3b6edb6` (place du PC), `ef2d3cbb`, `ac878a4d`, `9a0c93d3`,
-`0722aaa7` (mixeur).
+`0722aaa7` (mixeur), `87d602da`…`b811e5c0` (retours de Coco, Gérer le jeu), `ed7837f1`,
+`70678286`, `b854dc08` (sons), `3b19ecfe` (langue des fiches).
 
 ## Dependances croisees
 
-HostCompanion `main` ≥ `9b4b17a` (`/v1/audio` avec `active` et `game`), déployé sur DJINGER le
-2026-12-12 à 16 h 18.
+HostCompanion `main` ≥ `76ce849` (`/v1/audio`, `POST /v1/games/{id}/art`, `/v1/library?lang=`),
+déployé sur DJINGER le 2026-12-13. Un Companion plus ancien ignore `?lang` (fiches en français).

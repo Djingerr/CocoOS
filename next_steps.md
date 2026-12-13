@@ -1,11 +1,11 @@
 # Prochaines étapes
 
 <!-- memory:current:start -->
-## État courant — 2026-12-12
+## État courant — 2026-12-13
 
 Portée : `console-ui`, poussée sur `origin`. Raccourci du bureau de Coco
 (`~/Desktop/CocoOS.desktop`) : ce checkout. Host : DJINGER (`ssh djing@pc-djinger`), HostCompanion
-`9b4b17a` déployé par `tools/deploy-djinger.ps1`. Passation : `docs/ai/HANDOFF.md`.
+`76ce849` déployé par `tools/deploy-djinger.ps1` (2026-12-13, `/v1/info` 200 depuis le Fedora). Passation : `docs/ai/HANDOFF.md`.
 Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À vérifier.
 
 | Chantier | Statut | Preuve / prochaine porte |
@@ -18,18 +18,22 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Audit de nuit fusionné (`d409b60f`) | À vérifier | essais à la manette |
 | Téléchargement / désinstallation à distance | Terminée | Coco, 2026-12-10 |
 | Pause d'un téléchargement face à Steam, QUEUED, mauvais compte | À vérifier | tests seulement |
-| Ouverture de session automatique de DJINGER | Bloquée | à faire par Coco (Autologon) |
+| Ouverture de session automatique de DJINGER | À faire | par Coco : `netplwiz` (e-mail + mot de passe du compte Microsoft) et « terminer la configuration après une mise à jour » ; `AutoAdminLogon=1` déjà posé |
 | Micro en jeu (touche), défauts de revue | À faire | `docs/ai/HANDOFF.md` |
 | Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi pas encore disponible |
 | Fermeture du jeu après inactivité (défaut 30 min) | À vérifier | `test_9k2`, captures de veille ; vrai jeu sur DJINGER |
 | Mixeur de volume en jeu (`docs/design/mixer/`) | À vérifier | console `9a0c93d3`, `0722aaa7` (tests, captures) ; HostCompanion `9b4b17a` déployé sur DJINGER (capacité `audio`) ; vrai flux à la manette, Orange Pi |
 | Retours de Coco du 2026-12-12 : lot rapide | À vérifier | accent fixe `87d602da`, vague du micro `a1f3fa96`, « Installés » et serveurs de test masqués `745cf013`, coins au démarrage `7358fcb6`, « Jeu au hasard » `3eb0836e` ; taille 8 Ko : HostCompanion `3504a4c` déployé |
 | Retours de Coco : carrousel, recherche, fiches Steam | À vérifier | carrousel en boucle `f092a880`, jaquettes nettes en défilant `7ba8b443`, « À découvrir » et genres `35b72a8c`, Coop/Manette `d1d5d59e` ; HostCompanion `15da0af` (fiches Steam Store, `features`) déployé |
-| « Gérer le jeu » : jaquette, fond, masquer | À vérifier | `b811e5c0` (ArtPicker, `hiddenGames`, tests 40/40) ; HostCompanion `f1538f9` (`POST /v1/games/{id}/art`, images Steam Store) ni poussé ni déployé ; jamais vu contre le vrai PC |
-| Retours de Coco : suite | À faire | thèmes ; première configuration |
+| « Gérer le jeu » : jaquette, fond, masquer | À vérifier | `b811e5c0` (ArtPicker, `hiddenGames`, tests 40/40) ; HostCompanion `f1538f9` (`POST /v1/games/{id}/art`, images Steam Store) déployé le 2026-12-13 ; jamais vu contre le vrai PC |
+| Retours de Coco : logo, barre haute, fiche, fondus, « Jouer depuis » | À vérifier | `ed7837f1` (captures du harnais) ; logo en thème blanc, texte de la fiche en vrai, RB avec 6 onglets |
+| Fiche du jeu lisible sur une photo claire | À vérifier | voile côté texte `70678286` (capture) |
+| Sons : pack « Mat C Grave » | À vérifier | `b854dc08` : 38 sons du pack + 12 générés (`cocoos_sons_grave/COMPLEMENTS.md`, dossier non suivi) ; Coco doit écouter les 12 ; `jeu_reconnexion`, `salon_bascule_tv` non branchés |
+| Fiches des jeux dans la langue de la console | À vérifier | console `3b19ecfe` (`?lang=`), HostCompanion `76ce849` déployé ; console en anglais : jamais vu |
+| Retours de Coco : suite | À faire | thèmes ; première configuration ; `AmbientColor` / `Accent.js` inutilisés, à retirer |
 
-Prochaine action : essai du mixeur en jeu sur DJINGER ; essais réels
-des chantiers « À vérifier » avec Coco.
+Prochaine action : Coco écoute les 12 sons générés ; essais réels des chantiers « À vérifier »
+(mixeur, Gérer le jeu, fiches en anglais) ; puis thèmes et première configuration.
 Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
 <!-- memory:current:end -->
