@@ -1420,6 +1420,7 @@ FocusScope {
     property int launchAppId: -1
     property int launchIndex: -1         // jeu en cours de lancement, -1 sinon
     property bool launchResume: false    // il tourne déjà sur le PC : on reprend
+    property bool launchCompanion: false   // lancé par le Companion : le rideau du flux attend le jeu (StreamMenu)
     property bool launchReady: false     // l'hôte est prêt
     property bool launchOpened: false    // LaunchScreen couvre l'écran
     property bool streamStarted: false   // le flux a démarré : au retour, son de retour
@@ -1444,8 +1445,10 @@ FocusScope {
 
     // Codes LAUNCH_ERROR (protocol.md §3) : le message du PC n'est qu'une note de débogage en
     // français, gardée dans le journal.
-    function launchErrorText(code) {
+    function launchErrorText(code, detail) {
         var pc = launchHost || activeHostName
+        if (code === "SESSION_ACTIVE" && detail)
+            return qsTr("%1 est encore ouvert sur %2. Fermez-le, puis réessayez.").arg(detail).arg(pc)
         switch (code) {
         case "UPDATE_FAILED": return qsTr("Steam n'a pas pu mettre le jeu à jour sur %1. Réessayez dans un instant.").arg(pc)
         case "LAUNCH_TIMEOUT": return qsTr("Le jeu ne s'est pas ouvert sur %1.").arg(pc)
@@ -1670,6 +1673,7 @@ FocusScope {
         launchIndex = index
         lastLaunchIndex = index
         launchResume = runningId === item.appid
+        launchCompanion = gameId !== ""
         launchReady = gameId === ""
         launchUpdateKnown = gameId !== "" && !launchResume && updatePending(companionGames[item.name.toLowerCase()], null)
         if (!afterWake && !kept) {
@@ -1847,7 +1851,11 @@ FocusScope {
             host: activeHostName,
             accent: String(Theme.accent),
             latency: SystemStatus.latencyMs,
-            startedAt: launchResume && recent[game] ? recent[game] : Date.now()   // (une reprise : depuis son lancement)
+            startedAt: launchResume && recent[game] ? recent[game] : Date.now(),  // (une reprise : depuis son lancement)
+            // Jeu lancé par le Companion : à la première image, le flux garde l'écran de lancement
+            // (son image, l'anneau, le nom) jusqu'à ce que le PC voie le jeu à l'écran.
+            holdUntilGame: launchCompanion && !launchResume,
+            launchImage: String(launchScreen.image || "")
         })
     }
 
@@ -3552,14 +3560,16 @@ FocusScope {
             // confirmed() PUIS closed() quand on valide → sans ce flag on enverrait
             // accept=true puis accept=false.
             property bool answered: false
+            property string stepText: ""       // l'étape de la mise à jour (« Steam réessaie… » la remplace un temps)
             onConfirmed: accept()
             function accept() {
                 answered = true
                 CompanionClient.respondUpdate(true)
                 // Une étape de plus, juste après la préparation.
                 var steps = launchScreen.steps.slice()
-                steps.splice(1, 0, size !== "" ? qsTr("Mise à jour de %1 sur le PC…").arg(size)
-                                               : qsTr("Mise à jour sur le PC…"))
+                stepText = size !== "" ? qsTr("Mise à jour de %1 sur le PC…").arg(size)
+                                       : qsTr("Mise à jour sur le PC…")
+                steps.splice(1, 0, stepText)
                 launchScreen.steps = steps
                 launchScreen.progress = 0
                 launchScreen.step = 1
@@ -3745,9 +3755,18 @@ FocusScope {
             if (home.launchUpdateKnown) updateDialog.accept()   // « Mettre à jour » : déjà demandé
             else updateDialog.open()
         }
-        function onUpdateProgress(sessionId, pct, bytesDone, bytesTotal) {
-            if (home.launchIndex >= 0)
-                launchScreen.progress = bytesTotal > 0 ? bytesDone / bytesTotal : 0
+        function onUpdateProgress(sessionId, pct, bytesDone, bytesTotal, retryInSec) {
+            if (home.launchIndex < 0) return
+            launchScreen.progress = bytesTotal > 0 ? bytesDone / bytesTotal : 0
+            // Steam a raté un essai (serveurs de contenu injoignables) et réessaie seul : on le dit.
+            var text = retryInSec >= 60 ? qsTr("Steam réessaie dans %1 min…").arg(Math.ceil(retryInSec / 60))
+                     : retryInSec > 0 ? qsTr("Steam réessaie dans un instant…")
+                     : updateDialog.stepText
+            if (launchScreen.step === 1 && text !== "" && launchScreen.steps[1] !== text) {
+                var steps = launchScreen.steps.slice()
+                steps[1] = text
+                launchScreen.steps = steps
+            }
         }
         // L'app Apollo du jeu est prête (virtual display armé) : on peut démarrer
         // la session Moonlight dessus (mapping par nom, §4).
@@ -3763,7 +3782,7 @@ FocusScope {
         function onLaunchFailed(sessionId, code, message) {
             if (home.launchIndex < 0) return
             home.launchLog("échec du PC : " + code + (message ? " (" + message + ")" : ""))
-            home.launchFailed(home.launchErrorText(code))
+            home.launchFailed(home.launchErrorText(code, message))
             if (code === "UPDATE_FAILED") launchScreen.errorTitle = qsTr("La mise à jour a échoué")
         }
     }

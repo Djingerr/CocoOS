@@ -703,8 +703,12 @@ Item {
             compare(launchScreen.steps.length, 4)
             compare(launchScreen.steps[1], "Mise à jour de 2,4 Go sur le PC…")
             compare(launchScreen.step, 1)
-            CompanionClient.updateProgress("s", 50, 1, 2)
+            CompanionClient.updateProgress("s", 50, 1, 2, -1)
             compare(launchScreen.progress, 0.5)         // l'anneau se remplit
+            CompanionClient.updateProgress("s", 50, 1, 2, 241)          // Steam a raté un essai
+            compare(launchScreen.steps[1], "Steam réessaie dans 5 min…")
+            CompanionClient.updateProgress("s", 60, 6, 10, -1)          // il télécharge de nouveau
+            compare(launchScreen.steps[1], "Mise à jour de 2,4 Go sur le PC…")
             CompanionClient.launchStateChanged("s", "game-0", "ARMING")
             compare(launchScreen.step, 2)
 
@@ -713,6 +717,7 @@ Item {
             CompanionClient.launchReady("s", "Minecraft")
             compare(stackView.pushes, before + 1)
             compare(launchScreen.step, 3)
+            verify(InputStatus.streamMenuInfo.holdUntilGame)   // le flux garde l'écran de lancement jusqu'au jeu
             home.appModel.lastSession.sessionFinished(0)
             compare(CompanionClient.cancels, cancels)
         }
@@ -775,6 +780,18 @@ Item {
             var cancels = CompanionClient.cancels
             keyClick(Qt.Key_Escape)                 // B ferme l'écran d'erreur, sans rien annuler côté PC
             compare(CompanionClient.cancels, cancels)
+            verify(!screen.launching)
+        }
+
+        // Un autre jeu tient la session du PC : son nom est dit.
+        function test_8b_companionLaunchOtherGameRunning() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            keyClick(Qt.Key_Return)
+            tryCompare(launchScreen, "active", true, 1000)
+            CompanionClient.launchFailed("", "SESSION_ACTIVE", "Garry's Mod")
+            compare(launchScreen.error, "Garry's Mod est encore ouvert sur Djinger. Fermez-le, puis réessayez.")
+            keyClick(Qt.Key_Escape)
             verify(!screen.launching)
         }
 

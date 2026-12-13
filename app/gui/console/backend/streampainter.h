@@ -127,6 +127,15 @@ struct Overlay {
     int hudPosition = 0;            // 0 à gauche, 1 au centre, 2 à droite
 };
 
+// Le rideau du lancement : l'écran de lancement de l'accueil (LaunchScreen), peint par-dessus le
+// noir jusqu'à ce que le jeu soit à l'écran du PC.
+struct Launch {
+    QImage image;           // l'image du jeu à la taille de l'écran, déjà assombrie (launchImage)
+    QString title, status;  // le nom du jeu ; « Lancement de … »
+    qreal show = 0;         // 0 absent, 1 posé (s'efface avec le rideau)
+    qreal spin = 0;         // tour de l'anneau (0 à 1)
+};
+
 // Une tuile du centre de contrôle (JeuControle). Clés, dans l'ordre de la grille : resume,
 // brightness, volume, shot, stats, home, quit, sleep, power.
 struct Tile {
@@ -239,6 +248,7 @@ struct Frame {
     qreal statsOpacity = 1;
     QString layout;                 // glyphes : "xbox", "playstation" ou "nintendo"
     qreal curtain = 0;              // fondu au noir par-dessus tout (avant de quitter le flux)
+    Launch launch;                  // par-dessus le rideau, au début du flux
     // Appui maintenu sur la tuile en focus (Quitter le jeu, comme HoldFill.qml) : le remplissage
     // orange, de gauche à droite (déjà courbé), puis, plein, le libellé cède la place à une
     // coche et à `doneLabel` (holdDone de 0 à 1).
@@ -297,6 +307,9 @@ bool overlayShown(const Overlay& overlay);
 // Le fond du menu : une image du jeu, déjà réduite (au huitième), floutée, assombrie
 // et mise à la taille de l'écran.
 QImage blurred(QImage small, QSize screen);
+// L'image de l'écran de lancement (LaunchFrame) : `source` couvrant l'écran, à peine agrandie
+// (Theme.launchDriftFrom), sous un voile noir (Theme.launchDim). Nulle si `source` l'est.
+QImage launchImage(const QImage& source, QSize screen);
 
 // Couleur du point de qualité : mêmes seuils que la pastille de l'accueil
 // (Format.networkQuality) ; gris si la latence n'est pas encore connue.

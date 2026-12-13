@@ -91,7 +91,7 @@ QtObject {
     signal moonlightPinFailed(string pin)
     signal launchStateChanged(string sessionId, string gameId, string state)
     signal updateRequired(string sessionId, string gameId, double sizeBytes)
-    signal updateProgress(string sessionId, int pct, double bytesDone, double bytesTotal)
+    signal updateProgress(string sessionId, int pct, double bytesDone, double bytesTotal, int retryInSec)
     signal launchReady(string sessionId, string apolloAppId)
     signal launchFailed(string sessionId, string code, string message)
     signal downloadStateChanged(string gameId, string state, double bytesDone, double bytesTotal)

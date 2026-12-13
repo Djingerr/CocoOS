@@ -430,6 +430,21 @@ bool s_soundsOn = false;
 double s_haptics = HAPTICS_DEFAULT;     // intensité des vibrations (0 : coupées)
 bool s_reducedMotion = false;           // « Réduire les animations » : ni cascade ni fondu d'entrée
 std::atomic<bool> s_fadedIn { false };  // le flux a eu son fondu d'entrée
+
+// Le rideau du lancement (un jeu lancé par le Companion, pas une reprise) : à la première image,
+// il reste noir sous l'écran de lancement de l'accueil, peint (image, anneau, nom du jeu),
+// jusqu'à ce que le PC voie le jeu à l'écran (GET /v1/session), qu'une fenêtre de Steam attende
+// une réponse (contrat de licence), ou au bout de LAUNCH_WAIT_MAX : jamais le bureau Windows.
+const Uint32 LAUNCH_WAIT_MAX = 45000;
+const Uint32 LAUNCH_WAIT_SLOW = 20000;  // « Le jeu met du temps à s'ouvrir… »
+const Uint32 LAUNCH_SILENT = 5000;      // le Companion ne répond pas (ancien, injoignable) : on lève
+const int LAUNCH_SHOW_FADE = 150;
+bool s_launchWanted = false;            // préparé par l'accueil
+bool s_launchWait = false;              // le rideau attend le jeu
+Uint32 s_launchWaitAt = 0;
+QImage s_launchSource;                  // l'image du jeu (cache de l'accueil)
+QImage s_launchImage;                   // la même, à la taille de l'écran (launchImage)
+Anim s_launchShow;
 QHash<QString, QByteArray> s_sounds;    // échantillons, volume appliqué
 SDL_AudioDeviceID s_audio = 0;
 
@@ -700,6 +715,14 @@ StreamPainter::Frame frame(Uint32 now)
     frame.statsOpacity = s_statsFade.at(now);
     frame.layout = s_layout;
     frame.curtain = s_curtain.at(now);
+    frame.launch.show = qMin(s_launchShow.at(now), frame.curtain);
+    if (frame.launch.show > 0) {
+        frame.launch.image = s_launchImage;
+        frame.launch.title = s_game;
+        frame.launch.status = s_launchWait && now - s_launchWaitAt >= LAUNCH_WAIT_SLOW
+            ? Text::tr("Le jeu met du temps à s'ouvrir…") : Text::tr("Lancement de %1…").arg(s_game);
+        frame.launch.spin = (now % 1000) / 1000.0;
+    }
     frame.hold = qPow(s_hold.at(now), HOLD_CURVE);
     frame.holdDone = s_holdDone.at(now);
     frame.doneLabel = Text::tr("Fermeture du jeu");
@@ -782,6 +805,7 @@ void refreshBanner(Uint32 now)
 bool animating(Uint32 now)
 {
     for (const Anim* anim : { &s_openMs, &s_closing, &s_veil, &s_blurMix, &s_swap, &s_statsFade, &s_curtain,
+                              &s_launchShow,
                               &s_hold, &s_holdDone, &s_volumeAnim, &s_brightnessAnim, &s_powerMix,
                               &s_bannerIn, &s_bannerOut, &s_pauseShow, &s_pauseBack, &s_pauseBackdrop,
                               &s_flash, &s_shotFly, &s_shotLabel, &s_shotOut,
@@ -1004,6 +1028,53 @@ bool micWatched()
         || (!s_open && s_micIsland.bars && s_islandCloseAt != 0);
 }
 
+// Le rideau du lancement se lève (sous le verrou) : il s'efface avec l'écran peint, comme le
+// fondu d'entrée d'un flux ordinaire. `why` : pour le journal.
+void launchLift(Uint32 now, const char* why)
+{
+    if (!s_launchWait) {
+        return;
+    }
+    s_launchWait = false;
+    AudioMixerClient::instance()->watchLaunch(false);
+    qInfo("[launch] t=%lld : rideau levé après %u ms (%s)", QDateTime::currentMSecsSinceEpoch(),
+          unsigned(now - s_launchWaitAt), why);
+    if (s_reducedMotion) {
+        s_curtain.set(0);
+        s_launchShow.set(0);
+    }
+    else {
+        s_curtain.go(0, STREAM_FADE_IN, now, QEasingCurve::OutCubic);
+        s_launchShow.go(0, STREAM_FADE_IN, now, QEasingCurve::OutCubic);
+    }
+    s_dirty = true;
+}
+
+// À chaque tour du minuteur, tant que le rideau attend le jeu : la réponse du PC ; et l'anneau tourne.
+void launchStep(Uint32 now)
+{
+    if (!s_launchWait) {
+        return;
+    }
+    const AudioMixerClient::Launch launch = AudioMixerClient::instance()->launch();
+    const Uint32 waited = now - s_launchWaitAt;
+    if (launch.gameVisible) {
+        launchLift(now, "jeu à l'écran");
+    }
+    else if (launch.steamPrompt) {
+        launchLift(now, "fenêtre de Steam");
+    }
+    else if (!launch.known && waited >= LAUNCH_SILENT) {
+        launchLift(now, "Companion muet");
+    }
+    else if (waited >= LAUNCH_WAIT_MAX) {
+        launchLift(now, "délai dépassé");
+    }
+    else {
+        s_dirty = true;
+    }
+}
+
 // Minuteur SDL (son propre fil) : tout le dessin se fait ici, ni dans le fil de la
 // manette ni dans celui du décodeur, et hors du verrou (seules la photo de l'état et
 // la pose de l'image le prennent) ; une image par tour tant que quelque chose bouge.
@@ -1024,6 +1095,10 @@ Uint32 tick(Uint32, void*)
         if (Session::get() == nullptr || Session::get() != s_session) {
             micLeave();     // le flux est fini : M'écouter ne lui survit jamais
             mixerReset();
+            if (s_launchWait) {
+                s_launchWait = false;
+                AudioMixerClient::instance()->watchLaunch(false);
+            }
             s_timer = 0;
             return 0;
         }
@@ -1034,6 +1109,7 @@ Uint32 tick(Uint32, void*)
             repeatStep(now);
         }
         holdStep(now);
+        launchStep(now);
         refreshBanner(now);
         // Rien n'a changé (une direction est tenue, entre deux pas ; une confirmation
         // maintenue attend son départ) : pas d'image, mais le minuteur continue.
@@ -2025,6 +2101,7 @@ void readBattery()
 void openMenu()
 {
     const Uint32 now = SDL_GetTicks();
+    launchLift(now, "menu ouvert");   // le menu ne se dessine pas sous le rideau
     s_open = true;
     s_focus = RESUME;
     s_shotSub.clear();
@@ -3052,7 +3129,18 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     // La jaquette (une URL file:// du cache de l'accueil), lue avant de prendre le verrou.
     const QUrl coverUrl(info.value(QStringLiteral("cover")).toString());
     const QImage cover(coverUrl.isLocalFile() ? coverUrl.toLocalFile() : coverUrl.toString());
+    const bool launchWanted = info.value(QStringLiteral("holdUntilGame")).toBool();
+    const QUrl launchUrl(info.value(QStringLiteral("launchImage")).toString());
+    const QImage launchSource = launchWanted && launchUrl.isLocalFile() ? QImage(launchUrl.toLocalFile()) : QImage();
     QMutexLocker locker(&s_lock);
+    if (s_launchWait) {
+        AudioMixerClient::instance()->watchLaunch(false);
+    }
+    s_launchWanted = launchWanted;
+    s_launchWait = false;
+    s_launchSource = launchSource;
+    s_launchImage = QImage();
+    s_launchShow.set(0);
     StreamPainter::setAccent(QColor(info.value(QStringLiteral("accent")).toString()));
     s_cover = cover.isNull() ? QImage() : cover.scaledToHeight(160, Qt::SmoothTransformation);
     s_host = info.value(QStringLiteral("host")).toString();
@@ -3755,8 +3843,21 @@ void StreamMenu::offerFrame(const AVFrame* frame)
         // La taille de la fenêtre du flux, en pixels : sans elle, la carte d'un gel prendrait le
         // mode d'affichage (en points sous un bureau à l'échelle : les deux tiers de l'écran).
         s_screen = screenSize();
-        if (!s_reducedMotion) {
-            const Uint32 now = SDL_GetTicks();
+        const Uint32 now = SDL_GetTicks();
+        if (s_launchWanted) {
+            // Le jeu n'est pas encore à l'écran du PC : le rideau reste, l'écran de lancement par-dessus.
+            s_launchWanted = false;
+            s_launchWait = true;
+            s_launchWaitAt = now;
+            s_launchImage = StreamPainter::launchImage(s_launchSource, s_screen);
+            s_launchSource = QImage();
+            s_curtain.set(1);
+            s_launchShow.set(0);
+            s_launchShow.go(1, s_reducedMotion ? 0 : LAUNCH_SHOW_FADE, now);
+            AudioMixerClient::instance()->watchLaunch(true);
+            requestRender();
+        }
+        else if (!s_reducedMotion) {
             s_curtain.set(1);
             s_curtain.go(0, STREAM_FADE_IN, now, QEasingCurve::OutCubic);
             requestRender();

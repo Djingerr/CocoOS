@@ -24,8 +24,10 @@ QtObject {
     property bool start: false           // Start (≡) tenu : Key_Hangup vaut alors « valider »
     function startHeld() { return start }
 
-    function prepareStreamMenu(game, powerActions, buttonLayout) {
+    property var streamMenuInfo: ({})    // l'en-tête et le rideau du lancement (holdUntilGame…)
+    function prepareStreamMenu(game, powerActions, buttonLayout, system, info) {
         streamMenu = [game, powerActions, buttonLayout]
+        streamMenuInfo = info || {}
     }
     property var feedbacks: []           // sons transmis aux vibrations (feedback)
     function feedback(sound) { feedbacks = feedbacks.concat([sound]) }
