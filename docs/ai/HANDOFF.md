@@ -5,6 +5,25 @@ Project: CocoOS
 Branch: console-ui
 Base: 3b19ecfebfe8dd249bb50dc477de1b9aef9b0d85
 
+## Reprise (2026-12-13 soir) — lancement sans friction, phase 1
+
+Marco n'a plus de crédit : rien n'est en cours, tout est commité, rien n'est poussé.
+- CocoOS `7d858c19` (local, non poussé, buildé embedded) : rideau du lancement relu par un minuteur
+  à part (`sessionTick` dans `streammenu.cpp`, `GET /v1/session` toutes les 250 ms), manette /
+  clavier / souris retenus pendant l'attente (`StreamMenu::isOpen()` vrai si `s_launchWait`), flux
+  fermé dès que le PC finit la session (`watchSession`), son « prêt » joué par le flux à l'arrivée
+  du jeu.
+- HostCompanion `0364a24` (notes) et `c7999d1` (fin du jeu 1 s après son dernier process) : locaux,
+  non poussés, **non déployés** sur DJINGER.
+- Essai réel de Marco sur GMod avec `7d858c19` : fermeture plus rapide ✅ ; **~500 ms de Steam
+  visibles** entre le lever du rideau et GMod en plein écran ❌. Prochaine action : lire les deux
+  journaux de ce lancement (console : `[launch] … rideau levé après N ms (raison)` ; DJINGER :
+  `Lancement <id> +N ms : premier plan …`) pour savoir si le rideau s'est levé sur `steamPrompt`
+  (Steam brièvement au premier plan) ou sur `gameVisible` trop tôt, puis corriger (piste : ne lever
+  sur `steamPrompt` qu'après un délai de stabilité, ou seulement si le jeu ne tourne pas encore).
+- En attente d'accord de Marco : pousser / déployer `c7999d1` ; cacher la fenêtre du flux jusqu'à
+  sa 1re image (`app/streaming/session.cpp`, classée `seam`) contre ~320 ms de noir.
+
 ## Objectif
 
 Flux stable et mesurable (diagnostic `docs/perf/diagnostic.md`), et un accueil lisible alimenté par
