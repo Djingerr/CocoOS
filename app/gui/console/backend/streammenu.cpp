@@ -180,7 +180,7 @@ const char* const SOUND_FILES[][2] = {
     { "volume_tick", "reg_volume_cran" }, { "volume_limit", "nav_butee" }, { "brightness_tick", "reg_curseur_cran" },
     { "slider_limit", "nav_butee" }, { "battery_critical", "sys_batterie_faible" },
     { "controller_disconnected", "manette_deconnectee" }, { "controller_connected", "manette_connectee" },
-    { "capture", "sys_capture" }, { "network_unstable", "jeu_connexion_perdue" }, { "deny", "nav_erreur" },
+    { "launch_ready", "jeu_connexion_etablie" }, { "capture", "sys_capture" }, { "network_unstable", "jeu_connexion_perdue" }, { "deny", "nav_erreur" },
     { "sheet_open", "cc_ouverture" }, { "sheet_close", "cc_fermeture" },
     { "mixer_open", "cc_mixeur_ouverture" }, { "mixer_close", "cc_mixeur_fermeture" },
     { "toggle_on", "reg_toggle_on" }, { "toggle_off", "reg_toggle_off" }, { "slider_tick", "reg_curseur_cran" },
@@ -438,9 +438,14 @@ std::atomic<bool> s_fadedIn { false };  // le flux a eu son fondu d'entrée
 const Uint32 LAUNCH_WAIT_MAX = 45000;
 const Uint32 LAUNCH_WAIT_SLOW = 20000;  // « Le jeu met du temps à s'ouvrir… »
 const Uint32 LAUNCH_SILENT = 5000;      // le Companion ne répond pas (ancien, injoignable) : on lève
-const int LAUNCH_SHOW_FADE = 150;
+const Uint32 SESSION_POLL_MS = 250;     // la session relue (AudioMixerClient la lit à ce rythme)
 bool s_launchWanted = false;            // préparé par l'accueil
-bool s_launchWait = false;              // le rideau attend le jeu
+bool s_launchWait = false;              // le rideau attend le jeu (la manette ne va pas au PC)
+// Toute la partie d'un jeu du Companion : quand le PC termine la session (jeu quitté depuis son
+// propre menu), le rideau tombe et le flux se ferme aussitôt, sans attendre qu'Apollo ferme son
+// app (~2 s de bureau vus sur DJINGER).
+bool s_sessionWatch = false;
+SDL_TimerID s_sessionTimer = 0;
 Uint32 s_launchWaitAt = 0;
 QImage s_launchSource;                  // l'image du jeu (cache de l'accueil)
 QImage s_launchImage;                   // la même, à la taille de l'écran (launchImage)
@@ -1028,6 +1033,9 @@ bool micWatched()
         || (!s_open && s_micIsland.bars && s_islandCloseAt != 0);
 }
 
+void requestRender();
+void beginLeave(const QString& action);
+
 // Le rideau du lancement se lève (sous le verrou) : il s'efface avec l'écran peint, comme le
 // fondu d'entrée d'un flux ordinaire. `why` : pour le journal.
 void launchLift(Uint32 now, const char* why)
@@ -1036,7 +1044,6 @@ void launchLift(Uint32 now, const char* why)
         return;
     }
     s_launchWait = false;
-    AudioMixerClient::instance()->watchLaunch(false);
     qInfo("[launch] t=%lld : rideau levé après %u ms (%s)", QDateTime::currentMSecsSinceEpoch(),
           unsigned(now - s_launchWaitAt), why);
     if (s_reducedMotion) {
@@ -1047,32 +1054,54 @@ void launchLift(Uint32 now, const char* why)
         s_curtain.go(0, STREAM_FADE_IN, now, QEasingCurve::OutCubic);
         s_launchShow.go(0, STREAM_FADE_IN, now, QEasingCurve::OutCubic);
     }
-    s_dirty = true;
+    requestRender();
 }
 
-// À chaque tour du minuteur, tant que le rideau attend le jeu : la réponse du PC ; et l'anneau tourne.
-void launchStep(Uint32 now)
+// Minuteur de la session (son propre fil, toutes les SESSION_POLL_MS) : la réponse du PC à
+// GET /v1/session. Le rideau se lève quand le jeu est à l'écran ; le flux se ferme quand la
+// session est finie.
+Uint32 sessionTick(Uint32, void*)
 {
-    if (!s_launchWait) {
-        return;
+    QMutexLocker locker(&s_lock);
+    if (Session::get() == nullptr || Session::get() != s_session || !s_sessionWatch) {
+        s_sessionTimer = 0;
+        AudioMixerClient::instance()->watchLaunch(false);
+        return 0;
     }
+    const Uint32 now = SDL_GetTicks();
     const AudioMixerClient::Launch launch = AudioMixerClient::instance()->launch();
-    const Uint32 waited = now - s_launchWaitAt;
-    if (launch.gameVisible) {
-        launchLift(now, "jeu à l'écran");
+    if (s_launchWait) {
+        const Uint32 waited = now - s_launchWaitAt;
+        if (launch.gameVisible) {
+            launchLift(now, "jeu à l'écran");
+            play("launch_ready");
+        }
+        else if (launch.steamPrompt) {
+            launchLift(now, "fenêtre de Steam");
+        }
+        else if (!launch.known && waited >= LAUNCH_SILENT) {
+            launchLift(now, "Companion muet");
+        }
+        else if (waited >= LAUNCH_WAIT_MAX) {
+            launchLift(now, "délai dépassé");
+        }
     }
-    else if (launch.steamPrompt) {
-        launchLift(now, "fenêtre de Steam");
+    if (launch.known && launch.state != QLatin1String("READY") && launch.state != QLatin1String("STREAMING")
+            && s_leaving.isEmpty()) {
+        qInfo("[launch] t=%lld : session finie sur le PC (%s) : le flux se ferme",
+              QDateTime::currentMSecsSinceEpoch(), qPrintable(launch.state));
+        s_launchWait = false;
+        s_sessionWatch = false;
+        s_sessionTimer = 0;
+        AudioMixerClient::instance()->watchLaunch(false);
+        beginLeave(QLatin1String(ENDED));   // le noir, puis interceptQuit → finishLeave
+        SDL_Event quit;
+        quit.type = SDL_QUIT;
+        quit.quit.timestamp = now;
+        SDL_PushEvent(&quit);
+        return 0;
     }
-    else if (!launch.known && waited >= LAUNCH_SILENT) {
-        launchLift(now, "Companion muet");
-    }
-    else if (waited >= LAUNCH_WAIT_MAX) {
-        launchLift(now, "délai dépassé");
-    }
-    else {
-        s_dirty = true;
-    }
+    return SESSION_POLL_MS;
 }
 
 // Minuteur SDL (son propre fil) : tout le dessin se fait ici, ni dans le fil de la
@@ -1095,10 +1124,7 @@ Uint32 tick(Uint32, void*)
         if (Session::get() == nullptr || Session::get() != s_session) {
             micLeave();     // le flux est fini : M'écouter ne lui survit jamais
             mixerReset();
-            if (s_launchWait) {
-                s_launchWait = false;
-                AudioMixerClient::instance()->watchLaunch(false);
-            }
+            s_launchWait = false;
             s_timer = 0;
             return 0;
         }
@@ -1109,11 +1135,10 @@ Uint32 tick(Uint32, void*)
             repeatStep(now);
         }
         holdStep(now);
-        launchStep(now);
         refreshBanner(now);
         // Rien n'a changé (une direction est tenue, entre deux pas ; une confirmation
         // maintenue attend son départ) : pas d'image, mais le minuteur continue.
-        const bool moving = animating(now);
+        const bool moving = animating(now) || s_launchWait;   // (l'anneau du rideau tourne)
         if (!s_dirty && !moving && !s_wasAnimating) {
             if (s_repeatKey != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
                 return FRAME_MS;
@@ -1236,7 +1261,7 @@ Uint32 tick(Uint32, void*)
         LiWakeWaitForVideoFrame();
     }
 
-    if (animating(now) || s_dirty || s_repeatKey != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
+    if (animating(now) || s_launchWait || s_dirty || s_repeatKey != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
         return FRAME_MS;
     }
     if (micWatched() || s_mixer) {
@@ -3113,7 +3138,7 @@ void resetStreamAsync()
     ++s_shotGen;
     ++s_hudGen;
     ++s_micWatchGen;
-    for (SDL_TimerID* timer : { &s_bannerTimer, &s_pauseTimer, &s_shotTimer, &s_hudTimer, &s_micWatch }) {
+    for (SDL_TimerID* timer : { &s_bannerTimer, &s_pauseTimer, &s_shotTimer, &s_hudTimer, &s_micWatch, &s_sessionTimer }) {
         if (*timer != 0) {
             SDL_RemoveTimer(*timer);
             *timer = 0;
@@ -3133,9 +3158,8 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     const QUrl launchUrl(info.value(QStringLiteral("launchImage")).toString());
     const QImage launchSource = launchWanted && launchUrl.isLocalFile() ? QImage(launchUrl.toLocalFile()) : QImage();
     QMutexLocker locker(&s_lock);
-    if (s_launchWait) {
-        AudioMixerClient::instance()->watchLaunch(false);
-    }
+    AudioMixerClient::instance()->watchLaunch(false);
+    s_sessionWatch = info.value(QStringLiteral("watchSession")).toBool();
     s_launchWanted = launchWanted;
     s_launchWait = false;
     s_launchSource = launchSource;
@@ -3230,7 +3254,9 @@ QString StreamMenu::takeExit()
 bool StreamMenu::isOpen()
 {
     QMutexLocker locker(&s_lock);
-    return s_open && s_session == Session::get();
+    // (pendant que le rideau attend le jeu aussi : manette, clavier et souris ne vont pas au PC ;
+    // Home ouvre le menu, qui lève le rideau)
+    return (s_open || s_launchWait) && s_session == Session::get();
 }
 
 void StreamMenu::toggle()
@@ -3844,17 +3870,20 @@ void StreamMenu::offerFrame(const AVFrame* frame)
         // mode d'affichage (en points sous un bureau à l'échelle : les deux tiers de l'écran).
         s_screen = screenSize();
         const Uint32 now = SDL_GetTicks();
+        if (s_sessionWatch && s_sessionTimer == 0) {
+            AudioMixerClient::instance()->watchLaunch(true);
+            s_sessionTimer = SDL_AddTimer(SESSION_POLL_MS, sessionTick, nullptr);
+        }
         if (s_launchWanted) {
-            // Le jeu n'est pas encore à l'écran du PC : le rideau reste, l'écran de lancement par-dessus.
+            // Le jeu n'est pas encore à l'écran du PC : le rideau reste, l'écran de lancement par-dessus,
+            // posé dès cette image (l'écran de l'accueil qu'il prolonge vient de partir).
             s_launchWanted = false;
             s_launchWait = true;
             s_launchWaitAt = now;
             s_launchImage = StreamPainter::launchImage(s_launchSource, s_screen);
             s_launchSource = QImage();
             s_curtain.set(1);
-            s_launchShow.set(0);
-            s_launchShow.go(1, s_reducedMotion ? 0 : LAUNCH_SHOW_FADE, now);
-            AudioMixerClient::instance()->watchLaunch(true);
+            s_launchShow.set(1);
             requestRender();
         }
         else if (!s_reducedMotion) {
