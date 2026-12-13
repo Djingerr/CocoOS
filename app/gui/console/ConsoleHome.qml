@@ -1279,12 +1279,14 @@ FocusScope {
     // L'app Apollo lance le jeu détaché : fermée par Moonlight seul, elle laisserait le jeu
     // tourner sur le PC. Le Companion le ferme d'abord (onGameQuitDone) ; sans lui, Moonlight.
     function closeRunningGame() {
+        launchLog("fermeture du jeu demandée")
         if (CompanionClient.paired && CompanionClient.eventsConnected) CompanionClient.quitGame()
         else appModel.quitRunningApp()
     }
     Connections {
         target: ComputerManager
         function onQuitAppCompleted(error) {
+            home.launchLog("PC sans jeu en cours" + (error ? " (erreur : " + error + ")" : ""))
             if (streamCurtain.waiting) streamCurtain.dismiss()
             if (error !== undefined && error !== null) {
                 home.afterQuitAppId = -1
@@ -1425,6 +1427,13 @@ FocusScope {
     property int reconnectTries: 0       // > 0 : reconnexion en cours
     property bool launchWaking: false    // le PC dormait : le lancement attend son réveil
     property int lastLaunchIndex: -1     // dernier jeu lancé (Réessayer après un échec)
+    // Mesures du lancement et de la sortie (journal : « [launch] ») : temps depuis l'appui sur A,
+    // et l'heure absolue, la même que la « première image du flux » de streammenu.cpp.
+    property double launchT0: 0
+    function launchLog(step) {
+        var now = Date.now()
+        console.info("[launch] t=" + now + " +" + (launchT0 > 0 ? now - launchT0 : 0) + " ms : " + step)
+    }
 
     function findAppIndexByName(name) {
         for (var i = 0; i < appViewer.count; i++) {
@@ -1559,6 +1568,8 @@ FocusScope {
         }
         var item = appViewer.objectAt(index)
         if (!item) return
+        launchT0 = Date.now()
+        launchLog("A sur " + item.name)
         launchModel = appModel
         launchHost = activeHostName
         launchAppId = item.appid
@@ -1705,6 +1716,7 @@ FocusScope {
             return
         }
         launchIndex = -1
+        launchLog("ouverture du flux")
         if (item)
             applyGameProfile(item.name)     // (remis par endLaunch)
         var streamHost = activeHostName
@@ -1747,6 +1759,7 @@ FocusScope {
         })
         session.displayLaunchError.connect(function(text) { failure = text })
         session.connectionStarted.connect(function() {
+            home.launchLog("flux connecté : l'écran de lancement se ferme")
             home.streamStarted = true
             startedAt = Date.now()
             micDuringStream(session, streamHost, streamAddress)
@@ -1758,6 +1771,7 @@ FocusScope {
             launchScreen.close(false)
         })
         session.sessionFinished.connect(function() {
+            home.launchLog("fin du flux" + (failure !== "" ? " (" + failure + ")" : ""))
             if (failure === "") {                   // fin voulue
                 home.endLaunch()
                 return
@@ -3616,6 +3630,7 @@ FocusScope {
         // Le Companion a fermé le jeu (ou ne le gère pas) : Moonlight suit, son état « jeu en
         // cours » retombe et onQuitAppCompleted fait la suite (rideau, son, jeu suivant).
         function onGameQuitDone(closed) {
+            home.launchLog(closed ? "jeu fermé par le Companion" : "fermeture non faite par le Companion : Moonlight")
             if (home.appModel) home.appModel.quitRunningApp()
         }
 
@@ -3682,6 +3697,7 @@ FocusScope {
         // aux étapes de l'écran de lancement.
         function onLaunchStateChanged(sessionId, gameId, state) {
             if (home.launchIndex < 0) return
+            home.launchLog("PC : " + state)
             if (state === "CHECKING") {
                 launchScreen.step = 0
             } else if (state === "UP_TO_DATE" || state === "ARMING") {
@@ -3707,6 +3723,7 @@ FocusScope {
         // la session Moonlight dessus (mapping par nom, §4).
         function onLaunchReady(sessionId, apolloAppId) {
             if (home.launchIndex < 0) return
+            home.launchLog("PC prêt (READY)")
             var index = home.findAppIndexByName(apolloAppId)
             if (index >= 0)
                 home.launchIndex = index

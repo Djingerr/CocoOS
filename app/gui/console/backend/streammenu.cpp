@@ -3748,6 +3748,8 @@ void StreamMenu::offerFrame(const AVFrame* frame)
     s_lastFrame = av_frame_clone(frame);
     // Première image du flux : elle sort du noir, comme le flux y rentre en partant.
     if (!s_fadedIn.exchange(true)) {
+        // Mesures du lancement : même horloge que les « [launch] » de ConsoleHome.
+        qInfo("[launch] t=%lld : première image du flux", QDateTime::currentMSecsSinceEpoch());
         QMutexLocker locker(&s_lock);
         attach();   // le minuteur qui surveille aussi les gels (micWatchTick)
         // La taille de la fenêtre du flux, en pixels : sans elle, la carte d'un gel prendrait le
