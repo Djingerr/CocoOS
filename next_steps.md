@@ -30,9 +30,11 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Fiche du jeu lisible sur une photo claire | À vérifier | voile côté texte `70678286` (capture) |
 | Sons : pack « Mat C Grave » | À vérifier | `b854dc08` : 38 sons du pack + 12 générés (`cocoos_sons_grave/COMPLEMENTS.md`, dossier non suivi) ; Coco doit écouter les 12 ; `jeu_reconnexion`, `salon_bascule_tv` non branchés |
 | Fiches des jeux dans la langue de la console | À vérifier | console `3b19ecfe` (`?lang=`), HostCompanion `76ce849` déployé ; console en anglais : jamais vu |
+| Lancement sans friction : « Quitter » par le Companion, mesures (phase 0) | À vérifier | console `ebbf8f18` (`/v1/quit` puis Moonlight), `b10c0952` (`[launch]` au journal) ; HostCompanion `8796ded` (étapes datées, fenêtre au premier plan) déployé le 2026-12-13 ; essais réels sur DJINGER puis lecture des deux journaux ; ensuite phase 1 (écran de chargement tenu jusqu'au jeu) |
 | Retours de Coco : suite | À faire | thèmes ; première configuration ; `AmbientColor` / `Accent.js` inutilisés, à retirer |
 
-Prochaine action : Coco écoute les 12 sons générés ; essais réels des chantiers « À vérifier »
+Prochaine action : Coco lance et quitte 2 ou 3 jeux (menu en jeu, menu du jeu, Home) pour les
+mesures du lancement ; puis phase 1. Coco écoute aussi les 12 sons générés ; essais réels des chantiers « À vérifier »
 (mixeur, Gérer le jeu, fiches en anglais) ; puis thèmes et première configuration.
 Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
