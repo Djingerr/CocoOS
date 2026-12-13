@@ -142,7 +142,9 @@ public:
     // Un flux Moonlight tourne (jeu du Companion ou non : Discord sur le bureau…) : le micro part
     // vers le PC pendant tout le flux, comme en READY / STREAMING.
     Q_INVOKABLE void setStreamActive(bool active);
-    // POST /v1/quit — quitter proprement le jeu en cours (depuis Paramètres console).
+    // POST /v1/quit — le Companion ferme vraiment le jeu (l'app Apollo le lance détaché : Apollo
+    // seul le laisserait tourner). gameQuitDone(true) quand il est revenu au repos (IDLE),
+    // gameQuitDone(false) s'il refuse (aucun jeu à lui), ne répond pas ou tarde.
     Q_INVOKABLE void quitGame();
     // POST /v1/pair/moonlight-pin { pin } — le Companion soumet le PIN à Apollo
     // (rend l'appairage Moonlight invisible une fois le Companion appairé).
@@ -187,6 +189,7 @@ signals:
     void launchFailed(const QString& sessionId, const QString& code, const QString& message);
     void gameStarted(const QString& gameId);
     void gameStopped(const QString& gameId, int playtimeSessionSec);
+    void gameQuitDone(bool closed);
     // DOWNLOAD_STATE : state ∈ QUEUED | DOWNLOADING | PAUSED | DONE | CANCELLED (un état inconnu arrive
     // comme DOWNLOADING ; bytesTotal 0 = taille inconnue, QUEUED toujours).
     void downloadStateChanged(const QString& gameId, const QString& state, double bytesDone, double bytesTotal);
@@ -250,6 +253,8 @@ private:
     QWebSocket* m_ws = nullptr;
     QTimer* m_reconnectTimer = nullptr;
     QTimer* m_libraryTimer = nullptr;   // relevé de secours de la bibliothèque (voir onWsConnected)
+    QTimer* m_quitTimer = nullptr;      // quitGame() en cours : délai avant gameQuitDone(false)
+    void finishQuit(bool closed);
     bool m_eventsConnected = false;
     bool m_wantEvents = false;                // on souhaite rester connecté (pilote la reco)
     int m_reconnectDelayMs = 1000;

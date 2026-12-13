@@ -1166,6 +1166,35 @@ Item {
             home.homeGuardUntil = 0
         }
 
+        // Avec le Companion, « Quitter » lui demande de fermer le jeu (Apollo seul le laisserait
+        // tourner sur le PC) ; Moonlight ne suit qu'après sa réponse, qu'il l'ait fermé ou non.
+        function test_9n2_quitGoesThroughTheCompanion() {
+            var apps = home.appModel
+            apps.runningName = "Hades II"
+            var quits = apps.quits, companionQuits = CompanionClient.companionQuits
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            curtain.cover()
+            InputStatus.streamExit = "quit"
+            home.streamStarted = true
+            home.returnedHome()
+            compare(CompanionClient.companionQuits, companionQuits + 1)
+            compare(apps.quits, quits)                     // pas encore Moonlight
+            verify(curtain.waiting)
+            CompanionClient.gameQuitDone(true)
+            compare(apps.quits, quits + 1)
+            ComputerManager.quitAppCompleted(null)
+            tryCompare(curtain, "covering", false, 3000)
+            home.quitRunningGame()                         // refus du Companion : Moonlight quand même
+            compare(CompanionClient.companionQuits, companionQuits + 2)
+            CompanionClient.gameQuitDone(false)
+            compare(apps.quits, quits + 2)
+            CompanionClient.paired = false
+            CompanionClient.eventsConnected = false
+            apps.runningName = ""
+            home.homeGuardUntil = 0
+        }
+
         // La veille : la touche qui réveille n'atteint pas l'accueil, la suivante si.
         function test_9k_sleepSwallowsTheWakingKey() {
             screen.currentIndex = 2
@@ -2541,8 +2570,12 @@ Item {
             CompanionClient.paired = true; CompanionClient.eventsConnected = true
             CompanionClient.launched = ""
             var apps = home.appModel, before = stackView.pushes, quits = apps.quits
+            var companionQuits = CompanionClient.companionQuits
             apps.runningAppId = 101; apps.runningName = "Elden Ring"
             home.quitAndLaunch(home.currentTile().appIndex)     // Minecraft
+            compare(CompanionClient.companionQuits, companionQuits + 1)   // le Companion ferme le jeu
+            compare(apps.quits, quits)
+            CompanionClient.gameQuitDone(true)                  // … puis Moonlight suit
             compare(apps.quits, quits + 1)
             compare(stackView.pushes, before)       // pas de lancement direct par QuitSegue
             compare(CompanionClient.launched, "")   // le jeu d'abord fermé

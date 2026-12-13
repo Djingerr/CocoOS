@@ -97,6 +97,14 @@ CompanionClient::CompanionClient(QObject* parent)
     m_libraryTimer = new QTimer(this);
     m_libraryTimer->setInterval(20000);
     connect(m_libraryTimer, &QTimer::timeout, this, &CompanionClient::refreshLibrary);
+    // /v1/quit : le Companion force la fermeture au bout de 10 s (QuitGracePeriod), puis IDLE.
+    m_quitTimer = new QTimer(this);
+    m_quitTimer->setSingleShot(true);
+    m_quitTimer->setInterval(20000);
+    connect(m_quitTimer, &QTimer::timeout, this, [this]() {
+        qInfo() << "CompanionClient: /v1/quit sans retour au repos";
+        emit gameQuitDone(false);
+    });
     // Reconnexion WebSocket à backoff (protocol.md §3 : 1s → 2s → 5s, plafond 5s).
     m_reconnectTimer = new QTimer(this);
     m_reconnectTimer->setSingleShot(true);
@@ -914,6 +922,11 @@ void CompanionClient::onWsTextMessage(const QString& message)
     const QString type = env.value(QStringLiteral("type")).toString();
     const QJsonObject p = env.value(QStringLiteral("payload")).toObject();
 
+    // /v1/quit vise la session du PC, lancée ou non par cette console (ou avant son redémarrage).
+    if (type == QLatin1String("LAUNCH_STATE") && p.value(QStringLiteral("state")).toString() == QLatin1String("IDLE")) {
+        finishQuit(true);
+    }
+
     // Les deux transports sont indépendants : seul le 200 identifie la session.
     static const QStringList launchEvents{ QStringLiteral("LAUNCH_STATE"), QStringLiteral("UPDATE_REQUIRED"),
                                            QStringLiteral("UPDATE_PROGRESS"), QStringLiteral("READY"),
@@ -1072,12 +1085,35 @@ void CompanionClient::sendLaunchCancel(const QString& sessionId)
 
 void CompanionClient::quitGame()
 {
-    if (m_token.isEmpty()) {
+    if (m_quitTimer->isActive()) {
+        return;   // une fermeture est déjà en cours
+    }
+    if (m_token.isEmpty() || !m_eventsConnected) {
+        // Sans WebSocket, le retour au repos ne se verrait pas.
+        QTimer::singleShot(0, this, [this]() { emit gameQuitDone(false); });
         return;
     }
+    m_quitTimer->start();
     QNetworkRequest req = authedRequest(QStringLiteral("/v1/quit"));
     QNetworkReply* reply = m_nam->post(req, QByteArray());
-    connect(reply, &QNetworkReply::finished, reply, &QNetworkReply::deleteLater);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (reply->error() != QNetworkReply::NoError || http != 202) {
+            qInfo() << "CompanionClient: /v1/quit refusé" << http;   // 409 NO_ACTIVE_GAME : pas un jeu du Companion
+            finishQuit(false);
+        }
+    });
+}
+
+void CompanionClient::finishQuit(bool closed)
+{
+    if (!m_quitTimer->isActive()) {
+        return;   // déjà terminé (IDLE peut arriver deux fois)
+    }
+    m_quitTimer->stop();
+    qInfo() << "CompanionClient: fermeture du jeu" << (closed ? "faite par le Companion" : "non faite par le Companion");
+    emit gameQuitDone(closed);
 }
 
 void CompanionClient::submitMoonlightPin(const QString& pin)
