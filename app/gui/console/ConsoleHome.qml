@@ -200,7 +200,7 @@ FocusScope {
             else if (fromGame && SystemStatus.powerActions.indexOf(exit) >= 0) SystemStatus.power(exit)
         } else if (exit === "quit" && appModel) {
             streamCurtain.reveal(qsTr("Fermeture de %1…").arg(appModel.getRunningAppName()), true)
-            appModel.quitRunningApp()   // le rideau se lève à la réponse du PC (onQuitAppCompleted)
+            closeRunningGame()   // le rideau se lève à la réponse du PC (onQuitAppCompleted)
         } else if (SystemStatus.powerActions.indexOf(exit) >= 0) {
             streamCurtain.reveal("")
             SystemStatus.power(exit)
@@ -1274,7 +1274,13 @@ FocusScope {
     function quitRunningGame() {
         if (!appModel) return
         homeScreen.toast(qsTr("Fermeture de %1…").arg(appModel.getRunningAppName()))
-        appModel.quitRunningApp()
+        closeRunningGame()
+    }
+    // L'app Apollo lance le jeu détaché : fermée par Moonlight seul, elle laisserait le jeu
+    // tourner sur le PC. Le Companion le ferme d'abord (onGameQuitDone) ; sans lui, Moonlight.
+    function closeRunningGame() {
+        if (CompanionClient.paired && CompanionClient.eventsConnected) CompanionClient.quitGame()
+        else appModel.quitRunningApp()
     }
     Connections {
         target: ComputerManager
@@ -3606,6 +3612,12 @@ FocusScope {
     // --- Branchement des événements Companion (REST + WS) ---
     Connections {
         target: CompanionClient
+
+        // Le Companion a fermé le jeu (ou ne le gère pas) : Moonlight suit, son état « jeu en
+        // cours » retombe et onQuitAppCompleted fait la suite (rideau, son, jeu suivant).
+        function onGameQuitDone(closed) {
+            if (home.appModel) home.appModel.quitRunningApp()
+        }
 
         function onPairingFailed(code, retryAfterSec) {
             companionPairing.busy = false

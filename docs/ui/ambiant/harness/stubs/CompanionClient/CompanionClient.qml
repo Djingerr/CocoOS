@@ -53,6 +53,7 @@ QtObject {
     // Trace des appels, pour les tests
     property string launched: ""
     property int cancels: 0
+    property int companionQuits: 0      // POST /v1/quit demandés (la réponse : gameQuitDone, à la main)
     property string probedAddress: ""   // connectToHost : repli quand mDNS ne trouve rien
     property int forgets: 0
     property string confirmedCode: ""
@@ -99,6 +100,7 @@ QtObject {
     signal uninstallFailed(string gameId, string code)
     signal artChoiceReady(string gameId, string kind, int index, string url)
     signal artChosen(string gameId, bool ok)
+    signal gameQuitDone(bool closed)
 
     function startDiscovery() {}
     function connectToHost(address) { probedAddress = address }
@@ -127,6 +129,7 @@ QtObject {
     function launch(gameId) { launched = gameId }
     function respondUpdate(accept) { updateAnswers = updateAnswers.concat([accept]) }
     function cancelLaunch() { cancels++ }
+    function quitGame() { companionQuits++ }
     property bool streamActive: false
     function setStreamActive(active) { streamActive = active }
     function refreshLibrary() { libraryRefreshes++ }

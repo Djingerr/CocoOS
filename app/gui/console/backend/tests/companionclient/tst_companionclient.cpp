@@ -348,6 +348,66 @@ private slots:
         client.onWsTextMessage(readyMessage.arg(first));
         QCOMPARE(ready.size(), 1);
     }
+    // /v1/quit : fini au retour au repos du PC (IDLE, d'une session qu'elle n'a pas lancée
+    // comprise), une seule fois ; un refus (409 NO_ACTIVE_GAME) finit aussitôt, sans fermeture.
+    void quitterAttendLeRepos() {
+        QTemporaryDir dir;
+        QProcess openssl;
+        openssl.setWorkingDirectory(dir.path());
+        openssl.start(QStringLiteral("openssl"), { "req", "-x509", "-subj", "/CN=pc", "-newkey", "ec", "-pkeyopt",
+                      "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1", "-keyout", "k.pem", "-out", "c.pem" });
+        QVERIFY2(openssl.waitForFinished(15000) && openssl.exitCode() == 0, "openssl indisponible");
+        QFile certFile(dir.filePath(QStringLiteral("c.pem"))), keyFile(dir.filePath(QStringLiteral("k.pem")));
+        QVERIFY(certFile.open(QIODevice::ReadOnly) && keyFile.open(QIODevice::ReadOnly));
+        const QSslCertificate cert(&certFile);
+        QSslServer server;
+        QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
+        ssl.setLocalCertificate(cert);
+        ssl.setPrivateKey(QSslKey(&keyFile, QSsl::Ec));
+        ssl.setPeerVerifyMode(QSslSocket::VerifyNone);
+        server.setSslConfiguration(ssl);
+        QByteArray answer = "HTTP/1.1 202 Accepted\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        int quits = 0;
+        connect(&server, &QSslServer::pendingConnectionAvailable, this, [&] {
+            while (QTcpSocket* s = server.nextPendingConnection())
+                connect(s, &QIODevice::readyRead, this, [&, s] {
+                    if (s->readAll().contains("POST /v1/quit ")) { quits++; s->write(answer); }
+                });
+        });
+        QVERIFY2(server.listen(QHostAddress::LocalHost), "boucle locale indisponible (ip link set lo up)");
+
+        CompanionClient client;
+        client.m_hostAddress = QHostAddress(QHostAddress::LocalHost);
+        client.m_port = server.serverPort();
+        client.m_token = QStringLiteral("jeton");
+        client.m_pinnedFingerprint = client.m_certFingerprint
+            = QString::fromLatin1(cert.digest(QCryptographicHash::Sha256).toHex());
+        client.m_eventsConnected = true;
+        QSignalSpy done(&client, &CompanionClient::gameQuitDone);
+        const QString idle = QStringLiteral("{\"type\":\"LAUNCH_STATE\",\"payload\":{\"sessionId\":\"%1\",\"state\":\"IDLE\"}}")
+                                 .arg(QStringLiteral("aaaaaaaabbbbccccddddeeeeeeeeeeee"));
+        client.quitGame();
+        client.quitGame();                                  // déjà en cours : un seul POST
+        QTRY_COMPARE_WITH_TIMEOUT(quits, 1, 10000);
+        QTest::qWait(200);
+        QCOMPARE(done.size(), 0);                           // 202 : on attend le repos
+        client.onWsTextMessage(idle);
+        client.onWsTextMessage(idle);
+        QCOMPARE(done.size(), 1);
+        QCOMPARE(done.first().first().toBool(), true);
+
+        answer = "HTTP/1.1 409 Conflict\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        client.quitGame();
+        QTRY_COMPARE_WITH_TIMEOUT(done.size(), 2, 10000);
+        QCOMPARE(done.last().first().toBool(), false);
+        QCOMPARE(quits, 2);
+
+        client.m_eventsConnected = false;                   // sans WebSocket : pas de POST
+        client.quitGame();
+        QTRY_COMPARE_WITH_TIMEOUT(done.size(), 3, 1000);
+        QCOMPARE(done.last().first().toBool(), false);
+        QCOMPARE(quits, 2);
+    }
     // SEC-A-11 : le fichier de réglages qui porte le jeton n'est lisible que par son propriétaire,
     // y compris après une réécriture par un autre réglage (Moonlight écrit le même fichier).
     void jetonDansUnFichierPrive() {
