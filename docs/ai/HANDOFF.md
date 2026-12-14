@@ -3,26 +3,20 @@
 Updated: 2026-12-13
 Project: CocoOS
 Branch: console-ui
-Base: 3b19ecfebfe8dd249bb50dc477de1b9aef9b0d85
+Base: a9e276f3160c0b4c10509e12b13a5300563681b3
 
 ## Reprise (2026-12-13 soir) — lancement sans friction, phase 1
 
-Marco n'a plus de crédit : rien n'est en cours, tout est commité, rien n'est poussé.
-- CocoOS `7d858c19` (local, non poussé, buildé embedded) : rideau du lancement relu par un minuteur
-  à part (`sessionTick` dans `streammenu.cpp`, `GET /v1/session` toutes les 250 ms), manette /
-  clavier / souris retenus pendant l'attente (`StreamMenu::isOpen()` vrai si `s_launchWait`), flux
-  fermé dès que le PC finit la session (`watchSession`), son « prêt » joué par le flux à l'arrivée
-  du jeu.
-- HostCompanion `0364a24` (notes) et `c7999d1` (fin du jeu 1 s après son dernier process) : locaux,
-  non poussés, **non déployés** sur DJINGER.
-- Essai réel de Marco sur GMod avec `7d858c19` : fermeture plus rapide ✅ ; **~500 ms de Steam
-  visibles** entre le lever du rideau et GMod en plein écran ❌. Prochaine action : lire les deux
-  journaux de ce lancement (console : `[launch] … rideau levé après N ms (raison)` ; DJINGER :
-  `Lancement <id> +N ms : premier plan …`) pour savoir si le rideau s'est levé sur `steamPrompt`
-  (Steam brièvement au premier plan) ou sur `gameVisible` trop tôt, puis corriger (piste : ne lever
-  sur `steamPrompt` qu'après un délai de stabilité, ou seulement si le jeu ne tourne pas encore).
-- En attente d'accord de Marco : pousser / déployer `c7999d1` ; cacher la fenêtre du flux jusqu'à
-  sa 1re image (`app/streaming/session.cpp`, classée `seam`) contre ~320 ms de noir.
+- GMod, essai réel du 13 décembre à 18 h 43 avec `7d858c19`, PID 474982. Le journal console donne 308 ms de la connexion à la première image, puis « rideau levé après 250 ms (fenêtre de Steam) ». Les ~500 ms de Steam sont une estimation visuelle. Journal DJINGER inaccessible dans cette session.
+- Correctif local sur `console-ui`. Le rideau attend cinq réponses Steam positives consécutives de `/v1/session` (environ 1 s). `gameVisible` a priorité et déclenche le son une fois, même après un dialogue Steam. Le jeu qui se termine sur le PC ferme toujours le flux.
+- Fenêtre SDL cachée sur les nouveaux lancements Companion avec FFmpeg. Le premier rideau est posé avant la remise de l’image au moteur vidéo. La fenêtre s’affiche aussi si le décodeur exige une surface visible ou si le délai de secours de 2 s expire.
+- Essai suivant sur DJINGER avec le raccourci habituel. Vérifier la continuité de l’image au démarrage de GMod, le son à l’arrivée du jeu, puis une demande Steam nécessitant une réponse. Le journal `[launch]` indique le motif de levée.
+- HostCompanion `c7999d1` (fermeture 1 s après le dernier processus) reste local. Push et installation sur DJINGER en attente.
+- Fermeture (essai du 13 décembre, 19 h 08) : flux terminé, puis Companion IDLE 79 ms plus tard ; le second `SDL_QUIT` atteignait la navigation de l’accueil, qui fermait CocoOS. Les demandes de fermeture passent maintenant par un événement privé au flux (`StreamMenu::postStreamEnd`) et la surveillance s’arrête dès le début de la sortie. Le 14 décembre : builds vanilla et embedded PASS, `test-mixer.sh` 13/13, `smoke.sh 8` PASS. Essais réels du 14 décembre (journaux) : accueil resté ouvert avec le Companion en premier (09:46, puis un deuxième jeu à 09:49) et avec Apollo en premier (09:51).
+- Flash Steam au lancement : toujours là, cause établie (la console lève le rideau sur la fenêtre ordinaire de Steam, 1,3 à 2,4 s avant GMod). Plan : `docs/perf/plan-friction-zero.md`.
+- **Phase 1 codée le 14/12** (CocoOS et HostCompanion, non commitée, rien poussé ni déployé). Console : le rideau ne se lève que sur `gameOnScreen` (à défaut `gameVisible`), retombe quand le jeu quitte l'écran, coupe franche en fin de session, « A » montre le PC après 8 s. Companion : `gameOnScreen`, relevé à 100 ms, Apollo par `127.0.0.1`. PASS : builds vanilla et embedded, `test-mixer.sh` 15/15, `smoke.sh 8`, i18n 0 manquante, écrans rendus au harnais, HostCompanion 212/212. NON EXÉCUTÉ : tout essai réel. Avec le Companion déployé (`841ef6a`), seuls le flash au lancement et la coupe en fin de session changent ; la retombée et les 2 s attendent le déploiement. Mesurer avec `scripts/dev/launch-report.py`.
+- Bande visible en bas au lancement (14/12, photo) : rideau de 2560×1440 sur un écran de 1600 lignes, taille prise sur la fenêtre SDL encore cachée. Corrigé : `windowWatch` / `fitCurtain` (`streammenu.cpp`) repeignent à la taille annoncée pendant `SDL_ShowWindow` ; coupe franche quand Apollo ferme le flux en premier. Build embedded, `smoke.sh 6`, `test-mixer.sh` PASS ; confirmé en photos à 10:25 (`rideau : 1920x1080 → 1920x1200`, écran entièrement couvert). Sortie au menu du jeu à 10:26 avec le Companion `841ef6a` : PC visible 1,1 s (`launch-report.py`), non photographiée ; attend le déploiement de `gameOnScreen`.
+- Vu sur les mêmes photos, côté PC : la notification Windows « Apollo : App launched » par-dessus le jeu (réglage Windows de DJINGER, accord requis).
 
 ## Objectif
 
@@ -63,6 +57,9 @@ le HostCompanion.
 
 ## Tests
 
+Correctif de lancement, Fedora 43 le 13 décembre. Builds `scripts/dev/build.sh vanilla` et `embedded` PASS. Six scénarios de `tst_ConsoleHome` PASS hors écran avec PulseAudio simulé indisponible. Essai C++ local avec image YUV et pilotes SDL dummy PASS : rideau posé, entrées retenues, Steam transitoire puis persistant, son mis en file une seule fois après Steam, fermeture sur IDLE.
+Le faux PC HTTPS est bloqué par les sockets interdites. `smoke.sh 8` atteint l’accueil avec audio simulé mais échoue à la fermeture (SIGKILL après SIGTERM). Mesure visuelle et écoute sur DJINGER NON EXÉCUTÉES.
+
 2026-12-13, Fedora 43 : build embedded, 40 fichiers QML PASS (`tst_ConsoleHome` 105/105 en 3 lots :
 en un seul passage il dépasse 6 Go + le swap libre, OOM sans rapport avec le code), `tst_haptics`
 ok, `tst_companionclient` 14/14, HostCompanion 202/202, `smoke.sh 4`. NON EXÉCUTÉ : écoute des sons
@@ -92,13 +89,7 @@ Capture de l'accueil avec le vrai GPU, sans écran : `docs/ui/ambiant/harness/sh
 
 ## Prochaine action
 
-HostCompanion `76ce849` (choix d'images `f1538f9` + fiches par langue) déployé sur DJINGER le
-2026-12-13, `/v1/info` 200 depuis le Fedora. À faire avec Coco : écouter les 12 sons générés
-(`cocoos_sons_grave/COMPLEMENTS.md`), essais réels des « À vérifier » de `next_steps.md` (mixeur à
-la manette, Gérer le jeu, fiches en anglais : ~1,5 s par jeu au premier passage). Session
-automatique de DJINGER : `netplwiz` par Coco. Ensuite : thèmes et première configuration.
-Déjà faits le 2026-12-12 : « Informations du PC indisponibles » (`5a17e220`), reprise rapide
-(`15eb8a8c`), fermeture après 30 min (`3ad8bfc1`), mixeur en jeu (`docs/design/mixer/`).
+Faire l’essai GMod décrit dans « Reprise ». Les essais de mixeur, de fiches en anglais et des sons sont suivis dans `next_steps.md`. La connexion automatique de Windows attend le réglage de `netplwiz` par Coco.
 
 ## Commits
 
