@@ -445,6 +445,7 @@ bool s_launchWanted = false;            // préparé par l'accueil
 bool s_readySoundPending = false;
 bool s_launchWait = false;              // le rideau attend le jeu (la manette ne va pas au PC)
 bool s_gameSeen = false;                // jeu vu à l'écran : le rideau retombera s'il en part
+bool s_artOnly = false;                 // le rideau montre l'illustration du jeu, sans anneau ni texte
 std::atomic<bool> s_endedOutside { false }; // le flux s'est fermé côté PC (pas un « quitter » d'ici)
 // Toute la partie d'un jeu du Companion : quand le PC termine la session (jeu quitté depuis son
 // propre menu), le rideau tombe et le flux se ferme aussitôt, sans attendre qu'Apollo ferme son
@@ -728,7 +729,7 @@ StreamPainter::Frame frame(Uint32 now)
     frame.launch.show = qMin(s_launchShow.at(now), frame.curtain);
     if (frame.launch.show > 0) {
         frame.launch.image = s_launchImage;
-        frame.launch.title = s_game;
+        frame.launch.title = s_artOnly ? QString() : s_game;
         frame.launch.status = s_launchWait && now - s_launchWaitAt >= LAUNCH_WAIT_SLOW
             ? Text::tr("Le jeu met du temps à s'ouvrir…") : Text::tr("Lancement de %1…").arg(s_game);
         frame.launch.spin = (now % 1000) / 1000.0;
@@ -1068,14 +1069,25 @@ void launchLift(Uint32 now, const char* why)
     requestRender();
 }
 
-// Le jeu a quitté l'écran du PC (fermé, planté, réduit) : coupe franche au noir, sans fondu, avant
-// que le bureau ou Steam n'arrivent sur la console. La manette est retenue ; « A » lève après 8 s.
+// Coupe franche sur l'illustration du jeu (s_lock tenu) : celle que la fenêtre de l'accueil montre
+// quand celle du flux se ferme, au lieu d'un écran noir pendant que le PC range. Sans image : noir.
+void coverWithArt()
+{
+    if (s_launchImage.isNull()) {   // (reprise d'un jeu : le flux n'a pas eu d'écran de lancement)
+        s_launchImage = StreamPainter::launchImage(s_launchSource, s_screen);
+    }
+    s_artOnly = true;
+    s_curtain.set(1);
+    s_launchShow.set(s_launchImage.isNull() ? 0 : 1);
+}
+
+// Le jeu a quitté l'écran du PC (fermé, planté, réduit) : coupe franche, sans fondu, avant que le
+// bureau ou Steam n'arrivent sur la console. La manette est retenue ; « A » lève après 8 s.
 void launchDrop(Uint32 now)
 {
     s_launchWait = true;
     s_launchWaitAt = now;
-    s_curtain.set(1);
-    s_launchShow.set(0);
+    coverWithArt();
     qInfo("[launch] t=%lld : rideau retombé (le jeu a quitté l'écran du PC)", QDateTime::currentMSecsSinceEpoch());
     requestRender();
 }
@@ -1134,7 +1146,7 @@ Uint32 sessionTick(Uint32, void*)
               QDateTime::currentMSecsSinceEpoch(), qPrintable(launch.state));
         s_launchWait = false;
         s_sessionTimer = 0;
-        if (!s_open) s_curtain.set(1);   // à l'écran du PC, ce n'est plus le jeu : pas de fondu
+        if (!s_open) coverWithArt();   // à l'écran du PC, ce n'est plus le jeu : pas de fondu
         beginLeave(QLatin1String(ENDED));   // le noir, puis interceptQuit → finishLeave
         StreamMenu::postStreamEnd(s_session);
         return 0;
@@ -3182,7 +3194,12 @@ void showHomeWindow()
 // Fin du fondu au noir, la fenêtre de l'accueil prête : on ferme le flux.
 void finishLeave()
 {
-    SDL_Delay(CURTAIN_FADE + 3 * FRAME_MS);   // le minuteur et le fil d'affichage du flux s'en chargent
+    Uint32 painted = 3 * FRAME_MS;            // le minuteur et le fil d'affichage du flux s'en chargent
+    {
+        QMutexLocker locker(&s_lock);
+        if (s_curtain.from < 1) painted += CURTAIN_FADE;   // (rideau déjà posé : pas de fondu à attendre)
+    }
+    SDL_Delay(painted);
     showHomeWindow();
     QMutexLocker locker(&s_lock);
     s_exit = s_leaving == QLatin1String(ENDED) ? QString() : s_leaving;
@@ -3222,7 +3239,9 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     const QImage cover(coverUrl.isLocalFile() ? coverUrl.toLocalFile() : coverUrl.toString());
     const bool launchWanted = info.value(QStringLiteral("holdUntilGame")).toBool();
     const QUrl launchUrl(info.value(QStringLiteral("launchImage")).toString());
-    const QImage launchSource = launchWanted && launchUrl.isLocalFile() ? QImage(launchUrl.toLocalFile()) : QImage();
+    const bool watched = info.value(QStringLiteral("watchSession")).toBool();   // (l'illustration sert aussi à la sortie)
+    const QImage launchSource = (launchWanted || watched) && launchUrl.isLocalFile()
+        ? QImage(launchUrl.toLocalFile()) : QImage();
     QMutexLocker locker(&s_lock);
     AudioMixerClient::instance()->watchLaunch(false);
     s_sessionWatch = info.value(QStringLiteral("watchSession")).toBool();
@@ -3230,6 +3249,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_readySoundPending = launchWanted;
     s_launchWait = false;
     s_gameSeen = false;
+    s_artOnly = false;
     s_endedOutside = false;
     s_launchSource = launchSource;
     s_launchImage = QImage();
@@ -3824,7 +3844,7 @@ bool StreamMenu::interceptQuit()
         // Flux fermé par le PC pendant un jeu (Apollo passé avant le Companion) : ce qui reste à son
         // écran n'est plus le jeu, coupe franche. Un « quitter » d'ici garde son fondu.
         if (s_endedOutside && s_sessionWatch && !s_open) {
-            s_curtain.set(1);
+            coverWithArt();
         }
         beginLeave(QLatin1String(ENDED));
         s_finishPending = false;

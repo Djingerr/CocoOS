@@ -2483,12 +2483,14 @@ void drawLaunch(QPainter& p, const StreamPainter::Frame& frame, QSize screen)
     beginCanvas(p, screen);
     const qreal width = canvasWidth(screen);
     const qreal ring = 49.3, top = 296;
-    drawSpinner(p, QPointF(width / 2, top + ring / 2), ring, launch.spin);
-    const qreal titleY = top + ring + 26;
-    drawText(p, QRectF(0, titleY, width, 28), Qt::AlignHCenter | Qt::AlignVCenter, launch.title,
-             sora(22, QFont::DemiBold), INK);
-    drawText(p, QRectF(0, titleY + 28 + 8, width, 20), Qt::AlignHCenter | Qt::AlignVCenter, launch.status,
-             sora(14, QFont::Medium), QColor(245, 245, 247, qRound(0.62 * 255)));
+    if (!launch.title.isEmpty()) {   // (vide : l'illustration seule, à la sortie du jeu)
+        drawSpinner(p, QPointF(width / 2, top + ring / 2), ring, launch.spin);
+        const qreal titleY = top + ring + 26;
+        drawText(p, QRectF(0, titleY, width, 28), Qt::AlignHCenter | Qt::AlignVCenter, launch.title,
+                 sora(22, QFont::DemiBold), INK);
+        drawText(p, QRectF(0, titleY + 28 + 8, width, 20), Qt::AlignHCenter | Qt::AlignVCenter, launch.status,
+                 sora(14, QFont::Medium), QColor(245, 245, 247, qRound(0.62 * 255)));
+    }
     if (!launch.hint.isEmpty()) {
         p.setOpacity(1);
         drawLegend(p, { { QStringLiteral("A"), launch.hint } }, width,
