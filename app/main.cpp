@@ -60,6 +60,7 @@
 #include "gui/console/backend/inputstatus.h"
 #include "gui/console/backend/wifisetup.h"
 #include "gui/console/backend/ambientcolor.h"
+#include "gui/console/backend/phoneupload.h"
 #endif
 
 #if defined(Q_OS_WIN32)
@@ -1008,6 +1009,11 @@ int main(int argc, char *argv[])
                                             return new WifiSetup();
                                         });
     // Couleur dominante du fond du jeu, qui teinte l'accueil.
+    // « Depuis mon téléphone » : la page web derrière le code QR.
+    qmlRegisterSingletonType<PhoneUpload>("PhoneUpload", 1, 0, "PhoneUpload",
+                                          [](QQmlEngine*, QJSEngine*) -> QObject* {
+                                              return new PhoneUpload();
+                                          });
     qmlRegisterSingletonType<AmbientColor>("AmbientColor", 1, 0,
                                            "AmbientColor",
                                            [](QQmlEngine*, QJSEngine*) -> QObject* {

@@ -1,0 +1,2 @@
+module PhoneUpload
+singleton PhoneUpload 1.0 PhoneUpload.qml

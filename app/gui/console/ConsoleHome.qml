@@ -9,6 +9,7 @@ import ComputerManager 1.0
 import StreamingPreferences 1.0
 import SystemProperties 1.0
 import CompanionClient 1.0
+import PhoneUpload 1.0
 import SystemStatus 1.0
 import InputStatus 1.0
 import WifiSetup 1.0
@@ -857,8 +858,8 @@ FocusScope {
     function openGameMenu(info) {
         if (!info) return
         var actions = []
-        if ((info.coverChoices || []).length > 1) actions.push({ label: qsTr("Changer la jaquette"), key: "cover" })
-        if ((info.backgroundChoices || []).length > 1) actions.push({ label: qsTr("Changer le fond"), key: "bg" })
+        if (info.coverChoices) actions.push({ label: qsTr("Changer la jaquette"), key: "cover" })
+        if (info.backgroundChoices) actions.push({ label: qsTr("Changer le fond"), key: "bg" })
         actions.push({ label: qsTr("Masquer ce jeu"), key: "hide" })
         if (info.uninstallable === true) actions.push({ label: qsTr("Désinstaller du PC"), key: "uninstall" })
         gameMenu.info = info
@@ -887,6 +888,17 @@ FocusScope {
         for (var i = 0; i < choices.length; i++) CompanionClient.fetchArtChoice(info.id, kind, i)
     }
     Connections {
+        target: PhoneUpload
+        function onImageReceived(path) {
+            if (!artPicker.opened) return
+            artPicker.busy = true
+            CompanionClient.uploadArt(artPicker.gameId, artPicker.kind, path)
+        }
+        function onUrlChanged() {      // expirée (10 min) : le code disparaît
+            if (PhoneUpload.url === "" && !artPicker.busy) artPicker.uploadUrl = ""
+        }
+    }
+    Connections {
         target: CompanionClient
         function onArtChoiceReady(gameId, kind, index, url) {
             if (!artPicker.opened || gameId !== artPicker.gameId || kind !== artPicker.kind) return
@@ -895,6 +907,7 @@ FocusScope {
             artPicker.previews = list
         }
         function onArtChosen(gameId, ok) {
+            if (gameId === artPicker.gameId) artPicker.uploadUrl = ""
             if (gameId !== artPicker.gameId) return
             artPicker.busy = false
             if (!ok) {
@@ -3317,6 +3330,19 @@ FocusScope {
             onChosen: function(index) {
                 CompanionClient.chooseArt(gameId, kind === "cover" ? index : -1, kind === "bg" ? index : -1)
             }
+            onPhoneRequested: {
+                var cover = kind === "cover"
+                if (!PhoneUpload.start((cover ? qsTr("Jaquette · %1") : qsTr("Fond · %1")).arg(gameName),
+                                       qsTr("Choisissez une image."), qsTr("Envoyer à la console"),
+                                       qsTr("Image envoyée. Regardez la console."),
+                                       cover ? 1200 : 3840, cover ? 1800 : 2160)) {
+                    homeScreen.toast(qsTr("La console n’est sur aucun réseau local."))
+                    return
+                }
+                uploadQr = SystemStatus.qrRows(PhoneUpload.url)
+                uploadUrl = PhoneUpload.url
+            }
+            onPhoneCancelled: PhoneUpload.stop()
             onClosed: homeScreen.forceActiveFocus()
         }
         PowerMenu {

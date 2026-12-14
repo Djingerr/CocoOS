@@ -164,6 +164,8 @@ public:
     Q_INVOKABLE void fetchArtChoice(const QString& gameId, const QString& kind, int index);
     // POST /v1/games/{id}/art : la jaquette et le fond servis (-1 : inchangé, 0 : par défaut) → artChosen.
     Q_INVOKABLE void chooseArt(const QString& gameId, int cover, int background);
+    // POST /v1/games/{id}/art/upload : une image de l'utilisateur (kind "cover" ou "bg") → artChosen.
+    Q_INVOKABLE void uploadArt(const QString& gameId, const QString& kind, const QString& path);
 
 signals:
     void stateChanged();

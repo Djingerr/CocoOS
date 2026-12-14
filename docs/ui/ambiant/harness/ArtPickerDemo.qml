@@ -21,7 +21,17 @@ Item {
             var art = kind === "cover" ? ["elden.jpg", "hollow.jpg", "hades2.jpg", ""] : ["elden.jpg", "bg3.jpg", "rdr2.jpg", "-"]
             open("Elden Ring", kind, art.length, 0)
             previews = art.map(function(f) { return f === "" || f === "-" ? f : Qt.resolvedUrl("art/" + f) })
-            index = 1
+            index = demo.args.tile ? art.length : 1
+            if (demo.args.phone) {   // le code QR affiché (modules factices)
+                var rows = []
+                for (var y = 0; y < 29; y++) {
+                    var row = ""
+                    for (var x = 0; x < 29; x++) row += (x * 7 + y * 13 + x * y) % 3 === 0 ? "1" : "0"
+                    rows.push(row)
+                }
+                uploadQr = rows
+                uploadUrl = "http://192.168.1.10:40000/0f3a9c1d5b7e2a4c6d8e0f1a2b3c4d5e"
+            }
         }
     }
 }
