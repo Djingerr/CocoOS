@@ -2671,6 +2671,29 @@ Item {
             compare(stackView.pushes, before)
         }
 
+        // R5 : pendant une fermeture demandée depuis l'accueil, le jeu n'est plus proposé (une
+        // seule demande au PC) ; un autre jeu choisi entre-temps part juste après.
+        function test_9y_q1cQuitFromHomeOnceThenLaunch() {
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            CompanionClient.launched = ""
+            var apps = home.appModel, companionQuits = CompanionClient.companionQuits
+            apps.runningAppId = 101; apps.runningName = "Elden Ring"
+            home.quitRunningGame()
+            compare(CompanionClient.companionQuits, companionQuits + 1)
+            compare(home.runningName(), "")             // ni Reprendre ni une seconde fermeture
+            compare(home.runningId(), 0)
+            home.launchApp(home.currentTile().appIndex)  // choisi pendant la fermeture
+            compare(CompanionClient.launched, "")
+            CompanionClient.gameQuitDone(true)
+            apps.runningAppId = 0; apps.runningName = ""
+            ComputerManager.quitAppCompleted(undefined)
+            compare(CompanionClient.launched, "game-0")   // part une fois le PC libre
+            tryCompare(launchScreen, "active", true, 1000)
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 2000)
+            home.closedGame = ""
+        }
+
         // LOG-01 (suite) : ComputerManager retire l'hôte oublié de sa liste dans un fil de travail,
         // parfois après Qt.callLater. Tant qu'il y figure, aucun modèle ; ensuite, celui du PC restant.
         function test_9y_q1bForgetWaitsForTheManager() {

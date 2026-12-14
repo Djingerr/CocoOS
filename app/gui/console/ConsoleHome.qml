@@ -181,8 +181,7 @@ FocusScope {
         var exit = InputStatus.takeStreamExit()
         if (exit === "gone") {   // aucune action demandée : le PC a fermé le jeu
             exit = ""
-            closedGame = appModel ? appModel.getRunningAppName() : ""
-            closedGameExpiry.restart()
+            markClosing(8000)
         }
         var reconnect = streamLost && exit === ""
         streamLost = false
@@ -353,7 +352,13 @@ FocusScope {
     // Jeu que le PC vient de fermer : Apollo le dit « en cours » jusqu'à son prochain relevé. Tout
     // l'accueil l'ignore d'ici là (au plus closedGameExpiry), pour ne pas proposer un jeu mort.
     property string closedGame: ""
-    Timer { id: closedGameExpiry; interval: 8000; onTriggered: home.closedGame = "" }
+    Timer { id: closedGameExpiry; interval: 8000; onTriggered: { home.closedGame = ""; home.quitting = false } }
+    property bool quitting: false       // fermeture demandée, pas encore confirmée par le PC
+    function markClosing(ms) {
+        closedGame = appModel ? appModel.getRunningAppName() : ""
+        closedGameExpiry.interval = ms
+        closedGameExpiry.restart()
+    }
     function runningName() {
         var name = appModel ? appModel.getRunningAppName() : ""
         return name === closedGame ? "" : name
@@ -1329,6 +1334,10 @@ FocusScope {
     function quitRunningGame() {
         if (!appModel) return
         homeScreen.toast(qsTr("Fermeture de %1…").arg(appModel.getRunningAppName()))
+        // Pendant la fermeture (jusqu'à ~8 s sur le PC), l'accueil ne propose plus ce jeu : ni
+        // « Reprendre » ni une seconde fermeture (refusée par le PC : 409).
+        markClosing(20000)
+        quitting = true
         closeRunningGame()
     }
     // L'app Apollo lance le jeu détaché : fermée par Moonlight seul, elle laisserait le jeu
@@ -1342,9 +1351,11 @@ FocusScope {
         target: ComputerManager
         function onQuitAppCompleted(error) {
             home.launchLog("PC sans jeu en cours" + (error ? " (erreur : " + error + ")" : ""))
+            home.quitting = false
             if (streamCurtain.waiting) streamCurtain.dismiss()
             if (error !== undefined && error !== null) {
                 home.afterQuitAppId = -1
+                home.closedGame = ""            // toujours ouvert : l'accueil le propose de nouveau
                 homeScreen.toast(qsTr("Le jeu n'a pas pu être fermé."))
                 return
             }
@@ -1667,6 +1678,13 @@ FocusScope {
 
     function launchApp(index) {
         if (!appModel || afterQuitAppId >= 0) return
+        if (quitting) {                 // un jeu se ferme sur le PC : celui-ci part juste après
+            var next = appViewer.objectAt(index)
+            if (!next) return
+            afterQuitAppId = next.appid
+            homeScreen.toast(qsTr("%1 se lancera après la fermeture.").arg(next.name))
+            return
+        }
         if (launchIndex >= 0 || launchScreen.active) return   // un lancement est déjà en cours
         if (micReady && !mic.introShown) {
             micIntroIndex = index
