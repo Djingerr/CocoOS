@@ -1490,6 +1490,11 @@ FocusScope {
         var now = Date.now()
         console.info("[launch] t=" + now + " +" + (launchT0 > 0 ? now - launchT0 : 0) + " ms : " + step)
     }
+    // Les images figées de l'écran de lancement (fil GUI bloqué), pour le rapport de friction.
+    FrameAnimation {
+        running: launchScreen.active
+        onTriggered: if (frameTime > 0.05) home.launchLog("image figée " + Math.round(frameTime * 1000) + " ms")
+    }
 
     // Le PC signale une mise à jour en attente (GameInfo.updateRequired) : le bouton A dit
     // « Mettre à jour », et le lancement l'accepte sans redemander. Pas pour un jeu déjà ouvert.
@@ -1566,6 +1571,25 @@ FocusScope {
                 })
             }
             if (home.devShots.length === 0) stop()
+        }
+    }
+    // Développement : COCOOS_AUTOLAUNCH="Garry's Mod" lance ce jeu une fois, dès que l'accueil, le
+    // PC et le Companion sont prêts (mesures de scripts/dev/auto-launch.sh, sans manette).
+    Timer {
+        id: devLaunch
+        property string game: SystemStatus.env("COCOOS_AUTOLAUNCH")
+        interval: 1000; repeat: true
+        running: game !== ""
+        onTriggered: {
+            if (!bootSplash.done || !home.onTop || !home.activeHostOnline || !CompanionClient.eventsConnected) return
+            for (var i = 0; i < appViewer.count; i++) {
+                var item = appViewer.objectAt(i)
+                if (item && item.name === game) {
+                    stop()
+                    home.launchApp(i)
+                    return
+                }
+            }
         }
     }
     // Copie du dernier état annoncé, pas une liaison vers la valeur courante.
