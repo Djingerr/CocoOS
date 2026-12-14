@@ -1,7 +1,32 @@
 # Plan « friction zéro » : lancer et quitter un jeu sans jamais voir le PC
 
-2026-12-14. **Phase 1 codée le 14/12, ni commitée ni déployée** ; phases 2 à 4 : proposition. Niveaux de preuve : **[M]** mesuré (journaux console,
+2026-12-14. Phase 1 commitée et déployée le 14/12 ; une partie des phases 2 et 4 faite le 15/12 (§0) ; phases 2 à 4 : proposition. Niveaux de preuve : **[M]** mesuré (journaux console,
 Companion et Steam), **[V]** lu dans le code, **[H]** hypothèse ou estimation.
+
+## 0. Fait la nuit du 14 au 15/12 (mesuré avec `scripts/dev/auto-launch.sh`)
+
+`scripts/dev/auto-launch.sh "Garry's Mod" gmod.exe 5 3` lance de vrais jeux sans manette
+(`COCOOS_AUTOLAUNCH`), les ferme par SSH, puis donne le rapport de friction. **[M]**
+
+| GMod | A → prêt | A → image | A → jeu | PC vu (lancement / sortie) |
+|---|---|---|---|---|
+| avant (22:29, 22:33) | 0,2 s | 3,8 s | 6,8 à 7,8 s | 0,0 / 0,0 à 0,1 s |
+| après (5 lancements) | 0,1 à 0,4 s | 3,8 à 4,7 s | **5,9 à 6,6 s** | 0,0 / 0,1 à 0,2 s |
+
+- **Lanceur `HostCompanion.Start.exe`** (HostCompanion `b931383`) : Apollo ne lance plus un second
+  `Playnite.DesktopApp.exe --start` (0,7 s avant que Playnite reçoive l'ordre) mais un exe .NET
+  Framework de 6 Ko qui passe l'ordre au Companion par un pipe, puis au plugin (START_GAME).
+  Mesuré : 72 ms. Sans Companion, repli sur `Playnite --start`.
+- **Vraies demandes de Steam** (HostCompanion `81045e3`, CocoOS) : `steamWaiting` lu dans
+  `logs\console_log.txt` (attente sans suite depuis 1,5 s) ; la console lève le rideau seule. Aucune
+  fausse alerte sur GMod ; **jamais vu sur une vraie demande** (contrat de licence à trouver).
+- **Ouvrir le flux sans attendre l'animation : écarté.** Mesuré : après « ouverture du flux », le fil
+  de l'interface se fige 136, 272, 76 et 51 ms (test du décodeur, `gc()` de `StreamSegue.qml`, code
+  amont). Pendant l'animation d'ouverture, ce seraient des saccades visibles ; on garde le flux après
+  elle (gain perdu : ~1 s). À revoir si ces blocages quittent le fil de l'interface.
+- Reste côté PC, non fait (Apollo intouchable sur DJINGER) : Apollo refait le tour de ses encodeurs
+  à chaque partie (`Encoder reenumeration is required`, 0,64 s), parce qu'il crée un écran virtuel
+  neuf. `encoder = amdvce` dans sa configuration en économiserait une partie.
 
 ## 1. Ce qui se passe aujourd'hui
 
