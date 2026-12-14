@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mixeur — Faders</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@100..700&amp;display=swap">
+<style>
+body{margin:0;background:#000}
+a{color:#F5F5F7;text-decoration:none}a:hover{color:#FFFFFF}
+button{cursor:default}
+@keyframes cocoEq{0%{transform:scaleY(.3)}100%{transform:scaleY(1)}}
+</style>
+</helmet>
+<div style="--accent: {{accent}}; width: 1280px; height: 800px; background: #000; position: relative; overflow: hidden; font-family: 'Sora', sans-serif; color: #F5F5F7">
+<div aria-hidden="true" style="position: absolute; inset: -60px; filter: blur(44px) brightness(0.4) saturate(1.2)">
+<div style="position: absolute; inset: 0; background: radial-gradient(circle at 30% 25%, #5E8F4E 0%, transparent 45%), radial-gradient(circle at 70% 78%, #6B4A2F 0%, transparent 50%), radial-gradient(circle at 82% 18%, #7FA6C8 0%, transparent 38%), linear-gradient(160deg, #1E2A1C 0%, #14110D 100%)"></div>
+</div>
+<div aria-hidden="true" style="position: absolute; left: 264px; top: 72px; width: 752px; display: flex; justify-content: space-between; opacity: 0.22; filter: blur(6px); transform: scale(0.96)">
+<span style="width: 160px; height: 22px; border-radius: 6px; background: rgba(255,255,255,0.3)"></span>
+<span style="width: 200px; height: 14px; border-radius: 6px; background: rgba(255,255,255,0.3)"></span>
+</div>
+
+<div role="dialog" aria-label="Mixeur de volume" style="position: absolute; left: 264px; top: 96px; width: 752px; height: 556px; box-sizing: border-box; border-radius: 36px; background: rgba(44,44,46,0.82); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 40px 100px rgba(0,0,0,0.55); backdrop-filter: blur(40px) saturate(1.6); -webkit-backdrop-filter: blur(40px) saturate(1.6)">
+
+<div style="position: absolute; left: 28px; right: 28px; top: 28px; height: 52px; display: flex; align-items: center; justify-content: space-between">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Mixeur de volume</span><span style="font-size: 13px; font-weight: 500; color: rgba(245,245,247,0.6)">Console et applications de PC-Salon</span></span>
+<span style="height: 30px; padding: 0 12px 0 10px; border-radius: 15px; background: rgba(255,255,255,0.1); display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600"><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="#F5F5F7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{outIcon}}"></path></svg>{{outName}}</span>
+</div>
+
+<div style="position: absolute; left: 28px; top: 104px; display: flex; gap: 12px">
+<sc-for list="{{apps}}" as="a" hint-placeholder-count="5">
+<div style="width: 99px; display: flex; flex-direction: column; align-items: center; gap: 14px">
+<div role="slider" aria-orientation="vertical" aria-label="Volume de {{a.name}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{a.v}}" style="position: relative; width: 99px; height: 368px; box-sizing: border-box; border-radius: 24px; overflow: hidden; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.1); box-shadow: {{a.ringB}}; transform: scale({{a.sc}})">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: {{a.v}}%; background: {{a.fillB}}"></div>
+<span style="position: absolute; left: 0; right: 0; top: 18px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: {{a.topC}}">{{a.val}}</span>
+<span style="position: absolute; left: 0; right: 0; bottom: 22px; display: flex; justify-content: center"><svg width="26" height="26" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="stroke: {{a.glyphC}}"><path d="{{a.d}}"></path><path d="M3 3l14 14" style="opacity: {{a.slashOp}}"></path></svg></span>
+</div>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 2px">
+<span style="display: flex; align-items: center; gap: 6px"><span style="font-size: 13px; font-weight: 600; white-space: nowrap; color: {{a.nameC}}">{{a.name}}</span><span aria-hidden="true" style="display: flex; align-items: flex-end; gap: 2px; height: 10px; opacity: {{a.eqOp}}"><span style="width: 2px; height: 10px; border-radius: 1px; background: rgba(245,245,247,0.85); transform-origin: bottom; transform: scaleY(0.4); animation: {{a.eq1}}"></span><span style="width: 2px; height: 10px; border-radius: 1px; background: rgba(245,245,247,0.85); transform-origin: bottom; transform: scaleY(0.7); animation: {{a.eq2}}"></span><span style="width: 2px; height: 10px; border-radius: 1px; background: rgba(245,245,247,0.85); transform-origin: bottom; transform: scaleY(0.5); animation: {{a.eq3}}"></span></span></span>
+<span style="font-size: 11px; font-weight: 500; white-space: nowrap; color: rgba(245,245,247,0.55)">{{a.short}}</span>
+</span>
+</div>
+</sc-for>
+</div>
+
+<div aria-hidden="true" style="position: absolute; left: 587px; top: 124px; width: 1px; height: 328px; background: rgba(255,255,255,0.12)"></div>
+
+<div style="position: absolute; left: 604px; top: 104px; width: 120px; display: flex; flex-direction: column; align-items: center; gap: 14px">
+<div role="slider" aria-orientation="vertical" aria-label="Volume de la console" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" style="position: relative; width: 120px; height: 368px; box-sizing: border-box; border-radius: 24px; overflow: hidden; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.1); box-shadow: {{masterRing}}; transform: scale({{masterSc}})">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: rgba(245,245,247,0.94)"></div>
+<span style="position: absolute; left: 0; right: 0; top: 18px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums">30 %</span>
+<span style="position: absolute; left: 0; right: 0; bottom: 22px; display: flex; justify-content: center"><svg width="26" height="26" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.2v11.4l-4-3.2H3z" fill="#1C1C1E"></path><path d="M13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10" stroke="#1C1C1E" stroke-width="1.6" fill="none" stroke-linecap="round"></path></svg></span>
+</div>
+<span style="display: flex; flex-direction: column; align-items: center; gap: 2px"><span style="font-size: 13px; font-weight: 600">Console</span><span style="font-size: 11px; font-weight: 500; color: rgba(245,245,247,0.55)">{{outName}}</span></span>
+</div>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; top: 752px; display: flex; justify-content: center; align-items: center; gap: 24px; font-size: 13px; font-weight: 500; color: rgba(245,245,247,0.65)">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(245,245,247,0.45); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #F5F5F7">B</span>Fermer</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; border: 1px solid rgba(245,245,247,0.45); display: flex; align-items: center; font-size: 10px; font-weight: 600; color: #F5F5F7">◀ ▶</span>Choisir</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; border: 1px solid rgba(245,245,247,0.45); display: flex; align-items: center; font-size: 10px; font-weight: 600; color: #F5F5F7">▲ ▼</span>Régler</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(245,245,247,0.45); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #F5F5F7">A</span>{{aLabel}}</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#F2802A","options":["#F2802A","#F5F5F7","#6E9BFF"]},"focus":{"editor":"enum","default":"Discord","options":["Console","Minecraft","Discord","Spotify","Firefox","Sons système"]},"coupe":{"editor":"enum","default":"Spotify","options":["aucune","Minecraft","Discord","Spotify"]},"sortie":{"editor":"enum","default":"haut-parleurs","options":["haut-parleurs","casque"]},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const focus = this.props.focus ?? 'Discord';
+    const coupe = this.props.coupe ?? 'Spotify';
+    const casque = (this.props.sortie ?? 'haut-parleurs') === 'casque';
+    const D = {
+      game: 'M6.2 6h7.6a4 4 0 0 1 3.9 3.1l1 4.6a1.9 1.9 0 0 1-3.3 1.6L13.6 13H6.4l-1.8 2.3a1.9 1.9 0 0 1-3.3-1.6l1-4.6A4 4 0 0 1 6.2 6zM6.5 8.4v3M5 9.9h3M13.2 9h.01M14.8 10.7h.01',
+      chat: 'M4 4h12a1.5 1.5 0 0 1 1.5 1.5V13a1.5 1.5 0 0 1-1.5 1.5H9.5L6 17.5v-3H4A1.5 1.5 0 0 1 2.5 13V5.5A1.5 1.5 0 0 1 4 4z',
+      music: 'M7.5 15V4.8l9-1.8v10M7.5 15a2.3 2.3 0 1 1-4.6 0a2.3 2.3 0 0 1 4.6 0zM16.5 13a2.3 2.3 0 1 1-4.6 0a2.3 2.3 0 0 1 4.6 0z',
+      web: 'M10 2.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 0 0 0-15zM2.5 10h15M10 2.5c2.3 2.4 2.3 12.6 0 15M10 2.5c-2.3 2.4-2.3 12.6 0 15',
+      sys: 'M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 1.5h-13zM8.2 17.2a1.9 1.9 0 0 0 3.6 0',
+      speaker: 'M3 7.5h3l4-3.2v11.4l-4-3.2H3zM13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10',
+      headset: 'M3.5 12.5V10a6.5 6.5 0 0 1 13 0v2.5M3.5 12h2.5v4.5H5a1.5 1.5 0 0 1-1.5-1.5zM16.5 12H14v4.5h1a1.5 1.5 0 0 0 1.5-1.5z'
+    };
+    const defs = [
+      { name: 'Minecraft', short: 'Jeu en cours', d: D.game, v: 85, active: true },
+      { name: 'Discord', short: 'Chat vocal', d: D.chat, v: 60, active: true },
+      { name: 'Spotify', short: 'Musique', d: D.music, v: 45, active: true },
+      { name: 'Firefox', short: 'Silencieux', d: D.web, v: 60, active: false },
+      { name: 'Sons système', short: 'Windows', d: D.sys, v: 25, active: false }
+    ];
+    const eq = (on, i) => on ? ('cocoEq ' + [520, 680, 440][i] + 'ms ease-in-out ' + [0, -180, -90][i] + 'ms infinite alternate') : 'none';
+    const apps = defs.map((a) => {
+      const m = coupe === a.name;
+      const f = focus === a.name;
+      const live = a.active && !m;
+      return {
+        name: a.name, short: a.short, d: a.d, v: a.v,
+        val: m ? 'Coupé' : a.v + ' %',
+        nameC: m ? 'rgba(245,245,247,0.5)' : '#F5F5F7',
+        slashOp: m ? 1 : 0,
+        fillB: m ? 'rgba(245,245,247,0.18)' : 'rgba(245,245,247,0.94)',
+        topC: m ? 'rgba(245,245,247,0.6)' : (a.v >= 90 ? '#1C1C1E' : '#F5F5F7'),
+        glyphC: m ? 'rgba(245,245,247,0.6)' : (a.v >= 14 ? '#1C1C1E' : '#F5F5F7'),
+        ringB: f ? '0 0 0 3px rgba(245,245,247,0.55)' : 'none',
+        sc: f ? 1.03 : 1,
+        eqOp: live ? 1 : 0, eq1: eq(live, 0), eq2: eq(live, 1), eq3: eq(live, 2)
+      };
+    });
+    return {
+      accent: this.props.accent ?? '#F2802A',
+      outIcon: casque ? D.headset : D.speaker,
+      outName: casque ? 'Casque' : 'Haut-parleurs',
+      masterRing: focus === 'Console' ? '0 0 0 3px rgba(245,245,247,0.55)' : 'none',
+      masterSc: focus === 'Console' ? 1.03 : 1,
+      apps: apps,
+      aLabel: focus === coupe ? 'Réactiver' : 'Couper le son'
+    };
+  }
+}
+</script>
+</body>
+</html>
