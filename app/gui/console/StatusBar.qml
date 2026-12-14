@@ -12,6 +12,7 @@ Item {
 
     property string hostName: ""
     property bool connected: false
+    property bool lively: true           // faux au repos (HomeScreen) : le point ne respire plus
     // État du PC dans la pastille (MotionReveilPC, EtatHorsLigne) : "" (connecté, ou connexion…),
     // "asleep" (en veille), "offline" (hors ligne), "waking" (réveil en cours), "online" (il
     // vient de se réveiller : coche, « PC-Salon est en ligne », un instant).
@@ -740,6 +741,7 @@ Item {
                 // Connecté, il disparaît (demande de Coco : la pastille touchait RB). La qualité
                 // du réseau ne colore plus que les statistiques en jeu (SPEC §1).
                 Rectangle {
+                    id: hostDot
                     visible: !root.connected || still
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.hostDotSize; height: width; radius: width / 2
@@ -747,10 +749,10 @@ Item {
                     readonly property bool still: root.hostState === "asleep" || root.hostState === "offline"
                     color: root.hostState === "asleep" ? Theme.hostDotAsleep
                          : root.hostState === "offline" ? Theme.danger : Theme.accent
-                    opacity: still ? 1 : blink
+                    opacity: still || !root.lively ? 1 : blink
                     property real blink: 1
                     SequentialAnimation on blink {
-                        running: !Theme.reducedMotion && !parent.still
+                        running: !Theme.reducedMotion && !hostDot.still && hostDot.visible && root.lively
                         loops: Animation.Infinite
                         NumberAnimation {
                             to: root.connected ? Theme.hostDotBreathMin : Theme.hostDotBlinkMin

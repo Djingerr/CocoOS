@@ -109,6 +109,9 @@ public:
     Q_INVOKABLE bool removalPending(QObject* computerManager) const;
     // Code QR de `text` : une chaîne de « 0 » / « 1 » par ligne de modules (correction M).
     Q_INVOKABLE QStringList qrRows(const QString& text) const;
+    // Développement (COCOOS_FRAMES) : les animations QML qui tournent sous `root`, « id.propriété »
+    // de ce qu'elles animent ; une seule au repos suffit à faire redessiner tout l'écran.
+    Q_INVOKABLE QStringList runningAnimations(QObject* root) const;
 
     // Latence (médiane) et gigue (écart moyen entre mesures successives) d'une série
     // de temps d'aller-retour, en ms.

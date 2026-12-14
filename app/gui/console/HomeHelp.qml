@@ -10,6 +10,8 @@ Row {
     id: root
 
     property int lit: 0
+    property bool lively: true           // faux au repos (HomeScreen) : la flèche ne bouge plus
+    onLivelyChanged: if (!lively) Qt.callLater(function() { nudged.nudge = 0 })
     signal searchRequested()
     spacing: Theme.helpGap
 
@@ -58,9 +60,10 @@ Row {
     Row {
         spacing: Theme.helpInnerGap
         Arrow {
+            id: nudged
             angle: 90
             SequentialAnimation on nudge {
-                running: root.visible && !Theme.reducedMotion   // (effacée : elle ne tourne pas pour rien)
+                running: root.visible && root.lively && !Theme.reducedMotion   // (effacée ou au repos : elle ne tourne pas pour rien)
                 loops: Animation.Infinite
                 NumberAnimation { to: Theme.helpNudge; duration: Theme.helpNudgePeriod / 2; easing.type: Easing.InOutSine }
                 NumberAnimation { to: 0; duration: Theme.helpNudgePeriod / 2; easing.type: Easing.InOutSine }

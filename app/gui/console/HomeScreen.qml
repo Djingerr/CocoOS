@@ -225,6 +225,7 @@ FocusScope {
     }
     Timer { interval: Theme.enterSettle; running: root.entered; onTriggered: root.settled = true }
     Timer { id: idle; interval: Theme.driftIdleTimeout }
+    readonly property bool lively: idle.running
 
     Rectangle { anchors.fill: parent; color: Theme.background }
 
@@ -355,6 +356,7 @@ FocusScope {
 
                 StatusBar {
                     id: status
+                    lively: idle.running
                     // Au-dessus des catégories : l'île qui s'ouvre s'élargit par-dessus les onglets,
                     // jamais dessous. (Ses zones de clic ne couvrent que la pastille et les icônes.)
                     z: 1
@@ -404,6 +406,7 @@ FocusScope {
                 CoverFlow {
                     id: shelf
                     anchors.fill: parent
+                    lively: idle.running
                     // La manette va au carrousel, à l'écran de message ou au panneau ouvert :
                     // le focus suit ces liaisons, il revient seul à la fermeture.
                     focus: !root.staged && !root.detailOpen && !sheet.opened && !root.heroFocused && !root.statusFocused
@@ -514,6 +517,7 @@ FocusScope {
                 returnFade: root.ret.BarFade
                 returnMove: root.ret.BarMove
                 HomeHelp {
+                    lively: idle.running
                     onSearchRequested: root.searchRequested()
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Theme.canvasHeight - Theme.helpBottom - height
