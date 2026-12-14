@@ -23,7 +23,7 @@
 // apps=N applis de la planche, jusqu'à 8 ; offset= ; casque=1 ; message=… ; vmuted=1 la console
 // coupée ; pop=). La plongée : ccScale=, ccBlur=, ccOpacity=, mscale=, mblur=, mopacity=.
 // Tuile Volume (page=menu focus=2) : vpress=, vhold=, vmuted=1, ccScale= (le maintien).
-// Rideau du lancement : page=launch backdrop=art/… (curtain=, show=, slow=1 : le jeu tarde, hint=… : « A »).
+// Rideau du lancement : page=launch backdrop=art/… (curtain=, show=, slow=1 : le jeu tarde, hint=… : « A », art=1 : la sortie).
 
 #include "streampainter.h"
 
@@ -77,7 +77,7 @@ int main(int argc, char* argv[])
         frame.curtain = number("curtain", 1);
         frame.launch.show = number("show", 1);
         frame.launch.image = StreamPainter::launchImage(QImage(opt.value(QStringLiteral("backdrop"))), screen);
-        frame.launch.title = QStringLiteral("Hades II");
+        frame.launch.title = number("art", 0) != 0 ? QString() : QStringLiteral("Hades II");
         frame.launch.status = number("slow", 0) != 0 ? QStringLiteral("Le jeu met du temps à s'ouvrir…")
                                                      : QStringLiteral("Lancement de Hades II…");
         frame.launch.spin = number("spin", 0.2);
