@@ -55,7 +55,7 @@ public:
         QString state;             // "READY", "STREAMING", "ERROR", "IDLE"…
         bool gameVisible = false;  // la fenêtre du jeu a été à l'écran (ne repasse pas à faux)
         bool gameOnScreen = false; // elle y est en ce moment (Companion plus ancien : gameVisible)
-        // Un relevé toutes les 250 ms. Cinq réponses positives couvrent environ une seconde.
+        // Un relevé toutes les 100 ms. Cinq réponses positives couvrent une demi-seconde.
         void observeSteam(bool foreground) {
             steamSamples = foreground ? qMin(steamSamples + 1, 5) : 0;
         }

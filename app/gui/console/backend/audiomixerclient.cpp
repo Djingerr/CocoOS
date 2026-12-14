@@ -202,7 +202,7 @@ void AudioMixerClient::pump()
     }
     for (const auto& item : toSend) post(item.first, item.second);
     if (watchLaunch && configured && !m_launchPoll->isActive()) {
-        m_launchPoll->start(250);
+        m_launchPoll->start(100);   // le rideau doit tomber avant que le bureau n'arrive à l'écran
         requestLaunch();
     }
     else if (!watchLaunch) {

@@ -2469,6 +2469,19 @@ void drawSpinner(QPainter& p, QPointF c, qreal size, qreal turn)
     p.drawArc(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), int((90 - turn * 360) * 16), int(-360 * 12 / 44.0 * 16));
 }
 
+// L'anneau de l'écran de lancement, celui de LoaderRing (Theme.ringSize, ringStroke, ringTrack,
+// ringArc) : le flux prend la suite de l'accueil, les deux doivent se superposer.
+void drawLaunchRing(QPainter& p, QPointF c, qreal turn)
+{
+    const qreal size = 49.3, stroke = 8.8, r = (size - stroke) / 2;
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor(ACCENT.red(), ACCENT.green(), ACCENT.blue(), qRound(0.3 * 255)), stroke));
+    p.drawEllipse(c, r, r);
+    p.setPen(QPen(ACCENT, stroke, Qt::SolidLine, Qt::RoundCap));
+    p.drawArc(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), int((90 - turn * 360) * 16),
+              int(-360 * 16 * 34 / 127.23));
+}
+
 // L'écran de lancement (LaunchScreen) : l'image, l'anneau qui tourne, le nom du jeu et l'état,
 // aux places de Theme.launchColumnTop, ringSize, launchTitle* et launchStatus*.
 void drawLaunch(QPainter& p, const StreamPainter::Frame& frame, QSize screen)
@@ -2484,11 +2497,11 @@ void drawLaunch(QPainter& p, const StreamPainter::Frame& frame, QSize screen)
     const qreal width = canvasWidth(screen);
     const qreal ring = 49.3, top = 296;
     if (!launch.title.isEmpty()) {   // (vide : l'illustration seule, à la sortie du jeu)
-        drawSpinner(p, QPointF(width / 2, top + ring / 2), ring, launch.spin);
+        drawLaunchRing(p, QPointF(width / 2, top + ring / 2), launch.spin);
         const qreal titleY = top + ring + 26;
-        drawText(p, QRectF(0, titleY, width, 28), Qt::AlignHCenter | Qt::AlignVCenter, launch.title,
-                 sora(22, QFont::DemiBold), INK);
-        drawText(p, QRectF(0, titleY + 28 + 8, width, 20), Qt::AlignHCenter | Qt::AlignVCenter, launch.status,
+        drawText(p, QRectF(0, titleY, width, 28), Qt::AlignHCenter | Qt::AlignTop, launch.title,
+                 sora(22, QFont::DemiBold, -0.02 * 22), INK);
+        drawText(p, QRectF(0, titleY + 28 + 8, width, 20), Qt::AlignHCenter | Qt::AlignTop, launch.status,
                  sora(14, QFont::Medium), QColor(245, 245, 247, qRound(0.62 * 255)));
     }
     if (!launch.hint.isEmpty()) {
