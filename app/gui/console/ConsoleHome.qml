@@ -1580,7 +1580,12 @@ FocusScope {
         property string game: SystemStatus.env("COCOOS_AUTOLAUNCH")
         interval: 1000; repeat: true
         running: game !== ""
+        property int ticks: 0
         onTriggered: {
+            if (++ticks % 10 === 0)
+                console.info("[launch] auto : en attente (accueil " + bootSplash.done + "/" + home.onTop + ", PC "
+                             + home.activeHostOnline + ", Companion " + CompanionClient.eventsConnected + ", "
+                             + appViewer.count + " apps)")
             if (!bootSplash.done || !home.onTop || !home.activeHostOnline || !CompanionClient.eventsConnected) return
             for (var i = 0; i < appViewer.count; i++) {
                 var item = appViewer.objectAt(i)
