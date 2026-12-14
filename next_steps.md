@@ -1,7 +1,7 @@
 # Prochaines étapes
 
 <!-- memory:current:start -->
-## État courant — 2026-12-13
+## État courant — 2026-12-15
 
 Portée : `console-ui`, avec des commits et un correctif de lancement locaux. Raccourci du bureau de Coco
 (`~/Desktop/CocoOS.desktop`) : ce checkout. Host : DJINGER (`ssh djing@pc-djinger`), HostCompanion
@@ -33,9 +33,16 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Lancement sans friction : « Quitter » par le Companion, mesures (phase 0) | À vérifier | console `ebbf8f18` (`/v1/quit` puis Moonlight), `b10c0952` (`[launch]` au journal) ; HostCompanion `8796ded` (étapes datées, fenêtre au premier plan) déployé le 2026-12-13 ; essais réels sur DJINGER puis lecture des deux journaux ; ensuite phase 1 (écran de chargement tenu jusqu'au jeu) |
 | Lancement sans friction, phase 1 | À vérifier | GMod `7d858c19`, 18 h 43 : 308 ms avant la première image, puis levée après 250 ms sur `steamPrompt`. Correctif CocoOS compilé : fenêtre cachée jusqu’au premier rideau peint, cinq relevés consécutifs pour Steam, son unique sur `gameVisible`. À vérifier sur DJINGER : GMod, vraie demande Steam et retour au menu. La coupure du son du PC pendant l’attente reste à faire. HostCompanion `c7999d1` non déployé. Voir `docs/ai/HANDOFF.md`. |
 | Mise à jour d'un jeu : « Mettre à jour » au lieu de « Jouer », erreurs dites en clair | À vérifier | skate restait sur « Mise à jour de 360,3 Mo… » puis « maj bloquée » : `steam://update` est ignoré par Steam. HostCompanion : Steam fermé, ACF marqué « maj commencée », Steam relancé ; `updateRequired` / `updateSizeBytes` dans la bibliothèque. Console : bouton A « Mettre à jour » + taille sous le titre, pas de 2e question, codes `LAUNCH_ERROR` traduits. Tests : `test_6b` ; `test_9d`, `test_9o`, `test_9p` dépassent 5 Go (même chose sans le changement) |
-| Retours de Coco : suite | À faire | thèmes ; première configuration ; `AmbientColor` / `Accent.js` inutilisés, à retirer |
+| Retours de Coco : suite | En cours | thème clair : branche `feat/theme-clair` (voir passation) ; première configuration enrichie : à faire ; `AmbientColor` / `Accent.js` retirés (`4a47fde9`) |
+| Images des jeux (14/12) : fiches manquantes, envoi depuis le téléphone, SteamGridDB, recadrage, « Mon image », suppression | À vérifier | console `1af97b8a`…`f0ec424e`, HostCompanion `957aa1e`…`88220bd` déployés ; essayé par Coco (envoi, suppression) ; SteamGridDB jamais vu avec une vraie clé |
+| Synchro moonlight-qt (71 commits, `5e4c5f38`) | Terminée | builds vanilla et embedded, tests C++, essai réel de Coco le 14/12 |
+| Lancement plus rapide (nuit du 14 au 15/12) | À vérifier | lanceur `HostCompanion.Start.exe` (HostCompanion `b931383`, déployé) : GMod A → jeu 6,8–7,8 s → 5,9–6,6 s, mesuré par `scripts/dev/auto-launch.sh` ; `steamWaiting` (HostCompanion `81045e3`, console) : jamais vu sur une vraie demande de Steam ; détail `docs/perf/plan-friction-zero.md` §0 |
+| Fluidité : accueil au repos | Terminée | 32 % → 2 % d'un cœur, mesuré (`50653a94`, `COCOOS_FRAMES=1`) |
+| « Quitter » depuis l'accueil : une seule demande, jeu suivant après la fermeture | À vérifier | `40679c68`, tests ciblés `ConsoleHome` PASS |
+| Extinction : proposer de fermer aussi le jeu du PC | À vérifier | `cfb271b0`, test ciblé PASS ; le menu Home › Éteindre ne pose pas encore la question |
 
-Prochaine action : Coco lance et quitte 2 ou 3 jeux (menu en jeu, menu du jeu, Home) pour les
+Nuit du 14 au 15/12 : rapport de session dans `docs/ai/HANDOFF.md` (choix faits seul, à relire).
+Prochaine action : Coco relit le thème clair (captures), puis lance et quitte 2 ou 3 jeux (menu en jeu, menu du jeu, Home) pour les
 mesures du lancement ; puis phase 1. Coco écoute aussi les 12 sons générés ; essais réels des chantiers « À vérifier »
 (mixeur, Gérer le jeu, fiches en anglais) ; puis thèmes et première configuration.
 Décisions : `docs/ai/decisions/README.md`.
