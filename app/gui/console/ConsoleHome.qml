@@ -1196,8 +1196,20 @@ FocusScope {
     function powerAction(key) {
         if (SystemStatus.powerActions.indexOf(key) < 0) return
         console.info("[console-ui] Alimentation : " + key)
-        if (key === "suspend") sleepConsole()
-        else shutDown(key)
+        if (key === "suspend") return sleepConsole()
+        // Un jeu reste ouvert sur le PC : le fermer aussi ? (la console éteinte, il tournerait pour rien)
+        var game = runningName()
+        if (game !== "" && CompanionClient.paired && CompanionClient.eventsConnected) {
+            powerGameDialog.powerKey = key
+            powerGameDialog.title = key === "reboot" ? qsTr("Redémarrer la console") : qsTr("Éteindre la console")
+            powerGameDialog.message = qsTr("%1 est encore ouvert sur %2. Toute progression non sauvegardée du jeu sera perdue si vous le fermez.")
+                                          .arg(game).arg(activeHostName)
+            powerGameDialog.actions = [ { label: qsTr("Fermer %1 aussi").arg(game), key: "close" },
+                                        { label: qsTr("Le laisser ouvert"), key: "keep" } ]
+            powerGameDialog.open()
+            return
+        }
+        shutDown(key)
     }
 
     // --- Extinction et redémarrage (MotionExtinction) : l'animation, puis logind ---
@@ -3529,6 +3541,22 @@ FocusScope {
         layout: InputStatus.layout
         renderer: function(state) { return InputStatus.renderMicPreview(state) }
         onClosed: settingsScreen.forceActiveFocus()
+    }
+    // Extinction avec un jeu ouvert sur le PC : le fermer aussi, ou le laisser (B : rien).
+    ConsoleDialog {
+        id: powerGameDialog
+        anchors.fill: parent
+        centered: true
+        property string powerKey: ""
+        onChosen: function(key) {
+            if (key === "close") {
+                home.launchLog("fermeture du jeu avant l'extinction")
+                CompanionClient.quitGame()
+            }
+            var power = powerKey
+            Qt.callLater(function() { home.shutDown(power) })
+        }
+        onClosed: if (!shutdownScreen.active) homeScreen.forceActiveFocus()
     }
     ConsoleDialog {
         id: micIntro
