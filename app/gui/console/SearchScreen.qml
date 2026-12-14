@@ -154,6 +154,7 @@ FocusScope {
             width: 18; height: 18
             sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
             opacity: 0.6
+            layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
         }
         Item {                               // la fenêtre du texte : il défile pour garder le curseur visible
             id: queryView
@@ -194,6 +195,7 @@ FocusScope {
                 source: "icons/clear.svg"
                 width: 10; height: 10
                 sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
+                layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
             }
             HoverArea { anchors.fill: parent; anchors.margins: -6; onClicked: { panel.setText(""); Sounds.play("back") } }
         }
@@ -349,6 +351,7 @@ FocusScope {
                         width: 14; height: 14
                         sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
                         opacity: 0.5
+                        layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
                     }
                     Text {
                         textFormat: Text.PlainText

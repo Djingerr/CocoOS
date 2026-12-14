@@ -45,36 +45,54 @@ QtObject {
     readonly property int accentShift: 900
     // Jeton `onAccent` du brief : QML réserve les noms `on<Majuscule>` aux
     // gestionnaires de signal, d'où ce nom.
-    readonly property color inkOnAccent: "#1B0E04"   // accent-ink
-    readonly property color ink: "#F5F5F7"
-    readonly property color ink2: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.6)   // ink-secondary : métadonnées, valeurs
-    readonly property color ink3: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.5)   // ink-tertiary : libellés, aides (12 px au moins)
-    readonly property color inkOnLight: "#000000"    // texte posé sur ink (pastille Jouer, ligne au focus)
-    readonly property color inkDark: "#1C1C1E"       // icônes sur une surface claire (curseurs remplis)
+    // Texte posé sur l'accent : sombre, sauf sur un accent sombre (le « Blanc » devient encre en clair).
+    readonly property color inkOnAccent: (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b) > 0.45 ? "#1B0E04" : "#FFFFFF"
+    // Thème clair (Réglages › Général › Apparence ; posé par ConsoleHome). Tout ce qui suit dérive de
+    // `light` : l'encre, les voiles et les surfaces s'inversent, l'accent reste celui choisi.
+    // Le menu en jeu (C++), l'animation de démarrage et l'écran de veille restent sombres.
+    property bool light: false
+    // L'encre de base : clair sur fond sombre, sombre sur fond clair.
+    readonly property color ink: light ? "#1C1C1E" : "#F5F5F7"
+    // Encre translucide ; en clair l'opacité monte un peu (le noir se lit moins que le blanc).
+    function inkA(a) { return Qt.rgba(ink.r, ink.g, ink.b, light ? Math.min(1, a * 1.15 + 0.04) : a) }
+    // Voile qui éclaire (blanc) en sombre, qui assombrit (noir) en clair : verres, filets, survols.
+    function wash(a) { return light ? Qt.rgba(0, 0, 0, a * 0.8) : Qt.rgba(1, 1, 1, a) }
+    // Surface d'une feuille, d'un dialogue, d'une bannière : `shade` (0–255) en sombre, blanc en clair.
+    function surf(shade, a) { return light ? Qt.rgba(1, 1, 1, Math.min(1, a + 0.1)) : Qt.rgba(shade / 255, shade / 255, (shade + 2) / 255, a) }
+    // Voile vers le fond (dégradés sous un texte, sur une illustration) : noir en sombre, le fond en clair.
+    function scrim(a) { return Qt.rgba(background.r, background.g, background.b, a) }
+    // Idem, un presque-noir légèrement bleuté en sombre (le bas des illustrations, la fiche).
+    function shade(a) { return light ? scrim(a) : Qt.rgba(0.03, 0.03, 0.04, a) }
+    // Trait posé sur une pastille d'encre (glyphe sur le bouton Jouer, touche en focus).
+    function onInkA(a) { return Qt.rgba(inkOnLight.r, inkOnLight.g, inkOnLight.b, a) }
+    readonly property color ink2: inkA(0.6)   // ink-secondary : métadonnées, valeurs
+    readonly property color ink3: inkA(0.5)   // ink-tertiary : libellés, aides (12 px au moins)
+    readonly property color inkOnLight: light ? "#FFFFFF" : "#000000"    // texte posé sur ink (pastille Jouer, ligne au focus)
+    readonly property color inkDark: light ? "#FFFFFF" : "#1C1C1E"   // icônes sur le remplissage d'encre (curseurs remplis)
     readonly property color ok: "#69D08E"            // réseau bon (statistiques en jeu seulement, SPEC §1)
     readonly property color fair: "#E8C547"          // réseau moyen (latence ou gigue)
     readonly property color poor: "#FF453A"          // réseau mauvais
     readonly property color danger: poor             // hors ligne, batterie critique : toujours avec un mot
-    readonly property color background: "#000000"    // noir pur (OLED)
+    readonly property color background: light ? "#F2F2F7" : "#000000"    // noir pur (OLED) ; gris très clair en clair
     readonly property color blue: "#6E9BFF"          // accent alternatif, halos d'ambiance
     readonly property color accentTrack: Qt.rgba(accent.r, accent.g, accent.b, 0.25)  // piste sous une progression
     readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, 0.22)   // fond des badges « Prêt »
 
     // --- Verres CocoOS : toujours avec le flou blur* correspondant et un contour hairlineStrong ---
-    readonly property color glassPill: Qt.rgba(1, 1, 1, 0.08)      // barre du haut, onglets (blurPill)
-    readonly property color glassGroup: Qt.rgba(1, 1, 1, 0.07)     // listes groupées
-    readonly property color glassRaised: Qt.rgba(1, 1, 1, 0.12)    // bouton secondaire, touches de fonction
-    readonly property color glassSheet: Qt.rgba(30 / 255, 30 / 255, 32 / 255, 0.82)   // feuilles (blurSheet)
-    readonly property color glassDialog: Qt.rgba(44 / 255, 44 / 255, 46 / 255, 0.84)  // dialogues centrés, menus
-    readonly property color glassHud: Qt.rgba(40 / 255, 40 / 255, 42 / 255, 0.62)     // au-dessus du jeu
-    readonly property color hairline: Qt.rgba(1, 1, 1, 0.08)       // séparateurs, décalés de space4
-    readonly property color hairlineStrong: Qt.rgba(1, 1, 1, 0.12) // contour des verres
-    readonly property color focusRow: Qt.rgba(1, 1, 1, 0.14)       // ligne au focus (texte en 600)
-    readonly property color keyChar: Qt.rgba(1, 1, 1, 0.11)        // touches de caractères
-    readonly property color keyFn: Qt.rgba(1, 1, 1, 0.055)         // touches de fonction
+    readonly property color glassPill: wash(0.08)      // barre du haut, onglets (blurPill)
+    readonly property color glassGroup: wash(0.07)     // listes groupées
+    readonly property color glassRaised: wash(0.12)    // bouton secondaire, touches de fonction
+    readonly property color glassSheet: surf(30, 0.82)   // feuilles (blurSheet)
+    readonly property color glassDialog: surf(44, 0.84)  // dialogues centrés, menus
+    readonly property color glassHud: surf(40, 0.62)     // au-dessus du jeu
+    readonly property color hairline: wash(0.08)       // séparateurs, décalés de space4
+    readonly property color hairlineStrong: wash(0.12) // contour des verres
+    readonly property color focusRow: wash(0.14)       // ligne au focus (texte en 600)
+    readonly property color keyChar: wash(0.11)        // touches de caractères
+    readonly property color keyFn: wash(0.055)         // touches de fonction
     readonly property color toggleOff: Qt.rgba(120 / 255, 120 / 255, 128 / 255, 0.36)
     readonly property color segmentTrack: Qt.rgba(118 / 255, 118 / 255, 128 / 255, 0.24)
-    readonly property color segmentActive: "#636366"
+    readonly property color segmentActive: light ? "#FFFFFF" : "#636366"
     // Flous (px du canevas), faits une fois sur une image réduite (MultiEffect.blurMax adapté).
     readonly property int blurPill: 30
     readonly property int blurSheet: 40
@@ -153,7 +171,7 @@ QtObject {
     readonly property int hoverFade: 160
     readonly property real shelfHoverScale: 1.04
     readonly property real shelfHoverOpacity: 0.8
-    readonly property color hoverFill: Qt.rgba(1, 1, 1, 0.08)
+    readonly property color hoverFill: wash(0.08)
     // Appui maintenu (HoldFill : actions destructives) : A tenu holdDuration ms remplit la
     // ligne (affiché : progression^holdCurve) ; lâché avant, elle se vide en holdDrain ms.
     // Pleine : un rebond jusqu'à holdBounce (springBouncy.duration, curveOut), puis l'action.
@@ -245,22 +263,23 @@ QtObject {
     readonly property point backdropPanShift: Qt.point(-30, 16)
     readonly property int driftDuration: 60000       // un aller, InOutSine
     // Vignettage radial vers le noir (ellipse à 50 % 40 %) et grain en « overlay ».
-    readonly property real vignetteIn: 0.25
+    readonly property real vignetteIn: light ? 0.62 : 0.25
     // La photo du jeu, nette, en haut de l'accueil (BackdropLayer) : sa part de l'écran, où elle
     // commence à s'effacer vers le bas, le voile qu'elle garde et celui de la barre haute.
     readonly property real backdropArtHeight: 0.82
     readonly property real backdropArtFade: 0.5
-    readonly property real backdropArtDim: 0.18
-    readonly property real backdropArtBar: 0.55
+    readonly property real backdropArtDim: light ? 0 : 0.18
+    readonly property real backdropArtOpacity: light ? 0.5 : 1   // en clair, la photo nette s'efface : le texte sombre reste lisible
+    readonly property real backdropArtBar: light ? 0.8 : 0.55
     readonly property real backdropShade: 0.82       // le bas de l'écran, sous la photo : presque noir
     readonly property real backdropShadeFrom: 0.5    // …à partir de cette hauteur
     readonly property real backdropArtRatio: 1.5     // en dessous (jaquette, capture 4:3), pas de photo
-    readonly property real vignetteOut: 0.85
+    readonly property real vignetteOut: light ? 0.95 : 0.85
     readonly property real vignetteOutEmpty: 0.9     // état vide (EtatFavorisVide)
     readonly property point vignetteAt: Qt.point(0.5, 0.4)       // centre (ellipse à 50 % 40 %)
     readonly property point vignetteAtFiche: Qt.point(0.26, 0.5) // fiche : vers la jaquette
-    readonly property real vignetteInFiche: 0.3
-    readonly property real vignetteOutFiche: 0.84
+    readonly property real vignetteInFiche: light ? 0.65 : 0.3
+    readonly property real vignetteOutFiche: light ? 0.93 : 0.84
     readonly property real grainOpacity: 0.07
     readonly property int grainSize: 256             // côté de images/grain.png
 
@@ -291,7 +310,7 @@ QtObject {
     readonly property real coverShade: 0.55          // dégradé bas des latérales (lisibilité du titre)
     readonly property real coverRing: 0.12           // filet clair de la jaquette centrale
     readonly property int coverReflectGap: 6         // reflet au sol : sous la jaquette, à 6 px…
-    readonly property real coverReflectAlpha: 0.24   // …24 % contre elle…
+    readonly property real coverReflectAlpha: light ? 0.12 : 0.24   // …24 % contre elle…
     readonly property real coverReflectSpan: 0.18    // …et effacé sur 18 % de sa hauteur
     readonly property int coverShadowPad: 150        // débord de shadows/cover.png (jaquette de 240)
     readonly property int coverSideShadowPad: 70     // …et de shadows/coverSide.png (jaquette de 190)
@@ -338,7 +357,7 @@ QtObject {
     readonly property int tabsLabelPadH: 18
     readonly property int tabsLabelPadV: 7
     readonly property int tabsSize: 14               // 500 ; 600 sur l'onglet actif
-    readonly property color tabsInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.72)
+    readonly property color tabsInk: inkA(0.72)
     readonly property int tabsInkFade: 260
     readonly property int tabsMove: 520              // la pastille blanche glisse…
     readonly property var curveTabs: [0.3, 1.2, 0.4, 1, 1, 1]   // …avec un léger rebond
@@ -350,7 +369,7 @@ QtObject {
     readonly property int tabsGlyphHeight: 22
     readonly property int tabsGlyphPad: 7
     readonly property int tabsGlyphSize: 10          // Sora 600
-    readonly property color tabsGlyphStroke: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.3)
+    readonly property color tabsGlyphStroke: inkA(0.3)
     readonly property int tabsGlyphFlash: 450        // glyphe allumé après l'appui
     readonly property int tabsGlyphFade: 150
 
@@ -373,24 +392,24 @@ QtObject {
     readonly property int homeMetaTop: 10
     readonly property int homeMetaGap: 10
     readonly property int homeMetaSize: 15           // Sora 500
-    readonly property color homeMetaInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.62)
+    readonly property color homeMetaInk: inkA(0.62)
     readonly property int pegiHeight: 20             // pastille « PEGI 7 »
     readonly property int pegiPad: 7
     readonly property int pegiRadius: 5
     readonly property int pegiSize: 11               // Sora 600
-    readonly property color pegiStroke: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.35)
+    readonly property color pegiStroke: inkA(0.35)
     readonly property int homeActionsTop: 26         // des boutons sous la méta
     // Barre d'un téléchargement à distance, dans cet espace entre la méta et les boutons.
     readonly property int homeDownloadWidth: 200
     readonly property int homeDownloadHeight: 4
     readonly property int homeDownloadGap: 10        // entre la barre et son pourcentage
     readonly property int homeDownloadSize: 12       // pourcentage : Sora 500
-    readonly property color homeDownloadTrack: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.2)
+    readonly property color homeDownloadTrack: inkA(0.2)
     readonly property int homeButtonsGap: 12
     readonly property int optionsPadRight: 22        // bouton Options (verre)
     readonly property int optionsGlyphSize: 28
     readonly property int optionsGlyphFontSize: 12
-    readonly property color optionsGlyphInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.5)
+    readonly property color optionsGlyphInk: inkA(0.5)
 
     // --- Aide en bas de l'accueil (HomeHelp) ---
     readonly property int helpBottom: 24             // du bas du canevas au bas de la rangée
@@ -398,16 +417,16 @@ QtObject {
     readonly property int helpInnerGap: 8
     readonly property int helpArrowGap: 8
     readonly property int helpGlyphSize: 22
-    readonly property color helpGlyphStroke: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)
+    readonly property color helpGlyphStroke: inkA(0.45)
     readonly property real helpArrowStroke: 1.5
     readonly property int helpSize: 13               // Sora 500
-    readonly property color helpInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.55)
+    readonly property color helpInk: inkA(0.55)
     readonly property int helpNudge: 3               // ↓ oscille de 3 px (cocoNudge)…
     readonly property int helpNudgePeriod: 1800      // …en 1,8 s
 
     // --- État « Aucun favori » (EmptyFavorites ; EtatFavorisVide) ---
-    readonly property color emptyTop: "#3A2A50"      // fond : dégradé sourd…
-    readonly property color emptyBottom: "#0A0810"
+    readonly property color emptyTop: light ? "#DCD2EC" : "#3A2A50"      // fond : dégradé sourd…
+    readonly property color emptyBottom: light ? "#F2F2F7" : "#0A0810"
     // Emplacements vides : [bord gauche depuis le centre, haut, rotateY, opacité du trait].
     readonly property var emptySlots: [[-550, 178, 60, 0.08], [-320, 164, 30, 0.12],
                                        [140, 164, -30, 0.12], [370, 178, -60, 0.08]]
@@ -434,7 +453,7 @@ QtObject {
     readonly property real ficheCoverBrightness: 0.66
     // Voile de la fiche, du bord droit de la jaquette (transparent) à ficheScrimRamp plus loin
     // (ficheScrim), jusqu'au bord de l'écran : le texte reste lisible sur une photo claire.
-    readonly property color ficheScrim: Qt.rgba(0.03, 0.03, 0.04, 0.72)
+    readonly property color ficheScrim: shade(light ? 0.8 : 0.72)
     readonly property int ficheScrimRamp: 200
     readonly property int ficheScrimIn: 500
     readonly property var ficheTilt: [9, 3]          // rotateY (°), aller-retour en ficheTiltPeriod
@@ -442,7 +461,7 @@ QtObject {
     readonly property int ficheSpread: 340
     readonly property real ficheGloss: 0.10
     readonly property real ficheRing: 0.07
-    readonly property real ficheReflectAlpha: 0.22
+    readonly property real ficheReflectAlpha: light ? 0.12 : 0.22
     readonly property real ficheReflectSpan: 0.28
     readonly property int ficheOpen: 780             // la jaquette va en place (curveMain)…
     readonly property int ficheClose: 520            // …et revient, plus vite
@@ -460,21 +479,21 @@ QtObject {
     readonly property int homeReturn: 420
     readonly property int homeReturnMove: 600
     readonly property int ficheLabelSize: 12         // éditeur, capitales, Sora 600, 0,08 em
-    readonly property color ficheLabelInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.58)
+    readonly property color ficheLabelInk: inkA(0.58)
     readonly property int ficheTitleSize: 64         // Sora 600, −0,045 em, interligne 1,05
     readonly property int ficheGap: 12
     readonly property int ficheMetaSize: 15
     readonly property int ficheTagHeight: 22         // pastilles PEGI, modes
     readonly property int ficheTagPad: 8
     readonly property int ficheTagRadius: 6
-    readonly property color ficheTagStroke: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.32)
-    readonly property color ficheTagInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.8)
+    readonly property color ficheTagStroke: inkA(0.32)
+    readonly property color ficheTagInk: inkA(0.8)
     readonly property int ficheTextTop: 20           // description
     readonly property int ficheTextSize: 16          // Sora 400, interligne 1,6
     readonly property real ficheTextLineHeight: 1.6
     readonly property int ficheTextLines: 3          // lignes visibles ; bas fait défiler
     readonly property int ficheTextMaxWidth: 600
-    readonly property color ficheTextInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.74)
+    readonly property color ficheTextInk: inkA(0.74)
     readonly property int ficheStatsTop: 32          // chiffres : 44 px + unité 20 px + libellé 13 px
     readonly property int ficheStatsGap: 56
     readonly property int ficheStatSize: 44
@@ -491,14 +510,14 @@ QtObject {
     readonly property int backPillHeight: 36
     readonly property int backPillPadLeft: 10
     readonly property int backPillPadRight: 16
-    readonly property color backPillFill: Qt.rgba(1, 1, 1, 0.1)
+    readonly property color backPillFill: wash(0.1)
     readonly property int backPillShift: 10          // il arrive de 10 px à gauche
 
     // --- Favoris (MotionFavori) : pastille cœur sur la jaquette, anneau, bannière ---
     readonly property int favBadgeSize: 38
     readonly property int favBadgeInset: 12
-    readonly property color favBadgeFill: Qt.rgba(28 / 255, 28 / 255, 30 / 255, 0.72)
-    readonly property color favBadgeStroke: Qt.rgba(1, 1, 1, 0.14)
+    readonly property color favBadgeFill: surf(28, 0.72)
+    readonly property color favBadgeStroke: wash(0.14)
     readonly property int favHeartSize: 18
     readonly property var curveFavIn: [0.3, 1.7, 0.4, 1, 1, 1]
     readonly property int favBadgeIn: 560
@@ -507,7 +526,7 @@ QtObject {
     readonly property int favRingMove: 650
     readonly property int bannerHeight: 44
     readonly property int bannerBottom: 36
-    readonly property color bannerFill: Qt.rgba(28 / 255, 28 / 255, 30 / 255, 0.78)
+    readonly property color bannerFill: surf(28, 0.78)
     readonly property int bannerHold: 1500
     readonly property int bannerTravel: 14           // elle monte de 14 px
     readonly property var curveBannerIn: [0.3, 1.3, 0.4, 1, 1, 1]
@@ -519,7 +538,7 @@ QtObject {
     readonly property int topBarHeight: 40
     // Pastille de l'hôte : point d'état, nom, puis détail (latence ou « connexion… »).
     readonly property color hostPillFill: glassPill
-    readonly property color hostPillStroke: Qt.rgba(1, 1, 1, 0.1)    // filet intérieur 1 px
+    readonly property color hostPillStroke: wash(0.1)    // filet intérieur 1 px
     readonly property int hostPillPadLeft: 14
     readonly property int hostPillPadRight: 14
     readonly property int hostPillPadV: 8
@@ -531,12 +550,12 @@ QtObject {
     readonly property real hostDotBlinkMin: 0.2
     readonly property int hostNameSize: 13           // Sora 600
     readonly property int hostDetailSize: 13         // Sora 500, chiffres tabulaires
-    readonly property color hostDetailInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.55)
+    readonly property color hostDetailInk: inkA(0.55)
     // États du PC (MotionReveilPC, EtatHorsLigne) : point gris en veille, rouge hors ligne ; au
     // réveil, roue et « Réveil de … », puis coche et « … est en ligne » (pastille éclairée, qui
     // rebondit). Chaque calque arrive en fondu après 140 ms ; la largeur suit au ressort.
-    readonly property color hostDotAsleep: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.4)
-    readonly property color hostPillOnlineFill: Qt.rgba(1, 1, 1, 0.16)
+    readonly property color hostDotAsleep: inkA(0.4)
+    readonly property color hostPillOnlineFill: wash(0.16)
     readonly property int hostPillResize: 560
     readonly property int hostNameMaxWidth: 150      // nom du PC dans la pastille (aussi dans « Réveil de … »), au-delà : « … » ; sinon elle recouvre les onglets
     readonly property var curveHostPill: [0.3, 1.15, 0.4, 1, 1, 1]
@@ -551,7 +570,7 @@ QtObject {
     readonly property int hostOnlineShow: 1100       // « … est en ligne », puis la pastille habituelle
     readonly property real heroWakeSpinner: 16       // roue du bouton Jouer pendant le réveil
     readonly property real heroWakeStroke: 2.1
-    readonly property color heroWakeTrack: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.25)
+    readonly property color heroWakeTrack: inkA(0.25)
     readonly property int statusRight: marginStatus  // bord droit de la barre (pastille, heure, icônes)
     // Île de notification : la pastille de l'hôte s'ouvre pour un événement système (manette,
     // batterie, PC perdu ou retrouvé, réseau mauvais), puis se referme seule après islandHold.
@@ -568,12 +587,12 @@ QtObject {
     // Ombre de l'île ouverte (prototype : 0 14px 34px -8px, noir à 80 %) : shadows/island.png
     // (make-shadows.py), qui déborde de islandShadowPad.
     readonly property int islandShadowPad: 65
-    readonly property color islandFill: Qt.rgba(0, 0, 0, 0.88)
+    readonly property color islandFill: light ? surf(0, 0.88) : Qt.rgba(0, 0, 0, 0.88)
     readonly property int islandPadLeft: 16
     readonly property int islandPadRight: 20
     readonly property int islandGap: 12
     readonly property int islandIconSize: 40
-    readonly property color islandIconFill: Qt.rgba(1, 1, 1, 0.08)
+    readonly property color islandIconFill: wash(0.08)
     readonly property real islandIconAccent: 0.13    // fond de l'icône d'une alerte : l'accent à tant
     readonly property int islandTitleSize: 14        // Sora 600
     readonly property int islandTextSize: 11         // ink2
@@ -629,7 +648,7 @@ QtObject {
     readonly property int padBarsGap: 3
     readonly property real boltStroke: 1.8           // éclair de la charge, sur sa grille 10 × 16
     readonly property int boltGap: 4                 // entre l'éclair et la batterie
-    readonly property color inkOff: Qt.rgba(1, 1, 1, 0.28)           // segment éteint d'une icône
+    readonly property color inkOff: wash(0.28)           // segment éteint d'une icône
 
     // --- Glyphe de bouton de manette (ButtonGlyph) ---
     readonly property int glyphSize: 22
@@ -646,11 +665,11 @@ QtObject {
     readonly property int heroBottom: 532            // au-dessus de l'anneau de la vignette active
     readonly property int heroWidth: 660
     // Méta : source | dernière session
-    readonly property color heroMetaColor: Qt.rgba(1, 1, 1, 0.78)
+    readonly property color heroMetaColor: wash(0.78)
     readonly property int heroMetaSize: 14           // Sora 500
     readonly property int heroMetaHeight: 20
     readonly property int heroMetaGap: 12
-    readonly property color heroSeparatorColor: Qt.rgba(1, 1, 1, 0.36)
+    readonly property color heroSeparatorColor: wash(0.36)
     readonly property int heroSeparatorHeight: 12    // filet vertical de 1 px
     // Titre
     readonly property int heroTitleSize: 64          // Sora 600
@@ -665,7 +684,7 @@ QtObject {
     readonly property int heroLogoMaxWidth: 460
     readonly property int heroLogoFade: 260
     // Sous-titre : temps de jeu, puis mise à jour éventuelle
-    readonly property color heroSubColor: Qt.rgba(1, 1, 1, 0.76)
+    readonly property color heroSubColor: wash(0.76)
     readonly property int heroSubSize: 15            // Sora 400
     readonly property int heroSubHeight: 22
     readonly property int heroSubTopMargin: 10
@@ -684,7 +703,7 @@ QtObject {
     // quitResetDelay ms puis se vide en quitResetFade (si le jeu tourne encore).
     readonly property int quitPad: 22
     readonly property real quitBorderWidth: 1.5
-    readonly property color quitBorder: "#323236"
+    readonly property color quitBorder: light ? "#D1D1D6" : "#323236"
     readonly property real quitPressScale: 0.97
     readonly property int quitResetDelay: 1700
     readonly property int quitResetFade: 260
@@ -699,7 +718,7 @@ QtObject {
     readonly property int playLabelSize: 17          // Sora 600
     readonly property int playGlyphSize: 30
     readonly property int playGlyphFontSize: 13
-    readonly property color optionsColor: Qt.rgba(1, 1, 1, 0.86)
+    readonly property color optionsColor: wash(0.86)
     readonly property int optionsLabelSize: 15       // Sora 600
     readonly property int optionsGap: 10
 
@@ -765,8 +784,8 @@ QtObject {
     readonly property int toastMaxWidth: 760
     readonly property int toastPadH: 20
     readonly property int toastPadV: 12
-    readonly property color toastFill: Qt.rgba(24 / 255, 24 / 255, 26 / 255, 0.96)
-    readonly property color toastStroke: Qt.rgba(1, 1, 1, 0.10)
+    readonly property color toastFill: surf(24, 0.96)
+    readonly property color toastStroke: wash(0.10)
     readonly property int toastSize: 15              // Sora 400
     readonly property int toastShadowOffset: 20
     readonly property int toastShadowBlur: 40
@@ -802,20 +821,20 @@ QtObject {
     // (`slider`), curseur à icônes (`icons`), ligne à sous-titre, carte d'information.
     readonly property var listSheet: ({
         row: 48, slider: 76, iconSlider: 56, twoLine: 64, info: 80, padH: 16, radius: 18,
-        fill: Qt.rgba(1, 1, 1, 0.06), stroke: "transparent", label: 15, value: 15,
-        valueInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.55), sepInset: 16, sep: hairline,
-        focusFill: Qt.rgba(1, 1, 1, 0.12), focusWeight: Font.DemiBold, valueFocusInk: true,
+        fill: wash(0.06), stroke: "transparent", label: 15, value: 15,
+        valueInk: inkA(0.55), sepInset: 16, sep: hairline,
+        focusFill: wash(0.12), focusWeight: Font.DemiBold, valueFocusInk: true,
         sectionInset: 16, cardGap: 22, tile: 30, tileRadius: 8, gap: 12 })
     readonly property var listSettings: ({
         row: 52, slider: 76, iconSlider: 56, twoLine: 64, info: 80, padH: 18, radius: 20,
-        fill: glassGroup, stroke: Qt.rgba(1, 1, 1, 0.06), label: 16, value: 14,
+        fill: glassGroup, stroke: wash(0.06), label: 16, value: 14,
         valueInk: ink2, sepInset: 18, sep: hairline,
         focusFill: focusRow, focusWeight: Font.DemiBold, valueFocusInk: false,
         sectionInset: 18, cardGap: 22, tile: 30, tileRadius: 8, gap: 12 })
     // Réglages › Micro (captures R) : le filet des cartes compte dans leurs marges.
     readonly property var listMicro: ({
         row: 52, slider: 76, iconSlider: 56, twoLine: 64, info: 80, padH: 19, radius: 20,
-        fill: glassGroup, stroke: Qt.rgba(1, 1, 1, 0.06), label: 16, value: 14,
+        fill: glassGroup, stroke: wash(0.06), label: 16, value: 14,
         valueInk: ink2, sepInset: 19, sep: hairline,
         focusFill: "transparent", focusRing: micFocusRing, focusWeight: Font.Medium, valueFocusInk: false,
         sectionInset: 18, cardGap: 26, tile: 30, tileRadius: 8, gap: 12, rowShift: 1 })
@@ -823,8 +842,8 @@ QtObject {
     // Carte centrée de ConsoleDialog (E1).
     readonly property int dialogCardWidth: 460
     readonly property int dialogCardRadius: 32
-    readonly property color dialogCardFill: Qt.rgba(44 / 255, 44 / 255, 46 / 255, 0.84)
-    readonly property color dialogCardEdge: Qt.rgba(1, 1, 1, 0.1)
+    readonly property color dialogCardFill: surf(44, 0.84)
+    readonly property color dialogCardEdge: wash(0.1)
     readonly property real dialogCardScale: 0.96
     readonly property int dialogCardPadTop: 32
     readonly property int dialogCardPadSide: 28
@@ -837,24 +856,24 @@ QtObject {
     readonly property int dialogCardMessageTop: 8
     readonly property int dialogCardMessageSize: 14
     readonly property real dialogCardMessageLine: 21.7
-    readonly property color dialogCardMessageInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.68)
+    readonly property color dialogCardMessageInk: inkA(0.68)
     readonly property int dialogCardChoicesTop: 24
     readonly property int dialogCardChoiceGap: 10
     readonly property int dialogCardChoice: 52
     readonly property int dialogCardChoiceSize: 15
-    readonly property color dialogCardChoiceFill: Qt.rgba(1, 1, 1, 0.1)
+    readonly property color dialogCardChoiceFill: wash(0.1)
     readonly property int dialogCardRing: 4
-    readonly property color dialogCardRingFill: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.25)
+    readonly property color dialogCardRingFill: inkA(0.25)
     readonly property int dialogCardGlyph: 22
     readonly property int dialogCardGlyphFont: 11
     readonly property int dialogCardGlyphGap: 10
-    readonly property color dialogCardGlyphOnLight: Qt.rgba(0, 0, 0, 0.4)
-    readonly property color dialogCardGlyphOnGlass: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)
+    readonly property color dialogCardGlyphOnLight: onInkA(0.4)
+    readonly property color dialogCardGlyphOnGlass: inkA(0.45)
     readonly property var listMenu: ({
         row: 44, slider: 76, iconSlider: 56, twoLine: 64, info: 80, padH: 14, radius: 16,
-        fill: Qt.rgba(1, 1, 1, 0.06), stroke: "transparent", label: 15, value: 13,
-        valueInk: ink3, sepInset: 56, sep: Qt.rgba(1, 1, 1, 0.07),
-        focusFill: Qt.rgba(1, 1, 1, 0.16), focusWeight: Font.DemiBold, valueFocusInk: false,
+        fill: wash(0.06), stroke: "transparent", label: 15, value: 13,
+        valueInk: ink3, sepInset: 56, sep: wash(0.07),
+        focusFill: wash(0.16), focusWeight: Font.DemiBold, valueFocusInk: false,
         sectionInset: 14, cardGap: 14, tile: 30, tileRadius: 8, gap: 12, chevron: false })
     readonly property int listSectionSize: 12        // intitulé : Sora 600, capitales, 0,06 em, ink3
     readonly property real listSectionSpacing: 0.72
@@ -870,7 +889,7 @@ QtObject {
     readonly property size listChevron: Qt.size(8, 13)
     readonly property color listTileDark: "#3A3A3C"  // tuile d'une manette
     readonly property int listIconGap: 10            // cadenas, signal d'un réseau
-    readonly property color listSubInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.55)
+    readonly property color listSubInk: inkA(0.55)
     readonly property size listValueBox: Qt.size(240, 20)
     readonly property int listSliderLabelTop: 14     // curseur à libellé : libellé et valeur en haut
     readonly property int listInlineLabel: 168       // curseur en ligne (`inline`) : libellé · piste · valeur
@@ -879,7 +898,7 @@ QtObject {
     readonly property int listIconSlot: 20           // curseur à icônes : la place de chaque icône
     readonly property int listSpinner: 13            // roue d'une recherche, à côté d'un intitulé
     readonly property real listSpinnerStroke: 1.8
-    readonly property color listSpinnerTrack: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.2)
+    readonly property color listSpinnerTrack: inkA(0.2)
     readonly property int listSpinTurn: 900
     readonly property color knob: "#FFFFFF"          // pouce d'un interrupteur, poignée d'un curseur
     // Interrupteur CocoOS (51 × 31, pouce 27) : le pouce glisse au ressort (.3, 1.35, .4, 1).
@@ -891,7 +910,7 @@ QtObject {
     // Curseur de la feuille : piste 4 px orange, poignée blanche de 20 qui grossit (×1,2) en focus.
     readonly property int listTrackTop: 14           // sous le libellé
     readonly property int listTrack: 4
-    readonly property color listRail: Qt.rgba(1, 1, 1, 0.14)
+    readonly property color listRail: wash(0.14)
     readonly property int listKnob: 20
     readonly property real listKnobFocus: 1.2
     readonly property var listKnobGrow: motion(260, [0.3, 1.4, 0.4, 1, 1, 1])
@@ -904,7 +923,7 @@ QtObject {
     readonly property int segmentInlineCell: 92      // une case d'un choix en ligne (Glyphes, Vibrations)
     readonly property int segmentInlineHeight: 30
     readonly property int segmentInlineSize: 13
-    readonly property color segmentInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.72)
+    readonly property color segmentInk: inkA(0.72)
     readonly property var segmentMove: motion(320, curveMain)
     // Carte du profil de flux : sélecteur à 5 cases, puis 4 chiffres.
     readonly property int profilePadV: 14
@@ -936,7 +955,7 @@ QtObject {
     readonly property int optTabsRadius: 12
     readonly property int optTabRadius: 9
     readonly property int optTabSize: 14
-    readonly property color optTabInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.6)
+    readonly property color optTabInk: inkA(0.6)
     readonly property var optTabMove: motion(480, [0.3, 1.2, 0.4, 1, 1, 1])
     readonly property int optTabInkFade: 240
     readonly property int optGlyphFlash: 400         // LB / RB s'allument à l'appui
@@ -975,7 +994,7 @@ QtObject {
     readonly property int kbTitleSize: 34            // Sora 600, −0,03 em
     readonly property int kbFieldTop: 160
     readonly property size kbField: Qt.size(640, 64)
-    readonly property color kbFieldFill: Qt.rgba(1, 1, 1, 0.1)
+    readonly property color kbFieldFill: wash(0.1)
     readonly property real kbFieldStroke: 1.5        // contour orange…
     readonly property int kbFieldRing: 5             // …et son halo (accent à 22 %)
     readonly property color kbFieldRingFill: Qt.rgba(accent.r, accent.g, accent.b, 0.22)
@@ -997,14 +1016,14 @@ QtObject {
     readonly property int kbWidth: 1180
     // Deux gabarits : le mot de passe (ClavierWifi) et la recherche (Recherche, plus bas).
     readonly property var kbFull: ({
-        height: 428, radius: 36, fill: Qt.rgba(28 / 255, 28 / 255, 30 / 255, 0.78), chipsTop: 22, chipHeight: 34,
+        height: 428, radius: 36, fill: surf(28, 0.78), chipsTop: 22, chipHeight: 34,
         rowsTop: 72, rowStep: 74, keyHeight: 62, keyRadius: radiusKey, charSize: 26, fnSize: 16, space: 380,
         legendBottom: 22 })
     readonly property var kbCompact: ({
-        height: 344, radius: 32, fill: Qt.rgba(28 / 255, 28 / 255, 30 / 255, 0.8), chipsTop: 18, chipHeight: 32,
+        height: 344, radius: 32, fill: surf(28, 0.8), chipsTop: 18, chipHeight: 32,
         rowsTop: 62, rowStep: 60, keyHeight: 52, keyRadius: 13, charSize: 24, fnSize: 15, space: 604,
         legendBottom: 16 })
-    readonly property color kbStroke: Qt.rgba(1, 1, 1, 0.1)
+    readonly property color kbStroke: wash(0.1)
     readonly property int kbTravel: 460              // il monte de 460 px…
     readonly property var kbIn: motion(640, [0.3, 1.15, 0.4, 1, 1, 1])
     readonly property var kbOut: motion(380, [0.4, 0, 1, 1, 1, 1])
@@ -1020,10 +1039,10 @@ QtObject {
     readonly property int kbFnKey: 156               // ⇧, ⌫, 123
     readonly property int kbOkKey: 212
     readonly property int kbCharSize: 26             // Sora 500 (bulle des accents)
-    readonly property color kbShiftOn: Qt.rgba(1, 1, 1, 0.32)
+    readonly property color kbShiftOn: wash(0.32)
     readonly property int kbGlyph: 20                // LT, X, Y, ≡ dans les touches
-    readonly property color kbGlyphLight: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.4)
-    readonly property color kbGlyphDark: Qt.rgba(0, 0, 0, 0.45)
+    readonly property color kbGlyphLight: inkA(0.4)
+    readonly property color kbGlyphDark: onInkA(0.45)
     readonly property real kbFocusScale: 1.08        // la tache blanche de la touche en focus
     readonly property int kbFocusRefWidth: 90        // au-delà, elle ne s'élargit pas plus qu'à cette largeur
     readonly property real kbPressScale: 0.9         // A enfoncé (110 ms)…
@@ -1039,7 +1058,7 @@ QtObject {
     readonly property int kbAccentGap: 8
     readonly property int kbAccentPad: 10
     readonly property int kbAccentRadius: 22
-    readonly property color kbAccentFill: Qt.rgba(58 / 255, 58 / 255, 62 / 255, 0.96)
+    readonly property color kbAccentFill: light ? Qt.rgba(1, 1, 1, 0.96) : Qt.rgba(58 / 255, 58 / 255, 62 / 255, 0.96)
     readonly property int kbAccentAbove: 10          // au-dessus de la touche
     readonly property int kbAccentInset: 12          // dans le clavier, à tant du bord
     readonly property real kbAccentFrom: 0.4         // elle naît petite, 30 px plus bas
@@ -1075,18 +1094,18 @@ QtObject {
     readonly property int srchGenres: 5              // champ vide : les genres les plus fréquents, après « Jeu au hasard »
     readonly property int srchChipsMax: 8            // …et pas plus de pastilles en tout (la rangée du clavier)
     readonly property real srchBackdropOpacity: 0.75 // fond : le premier résultat, flouté
-    readonly property color srchVeilTop: Qt.rgba(0, 0, 0, 0.35)
-    readonly property color srchVeilBottom: Qt.rgba(0, 0, 0, 0.8)
+    readonly property color srchVeilTop: scrim(light ? 0.55 : 0.35)
+    readonly property color srchVeilBottom: scrim(light ? 0.9 : 0.8)
     readonly property real srchVeilAt: 0.7
     readonly property int srchFieldTop: 86
     readonly property size srchField: Qt.size(720, 56)
-    readonly property color srchFieldStroke: Qt.rgba(1, 1, 1, 0.14)
+    readonly property color srchFieldStroke: wash(0.14)
     readonly property int srchFieldPadLeft: 20
     readonly property int srchFieldPadRight: 18
     readonly property int srchQuerySize: 19          // Sora 500
     readonly property int srchCaret: 24
     readonly property int srchClear: 22              // effacer la recherche
-    readonly property color srchClearFill: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.3)
+    readonly property color srchClearFill: inkA(0.3)
     readonly property int srchHeaderTop: 166         // « 4 résultats  titres, éditeurs et genres »
     readonly property int srchCountSize: 20
     readonly property int srchResultsTop: 200
@@ -1096,15 +1115,15 @@ QtObject {
     readonly property int srchCaptionGap: 10         // titre sous la jaquette…
     readonly property int srchWhyTop: 18             // …puis pourquoi elle est là (11 px)
     readonly property int srchCaption: 46
-    readonly property color srchTitleInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.86)
-    readonly property color srchWhyInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)
+    readonly property color srchTitleInk: inkA(0.86)
+    readonly property color srchWhyInk: inkA(0.45)
     readonly property int srchWhySize: 11
     readonly property real srchFocusScale: 1.05      // le résultat qui a la manette
     readonly property int srchRecentTop: 206
     readonly property int srchRecentWidth: 300
     readonly property int srchColumnGap: 40
     readonly property int srchRecentRow: 36
-    readonly property color srchRecentInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.78)
+    readonly property color srchRecentInk: inkA(0.78)
     readonly property int srchRecentSize: 14
     readonly property int srchKeyboardBottom: 16
 
@@ -1128,7 +1147,7 @@ QtObject {
     readonly property int setLineHeight: 40          // titres « Réglages » et de la page
     readonly property color setCardIconFill: "#1C1C1E"
     readonly property int setDividerInset: 24        // filet vertical entre le menu et la page
-    readonly property color setDivider: Qt.rgba(1, 1, 1, 0.06)
+    readonly property color setDivider: wash(0.06)
     readonly property int setStatusTop: 30           // l'heure, le Wi-Fi, la batterie
     readonly property int setStatusHeight: 32
     readonly property int setStatusGap: 18
@@ -1149,9 +1168,9 @@ QtObject {
     readonly property int micSegmentGap: 3
     readonly property int micSegmentHeight: 24
     readonly property int micSegmentRadius: 3
-    readonly property color micSegmentOff: Qt.rgba(1, 1, 1, 0.1)
-    readonly property color micSilent: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)
-    readonly property color micFocusRing: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.5)
+    readonly property color micSegmentOff: wash(0.1)
+    readonly property color micSilent: inkA(0.45)
+    readonly property color micFocusRing: inkA(0.5)
     readonly property real micMutedOpacity: 0.45
     readonly property int micPeakWidth: 2
     readonly property int micPeakOverhang: 3
@@ -1182,7 +1201,7 @@ QtObject {
     readonly property int setMicZoneHook: 6
     readonly property int setMicZoneLabelGap: 3
     readonly property int setMicZoneSize: 11
-    readonly property color setMicRowFill: "#151516"
+    readonly property color setMicRowFill: light ? "#E4E4E9" : "#151516"
     readonly property color setTileBattery: "#30D158"
     readonly property color setTileSleep: "#5856D6"
     readonly property color setTileGeneral: "#8E8E93"
@@ -1190,8 +1209,8 @@ QtObject {
 
     // --- Panneau d'options (OptionsSheet), bouton Y ---
     readonly property int sheetWidth: 472
-    readonly property color sheetFill: Qt.rgba(18 / 255, 18 / 255, 20 / 255, 0.95)
-    readonly property color sheetEdge: Qt.rgba(1, 1, 1, 0.08)        // filet sur son bord gauche
+    readonly property color sheetFill: surf(18, 0.95)
+    readonly property color sheetEdge: wash(0.08)        // filet sur son bord gauche
     readonly property int sheetSlide: 440            // glissement depuis la droite, easeQuint
     readonly property real sheetDim: 0.62            // assombrissement du reste de l'écran
     readonly property int sheetDimFade: 320
@@ -1227,7 +1246,7 @@ QtObject {
     readonly property int foldOut: 140
     readonly property int foldGlideDelay: 110
     readonly property int sheetLabelSize: 17
-    readonly property color sheetFocusFill: Qt.rgba(1, 1, 1, 0.10)   // surlignage de la ligne en focus
+    readonly property color sheetFocusFill: wash(0.10)   // surlignage de la ligne en focus
     readonly property int sheetFocusRadius: 14
     readonly property int sheetFocusOutset: 16       // il déborde de la ligne de chaque côté
     readonly property int sheetFocusMove: 220        // easeOut
@@ -1246,7 +1265,7 @@ QtObject {
     readonly property int sheetHintPadV: 10
     readonly property int sheetHintRadius: 10
     readonly property int sheetHintSize: 13
-    readonly property color sheetHintFill: Qt.rgba(1, 1, 1, 0.06)
+    readonly property color sheetHintFill: wash(0.06)
     readonly property int sheetHintHold: 3000
     // Interrupteur (SettingsList) : le pouce s'étire pendant l'appui ; poussé vers l'état déjà
     // là, il bute.
@@ -1316,9 +1335,9 @@ QtObject {
     readonly property size codeCellSize: Qt.size(64, 84)
     readonly property int codeCellGap: 12
     readonly property int codeCellRadius: 14
-    readonly property color codeCellFill: Qt.rgba(1, 1, 1, 0.06)
-    readonly property color codeCellFocusFill: Qt.rgba(1, 1, 1, 0.12)   // case en cours de saisie
-    readonly property color codeCellHoverFill: Qt.rgba(1, 1, 1, 0.09)   // survolée à la souris
+    readonly property color codeCellFill: wash(0.06)
+    readonly property color codeCellFocusFill: wash(0.12)   // case en cours de saisie
+    readonly property color codeCellHoverFill: wash(0.09)   // survolée à la souris
     readonly property int codeDigitSize: 40          // 500
     readonly property int codeUnderlineInset: 16     // soulignement orange de la case en cours de saisie
     // Attente sans durée connue : un segment orange parcourt la piste de lancement.
@@ -1336,7 +1355,7 @@ QtObject {
     readonly property int launchStageSize: 13        // ligne d'état
     readonly property int launchTrackTop: 12
     readonly property int launchTrackHeight: 2
-    readonly property color launchTrackColor: Qt.rgba(1, 1, 1, 0.16)
+    readonly property color launchTrackColor: wash(0.16)
     // A relâché : le bouton Jouer reste enfoncé, puis tout part.
     readonly property int launchPress: 120
     // L'accueil s'efface (opacité, 14 px vers le bas : curveMain), les jaquettes voisines
@@ -1375,7 +1394,7 @@ QtObject {
     readonly property int launchStatusGap: 8
     readonly property int launchStatusSize: 14       // 500, ink 62 %
     readonly property int launchStatusHeight: 20
-    readonly property color launchStatusInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.62)
+    readonly property color launchStatusInk: inkA(0.62)
     readonly property int launchStatusFade: 300      // un état remplace l'autre : fondu…
     readonly property int launchStatusMove: 400      // …et 8 px de glissement (curveMain)
     readonly property int launchStatusShift: 8
@@ -1398,7 +1417,7 @@ QtObject {
     readonly property int failShake: 520             // l'anneau secoue (cocoShake)
     readonly property var failShakeKeys: [0, -10, 9, -7, 5, -3, 1, 0]
     readonly property var failShakeCurve: [0.36, 0.07, 0.19, 0.97, 1, 1]
-    readonly property color failRingTrack: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.22)
+    readonly property color failRingTrack: inkA(0.22)
     readonly property int failRingFade: 400
     readonly property int failBangSize: 20           // « ! » au centre de l'anneau (700)
     readonly property real failBangFrom: 0.4
@@ -1412,7 +1431,7 @@ QtObject {
     readonly property int failTitleHeight: 34
     readonly property int launchTitleLine: 28        // hauteur de ligne du nom du jeu
     readonly property int failBodySize: 15           // explication, interligne 1,5
-    readonly property color failBodyInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.7)
+    readonly property color failBodyInk: inkA(0.7)
     readonly property int failBodyHeight: 44
     readonly property int failBodyDelay: 140
     readonly property int failButtonsGap: 34
@@ -1423,6 +1442,16 @@ QtObject {
     readonly property int pillPadRight: 24           // bouton clair d'une pilule (PillButton)
 
     // --- PC hors ligne (EtatHorsLigne) : carrousel grisé, disque de verre, message, boutons ---
+    // Le disque reste sombre en thème clair : l'icône (blanche, croix rouge) y garde ses couleurs.
+    readonly property color offlineDiscFill: light ? Qt.rgba(44 / 255, 44 / 255, 46 / 255, 0.92) : glassDialog
+    // Micro coupé de la barre haute : icons/mic-off.svg (blanc, liseré noir autour de la barre) ; en clair,
+    // le même dessin à l'encre, liseré couleur du fond (une teinte plaquée le fondrait en un seul trait).
+    readonly property string micOffIcon: !light ? "icons/mic-off.svg" : "data:image/svg+xml;utf8," + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">'
+        + '<rect x="7" y="2" width="6" height="10.5" rx="3" fill="' + ink + '"/>'
+        + '<path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="' + ink + '" stroke-width="1.7" fill="none" stroke-linecap="round"/>'
+        + '<path d="M3.5 3l13 14" stroke="' + background + '" stroke-width="4.2" stroke-linecap="round"/>'
+        + '<path d="M3.5 3l13 14" stroke="' + ink + '" stroke-width="1.8" stroke-linecap="round"/></svg>')
     readonly property real offlineCovers: 0.55        // jaquettes à 55 %, en gris, assombries
     readonly property real offlineCoverDim: -0.1      // (luminosité de MultiEffect)
     readonly property int offlineFade: 400
@@ -1443,7 +1472,7 @@ QtObject {
     readonly property int legendBottomCoco: 34        // légende centrée en bas (EtatHorsLigne, ChoixPC)
 
     // --- Choix du PC (ChoixPC) : menu de verre sous la pastille du PC ---
-    readonly property color pickerDim: Qt.rgba(0, 0, 0, 0.35)
+    readonly property color pickerDim: scrim(0.35)
     readonly property int pickerRight: 214           // du bord droit du canevas
     readonly property int pickerTop: 74
     readonly property int pickerWidth: 380
@@ -1466,7 +1495,7 @@ QtObject {
     readonly property int pickerCheck: 16
     readonly property int pickerPlus: 14
     readonly property int pickerSeparatorLeft: 36
-    readonly property color pickerFocus: Qt.rgba(1, 1, 1, 0.14)
+    readonly property color pickerFocus: wash(0.14)
 
     // --- Volume (MotionHud) : capsule en haut (aussi dans le jeu, streampainter) ---
     readonly property int hudWidth: 220
@@ -1475,7 +1504,7 @@ QtObject {
     readonly property int hudHiddenShift: 40
     readonly property int hudThin: 10
     readonly property int hudThick: 48
-    readonly property color hudFill: Qt.rgba(40 / 255, 40 / 255, 42 / 255, 0.62)
+    readonly property color hudFill: surf(40, 0.62)
     readonly property int hudShow: 160
     readonly property int hudHide: 260
     readonly property int hudMove: 520               // curveSpring
@@ -1540,7 +1569,7 @@ QtObject {
     readonly property int chargeTextTop: 34
     readonly property int chargeLevelSize: 34        // 600, chiffres tabulaires
     readonly property int chargeDetailSize: 14
-    readonly property color chargeDetailInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.55)
+    readonly property color chargeDetailInk: inkA(0.55)
     // --- Mode salon (MotionSalon) ---
     readonly property int tvIn: 600
     readonly property int tvOut: 700
@@ -1555,7 +1584,7 @@ QtObject {
     readonly property int tvSubSize: 15
     readonly property int tvNoteTop: 22
     readonly property int tvNoteSize: 13
-    readonly property color tvNoteInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)
+    readonly property color tvNoteInk: inkA(0.45)
     readonly property int tvDimAfter: 1600           // puis l'écran de la console s'assombrit
     readonly property real tvDim: 0.3
     readonly property int tvDimFade: 900
@@ -1577,7 +1606,7 @@ QtObject {
     readonly property int updateSubSize: 14          // 500, ink2, chiffres tabulaires
     readonly property int updateNoteTop: 10
     readonly property int updateNoteSize: 12
-    readonly property color updateNoteInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.4)
+    readonly property color updateNoteInk: inkA(0.4)
 
     // --- Sortie du démarrage (Demarrage) : le O devient l'anneau, se déplie en jaquette ---
     readonly property int bootWordFade: 600          // « Coco » et « S » s'effacent…
@@ -1631,7 +1660,7 @@ QtObject {
     readonly property int shutdownBlackHold: 300
     readonly property int shutdownStatusTop: 476     // « Redémarrage… » sous le mot (14 px, 500)
     readonly property int shutdownStatusSize: 14
-    readonly property color shutdownStatusInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.55)
+    readonly property color shutdownStatusInk: inkA(0.55)
     readonly property int shutdownFallback: 10000    // toujours là (logind a refusé) : retour à l'accueil
 
     // --- Menu d'alimentation (MenuAlimentation, MotionAlimentation) ---
@@ -1658,12 +1687,12 @@ QtObject {
     readonly property int powerIcon: 30
     readonly property int powerLabelGap: 14
     readonly property int powerLabelSize: 15
-    readonly property color powerLabelInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.7)
+    readonly property color powerLabelInk: inkA(0.7)
     readonly property int powerFocusFade: 200
     readonly property int powerFocusMove: 420
     readonly property var curvePowerFocus: [0.3, 1.5, 0.4, 1, 1, 1]
     readonly property int powerNoteSize: 13
-    readonly property color powerNoteInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.55)
+    readonly property color powerNoteInk: inkA(0.55)
     // Appui long sur power : la pastille « Maintenir le bouton » se remplit, puis le menu.
     readonly property int powerHold: 1200
     readonly property int powerChipLinger: 300
@@ -1676,10 +1705,10 @@ QtObject {
     readonly property int powerChipGap: 10
     readonly property int powerChipRing: 28
     readonly property real powerChipStroke: 2.4
-    readonly property color powerChipTrack: Qt.rgba(1, 1, 1, 0.18)
+    readonly property color powerChipTrack: wash(0.18)
     readonly property int powerChipIcon: 14
     readonly property int powerChipSize: 13
-    readonly property color powerChipFill: Qt.rgba(30 / 255, 30 / 255, 32 / 255, 0.7)
+    readonly property color powerChipFill: surf(30, 0.7)
     readonly property int powerChipFade: 200
     readonly property int powerChipMove: 300
 
@@ -1728,8 +1757,8 @@ QtObject {
     readonly property int listPillSize: 12
     readonly property int listPillDot: 6
     readonly property int listPillDotGap: 6
-    readonly property color listPillFill: Qt.rgba(1, 1, 1, 0.08)
-    readonly property color listPillInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.65)
+    readonly property color listPillFill: wash(0.08)
+    readonly property color listPillInk: inkA(0.65)
     readonly property int listCheck: 16
 
     // --- Première configuration (SetupBonjour, SetupLangue, SetupWifi, SetupPC,
@@ -1753,8 +1782,8 @@ QtObject {
     readonly property int setupDot: 6
     readonly property int setupDotActive: 22
     readonly property int setupDotGap: 6
-    readonly property color setupDotDone: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.7)
-    readonly property color setupDotTodo: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.22)
+    readonly property color setupDotDone: inkA(0.7)
+    readonly property color setupDotTodo: inkA(0.22)
     readonly property int setupStepGap: 12
     readonly property int setupStepSize: 12          // Sora 600, 0,08 em, ink 0,5
     // Titre (36 px, Sora 600, −0,03 em) et explication (15 px, ink 0,6, interligne 1,5).
@@ -1774,7 +1803,7 @@ QtObject {
     readonly property int setupPcIcon: 22
     readonly property int setupNoteGap: 16           // « Région France · clavier AZERTY · format 24 h »
     readonly property int setupNoteSize: 13
-    readonly property color setupNoteInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.55)
+    readonly property color setupNoteInk: inkA(0.55)
     // Passage d'une étape à l'autre : l'ancienne s'efface, la nouvelle monte de 12 px.
     readonly property int setupSwapOut: 220
     readonly property int setupSwapIn: 520           // curveMain
@@ -1805,13 +1834,13 @@ QtObject {
     readonly property int helloBreath: 2400          // le A respire (×1,04, halo de 8 px)
     readonly property real helloBreathScale: 1.04
     readonly property int helloBreathRing: 8
-    readonly property color helloBreathInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.08)
+    readonly property color helloBreathInk: inkA(0.08)
     readonly property int helloCtaSize: 15
     readonly property int helloCornerSide: 56
     readonly property int helloCornerBottom: 40
     readonly property int helloLogoSize: 13
     readonly property int helloPadSize: 12
-    readonly property color helloCornerInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.4)
+    readonly property color helloCornerInk: inkA(0.4)
     // Code PIN (MotionAppairage) : cases de 88 × 108, chiffres de 56 px.
     readonly property int pairStepTop: 150
     readonly property int pairTitleTop: 180
@@ -1822,8 +1851,8 @@ QtObject {
     readonly property int pairBoxHeight: 108
     readonly property int pairBoxGap: 16
     readonly property int pairBoxRadius: radiusGroup
-    readonly property color pairBoxFill: Qt.rgba(1, 1, 1, 0.07)
-    readonly property color pairBoxStroke: Qt.rgba(1, 1, 1, 0.12)
+    readonly property color pairBoxFill: wash(0.07)
+    readonly property color pairBoxStroke: wash(0.12)
     readonly property int pairDigitSize: 56
     readonly property int pairBoxIn: 600             // les cases entrent (curveMain), 60 ms d'écart
     readonly property int pairBoxFade: 400
@@ -1877,8 +1906,8 @@ QtObject {
     readonly property int libTileRadius: radiusCoverS
     readonly property int libColumns: 6
     readonly property int libTiles: 18
-    readonly property color libSkeleton: Qt.rgba(1, 1, 1, 0.07)
-    readonly property color libShimmer: Qt.rgba(1, 1, 1, 0.08)
+    readonly property color libSkeleton: wash(0.07)
+    readonly property color libShimmer: wash(0.08)
     readonly property int libShimmerSweep: 1600
     readonly property int libShimmerStagger: 100
     readonly property int libTileFade: 500
@@ -1887,7 +1916,7 @@ QtObject {
     readonly property int libProgressSize: 13
     readonly property int libBarGap: 10
     readonly property int libBar: 4
-    readonly property color libBarTrack: Qt.rgba(1, 1, 1, 0.12)
+    readonly property color libBarTrack: wash(0.12)
     readonly property int libBarMove: 600
     readonly property int libPrefsLeft: 700
     readonly property int libPrefsWidth: 484
@@ -1900,6 +1929,10 @@ QtObject {
     readonly property int qrQuiet: 18
     readonly property int qrUrlGap: 18
     readonly property var accentChoices: ["#F2802A", "#F5F5F7", "#6E9BFF", "#7BD88F", "#FF6B8B"]
+    // « Blanc » (le 2e choix) n'a pas de sens sur fond clair : il devient « Noir » (l'encre du thème clair).
+    // Le réglage garde la valeur de accentChoices ; accentColor() donne la couleur affichée.
+    function accentColor(choice) { return light && choice === accentChoices[1] ? "#1C1C1E" : choice }
+    readonly property var accentSwatches: accentChoices.map(accentColor)
     // Fin (MotionSetupFin) : la configuration s'efface, l'anneau se trace, « Tout est prêt. ».
     readonly property int finPress: 110
     readonly property int finPressBack: 520

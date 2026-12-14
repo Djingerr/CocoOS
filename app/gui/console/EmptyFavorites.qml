@@ -29,9 +29,9 @@ Item {
                 centerX: root.width / 2; centerY: root.height * 0.4
                 focalX: centerX; focalY: centerY
                 centerRadius: Math.hypot(root.width / 2, root.height * 0.6) * 1.08
-                GradientStop { position: 0; color: Qt.rgba(0, 0, 0, Theme.vignetteIn) }
-                GradientStop { position: 0.75; color: Qt.rgba(0, 0, 0, Theme.vignetteOutEmpty) }
-                GradientStop { position: 1; color: Qt.rgba(0, 0, 0, Theme.vignetteOutEmpty) }
+                GradientStop { position: 0; color: Theme.scrim(Theme.vignetteIn) }
+                GradientStop { position: 0.75; color: Theme.scrim(Theme.vignetteOutEmpty) }
+                GradientStop { position: 1; color: Theme.scrim(Theme.vignetteOutEmpty) }
             }
             PathRectangle { width: root.width; height: root.height }
         }
