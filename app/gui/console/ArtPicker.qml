@@ -5,7 +5,9 @@ import QtQuick.Effects
 // les images que propose le PC (la sienne par défaut, celle de Playnite, celles du Steam Store),
 // en aperçus côte à côte, l'actuelle marquée. ← / → choisissent, A garde, B revient sans rien
 // changer. Présentation pure, sur le canevas : l'appelant fournit les aperçus (`previews`, une
-// URL par image, vide tant qu'elle arrive) et reçoit `chosen(index)`.
+// URL par image, vide tant qu'elle arrive) et reçoit `chosen(index)`. Une dernière tuile, « Depuis
+// mon téléphone » : `phoneRequested` ; l'appelant donne alors `uploadUrl` et `uploadQr`, et le
+// code QR couvre le choix (B : `phoneCancelled`).
 FocusScope {
     id: root
 
@@ -15,7 +17,12 @@ FocusScope {
     property int current: 0              // l'image servie aujourd'hui
     property int index: 0
     property bool busy: false            // le choix part au PC
+    property string uploadUrl            // la page ouverte pour le téléphone ("" : pas de code affiché)
+    property var uploadQr: []
+    readonly property int tiles: previews.length + 1
 
+    signal phoneRequested()
+    signal phoneCancelled()
     signal chosen(int index)
     signal closed()
 
@@ -32,19 +39,26 @@ FocusScope {
         previews = list
         current = index = now
         busy = false
+        uploadUrl = ""
         opened = true
         forceActiveFocus()
         Sounds.play("open")
     }
+    function cancelPhone() {
+        uploadUrl = ""
+        phoneCancelled()
+        Sounds.play("close")
+    }
     function close() {
         if (!opened) return
+        if (uploadUrl !== "") cancelPhone()
         opened = false
         Sounds.play("close")
         closed()
     }
     function move(dir) {
         var next = index + dir
-        if (next < 0 || next >= previews.length) {
+        if (next < 0 || next >= tiles) {
             Sounds.play("edge")
             return
         }
@@ -52,7 +66,12 @@ FocusScope {
         Sounds.play("move")
     }
     function choose() {
-        if (busy) return
+        if (busy || uploadUrl !== "") return
+        if (index === previews.length) {
+            Sounds.play("select")
+            phoneRequested()
+            return
+        }
         if (index === current) {         // rien ne change
             close()
             return
@@ -68,6 +87,10 @@ FocusScope {
 
     Keys.onPressed: function(event) {
         event.accepted = true            // plein écran : rien ne traverse
+        if (uploadUrl !== "") {
+            if (event.key === Qt.Key_Escape) cancelPhone()
+            return
+        }
         switch (event.key) {
         case Qt.Key_Left: move(-1); break
         case Qt.Key_Right: move(1); break
@@ -104,7 +127,7 @@ FocusScope {
         orientation: ListView.Horizontal
         spacing: Theme.artPickGap
         interactive: false
-        model: root.previews.length
+        model: root.tiles
         currentIndex: root.index
         highlightRangeMode: ListView.StrictlyEnforceRange
         preferredHighlightBegin: (width - root.itemWidth) / 2
@@ -115,6 +138,7 @@ FocusScope {
             id: shot
             required property int index
             readonly property bool selected: index === root.index
+            readonly property bool phone: index === root.previews.length
             readonly property string url: root.previews[index] || ""
             width: root.itemWidth; height: root.itemHeight
             scale: selected ? 1 : Theme.artPickSideScale
@@ -129,8 +153,9 @@ FocusScope {
                 Text {
                     anchors.centerIn: parent
                     visible: picture.status !== Image.Ready
-                    text: shot.url === "" ? "…" : qsTr("Indisponible")
-                    color: Theme.ink3
+                    text: shot.phone ? qsTr("+\nDepuis mon téléphone") : shot.url === "" ? "…" : qsTr("Indisponible")
+                    horizontalAlignment: Text.AlignHCenter
+                    color: shot.phone ? Theme.ink : Theme.ink3
                     font.family: Theme.fontUi; font.pixelSize: Theme.artPickSubSize; font.weight: Font.Medium
                 }
             }
@@ -162,7 +187,7 @@ FocusScope {
                 visible: shot.selected
             }
             Rectangle {                  // « Actuelle »
-                visible: shot.index === root.current
+                visible: !shot.phone && shot.index === root.current
                 anchors { left: parent.left; bottom: parent.bottom; margins: Theme.space2 }
                 width: badge.implicitWidth + 2 * Theme.space2; height: badge.implicitHeight + Theme.space2
                 radius: height / 2
@@ -185,12 +210,43 @@ FocusScope {
         }
     }
 
+    Item {                               // le code à scanner, par-dessus le choix
+        anchors.fill: parent
+        visible: root.uploadUrl !== ""
+        Rectangle { anchors.fill: parent; color: Theme.background }
+        Column {
+            anchors.centerIn: parent
+            spacing: Theme.qrUrlGap
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.busy ? qsTr("Envoi au PC…") : qsTr("Scannez avec votre téléphone, sur le même Wi-Fi que la console")
+                color: Theme.ink
+                font.family: Theme.fontUi; font.pixelSize: Theme.artPickTitleSize; font.weight: Font.Bold
+            }
+            QrCard {
+                anchors.horizontalCenter: parent.horizontalCenter
+                rows: root.uploadQr
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
+                text: root.uploadUrl
+                color: Theme.ink2
+                font.family: Theme.fontUi; font.pixelSize: Theme.artPickSubSize; font.weight: Font.Medium
+            }
+        }
+    }
+
     ControllerLegend {
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - Theme.artPickLegendBottom - height
-        hints: [ { glyph: "←→", label: qsTr("Parcourir") },
+        hints: root.uploadUrl !== "" ? [ { glyph: "B", label: qsTr("Retour") } ]
+             : [ { glyph: "←→", label: qsTr("Parcourir") },
                  { glyph: "A", label: root.busy ? qsTr("Envoi au PC…") : qsTr("Choisir") },
                  { glyph: "B", label: qsTr("Retour") } ]
-        onTriggered: function(glyph) { if (glyph === "A") root.choose(); else if (glyph === "B") root.close() }
+        onTriggered: function(glyph) {
+            if (glyph === "A") root.choose()
+            else if (glyph === "B") { if (root.uploadUrl !== "") root.cancelPhone(); else root.close() }
+        }
     }
 }

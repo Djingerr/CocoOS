@@ -821,6 +821,26 @@ void CompanionClient::chooseArt(const QString& gameId, int cover, int background
     });
 }
 
+void CompanionClient::uploadArt(const QString& gameId, const QString& kind, const QString& path)
+{
+    QFile file(path);
+    if (!validId(gameId) || (kind != QLatin1String("cover") && kind != QLatin1String("bg")) || m_token.isEmpty()
+            || !file.open(QIODevice::ReadOnly)) {
+        emit artChosen(gameId, false);
+        return;
+    }
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/games/") + gameId + QStringLiteral("/art/upload?kind=") + kind);
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("image/jpeg"));
+    QNetworkReply* reply = m_nam->post(req, file.readAll());
+    file.remove();
+    connect(reply, &QNetworkReply::finished, this, [this, reply, gameId]() {
+        reply->deleteLater();
+        const bool ok = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200;
+        emit artChosen(gameId, ok);
+        if (ok) refreshLibrary();
+    });
+}
+
 // ---------------------------------------------------------------------------
 // Tranche 2 : WebSocket /v1/events (+ reconnexion à backoff)
 // ---------------------------------------------------------------------------

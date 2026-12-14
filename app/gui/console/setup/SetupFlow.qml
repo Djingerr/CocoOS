@@ -485,33 +485,11 @@ FocusScope {
             key: "install"
             title: qsTr("Installer Apollo et HostCompanion")
             text: qsTr("Scannez ce code avec votre téléphone pour ouvrir la page d’installation, ou saisissez l’adresse dans le navigateur du PC.")
-            Rectangle {
+            QrCard {
                 id: qrCard
                 x: (parent.width - width) / 2
                 y: Theme.setupListTop + Theme.qrTopGap
-                width: Theme.qrCard; height: width
-                radius: Theme.qrRadius
-                color: Theme.ink
-                Canvas {
-                    id: qrCanvas
-                    anchors.fill: parent
-                    anchors.margins: Theme.qrQuiet
-                    readonly property var rows: root.installQr
-                    onRowsChanged: requestPaint()
-                    onPaint: {
-                        var ctx = getContext("2d")
-                        ctx.reset()
-                        var n = rows.length
-                        if (n === 0) return
-                        var cell = width / n
-                        ctx.fillStyle = Theme.inkOnLight
-                        for (var y = 0; y < n; y++)
-                            for (var x = 0; x < n; x++)
-                                if (rows[y].charAt(x) === "1")
-                                    ctx.fillRect(Math.floor(x * cell), Math.floor(y * cell),
-                                                 Math.ceil(cell), Math.ceil(cell))
-                    }
-                }
+                rows: root.installQr
             }
             Text {
                 textFormat: Text.PlainText

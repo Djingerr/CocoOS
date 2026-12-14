@@ -1,0 +1,50 @@
+#pragma once
+
+// PhoneUpload — « depuis mon téléphone » : une petite page web servie par la console sur le
+// réseau local, ouverte par un code QR. Le téléphone y choisit une image (réduite par la page
+// avant l'envoi) ou y colle un texte. Ouverte seulement pendant que le code est affiché, sur une
+// adresse à jeton unique, refermée après un envoi ou au bout de 10 minutes. HTTP sans TLS : le
+// réseau local de la maison, pas davantage.
+
+#include <QHash>
+#include <QObject>
+#include <QTcpServer>
+#include <QTimer>
+
+class QTcpSocket;
+
+class PhoneUpload : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QString url READ url NOTIFY urlChanged)   // "" : fermée
+
+public:
+    static constexpr int MaxBytes = 12 * 1024 * 1024;    // comme le Companion (protocol.md)
+
+    explicit PhoneUpload(QObject* parent = nullptr);
+
+    QString url() const { return m_url; }
+
+    // Ouvre la page : `title`, `hint`, `button`, `done` sont ses textes. maxWidth > 0 : une image
+    // (réduite à maxWidth×maxHeight au plus) ; 0 : un champ texte. false : aucun réseau local.
+    Q_INVOKABLE bool start(const QString& title, const QString& hint, const QString& button,
+                           const QString& done, int maxWidth, int maxHeight);
+    Q_INVOKABLE void stop();
+
+signals:
+    void urlChanged();
+    void imageReceived(const QString& path);   // fichier temporaire (JPEG)
+    void textReceived(const QString& text);
+
+private:
+    void readRequest(QTcpSocket* socket);
+    void reply(QTcpSocket* socket, const QByteArray& status, const QByteArray& body = QByteArray());
+
+    QTcpServer m_server;
+    QTimer m_expiry;
+    QHash<QTcpSocket*, QByteArray> m_requests;
+    QByteArray m_path;                          // "/<jeton>"
+    QByteArray m_page;
+    QString m_url;
+    bool m_text = false;
+};
