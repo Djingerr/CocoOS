@@ -3,6 +3,9 @@
 #include <Limelight.h>
 #include "SDL_compat.h"
 
+#include <string.h>
+#include <utility>
+
 #ifdef CONSOLE_UI
 #include "gui/console/backend/streammenu.h"
 #endif
