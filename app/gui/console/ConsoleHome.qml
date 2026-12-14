@@ -1333,12 +1333,17 @@ FocusScope {
             Qt.callLater(powerMenu.open)    // (après la fermeture du menu Home, qui rend la manette à l'accueil)
         } else if (key === "suspend") {
             SystemStatus.power("suspend")
-        } else if (key === "reboot") {
-            confirmDialog.ask(qsTr("Redémarrer la console ?"), "", qsTr("Redémarrer"),
-                              function() { SystemStatus.power("reboot") }, qsTr("Redémarrage"))
-        } else if (key === "poweroff") {
-            confirmDialog.ask(qsTr("Éteindre la console ?"), "", qsTr("Éteindre"),
-                              function() { SystemStatus.power("poweroff") }, qsTr("Extinction"))
+        } else if (key === "reboot" || key === "poweroff") {
+            // Comme le menu d'alimentation : l'animation d'extinction, et un jeu encore ouvert sur
+            // le PC fait poser la question (qui sert alors de confirmation).
+            if (runningName() !== "" && CompanionClient.paired && CompanionClient.eventsConnected)
+                Qt.callLater(function() { home.powerAction(key) })
+            else if (key === "reboot")
+                confirmDialog.ask(qsTr("Redémarrer la console ?"), "", qsTr("Redémarrer"),
+                                  function() { home.powerAction("reboot") }, qsTr("Redémarrage"))
+            else
+                confirmDialog.ask(qsTr("Éteindre la console ?"), "", qsTr("Éteindre"),
+                                  function() { home.powerAction("poweroff") }, qsTr("Extinction"))
         }
     }
 
