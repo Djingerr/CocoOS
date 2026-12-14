@@ -886,6 +886,7 @@ FocusScope {
         artPicker.gameId = info.id
         artPicker.open(info.name, kind, choices.length, (kind === "cover" ? info.coverChoice : info.backgroundChoice) || 0)
         for (var i = 0; i < choices.length; i++) CompanionClient.fetchArtChoice(info.id, kind, i)
+        CompanionClient.fetchArtProvider()
     }
     Connections {
         target: PhoneUpload
@@ -894,12 +895,27 @@ FocusScope {
             artPicker.busy = true
             CompanionClient.uploadArt(artPicker.gameId, artPicker.kind, path)
         }
+        function onTextReceived(text) {
+            if (!artPicker.opened) return
+            artPicker.busy = true
+            CompanionClient.setArtProviderKey(text)
+        }
         function onUrlChanged() {      // expirée (10 min) : le code disparaît
             if (PhoneUpload.url === "" && !artPicker.busy) artPicker.uploadUrl = ""
         }
     }
     Connections {
         target: CompanionClient
+        function onArtProvider(configured) {
+            if (artPicker.opened) artPicker.bankOffer = !configured
+        }
+        function onArtProviderSet(ok) {
+            artPicker.busy = false
+            artPicker.uploadUrl = ""
+            homeScreen.toast(ok ? qsTr("Banque d’images activée : de nouvelles images arrivent.")
+                                : qsTr("Cette clé n’a pas été acceptée."))
+            if (ok) artPicker.close()
+        }
         function onArtChoiceReady(gameId, kind, index, url) {
             if (!artPicker.opened || gameId !== artPicker.gameId || kind !== artPicker.kind) return
             var list = artPicker.previews.slice()
@@ -3339,6 +3355,19 @@ FocusScope {
                     homeScreen.toast(qsTr("La console n’est sur aucun réseau local."))
                     return
                 }
+                showCode(qsTr("Scannez avec votre téléphone, sur le même Wi-Fi que la console"))
+            }
+            onBankRequested: {
+                if (!PhoneUpload.start(qsTr("Banque d’images"),
+                                       qsTr("Créez une clé gratuite sur steamgriddb.com/profile/preferences/api (connexion avec Steam), puis collez-la ici."),
+                                       qsTr("Envoyer à la console"), qsTr("Clé envoyée. Regardez la console."), 0, 0)) {
+                    homeScreen.toast(qsTr("La console n’est sur aucun réseau local."))
+                    return
+                }
+                showCode(qsTr("Scannez pour coller votre clé SteamGridDB"))
+            }
+            function showCode(title) {
+                uploadTitle = title
                 uploadQr = SystemStatus.qrRows(PhoneUpload.url)
                 uploadUrl = PhoneUpload.url
             }

@@ -140,5 +140,9 @@ QtObject {
     function uninstall(gameId) { uninstallCalls = uninstallCalls.concat([gameId]) }
     function fetchArtChoice(gameId, kind, index) { artChoiceReady(gameId, kind, index, artPreview) }
     function uploadArt(gameId, kind, path) { artCalls = artCalls.concat([gameId + ":" + kind + ":" + path]) }
+    signal artProvider(bool configured)
+    signal artProviderSet(bool ok)
+    function fetchArtProvider() {}
+    function setArtProviderKey(key) { artCalls = artCalls.concat(["key:" + key]) }
     function chooseArt(gameId, cover, background) { artCalls = artCalls.concat([gameId + ":" + cover + ":" + background]) }
 }
