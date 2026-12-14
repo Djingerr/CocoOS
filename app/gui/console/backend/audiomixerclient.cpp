@@ -110,6 +110,7 @@ void AudioMixerClient::watchLaunch(bool on)
     {
         QMutexLocker locker(&m_lock);
         m_watchLaunch = on;
+        ++m_launchGeneration;
         m_launch = Launch();
     }
     QMetaObject::invokeMethod(this, "pump", Qt::QueuedConnection);
@@ -125,6 +126,8 @@ void AudioMixerClient::configure(const QString& host, quint16 port, const QStrin
     {
         QMutexLocker locker(&m_lock);
         m_snapshot.apps.clear();
+        ++m_launchGeneration;
+        m_launch = Launch();
         m_pending.clear();
         ++m_snapshot.revision;
     }
@@ -210,23 +213,33 @@ void AudioMixerClient::pump()
 void AudioMixerClient::requestLaunch()
 {
     if (m_launchInFlight || m_host.isEmpty()) return;
+    quint64 generation;
+    {
+        QMutexLocker locker(&m_lock);
+        if (!m_watchLaunch) return;
+        generation = m_launchGeneration;
+    }
     QNetworkRequest req{ QUrl(url(QStringLiteral("/v1/session"))) };
     req.setRawHeader("Authorization", "Bearer " + m_token.toUtf8());
     req.setTransferTimeout(m_timeoutMs);
     m_launchInFlight = true;
     QNetworkReply* reply = m_nam->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, generation] {
         reply->deleteLater();
         m_launchInFlight = false;
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (reply->error() != QNetworkReply::NoError || http != 200) return;   // 404 : Companion ancien
         const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
         QMutexLocker locker(&m_lock);
-        if (!m_watchLaunch) return;
+        if (!m_watchLaunch || generation != m_launchGeneration) return;
+        if (reply->error() != QNetworkReply::NoError || http != 200 || o.value(QStringLiteral("state")).toString().isEmpty()) {
+            m_launch.observeSteam(false);
+            return;
+        }
         m_launch.known = true;
         m_launch.state = o.value(QStringLiteral("state")).toString();
         m_launch.gameVisible = o.value(QStringLiteral("gameVisible")).toBool();
-        m_launch.steamPrompt = o.value(QStringLiteral("steamPrompt")).toBool();
+        m_launch.gameOnScreen = o.value(QStringLiteral("gameOnScreen")).toBool(m_launch.gameVisible);
+        m_launch.observeSteam(o.value(QStringLiteral("steamPrompt")).toBool());
     });
 }
 

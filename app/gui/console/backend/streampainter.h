@@ -132,6 +132,7 @@ struct Overlay {
 struct Launch {
     QImage image;           // l'image du jeu à la taille de l'écran, déjà assombrie (launchImage)
     QString title, status;  // le nom du jeu ; « Lancement de … »
+    QString hint;           // « A : voir l'écran du PC », même sur le noir seul (show = 0)
     qreal show = 0;         // 0 absent, 1 posé (s'efface avec le rideau)
     qreal spin = 0;         // tour de l'anneau (0 à 1)
 };

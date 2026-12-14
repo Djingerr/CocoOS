@@ -17,6 +17,7 @@
 
 #ifdef CONSOLE_UI
 #include "gui/console/backend/streammenu.h"
+#include <QDateTime>
 #endif
 
 #ifdef Q_OS_WIN32
@@ -142,10 +143,14 @@ void Session::clConnectionTerminated(int errorCode)
                  errorCode);
 
     // Push a quit event to the main loop
+#ifdef CONSOLE_UI
+    StreamMenu::postStreamEnd(s_ActiveSession);
+#else
     SDL_Event event;
     event.type = SDL_QUIT;
     event.quit.timestamp = SDL_GetTicks();
     SDL_PushEvent(&event);
+#endif
 }
 
 void Session::clLogMessage(const char* format, ...)
@@ -1729,6 +1734,13 @@ bool Session::startConnectionAsync()
         return false;
     }
 
+#if defined(CONSOLE_UI) && !defined(HAVE_SLVIDEO)
+    if (m_QtWindow && StreamMenu::waitingForFirstFrame()) {
+        // Keep the Qt launch screen visible until the SDL window can take over.
+        qInfo("[launch] t=%lld : flux connecté, attente de la première image", QDateTime::currentMSecsSinceEpoch());
+        return true;
+    }
+#endif
     emit connectionStarted();
     return true;
 }
@@ -1788,10 +1800,14 @@ void Session::interrupt()
     LiInterruptConnection();
 
     // Inject a quit event to our SDL event loop
+#ifdef CONSOLE_UI
+    StreamMenu::postStreamEnd(this);
+#else
     SDL_Event event;
     event.type = SDL_QUIT;
     event.quit.timestamp = SDL_GetTicks();
     SDL_PushEvent(&event);
+#endif
 }
 
 void Session::exec()
@@ -1832,6 +1848,10 @@ void Session::exec()
 
     // We always want a resizable window with High DPI enabled
     Uint32 defaultWindowFlags = SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE;
+#if defined(CONSOLE_UI) && !defined(HAVE_SLVIDEO)
+    bool waitingForFrame = m_QtWindow && StreamMenu::waitingForFirstFrame();
+    if (waitingForFrame) defaultWindowFlags |= SDL_WINDOW_HIDDEN;
+#endif
 
     // If we're starting in windowed mode and the Moonlight GUI is maximized or
     // minimized, match that with the streaming window.
@@ -1980,7 +2000,31 @@ void Session::exec()
     // Hijack this thread to be the SDL main thread. We have to do this
     // because we want to suspend all Qt processing until the stream is over.
     SDL_Event event;
+#if defined(CONSOLE_UI) && !defined(HAVE_SLVIDEO)
+    if (waitingForFrame) {
+        StreamMenu::startHiddenDecoder(m_Window);
+    }
+    const Uint32 windowWaitStart = SDL_GetTicks();
+    const bool captureAfterShow = waitingForFrame && needsPostDecoderCreationCapture;
+    if (captureAfterShow) needsPostDecoderCreationCapture = false;
+    auto showStreamWindow = [&] {
+        SDL_ShowWindow(m_Window);
+        waitingForFrame = false;
+        if (captureAfterShow) {
+            if (m_VideoDecoder) m_InputHandler->setCaptureActive(true);
+            else needsPostDecoderCreationCapture = true;
+        }
+        emit connectionStarted();
+    };
+#endif
     for (;;) {
+#if defined(CONSOLE_UI) && !defined(HAVE_SLVIDEO)
+        // Some video drivers require a mapped surface to start delivering frames.
+        if (waitingForFrame && SDL_GetTicks() - windowWaitStart >= 2000) {
+            qInfo("[launch] fenêtre du flux affichée sur délai de secours");
+            showStreamWindow();
+        }
+#endif
 #if SDL_VERSION_ATLEAST(2, 0, 18) && !defined(STEAM_LINK)
         // SDL 2.0.18 has a proper wait event implementation that uses platform
         // support to block on events rather than polling on Windows, macOS, X11,
@@ -2012,6 +2056,10 @@ void Session::exec()
             continue;
         }
 #endif
+#ifdef CONSOLE_UI
+        // Only this stream's loop may interpret its private end request as a quit.
+        if (StreamMenu::isStreamEnd(event, this)) event.type = SDL_QUIT;
+#endif
         switch (event.type) {
         case SDL_QUIT:
 #ifdef CONSOLE_UI
@@ -2027,6 +2075,14 @@ void Session::exec()
 
         case SDL_USEREVENT:
             switch (event.user.code) {
+#if defined(CONSOLE_UI) && !defined(HAVE_SLVIDEO)
+            case StreamMenu::LaunchPainted:
+                if (waitingForFrame && event.user.data1 == this) {
+                    qInfo("[launch] t=%lld : affichage de la fenêtre du flux", QDateTime::currentMSecsSinceEpoch());
+                    showStreamWindow();
+                }
+                break;
+#endif
             case SDL_CODE_FRAME_READY:
                 if (m_VideoDecoder != nullptr) {
                     m_VideoDecoder->renderFrameOnMainThread();
@@ -2241,6 +2297,16 @@ void Session::exec()
                                    false,
                                    s_ActiveSession->m_VideoDecoder)) {
                     SDL_UnlockMutex(m_DecoderLock);
+#if defined(CONSOLE_UI) && !defined(HAVE_SLVIDEO)
+                    if (waitingForFrame) {
+                        qInfo("[launch] le décodeur demande une fenêtre visible");
+                        showStreamWindow();
+                        SDL_Event retry = {};
+                        retry.type = SDL_RENDER_DEVICE_RESET;
+                        SDL_PushEvent(&retry);
+                        break;
+                    }
+#endif
                     SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                                  "Failed to recreate decoder after reset");
                     emit displayLaunchError(tr("Unable to initialize video decoder. Please check your streaming settings and try again."));

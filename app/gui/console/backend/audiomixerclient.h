@@ -53,9 +53,29 @@ public:
     struct Launch {
         bool known = false;        // une réponse du PC est arrivée depuis watchLaunch(true)
         QString state;             // "READY", "STREAMING", "ERROR", "IDLE"…
-        bool gameVisible = false;  // la fenêtre du jeu est à l'écran
-        bool steamPrompt = false;  // une fenêtre de Steam attend une réponse
+        bool gameVisible = false;  // la fenêtre du jeu a été à l'écran (ne repasse pas à faux)
+        bool gameOnScreen = false; // elle y est en ce moment (Companion plus ancien : gameVisible)
+        // Un relevé toutes les 250 ms. Cinq réponses positives couvrent environ une seconde.
+        void observeSteam(bool foreground) {
+            steamSamples = foreground ? qMin(steamSamples + 1, 5) : 0;
+        }
+        bool steamPromptStable() const { return steamSamples == 5; }
+    private:
+        int steamSamples = 0;
     };
+
+    // Le rideau du flux suit l'écran du PC : levé sur la preuve que le jeu y est, retombé dès
+    // qu'il en part. `seen` : vu depuis la dernière retombée (levé à la demande, il le reste).
+    enum class Curtain { Keep, Lift, Drop };
+    static Curtain curtainStep(bool waiting, bool onScreen, bool& seen) {
+        if (onScreen) {
+            seen = true;
+            return waiting ? Curtain::Lift : Curtain::Keep;
+        }
+        if (waiting || !seen) return Curtain::Keep;
+        seen = false;
+        return Curtain::Drop;
+    }
 
     // Le client partagé, sur son fil (créé au premier appel : depuis le fil principal).
     static AudioMixerClient* instance();
@@ -101,6 +121,7 @@ private:
     QSet<QString> m_inFlight;           // POST en cours, par appli
     Launch m_launch;
     bool m_watchLaunch = false;
+    quint64 m_launchGeneration = 0;
 
     // Fil du client seulement.
     QString m_host;
