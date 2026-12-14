@@ -841,6 +841,22 @@ void CompanionClient::uploadArt(const QString& gameId, const QString& kind, cons
     });
 }
 
+void CompanionClient::removeArt(const QString& gameId, const QString& kind, int index)
+{
+    if (!validId(gameId) || (kind != QLatin1String("cover") && kind != QLatin1String("bg")) || m_token.isEmpty()) {
+        emit artRemoved(gameId, index, false);
+        return;
+    }
+    QNetworkReply* reply = m_nam->deleteResource(authedRequest(
+        QStringLiteral("/v1/games/%1/art/upload?kind=%2&index=%3").arg(gameId, kind).arg(index)));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, gameId, index]() {
+        reply->deleteLater();
+        const bool ok = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200;
+        emit artRemoved(gameId, index, ok);
+        if (ok) refreshLibrary();
+    });
+}
+
 void CompanionClient::fetchArtProvider()
 {
     if (m_token.isEmpty()) return;

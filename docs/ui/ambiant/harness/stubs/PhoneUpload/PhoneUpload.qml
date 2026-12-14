@@ -5,6 +5,6 @@ QtObject {
     property string url: ""
     signal imageReceived(string path)
     signal textReceived(string text)
-    function start(title, hint, button, done, maxWidth, maxHeight) { url = "http://192.168.1.10:40000/demo"; return true }
+    function start(title, hint, button, done, maxWidth, maxHeight, smallWarning) { url = "http://192.168.1.10:40000/demo"; return true }
     function stop() { url = "" }
 }

@@ -26,9 +26,11 @@ public:
     QString url() const { return m_url; }
 
     // Ouvre la page : `title`, `hint`, `button`, `done` sont ses textes. maxWidth > 0 : une image
-    // (réduite à maxWidth×maxHeight au plus) ; 0 : un champ texte. false : aucun réseau local.
+    // (recadrée au format maxWidth:maxHeight et réduite à cette taille au plus ; `smallWarning` sous le
+    // tiers) ; 0 : un champ texte. false : aucun réseau local.
     Q_INVOKABLE bool start(const QString& title, const QString& hint, const QString& button,
-                           const QString& done, int maxWidth, int maxHeight);
+                           const QString& done, int maxWidth, int maxHeight,
+                           const QString& smallWarning = QString());
     Q_INVOKABLE void stop();
 
 signals:

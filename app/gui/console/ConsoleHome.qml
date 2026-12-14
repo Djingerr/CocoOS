@@ -885,6 +885,8 @@ FocusScope {
         var choices = kind === "cover" ? info.coverChoices : info.backgroundChoices
         artPicker.gameId = info.id
         artPicker.open(info.name, kind, choices.length, (kind === "cover" ? info.coverChoice : info.backgroundChoice) || 0)
+        // (une image de l'utilisateur se reconnaît à son dossier sur le PC, protocol.md)
+        artPicker.mine = choices.map(function(source) { return /[\\\/]userart[\\\/]/.test(source) })
         for (var i = 0; i < choices.length; i++) CompanionClient.fetchArtChoice(info.id, kind, i)
         CompanionClient.fetchArtProvider()
     }
@@ -906,6 +908,12 @@ FocusScope {
     }
     Connections {
         target: CompanionClient
+        function onArtRemoved(gameId, index, ok) {
+            if (gameId !== artPicker.gameId) return
+            if (ok) artPicker.removed(index)
+            else artPicker.busy = false
+            homeScreen.toast(ok ? qsTr("Image supprimée.") : qsTr("Le PC n’a pas pu supprimer l’image."))
+        }
         function onArtProvider(configured) {
             if (artPicker.opened) artPicker.bankOffer = !configured
         }
@@ -3351,7 +3359,8 @@ FocusScope {
                 if (!PhoneUpload.start((cover ? qsTr("Jaquette · %1") : qsTr("Fond · %1")).arg(gameName),
                                        qsTr("Choisissez une image."), qsTr("Envoyer à la console"),
                                        qsTr("Image envoyée. Regardez la console."),
-                                       cover ? 1200 : 3840, cover ? 1800 : 2160)) {
+                                       cover ? 1200 : 3840, cover ? 1600 : 2160,
+                                       qsTr("Image petite : elle sera un peu floue sur la télé."))) {
                     homeScreen.toast(qsTr("La console n’est sur aucun réseau local."))
                     return
                 }
@@ -3371,6 +3380,7 @@ FocusScope {
                 uploadQr = SystemStatus.qrRows(PhoneUpload.url)
                 uploadUrl = PhoneUpload.url
             }
+            onRemoveRequested: function(index) { CompanionClient.removeArt(gameId, kind, index) }
             onPhoneCancelled: PhoneUpload.stop()
             onClosed: homeScreen.forceActiveFocus()
         }

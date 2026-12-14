@@ -8,7 +8,8 @@ import QtQuick.Effects
 // URL par image, vide tant qu'elle arrive) et reçoit `chosen(index)`. Une dernière tuile, « Depuis
 // mon téléphone » : `phoneRequested` ; l'appelant donne alors `uploadUrl` et `uploadQr`, et le
 // code QR couvre le choix (B : `phoneCancelled`). Tant que la banque d'images n'a pas sa clé
-// (`bankOffer`), une tuile de plus la propose : `bankRequested`, même code QR.
+// (`bankOffer`), une tuile de plus la propose : `bankRequested`, même code QR. Les images de
+// l'utilisateur (`mine`) sont marquées ; X deux fois en retire une : `removeRequested`.
 FocusScope {
     id: root
 
@@ -25,6 +26,36 @@ FocusScope {
     readonly property int tiles: previews.length + (bankOffer ? 2 : 1)
 
     signal bankRequested()
+
+    property var mine: []                // par image : envoyée par l'utilisateur
+    readonly property bool removable: !busy && mine[index] === true
+    property bool confirmRemove: false
+    onIndexChanged: confirmRemove = false
+    signal removeRequested(int index)
+
+    function remove() {
+        if (!removable) return
+        if (!confirmRemove) {
+            confirmRemove = true
+            Sounds.play("move")
+            return
+        }
+        busy = true
+        Sounds.play("select")
+        removeRequested(index)
+    }
+    // Le PC l'a effacée : la tuile s'en va (servie, elle rend la place à celle par défaut).
+    function removed(at) {
+        var list = previews.slice(), own = mine.slice()
+        list.splice(at, 1)
+        own.splice(at, 1)
+        current = current === at ? 0 : current > at ? current - 1 : current
+        previews = list
+        mine = own
+        index = Math.min(at, list.length)
+        confirmRemove = false
+        busy = false
+    }
 
     signal phoneRequested()
     signal phoneCancelled()
@@ -46,6 +77,8 @@ FocusScope {
         busy = false
         uploadUrl = ""
         bankOffer = false
+        mine = []
+        confirmRemove = false
         opened = true
         forceActiveFocus()
         Sounds.play("open")
@@ -106,6 +139,7 @@ FocusScope {
         case Qt.Key_Left: move(-1); break
         case Qt.Key_Right: move(1); break
         case Qt.Key_Return: case Qt.Key_Enter: if (!event.isAutoRepeat) choose(); break
+        case Qt.Key_Menu: if (!event.isAutoRepeat) remove(); break     // X
         case Qt.Key_Escape: close(); break
         }
     }
@@ -199,6 +233,20 @@ FocusScope {
                 border.width: Theme.artPickRing; border.color: Theme.accent
                 visible: shot.selected
             }
+            Rectangle {                  // « Mon image »
+                visible: !shot.phone && !shot.bank && root.mine[shot.index] === true
+                anchors { left: parent.left; top: parent.top; margins: Theme.space2 }
+                width: own.implicitWidth + 2 * Theme.space2; height: own.implicitHeight + Theme.space2
+                radius: height / 2
+                color: Theme.accentSoft
+                Text {
+                    id: own
+                    anchors.centerIn: parent
+                    text: qsTr("Mon image")
+                    color: Theme.ink
+                    font.family: Theme.fontUi; font.pixelSize: Theme.artPickSubSize; font.weight: Font.DemiBold
+                }
+            }
             Rectangle {                  // « Actuelle »
                 visible: !shot.phone && !shot.bank && shot.index === root.current
                 anchors { left: parent.left; bottom: parent.bottom; margins: Theme.space2 }
@@ -256,9 +304,12 @@ FocusScope {
         hints: root.uploadUrl !== "" ? [ { glyph: "B", label: qsTr("Retour") } ]
              : [ { glyph: "←→", label: qsTr("Parcourir") },
                  { glyph: "A", label: root.busy ? qsTr("Envoi au PC…") : qsTr("Choisir") },
-                 { glyph: "B", label: qsTr("Retour") } ]
+                 { glyph: "B", label: qsTr("Retour") } ].concat(
+                   root.removable ? [ { glyph: "X", label: root.confirmRemove ? qsTr("Confirmer la suppression")
+                                                                               : qsTr("Supprimer") } ] : [])
         onTriggered: function(glyph) {
             if (glyph === "A") root.choose()
+            else if (glyph === "X") root.remove()
             else if (glyph === "B") { if (root.uploadUrl !== "") root.cancelPhone(); else root.close() }
         }
     }
