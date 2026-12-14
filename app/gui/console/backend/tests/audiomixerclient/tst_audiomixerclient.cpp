@@ -310,6 +310,7 @@ private slots:
         QCOMPARE(launch.state, QStringLiteral("STREAMING"));
         QVERIFY(launch.gameVisible && !launch.steamPromptStable());
         QVERIFY(launch.gameOnScreen);   // Companion sans ce champ : « vu » vaut « à l'écran »
+        QVERIFY(!launch.steamWaiting);  // Companion sans ce champ : pas de demande de Steam
         QCOMPARE(m_pc->count("GET /v1/audio"), 0);   // le mixeur, lui, reste fermé
         m_client->watchLaunch(false);
         QVERIFY(!m_client->launch().known);
@@ -327,6 +328,8 @@ private slots:
         m_client->watchLaunch(true);
         QVERIFY(waitFor([&] { return m_pc->count("GET /v1/session") >= 3; }));
         QVERIFY(!m_client->launch().steamPromptStable());
+        m_pc->answer("GET /v1/session", reply(200, R"({"state":"READY","gameVisible":false,"steamPrompt":true,"steamWaiting":true})"));
+        QVERIFY(waitFor([&] { return m_client->launch().steamWaiting; }));   // vraie demande de Steam
         m_pc->answer("GET /v1/session", reply(200, R"({"state":"STREAMING","gameVisible":true,"steamPrompt":false})"));
         QVERIFY(waitFor([&] { return m_client->launch().gameVisible; }));
         QVERIFY(!m_client->launch().steamPromptStable());

@@ -240,6 +240,7 @@ void AudioMixerClient::requestLaunch()
         m_launch.gameVisible = o.value(QStringLiteral("gameVisible")).toBool();
         m_launch.gameOnScreen = o.value(QStringLiteral("gameOnScreen")).toBool(m_launch.gameVisible);
         m_launch.observeSteam(o.value(QStringLiteral("steamPrompt")).toBool());
+        m_launch.steamWaiting = o.value(QStringLiteral("steamWaiting")).toBool();
     });
 }
 
