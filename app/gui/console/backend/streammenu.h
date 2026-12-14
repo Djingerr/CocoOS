@@ -16,6 +16,7 @@
 // serait pas redessiné.
 // L'accueil le prépare avant chaque flux (InputStatus.prepareStreamMenu) et lit au
 // retour l'action qui a fait quitter le flux (InputStatus.takeStreamExit).
+// « gone » : aucune action, mais le PC a fermé le jeu.
 
 #include <QObject>
 #include <QString>

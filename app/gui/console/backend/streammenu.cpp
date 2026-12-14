@@ -446,6 +446,7 @@ bool s_readySoundPending = false;
 bool s_launchWait = false;              // le rideau attend le jeu (la manette ne va pas au PC)
 bool s_gameSeen = false;                // jeu vu à l'écran : le rideau retombera s'il en part
 bool s_artOnly = false;                 // le rideau montre l'illustration du jeu, sans anneau ni texte
+bool s_gameGone = false;                // le jeu a quitté le PC sans y revenir (dit à l'accueil : « gone »)
 std::atomic<bool> s_endedOutside { false }; // le flux s'est fermé côté PC (pas un « quitter » d'ici)
 // Toute la partie d'un jeu du Companion : quand le PC termine la session (jeu quitté depuis son
 // propre menu), le rideau tombe et le flux se ferme aussitôt, sans attendre qu'Apollo ferme son
@@ -1056,6 +1057,7 @@ void launchLift(Uint32 now, const char* why)
         return;
     }
     s_launchWait = false;
+    s_gameGone = false;
     qInfo("[launch] t=%lld : rideau levé après %u ms (%s)", QDateTime::currentMSecsSinceEpoch(),
           unsigned(now - s_launchWaitAt), why);
     if (s_reducedMotion) {
@@ -1087,6 +1089,7 @@ void launchDrop(Uint32 now)
 {
     s_launchWait = true;
     s_launchWaitAt = now;
+    s_gameGone = true;
     coverWithArt();
     qInfo("[launch] t=%lld : rideau retombé (le jeu a quitté l'écran du PC)", QDateTime::currentMSecsSinceEpoch());
     requestRender();
@@ -1146,6 +1149,7 @@ Uint32 sessionTick(Uint32, void*)
               QDateTime::currentMSecsSinceEpoch(), qPrintable(launch.state));
         s_launchWait = false;
         s_sessionTimer = 0;
+        s_gameGone = true;
         if (!s_open) coverWithArt();   // à l'écran du PC, ce n'est plus le jeu : pas de fondu
         beginLeave(QLatin1String(ENDED));   // le noir, puis interceptQuit → finishLeave
         StreamMenu::postStreamEnd(s_session);
@@ -3250,6 +3254,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_launchWait = false;
     s_gameSeen = false;
     s_artOnly = false;
+    s_gameGone = false;
     s_endedOutside = false;
     s_launchSource = launchSource;
     s_launchImage = QImage();
@@ -3338,8 +3343,10 @@ QString StreamMenu::takeExit()
     micLeave();
     mixerReset();
     closeAudio();
-    const QString exit = s_exit;
+    // Flux fermé par le PC après la fin du jeu : l'accueil ne doit plus le proposer à la reprise.
+    const QString exit = s_exit.isEmpty() && s_gameGone && s_endedOutside ? QStringLiteral("gone") : s_exit;
     s_exit.clear();
+    s_gameGone = false;
     return exit;
 }
 

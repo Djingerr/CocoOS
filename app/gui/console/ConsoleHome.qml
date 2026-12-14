@@ -178,6 +178,11 @@ FocusScope {
         }
         // Ce que le menu en jeu a demandé en partant ; sinon, un flux coupé est relancé.
         var exit = InputStatus.takeStreamExit()
+        if (exit === "gone") {   // aucune action demandée : le PC a fermé le jeu
+            exit = ""
+            closedGame = appModel ? appModel.getRunningAppName() : ""
+            closedGameExpiry.restart()
+        }
         var reconnect = streamLost && exit === ""
         streamLost = false
         if (exit !== "") reconnectTries = 0
@@ -344,6 +349,19 @@ FocusScope {
         rebuildShelf(true)
         homeScreen.shelf.slideIn(dir)
     }
+    // Jeu que le PC vient de fermer : Apollo le dit « en cours » jusqu'à son prochain relevé. Tout
+    // l'accueil l'ignore d'ici là (au plus closedGameExpiry), pour ne pas proposer un jeu mort.
+    property string closedGame: ""
+    Timer { id: closedGameExpiry; interval: 8000; onTriggered: home.closedGame = "" }
+    function runningName() {
+        var name = appModel ? appModel.getRunningAppName() : ""
+        return name === closedGame ? "" : name
+    }
+    function runningId() {
+        if (!appModel || closedGame !== "" && appModel.getRunningAppName() === closedGame) return 0
+        return appModel.getRunningAppId()
+    }
+
     // Le jeu en cours sur le PC (son nom ; vide = aucun) : un point sur sa vignette.
     // (appViewer.revision : la liste rechargée au même nombre de jeux remplace les objets lus ici.)
     readonly property string runningGame: {
@@ -653,7 +671,7 @@ FocusScope {
         model: home.appModel
         delegate: QtObject {
             readonly property string name: model.name
-            readonly property bool running: model.running
+            readonly property bool running: model.running && name !== home.closedGame
             readonly property int appid: model.appid
             readonly property url boxart: model.boxart
             // (les jaquettes arrivent après la liste)
@@ -1096,7 +1114,7 @@ FocusScope {
     }
 
     function openHomeMenu() {
-        var running = appModel ? appModel.getRunningAppName() : ""
+        var running = runningName()
         var actions = []
         if (running !== "") {
             actions.push({ label: qsTr("Reprendre %1").arg(running), key: "resume" })
@@ -1249,7 +1267,7 @@ FocusScope {
     }
 
     function homeMenuChosen(key) {
-        var running = appModel ? appModel.getRunningAppName() : ""
+        var running = runningName()
         if (key === "resume") {
             var index = findAppIndexByName(running)
             if (index >= 0) launchApp(index)
@@ -1634,7 +1652,7 @@ FocusScope {
 
         // Un AUTRE jeu tourne déjà sur le host : demander confirmation
         // (équivalent console du quitAppDialog de AppView.qml). Chemin direct.
-        var runningId = appModel.getRunningAppId()
+        var runningId = home.runningId()
         if (runningId !== 0 && runningId !== item.appid) {
             var confirmedModel = appModel
             confirmDialog.ask(qsTr("Un jeu est déjà en cours"),
@@ -1668,11 +1686,12 @@ FocusScope {
         // Repli direct si le Companion est absent ou ne connaît pas ce jeu.
         var gameId = CompanionClient.paired && CompanionClient.eventsConnected
                      ? CompanionClient.gameIdForName(item.name) : ""
-        var runningId = appModel.getRunningAppId()
+        var runningId = home.runningId()
 
         launchIndex = index
         lastLaunchIndex = index
         launchResume = runningId === item.appid
+        closedGame = ""   // ce qu'on lance maintenant n'est plus « fermé »
         launchCompanion = gameId !== ""
         launchReady = gameId === ""
         launchUpdateKnown = gameId !== "" && !launchResume && updatePending(companionGames[item.name.toLowerCase()], null)
