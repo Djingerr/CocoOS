@@ -1053,7 +1053,7 @@ FocusScope {
 
     Connections {
         target: InputStatus
-        function onActivity() { home.rearmSleep() }
+        function onActivity() { home.rearmSleep(); homeScreen.wake() }
         function onHomePressed() { home.homeButton() }
         // LB / RB, LT / RT, R3 : lus dans SDL (la navigation upstream ne les traduit pas).
         function onBumperPressed(direction) {
@@ -1606,6 +1606,28 @@ FocusScope {
                     return
                 }
             }
+        }
+    }
+    // Développement : COCOOS_FRAMES=1 dit chaque 5 s combien d'images ont été dessinées et
+    // d'activités reçues (une animation qui tourne au repos redessine tout l'écran).
+    property int devFrames: 0
+    property int devActivity: 0
+    Connections {
+        target: SystemStatus.env("COCOOS_FRAMES") === "1" ? home.Window.window : null
+        function onFrameSwapped() { home.devFrames++ }
+    }
+    Connections {
+        target: SystemStatus.env("COCOOS_FRAMES") === "1" ? InputStatus : null
+        function onActivity() { home.devActivity++ }
+    }
+    Timer {
+        interval: 5000; repeat: true; running: SystemStatus.env("COCOOS_FRAMES") === "1"
+        onTriggered: {
+            console.info("[console-ui] images " + home.devFrames + ", activité " + home.devActivity
+                         + ", repos " + !homeScreen.lively)
+            if (home.devFrames > 100)
+                console.info("[console-ui] animations : " + SystemStatus.runningAnimations(home.Window.window).join(" | "))
+            home.devFrames = 0; home.devActivity = 0
         }
     }
     // Copie du dernier état annoncé, pas une liaison vers la valeur courante.

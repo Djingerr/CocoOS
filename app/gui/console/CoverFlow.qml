@@ -23,6 +23,10 @@ FocusScope {
     property int direction: 1            // sens du dernier déplacement (+1 : vers la droite)
     property string runningName: ""      // (étagère Ambiant : le jeu en cours ; pas de marque ici)
     property bool shown: true
+    // Faux après un moment sans manette (HomeScreen) : reflet et oscillation s'arrêtent, l'écran
+    // n'est plus redessiné à chaque image (~25 % d'un cœur au repos, mesuré le 15/12).
+    property bool lively: true
+    onLivelyChanged: if (!lively) Qt.callLater(function() { root.sheen = -2; root.sway = Theme.ficheTilt[0] })
     property int enterStep: 0            // (étagère Ambiant : cascade d'entrée)
     property bool pressing: false        // A enfoncé
     readonly property bool focused: activeFocus
@@ -71,7 +75,7 @@ FocusScope {
     // Inclinaison de la jaquette de la fiche, qui oscille lentement (cocoTilt).
     property real sway: Theme.ficheTilt[0]
     SequentialAnimation on sway {
-        running: root.detail > 0 && !Theme.reducedMotion
+        running: root.detail > 0 && root.lively && !Theme.reducedMotion
         loops: Animation.Infinite
         NumberAnimation { to: Theme.ficheTilt[1]; duration: Theme.ficheTiltPeriod; easing.type: Easing.InOutSine }
         NumberAnimation { to: Theme.ficheTilt[0]; duration: Theme.ficheTiltPeriod; easing.type: Easing.InOutSine }
@@ -234,7 +238,7 @@ FocusScope {
     // --- Balayage de la jaquette centrale (cocoSheen) ---
     property real sheen: -2
     SequentialAnimation on sheen {
-        running: root.shown && root.visible && !Theme.reducedMotion   // (accueil caché, veille : il ne tourne pas)
+        running: root.shown && root.visible && root.lively && !Theme.reducedMotion   // (accueil caché, veille, repos : il ne tourne pas)
         loops: Animation.Infinite
         PropertyAction { value: -1.6 }
         PauseAnimation { duration: Theme.sheenPeriod * 0.55 }

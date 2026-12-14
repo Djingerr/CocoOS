@@ -9,6 +9,8 @@
 #include <cmath>
 
 #include <QDir>
+#include <QQmlContext>
+#include <QQmlEngine>
 #include <QFile>
 #include <QGuiApplication>
 #include <QDBusConnection>
@@ -750,6 +752,42 @@ bool SystemStatus::removalPending(QObject* computerManager) const
         liveComputers(manager);
     }
     return !m_removing.isEmpty();
+}
+
+QStringList SystemStatus::runningAnimations(QObject* root) const
+{
+    QStringList found;
+    if (root == nullptr) return found;
+    const auto name = [](QObject* object) {
+        if (object == nullptr) return QStringLiteral("?");
+        QQmlContext* context = qmlContext(object);
+        const QString id = context ? context->nameForObject(object) : QString();
+        QString type = QString::fromLatin1(object->metaObject()->className());
+        type = type.section(QStringLiteral("_QMLTYPE"), 0, 0).remove(QStringLiteral("QQuick"));
+        const QQmlContext* file = context;
+        const QString where = file && file->baseUrl().isValid() ? file->baseUrl().fileName() : QString();
+        return (id.isEmpty() ? type : id) + (where.isEmpty() ? QString() : QStringLiteral("@") + where);
+    };
+    const auto objects = root->findChildren<QObject*>();
+    for (QObject* object : objects) {
+        if (!object->metaObject()->inherits(&QObject::staticMetaObject)) continue;
+        const char* cls = object->metaObject()->className();
+        bool animation = false;
+        for (const QMetaObject* m = object->metaObject(); m != nullptr; m = m->superClass()) {
+            if (qstrcmp(m->className(), "QQuickAbstractAnimation") == 0) { animation = true; break; }
+        }
+        if (!animation || !object->property("running").toBool() || object->property("paused").toBool()) continue;
+        // (les animations filles d'une séquence ne comptent pas : la séquence suffit)
+        QObject* parent = object->parent();
+        bool nested = false;
+        for (const QMetaObject* m = parent ? parent->metaObject() : nullptr; m != nullptr; m = m->superClass()) {
+            if (qstrcmp(m->className(), "QQuickAbstractAnimation") == 0) { nested = true; break; }
+        }
+        if (nested) continue;
+        found << QString::fromLatin1(cls).section(QStringLiteral("_QML"), 0, 0).remove(QStringLiteral("QQuick"))
+                 + QStringLiteral(" sur ") + name(parent);
+    }
+    return found;
 }
 
 QStringList SystemStatus::qrRows(const QString& text) const
