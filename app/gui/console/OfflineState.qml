@@ -37,7 +37,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Theme.offlineIconTop
         width: Theme.offlineIconDisc; height: width; radius: width / 2
-        color: Theme.glassDialog
+        color: Theme.offlineDiscFill
         border.color: Theme.hairline
         layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && !Theme.reducedMotion
         layer.effect: MultiEffect {

@@ -152,6 +152,7 @@ Item {
             readonly property point vignetteAt: root.vignetteAt
             readonly property real vignetteOut: root.vignetteOut
             readonly property real vignette: root.vignette
+            readonly property color veil: Theme.background
             readonly property real grain: Theme.grainOpacity
             readonly property real grainSize: Theme.grainSize
             readonly property var source: blurred
@@ -186,7 +187,7 @@ Item {
             width: art.width; height: art.height
             visible: art.status === Image.Ready
                      && art.implicitWidth >= art.implicitHeight * Theme.backdropArtRatio
-            opacity: root.vignette          // la recherche n'en veut pas
+            opacity: root.vignette * Theme.backdropArtOpacity   // la recherche n'en veut pas
             source: art
             autoPaddingEnabled: false
             maskEnabled: true
@@ -201,15 +202,15 @@ Item {
             visible: picture.status === Image.Ready
             gradient: Gradient {
                 GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: 0.6; color: Qt.rgba(0.03, 0.03, 0.04, Theme.backdropShade * 0.7 * root.vignette) }
-                GradientStop { position: 1; color: Qt.rgba(0.03, 0.03, 0.04, Theme.backdropShade * root.vignette) }
+                GradientStop { position: 0.6; color: Theme.shade(Theme.backdropShade * 0.7 * root.vignette) }
+                GradientStop { position: 1; color: Theme.shade(Theme.backdropShade * root.vignette) }
             }
         }
         Rectangle {                         // la barre haute reste lisible sur une image claire
             width: parent.width; height: parent.height * 0.2
             visible: art.status === Image.Ready
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(0, 0, 0, Theme.backdropArtBar * root.vignette) }
+                GradientStop { position: 0; color: Theme.scrim(Theme.backdropArtBar * root.vignette) }
                 GradientStop { position: 1; color: "transparent" }
             }
         }

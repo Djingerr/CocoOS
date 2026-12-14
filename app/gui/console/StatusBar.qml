@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import "Format.js" as Format
 
 // Barre haute : logotype et horloge (gauche), pastille d'état du PC hôte, Wi-Fi /
@@ -863,6 +864,7 @@ Item {
                         sourceSize: Qt.size(Theme.islandHostDot * 4 * Theme.scale, Theme.islandHostDot * 4 * Theme.scale)
                         width: Theme.islandIconSize / 2; height: width
                         smooth: true
+                        layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
                     }
                     BatteryShape {
                         anchors.centerIn: parent
@@ -953,7 +955,7 @@ Item {
             Image {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: opacity > 0
-                source: "icons/mic-off.svg"
+                source: Theme.micOffIcon
                 sourceSize: Qt.size(Theme.micIconSize * Theme.scale * 2, Theme.micIconSize * Theme.scale * 2)
                 width: visible ? Theme.micIconSize : 0; height: Theme.micIconSize
                 smooth: true
@@ -1052,6 +1054,7 @@ Item {
                     anchors.fill: parent
                     source: "icons/settings.svg"
                     sourceSize: Qt.size(width * Theme.scale, height * Theme.scale)
+                    layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
                 }
             }
         }
@@ -1105,6 +1108,7 @@ Item {
             width: Theme.settingsIconSize; height: width
             source: "icons/settings.svg"
             sourceSize: Qt.size(width * Theme.scale, height * Theme.scale)
+            layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
         }
     }
 
