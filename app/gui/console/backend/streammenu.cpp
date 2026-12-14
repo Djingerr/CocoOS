@@ -1161,6 +1161,8 @@ Uint32 sessionTick(Uint32, void*)
         case AudioMixerClient::Curtain::Drop: launchDrop(now); break;
         case AudioMixerClient::Curtain::Keep: break;
         }
+        // Une vraie demande de Steam (contrat, sauvegarde cloud) : elle se montre, sans attendre A.
+        if (s_launchWait && launch.steamWaiting) launchLift(now, "demande de Steam");
     }
     // Jamais un noir sans fin : Companion muet, ou un jeu qu'il ne reconnaît pas.
     if (s_launchWait) {
