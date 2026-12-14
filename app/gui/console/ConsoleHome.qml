@@ -74,6 +74,7 @@ FocusScope {
     // le choix du PC. `setupHost` : le PC choisi pendant la configuration, appairé ou non.
     property alias setupDone: consoleConfig.setupDone
     property alias preferredHost: consoleConfig.preferredHost   // PC choisi (ChoixPC)
+    property alias appearance: consoleConfig.appearance         // dark (défaut) ou light
     property bool addingHost: false
     property string setupHost: ""
 
@@ -99,6 +100,7 @@ FocusScope {
         property string buttonLayout: "auto"   // glyphes : auto (la manette branchée), xbox, playstation, nintendo
         property bool setupDone: false      // première configuration faite (setup/SetupFlow)
         property string accent: "#F2802A"   // couleur d'accent choisie (SetupBibliotheque, Réglages › Général)
+        property string appearance: "dark"  // « Apparence » (Réglages › Général) : dark ou light (Theme.light)
         property bool showUninstalled: true // jeux non installés (téléchargeables) en fin d'étagère
         property string gameProfiles: "{}"  // réglages de flux propres à un jeu, par nom (JSON)
         // Profil de flux des réglages communs (StreamProfiles.js) ; « manual » : les réglages
@@ -2679,7 +2681,8 @@ FocusScope {
     }
 
     // --- Accent : celui choisi (Réglages › Général), fixe ; il ne suit plus la jaquette (Coco) ---
-    Binding { target: Theme; property: "accent"; value: consoleConfig.accent }
+    Binding { target: Theme; property: "accent"; value: Theme.accentColor(consoleConfig.accent) }
+    Binding { target: Theme; property: "light"; value: consoleConfig.appearance === "light" }
     // Les fiches des jeux (description, genres) dans la langue de la console, quand le PC les a.
     Binding { target: CompanionClient; property: "language"; value: home.english ? "en" : "fr" }
 
@@ -2849,6 +2852,7 @@ FocusScope {
         consoleConfig.recentSearches = "[]"
         consoleConfig.hiddenGames = "[]"
         consoleConfig.accent = Theme.accentChoices[0]
+        consoleConfig.appearance = "dark"
         consoleConfig.showUninstalled = true
         setupFlow.firstStep = "hello"
         setupFlow.go("hello")
@@ -3033,10 +3037,12 @@ FocusScope {
         var hiddenCount = Library.parse(consoleConfig.hiddenGames, []).length
         pages.push({ key: "general", label: qsTr("Général"), tile: { color: Theme.setTileGeneral, icon: "general" },
                      group: "system",
-                     rows: [ { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentChoices,
-                               options: [qsTr("Orange"), qsTr("Blanc"), qsTr("Bleu"), qsTr("Vert"), qsTr("Rose")],
-                               index: Math.max(0, Theme.accentChoices.indexOf(consoleConfig.accent)), group: "look",
-                               section: qsTr("Apparence") } ]
+                     rows: [ { key: "appearance", label: qsTr("Apparence"), options: [qsTr("Sombre"), qsTr("Clair")],
+                               index: consoleConfig.appearance === "light" ? 1 : 0, group: "look",
+                               section: qsTr("Personnalisation") },
+                             { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentSwatches,
+                               options: [qsTr("Orange"), Theme.light ? qsTr("Noir") : qsTr("Blanc"), qsTr("Bleu"), qsTr("Vert"), qsTr("Rose")],
+                               index: Math.max(0, Theme.accentChoices.indexOf(consoleConfig.accent)), group: "look" } ]
                            .concat(hiddenCount > 0 ? [
                              { key: "hidden", label: qsTr("Réafficher les jeux masqués"), value: String(hiddenCount), hold: true,
                                doneLabel: qsTr("Jeux réaffichés"), group: "hidden", section: qsTr("Bibliothèque"),
@@ -3097,6 +3103,11 @@ FocusScope {
         }
         if (key === "accent") {
             consoleConfig.accent = Theme.accentChoices[value]
+            refreshSettings()
+            return
+        }
+        if (key === "appearance") {
+            consoleConfig.appearance = value === 1 ? "light" : "dark"
             refreshSettings()
             return
         }
@@ -3302,8 +3313,8 @@ FocusScope {
             library.done: home.setupLibrary.done
             library.total: home.setupLibrary.total
             library.rows: [
-                { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentChoices,
-                  options: [qsTr("Orange"), qsTr("Blanc"), qsTr("Bleu"), qsTr("Vert"), qsTr("Rose")],
+                { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentSwatches,
+                  options: [qsTr("Orange"), Theme.light ? qsTr("Noir") : qsTr("Blanc"), qsTr("Bleu"), qsTr("Vert"), qsTr("Rose")],
                   index: Math.max(0, Theme.accentChoices.indexOf(consoleConfig.accent)), group: "prefs", section: qsTr("Préférences") },
                 { key: "sounds", label: qsTr("Sons de l’interface"), toggle: true, options: [qsTr("Coupés"), qsTr("Activés")],
                   index: consoleConfig.sounds ? 1 : 0, group: "prefs" },
