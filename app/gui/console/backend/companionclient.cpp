@@ -841,6 +841,32 @@ void CompanionClient::uploadArt(const QString& gameId, const QString& kind, cons
     });
 }
 
+void CompanionClient::fetchArtProvider()
+{
+    if (m_token.isEmpty()) return;
+    QNetworkReply* reply = m_nam->get(authedRequest(QStringLiteral("/v1/art/provider")));
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) return;
+        emit artProvider(QJsonDocument::fromJson(reply->readAll()).object().value(QStringLiteral("configured")).toBool());
+    });
+}
+
+void CompanionClient::setArtProviderKey(const QString& key)
+{
+    if (m_token.isEmpty()) {
+        emit artProviderSet(false);
+        return;
+    }
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/art/provider"));
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    QNetworkReply* reply = m_nam->post(req, QJsonDocument(QJsonObject{{QStringLiteral("key"), key}}).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        emit artProviderSet(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200);
+    });
+}
+
 // ---------------------------------------------------------------------------
 // Tranche 2 : WebSocket /v1/events (+ reconnexion à backoff)
 // ---------------------------------------------------------------------------

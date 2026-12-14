@@ -30,6 +30,7 @@ Item {
                     rows.push(row)
                 }
                 uploadQr = rows
+                uploadTitle = "Scannez avec votre téléphone, sur le même Wi-Fi que la console"
                 uploadUrl = "http://192.168.1.10:40000/0f3a9c1d5b7e2a4c6d8e0f1a2b3c4d5e"
             }
         }

@@ -7,7 +7,8 @@ import QtQuick.Effects
 // changer. Présentation pure, sur le canevas : l'appelant fournit les aperçus (`previews`, une
 // URL par image, vide tant qu'elle arrive) et reçoit `chosen(index)`. Une dernière tuile, « Depuis
 // mon téléphone » : `phoneRequested` ; l'appelant donne alors `uploadUrl` et `uploadQr`, et le
-// code QR couvre le choix (B : `phoneCancelled`).
+// code QR couvre le choix (B : `phoneCancelled`). Tant que la banque d'images n'a pas sa clé
+// (`bankOffer`), une tuile de plus la propose : `bankRequested`, même code QR.
 FocusScope {
     id: root
 
@@ -19,7 +20,11 @@ FocusScope {
     property bool busy: false            // le choix part au PC
     property string uploadUrl            // la page ouverte pour le téléphone ("" : pas de code affiché)
     property var uploadQr: []
-    readonly property int tiles: previews.length + 1
+    property string uploadTitle          // ce que demande le code
+    property bool bankOffer: false
+    readonly property int tiles: previews.length + (bankOffer ? 2 : 1)
+
+    signal bankRequested()
 
     signal phoneRequested()
     signal phoneCancelled()
@@ -40,6 +45,7 @@ FocusScope {
         current = index = now
         busy = false
         uploadUrl = ""
+        bankOffer = false
         opened = true
         forceActiveFocus()
         Sounds.play("open")
@@ -70,6 +76,11 @@ FocusScope {
         if (index === previews.length) {
             Sounds.play("select")
             phoneRequested()
+            return
+        }
+        if (index > previews.length) {
+            Sounds.play("select")
+            bankRequested()
             return
         }
         if (index === current) {         // rien ne change
@@ -139,6 +150,7 @@ FocusScope {
             required property int index
             readonly property bool selected: index === root.index
             readonly property bool phone: index === root.previews.length
+            readonly property bool bank: index > root.previews.length
             readonly property string url: root.previews[index] || ""
             width: root.itemWidth; height: root.itemHeight
             scale: selected ? 1 : Theme.artPickSideScale
@@ -153,9 +165,10 @@ FocusScope {
                 Text {
                     anchors.centerIn: parent
                     visible: picture.status !== Image.Ready
-                    text: shot.phone ? qsTr("+\nDepuis mon téléphone") : shot.url === "" ? "…" : qsTr("Indisponible")
+                    text: shot.bank ? qsTr("+\nPlus d’images\n(SteamGridDB)")
+                        : shot.phone ? qsTr("+\nDepuis mon téléphone") : shot.url === "" ? "…" : qsTr("Indisponible")
                     horizontalAlignment: Text.AlignHCenter
-                    color: shot.phone ? Theme.ink : Theme.ink3
+                    color: shot.phone || shot.bank ? Theme.ink : Theme.ink3
                     font.family: Theme.fontUi; font.pixelSize: Theme.artPickSubSize; font.weight: Font.Medium
                 }
             }
@@ -187,7 +200,7 @@ FocusScope {
                 visible: shot.selected
             }
             Rectangle {                  // « Actuelle »
-                visible: !shot.phone && shot.index === root.current
+                visible: !shot.phone && !shot.bank && shot.index === root.current
                 anchors { left: parent.left; bottom: parent.bottom; margins: Theme.space2 }
                 width: badge.implicitWidth + 2 * Theme.space2; height: badge.implicitHeight + Theme.space2
                 radius: height / 2
@@ -219,7 +232,7 @@ FocusScope {
             spacing: Theme.qrUrlGap
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: root.busy ? qsTr("Envoi au PC…") : qsTr("Scannez avec votre téléphone, sur le même Wi-Fi que la console")
+                text: root.busy ? qsTr("Envoi au PC…") : root.uploadTitle
                 color: Theme.ink
                 font.family: Theme.fontUi; font.pixelSize: Theme.artPickTitleSize; font.weight: Font.Bold
             }
