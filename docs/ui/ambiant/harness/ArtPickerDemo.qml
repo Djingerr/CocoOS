@@ -21,6 +21,7 @@ Item {
             var art = kind === "cover" ? ["elden.jpg", "hollow.jpg", "hades2.jpg", ""] : ["elden.jpg", "bg3.jpg", "rdr2.jpg", "-"]
             open("Elden Ring", kind, art.length, 0)
             previews = art.map(function(f) { return f === "" || f === "-" ? f : Qt.resolvedUrl("art/" + f) })
+            mine = [false, true]
             index = demo.args.tile ? art.length : 1
             if (demo.args.phone) {   // le code QR affiché (modules factices)
                 var rows = []

@@ -33,28 +33,34 @@ QHostAddress lanAddress()
     return fallback;
 }
 
-// La page. L'image est redessinée par le téléphone avant l'envoi : plus petite, et toujours en
-// JPEG (les photos HEIC d'un iPhone comprises).
+// La page. L'image est recadrée et redessinée par le téléphone avant l'envoi : au format de
+// l'écran, plus petite, et toujours en JPEG (les photos HEIC d'un iPhone comprises).
 const char PageHtml[] = R"(<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>CocoOS</title>
 <style>body{font:17px system-ui,sans-serif;background:#111;color:#f5f5f7;margin:0;padding:32px 20px;text-align:center}
 input[type=file],input[type=text]{display:block;width:100%;box-sizing:border-box;margin:24px 0;padding:14px;border:1px solid #444;border-radius:12px;background:#1c1c1e;color:inherit;font:inherit}
 button{width:100%;padding:16px;border:0;border-radius:12px;background:#f2802a;color:#111;font:600 17px system-ui,sans-serif}
-button:disabled{opacity:.4}p{color:#aaa}</style>
-<h2>%TITLE%</h2><p id="s">%HINT%</p>%FIELD%<button id="b" disabled>%BUTTON%</button>
+button:disabled{opacity:.4}p{color:#aaa}canvas{width:100%;max-height:55vh;object-fit:contain;border-radius:12px}
+input[type=range]{width:100%;margin:0 0 24px}[hidden]{display:none!important}</style>
+<h2>%TITLE%</h2><p id="s">%HINT%</p>%FIELD%<canvas id="c" hidden></canvas><input id="r" type="range" value="50" hidden><button id="b" disabled>%BUTTON%</button>
 <script>
 var f=document.getElementById("f"),b=document.getElementById("b"),s=document.getElementById("s"),W=%W%,H=%H%;
-f.oninput=function(){b.disabled=!f.value};
-function send(body){fetch(location.pathname,{method:"POST",body:body}).then(function(r){
- if(!r.ok)throw r.status;s.textContent=%DONE%;f.remove();b.remove()}).catch(fail)}
+var c=document.getElementById("c"),r=document.getElementById("r"),img=null,hint=s.textContent;
+// Le cadrage exact qu'aura la console : W:H, déplaçable sur le côté qui dépasse.
+function draw(){var t=W/H,cw=Math.min(img.width,img.height*t),ch=cw/t,p=r.value/100,k=Math.min(1,W/cw);
+ c.width=Math.round(cw*k);c.height=Math.round(ch*k);
+ c.getContext("2d").drawImage(img,(img.width-cw)*p,(img.height-ch)*p,cw,ch,0,0,c.width,c.height);
+ r.hidden=img.width-cw<2&&img.height-ch<2;s.textContent=c.width<W/3?%SMALL%:hint}
+function send(body){fetch(location.pathname,{method:"POST",body:body}).then(function(x){
+ if(!x.ok)throw x.status;s.textContent=%DONE%;f.remove();b.remove();r.remove()}).catch(fail)}
 function fail(e){s.textContent="Erreur / Error "+e;b.disabled=false}
-b.onclick=function(){b.disabled=true;if(!W)return send(f.value.trim());
- var i=new Image();i.onerror=function(){fail("image")};
- i.onload=function(){var k=Math.min(1,W/i.width,H/i.height),c=document.createElement("canvas");
-  c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);
-  c.getContext("2d").drawImage(i,0,0,c.width,c.height);
-  c.toBlob(function(x){x?send(x):fail("image")},"image/jpeg",.9)};
+f.oninput=function(){if(!W){b.disabled=!f.value;return}
+ b.disabled=true;var i=new Image();i.onerror=function(){fail("image")};
+ i.onload=function(){img=i;r.value=50;c.hidden=false;draw();b.disabled=false};
  i.src=URL.createObjectURL(f.files[0])};
+r.oninput=function(){if(img)draw()};
+b.onclick=function(){b.disabled=true;if(!W)return send(f.value.trim());
+ c.toBlob(function(x){x?send(x):fail("image")},"image/jpeg",.92)};
 </script>)";
 
 // Une chaîne JavaScript sûre, y compris dans <script>.
@@ -96,7 +102,7 @@ PhoneUpload::PhoneUpload(QObject* parent) : QObject(parent)
 }
 
 bool PhoneUpload::start(const QString& title, const QString& hint, const QString& button,
-                        const QString& done, int maxWidth, int maxHeight)
+                        const QString& done, int maxWidth, int maxHeight, const QString& smallWarning)
 {
     stop();
     const QHostAddress address = lanAddress();
@@ -112,6 +118,7 @@ bool PhoneUpload::start(const QString& title, const QString& hint, const QString
                                    : R"(<input id="f" type="file" accept="image/*">)");
     page.replace("%W%", QString::number(qMax(0, maxWidth))).replace("%H%", QString::number(qMax(0, maxHeight)));
     page.replace("%DONE%", jsString(done));
+    page.replace("%SMALL%", jsString(smallWarning));
     // (le nom du jeu vient du PC : échappé, et remplacé en dernier)
     page.replace("%BUTTON%", button.toHtmlEscaped()).replace("%HINT%", hint.toHtmlEscaped())
         .replace("%TITLE%", title.toHtmlEscaped());

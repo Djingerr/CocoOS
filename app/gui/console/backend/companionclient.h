@@ -166,6 +166,8 @@ public:
     Q_INVOKABLE void chooseArt(const QString& gameId, int cover, int background);
     // POST /v1/games/{id}/art/upload : une image de l'utilisateur (kind "cover" ou "bg") → artChosen.
     Q_INVOKABLE void uploadArt(const QString& gameId, const QString& kind, const QString& path);
+    // DELETE …/art/upload : efface la index-ième des choix, une image de l'utilisateur → artRemoved.
+    Q_INVOKABLE void removeArt(const QString& gameId, const QString& kind, int index);
     // GET / POST /v1/art/provider : la banque d'images SteamGridDB du PC a-t-elle sa clé ?
     Q_INVOKABLE void fetchArtProvider();                    // → artProvider (rien si le PC ne sait pas)
     Q_INVOKABLE void setArtProviderKey(const QString& key); // → artProviderSet
@@ -183,6 +185,7 @@ signals:
     void libraryChanged();
     void artProvider(bool configured);
     void artProviderSet(bool ok);
+    void artRemoved(const QString& gameId, int index, bool ok);
     void languageChanged();
     void hostStorageChanged();
     void eventsConnectedChanged();
