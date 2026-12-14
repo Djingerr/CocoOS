@@ -39,7 +39,7 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Lancement plus rapide (nuit du 14 au 15/12) | À vérifier | lanceur `HostCompanion.Start.exe` (HostCompanion `b931383`, déployé) : GMod A → jeu 6,8–7,8 s → 5,9–6,6 s, mesuré par `scripts/dev/auto-launch.sh` ; `steamWaiting` (HostCompanion `81045e3`, console) : jamais vu sur une vraie demande de Steam ; détail `docs/perf/plan-friction-zero.md` §0 |
 | Fluidité : accueil au repos | Terminée | 32 % → 2 % d'un cœur, mesuré (`50653a94`, `COCOOS_FRAMES=1`) |
 | « Quitter » depuis l'accueil : une seule demande, jeu suivant après la fermeture | À vérifier | `40679c68`, tests ciblés `ConsoleHome` PASS |
-| Extinction : proposer de fermer aussi le jeu du PC | À vérifier | `cfb271b0`, test ciblé PASS ; le menu Home › Éteindre ne pose pas encore la question |
+| Extinction : proposer de fermer aussi le jeu du PC | À vérifier | `cfb271b0` puis menu Home (même question), tests ciblés PASS |
 
 Nuit du 14 au 15/12 : rapport de session dans `docs/ai/HANDOFF.md` (choix faits seul, à relire).
 Prochaine action : Coco relit le thème clair (captures), puis lance et quitte 2 ou 3 jeux (menu en jeu, menu du jeu, Home) pour les
