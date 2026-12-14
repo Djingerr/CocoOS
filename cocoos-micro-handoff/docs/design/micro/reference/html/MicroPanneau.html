@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Micro — Panneau (appui long)</title>
+<style>
+@font-face{font-family:'Sora';font-weight:400;font-display:block;src:url(../../../../../app/gui/console/fonts/Sora-Regular.ttf) format('truetype');}
+@font-face{font-family:'Sora';font-weight:500;font-display:block;src:url(../../../../../app/gui/console/fonts/Sora-Medium.ttf) format('truetype');}
+@font-face{font-family:'Sora';font-weight:600;font-display:block;src:url(../../../../../app/gui/console/fonts/Sora-SemiBold.ttf) format('truetype');}
+@font-face{font-family:'Sora';font-weight:700;font-display:block;src:url(../../../../../app/gui/console/fonts/Sora-Bold.ttf) format('truetype');}
+</style>
+
+
+<style>
+body{margin:0;background:#000}
+a{color:#F5F5F7;text-decoration:none}a:hover{color:#FFFFFF}
+button{cursor:default}
+</style>
+
+<style>*{transition:none!important}</style>
+</head>
+<body>
+<template id="tpl"><div style="--accent: {{accent}}; width: 1280px; height: 800px; background: #000; position: relative; overflow: hidden; font-family: 'Sora', sans-serif; color: #F5F5F7">
+<div aria-hidden="true" style="position: absolute; inset: -60px; filter: blur(44px) brightness(0.4) saturate(1.2)">
+<div style="position: absolute; inset: 0; background: radial-gradient(circle at 30% 25%, #5E8F4E 0%, transparent 45%), radial-gradient(circle at 70% 78%, #6B4A2F 0%, transparent 50%), radial-gradient(circle at 82% 18%, #7FA6C8 0%, transparent 38%), linear-gradient(160deg, #1E2A1C 0%, #14110D 100%)"></div>
+</div>
+<div aria-hidden="true" style="position: absolute; left: 264px; top: 152px; width: 752px; height: 464px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(5, 80px); gap: 16px; opacity: 0.22; filter: blur(6px); transform: scale(0.96)">
+<div style="grid-column: 1 / span 4; grid-row: 1 / span 2; border-radius: 28px; background: rgba(255,255,255,0.12)"></div>
+<div style="grid-column: 5 / span 2; grid-row: 1 / span 4; border-radius: 28px; background: rgba(255,255,255,0.5)"></div>
+<div style="grid-column: 7 / span 2; grid-row: 1 / span 4; border-radius: 28px; background: rgba(255,255,255,0.12)"></div>
+<div style="grid-column: 3 / span 2; grid-row: 3; border-radius: 28px; background: rgba(255,255,255,0.12)"></div>
+<div style="grid-column: 3 / span 2; grid-row: 4; border-radius: 28px; background: rgba(255,255,255,0.12)"></div>
+<div style="grid-column: 1 / span 8; grid-row: 5; border-radius: 28px; background: rgba(255,255,255,0.08)"></div>
+</div>
+
+<div role="dialog" aria-label="Micro" style="position: absolute; left: 360px; top: 56px; width: 560px; box-sizing: border-box; padding: 28px; border-radius: 36px; background: rgba(44,44,46,0.82); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 40px 100px rgba(0,0,0,0.55); backdrop-filter: blur(40px) saturate(1.6); -webkit-backdrop-filter: blur(40px) saturate(1.6); display: flex; flex-direction: column; gap: 22px">
+
+<div style="display: flex; align-items: center; gap: 16px">
+<span style="width: 52px; height: 52px; flex: none; border-radius: 50%; background: {{circleBg}}; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#FFFFFF"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#FFFFFF" stroke-width="1.7" fill="none" stroke-linecap="round"></path><path d="M3.5 3l13 14" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" style="opacity: {{slashOp}}"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Micro</span><span style="font-size: 13px; font-weight: 500; color: rgba(245,245,247,0.6)">{{headSub}}</span></span>
+<span role="switch" aria-checked="{{onAria}}" aria-label="Micro" style="width: 51px; height: 31px; border-radius: 16px; background: {{onTrack}}; position: relative; flex: none"><span style="position: absolute; left: {{onKnob}}px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 4px rgba(0,0,0,0.25)"></span></span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px; opacity: {{meterOp}}">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: rgba(245,245,247,0.5)">NIVEAU D'ENTRÉE</span>
+<span style="display: flex; align-items: baseline; gap: 10px"><span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: {{statusColor}}">{{dbText}}</span><span style="font-size: 13px; font-weight: 600; color: {{statusColor}}">{{statusLabel}}</span></span>
+</div>
+<div role="meter" aria-label="Niveau du micro" aria-valuemin="-60" aria-valuemax="0" aria-valuenow="{{db}}" style="position: relative; width: 504px; height: 28px; display: flex; gap: 3px">
+<sc-for list="{{segs}}" as="s" hint-placeholder-count="36">
+<span style="width: 11px; height: 28px; border-radius: 3px; background: {{s.c}}"></span>
+</sc-for>
+<span aria-hidden="true" style="position: absolute; left: {{peakX}}px; top: -3px; width: 2px; height: 34px; border-radius: 1px; background: #F5F5F7"></span>
+</div>
+<div style="position: relative; width: 504px; height: 30px">
+<span aria-hidden="true" style="position: absolute; left: 302px; width: 126px; top: 0; height: 6px; box-sizing: border-box; border: 1.5px solid rgba(245,245,247,0.5); border-top: none; border-radius: 0 0 4px 4px"></span>
+<span style="position: absolute; left: 302px; width: 126px; top: 10px; text-align: center; font-size: 11px; font-weight: 600; color: rgba(245,245,247,0.7)">zone idéale</span>
+<span style="position: absolute; left: 0; top: 10px; font-size: 11px; font-weight: 500; color: rgba(245,245,247,0.45); font-variant-numeric: tabular-nums">−60</span>
+<span style="position: absolute; left: 155px; top: 10px; font-size: 11px; font-weight: 500; color: rgba(245,245,247,0.45); font-variant-numeric: tabular-nums">−40</span>
+<span style="position: absolute; right: 0; top: 10px; font-size: 11px; font-weight: 500; color: rgba(245,245,247,0.45); font-variant-numeric: tabular-nums">0 dB</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: rgba(245,245,247,0.5)">VOLUME DU MICRO</span>
+<span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">{{gain}} %</span>
+</div>
+<div style="height: 56px; padding: 0 18px; border-radius: 18px; background: rgba(255,255,255,0.1); box-shadow: 0 0 0 3px rgba(245,245,247,0.5); display: flex; align-items: center; gap: 14px">
+<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="rgba(245,245,247,0.55)"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="rgba(245,245,247,0.55)" stroke-width="2" fill="none" stroke-linecap="round"></path></svg>
+<div role="slider" aria-label="Volume du micro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{gain}}" style="flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.14); position: relative"><div style="position: absolute; left: 0; top: 0; bottom: 0; width: {{gain}}%; border-radius: 3px; background: #F5F5F7"></div><div style="position: absolute; left: {{gain}}%; top: -9px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 8px rgba(0,0,0,0.4)"></div></div>
+<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10.5" rx="3" fill="#F5F5F7"></rect><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.8" stroke="#F5F5F7" stroke-width="1.7" fill="none" stroke-linecap="round"></path><path d="M1.5 7a8 8 0 0 0 0 5M18.5 7a8 8 0 0 1 0 5" stroke="#F5F5F7" stroke-width="1.5" fill="none" stroke-linecap="round"></path></svg>
+</div>
+</div>
+
+<div style="border-radius: 20px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.06); overflow: hidden">
+<div style="min-height: 68px; padding: 12px 18px; box-sizing: border-box; display: flex; align-items: center; gap: 14px">
+<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" style="flex: none"><path d="M3.5 12V10a6.5 6.5 0 0 1 13 0v2" fill="none" stroke="#F5F5F7" stroke-width="1.6" stroke-linecap="round"></path><rect x="2.5" y="11" width="3.5" height="5.5" rx="1.5" fill="#F5F5F7"></rect><rect x="14" y="11" width="3.5" height="5.5" rx="1.5" fill="#F5F5F7"></rect></svg>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 16px; font-weight: 500">M'écouter</span><span style="font-size: 12px; font-weight: 500; line-height: 1.45; color: rgba(245,245,247,0.55)">Ici et dans les Réglages uniquement. S'arrête dès que vous revenez au jeu.</span></span>
+<span role="switch" aria-checked="{{retourAria}}" aria-label="M'écouter" style="width: 51px; height: 31px; border-radius: 16px; background: {{retourTrack}}; position: relative; flex: none"><span style="position: absolute; left: {{retourKnob}}px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 4px rgba(0,0,0,0.25)"></span></span>
+</div>
+<div style="margin: -4px 18px 12px 54px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: {{casqueColor}}; opacity: {{casqueOp}}">
+<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke-width="1.8" style="stroke: {{casqueColor}}"></circle><path d="{{casquePath}}" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="stroke: {{casqueColor}}"></path></svg>{{casqueText}}
+</div>
+<div style="height: 1px; margin-left: 18px; background: rgba(255,255,255,0.08)"></div>
+<div style="min-height: 68px; padding: 12px 18px; box-sizing: border-box; display: flex; align-items: center; gap: 14px">
+<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" style="flex: none"><rect x="1.5" y="3.5" width="17" height="13" rx="3" fill="none" stroke="#F5F5F7" stroke-width="1.5"></rect><circle cx="5.5" cy="7.5" r="2" fill="#F5F5F7"></circle></svg>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 16px; font-weight: 500">Pastille en jeu</span><span style="font-size: 12px; font-weight: 500; line-height: 1.45; color: rgba(245,245,247,0.55)">Dans le coin de l'écran quand le micro est coupé</span></span>
+<span role="switch" aria-checked="{{pastilleAria}}" aria-label="Pastille en jeu" style="width: 51px; height: 31px; border-radius: 16px; background: {{pastilleTrack}}; position: relative; flex: none"><span style="position: absolute; left: {{pastilleKnob}}px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 4px rgba(0,0,0,0.25)"></span></span>
+</div>
+</div>
+
+<div style="height: 44px; padding: 0 4px 0 18px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 600; color: rgba(245,245,247,0.85)">
+<span>Tous les réglages du micro</span>
+<span style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(245,245,247,0.6)"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(245,245,247,0.45); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #F5F5F7">Y</span>Réglages</span>
+</div>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; top: 752px; display: flex; justify-content: center; align-items: center; gap: 24px; font-size: 13px; font-weight: 500; color: rgba(245,245,247,0.65)">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(245,245,247,0.45); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #F5F5F7">B</span>Fermer</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(245,245,247,0.45); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #F5F5F7">A</span>Activer / désactiver</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; border: 1px solid rgba(245,245,247,0.45); display: flex; align-items: center; font-size: 10px; font-weight: 600; color: #F5F5F7">◀ ▶</span>Régler</span>
+</div>
+</div></template>
+<div id="root"></div>
+<script>
+(function(){
+  const P = new URLSearchParams(location.search);
+  if (P.get('now')) { const fixed = Date.parse(P.get('now')); Date.now = () => fixed; }
+  window.DCLogic = class { constructor(props){ this.props = props; this.state = null; }
+    setState(s){ this.state = Object.assign({}, this.state, s); } forceUpdate(){} };
+})();
+</script>
+<script>const PROPS = {"accent": {"editor": "color", "default": "#F2802A", "options": ["#F2802A", "#F5F5F7", "#6E9BFF"]}, "niveau": {"editor": "enum", "default": "bon", "options": ["trop faible", "bon", "fort", "trop fort"]}, "micro": {"editor": "enum", "default": "activé", "options": ["activé", "coupé"]}, "retour": {"editor": "enum", "default": "activé", "options": ["activé", "désactivé"]}, "casque": {"editor": "enum", "default": "branché", "options": ["branché", "absent"]}, "pastille": {"editor": "enum", "default": "activée", "options": ["activée", "désactivée"]}, "$preview": {"width": 1280, "height": 800}};
+
+class Component extends DCLogic {
+  componentDidMount() {
+    this._start = Date.now();
+    this._tick = setInterval(() => this.setState({ t: Date.now() - this._start }), 60);
+  }
+  componentWillUnmount() {
+    clearInterval(this._tick);
+  }
+  renderVals() {
+    const t = (this.state && this.state.t) || 0;
+    const on = (this.props.micro ?? 'activé') === 'activé';
+    const retour = (this.props.retour ?? 'activé') === 'activé';
+    const casque = (this.props.casque ?? 'branché') === 'branché';
+    const pastille = (this.props.pastille ?? 'activée') === 'activée';
+    const niveau = this.props.niveau ?? 'bon';
+    const base = { 'trop faible': -34, 'bon': -14, 'fort': -6, 'trop fort': -1.5 }[niveau];
+    const jitter = 2.4 * Math.sin(t / 170) + 1.2 * Math.sin(t / 61);
+    const db = on ? Math.min(0, base + jitter) : -60;
+    const peak = on ? Math.min(0, base + 3.2) : -60;
+    const status = !on ? { c: 'rgba(245,245,247,0.45)', l: 'Micro coupé' }
+      : db > -3 ? { c: '#FF453A', l: 'Trop fort · baissez le volume' }
+      : db > -9 ? { c: '#FFD60A', l: 'Fort' }
+      : db > -24 ? { c: '#30D158', l: 'Bon niveau' }
+      : { c: 'rgba(245,245,247,0.6)', l: 'Trop faible' };
+    const lit = Math.round(((db + 60) / 60) * 36);
+    const segs = [];
+    for (let i = 0; i < 36; i++) segs.push({ c: i < lit ? status.c : 'rgba(255,255,255,0.1)' });
+    const peakX = Math.round(((peak + 60) / 60) * 504) - 1;
+    const sw = (v) => ({ track: v ? 'var(--accent)' : 'rgba(120,120,128,0.32)', knob: v ? 22 : 2, aria: v ? 'true' : 'false' });
+    const s1 = sw(on), s2 = sw(retour && on), s3 = sw(pastille);
+    return {
+      accent: this.props.accent ?? '#F2802A',
+      circleBg: on ? 'var(--accent)' : 'rgba(255,255,255,0.14)',
+      slashOp: on ? 0 : 1,
+      headSub: on ? 'Activé · PC-Salon vous entend' : 'Coupé · PC-Salon ne vous entend pas',
+      onTrack: s1.track, onKnob: s1.knob, onAria: s1.aria,
+      meterOp: on ? 1 : 0.45,
+      db: Math.round(db),
+      dbText: on ? (Math.round(db) === 0 ? '0 dB' : '−' + Math.abs(Math.round(db)) + ' dB') : '—',
+      statusColor: status.c,
+      statusLabel: status.l,
+      segs: segs,
+      peakX: on ? peakX : -10,
+      gain: niveau === 'trop fort' ? 90 : (niveau === 'fort' ? 80 : (niveau === 'trop faible' ? 35 : 70)),
+      retourTrack: s2.track, retourKnob: s2.knob, retourAria: s2.aria,
+      casqueOp: retour && on ? 1 : 0,
+      casqueColor: casque ? 'rgba(245,245,247,0.7)' : '#FFD60A',
+      casquePath: casque ? 'M6.5 10.2l2.4 2.4 4.6-5' : 'M10 6v5M10 14v0.1',
+      casqueText: casque ? 'Casque branché' : 'Sans casque, la console risque de faire de l’écho',
+      pastilleTrack: s3.track, pastilleKnob: s3.knob, pastilleAria: s3.aria
+    };
+  }
+}
+
+
+(function(){
+  const P = new URLSearchParams(location.search);
+  const props = {};
+  for (const [k, spec] of Object.entries(PROPS)) {
+    if (k.startsWith('$')) continue;
+    props[k] = P.has(k) ? P.get(k) : spec.default;
+  }
+  const comp = new Component(props);
+  comp.state = { t: Number(P.get('t') || 0) };
+  const vals = comp.renderVals();
+  const get = (scope, path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), scope);
+  const fill = (text, scope) => text.replace(/\{\{\s*([\w.$]+)\s*\}\}/g, (m, p) => {
+    const v = get(scope, p); return v == null ? '' : String(v); });
+  let tpl = document.getElementById('tpl').innerHTML;
+  tpl = tpl.replace(/<sc-for\s+list="\{\{\s*([\w.$]+)\s*\}\}"\s+as="(\w+)"[^>]*>([\s\S]*?)<\/sc-for>/g,
+    (m, list, as, inner) => (get(vals, list) || []).map(item => {
+      const scope = Object.assign({}, vals); scope[as] = item; return fill(inner, scope); }).join(''));
+  document.getElementById('root').innerHTML = fill(tpl, vals);
+  document.fonts.ready.then(() => { window.__ready = true; });
+})();
+</script>
+</body>
+</html>
