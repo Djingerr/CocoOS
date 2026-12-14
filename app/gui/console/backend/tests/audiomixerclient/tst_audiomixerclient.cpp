@@ -308,7 +308,8 @@ private slots:
         QVERIFY(waitFor([&] { return m_client->launch().known; }));
         const auto launch = m_client->launch();
         QCOMPARE(launch.state, QStringLiteral("STREAMING"));
-        QVERIFY(launch.gameVisible && !launch.steamPrompt);
+        QVERIFY(launch.gameVisible && !launch.steamPromptStable());
+        QVERIFY(launch.gameOnScreen);   // Companion sans ce champ : « vu » vaut « à l'écran »
         QCOMPARE(m_pc->count("GET /v1/audio"), 0);   // le mixeur, lui, reste fermé
         m_client->watchLaunch(false);
         QVERIFY(!m_client->launch().known);
@@ -316,6 +317,49 @@ private slots:
         const int after = m_pc->count("GET /v1/session");
         QThread::msleep(400);
         QCOMPARE(m_pc->count("GET /v1/session"), after);
+    }
+
+    void steamPassagerPuisPersistant()
+    {
+        const QByteArray steam = reply(200, R"({"state":"READY","gameVisible":false,"steamPrompt":true})");
+        m_pc->answer("GET /v1/session", steam);
+        configure(m_fingerprint);
+        m_client->watchLaunch(true);
+        QVERIFY(waitFor([&] { return m_pc->count("GET /v1/session") >= 3; }));
+        QVERIFY(!m_client->launch().steamPromptStable());
+        m_pc->answer("GET /v1/session", reply(200, R"({"state":"STREAMING","gameVisible":true,"steamPrompt":false})"));
+        QVERIFY(waitFor([&] { return m_client->launch().gameVisible; }));
+        QVERIFY(!m_client->launch().steamPromptStable());
+
+        m_pc->answer("GET /v1/session", steam);
+        QVERIFY(waitFor([&] { return m_client->launch().steamPromptStable(); }));
+        m_pc->answer("GET /v1/session", reply(503));
+        QVERIFY(waitFor([&] { return !m_client->launch().steamPromptStable(); }));
+        m_client->watchLaunch(false);
+    }
+
+    void jeuParti()
+    {
+        m_pc->answer("GET /v1/session", reply(200, R"({"state":"STREAMING","gameVisible":true,"gameOnScreen":false})"));
+        configure(m_fingerprint);
+        m_client->watchLaunch(true);
+        QVERIFY(waitFor([&] { return m_client->launch().known; }));
+        QVERIFY(m_client->launch().gameVisible && !m_client->launch().gameOnScreen);
+        m_client->watchLaunch(false);
+    }
+
+    void rideauSuitLecran()
+    {
+        using C = AudioMixerClient::Curtain;
+        bool seen = false;
+        QCOMPARE(AudioMixerClient::curtainStep(true, false, seen), C::Keep);   // Steam devant : on attend
+        QCOMPARE(AudioMixerClient::curtainStep(true, true, seen), C::Lift);    // le jeu est là
+        QCOMPARE(AudioMixerClient::curtainStep(false, true, seen), C::Keep);
+        QCOMPARE(AudioMixerClient::curtainStep(false, false, seen), C::Drop);  // il part
+        QCOMPARE(AudioMixerClient::curtainStep(true, false, seen), C::Keep);
+        QCOMPARE(AudioMixerClient::curtainStep(true, true, seen), C::Lift);    // il revient
+        QCOMPARE(AudioMixerClient::curtainStep(false, false, seen), C::Drop);
+        QCOMPARE(AudioMixerClient::curtainStep(false, false, seen), C::Keep);  // levé à la demande : il reste
     }
 
     // Companion d'avant /v1/session (404) : jamais « connu », le rideau se lèvera seul.

@@ -2170,7 +2170,7 @@ int StreamPainter::powerAt(const Power& power, QSize screen, QPointF pos)
 }
 
 namespace {
-void drawLaunch(QPainter& p, const StreamPainter::Launch& launch, QSize screen);
+void drawLaunch(QPainter& p, const StreamPainter::Frame& frame, QSize screen);
 }
 
 bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
@@ -2183,9 +2183,9 @@ bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
     image.setDotsPerMeterY(2835);
     if (frame.curtain >= 1) {
         image.fill(Qt::black);
-        if (frame.launch.show > 0) {
+        if (frame.launch.show > 0 || !frame.launch.hint.isEmpty()) {
             QPainter p(&image);
-            drawLaunch(p, frame.launch, screen);
+            drawLaunch(p, frame, screen);
         }
         return true;
     }
@@ -2360,8 +2360,8 @@ bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
     if (frame.curtain > 0) {
         p.resetTransform();
         p.fillRect(image.rect(), QColor(0, 0, 0, qRound(255 * frame.curtain)));
-        if (frame.launch.show > 0) {
-            drawLaunch(p, frame.launch, screen);
+        if (frame.launch.show > 0 || !frame.launch.hint.isEmpty()) {
+            drawLaunch(p, frame, screen);
         }
     }
     return solid;
@@ -2471,8 +2471,9 @@ void drawSpinner(QPainter& p, QPointF c, qreal size, qreal turn)
 
 // L'écran de lancement (LaunchScreen) : l'image, l'anneau qui tourne, le nom du jeu et l'état,
 // aux places de Theme.launchColumnTop, ringSize, launchTitle* et launchStatus*.
-void drawLaunch(QPainter& p, const StreamPainter::Launch& launch, QSize screen)
+void drawLaunch(QPainter& p, const StreamPainter::Frame& frame, QSize screen)
 {
+    const StreamPainter::Launch& launch = frame.launch;
     p.save();
     p.resetTransform();
     p.setOpacity(launch.show);
@@ -2488,6 +2489,11 @@ void drawLaunch(QPainter& p, const StreamPainter::Launch& launch, QSize screen)
              sora(22, QFont::DemiBold), INK);
     drawText(p, QRectF(0, titleY + 28 + 8, width, 20), Qt::AlignHCenter | Qt::AlignVCenter, launch.status,
              sora(14, QFont::Medium), QColor(245, 245, 247, qRound(0.62 * 255)));
+    if (!launch.hint.isEmpty()) {
+        p.setOpacity(1);
+        drawLegend(p, { { QStringLiteral("A"), launch.hint } }, width,
+                   CANVAS_HEIGHT - LEGEND_BOTTOM - GLYPH_SIZE, frame.layout);
+    }
     p.restore();
 }
 

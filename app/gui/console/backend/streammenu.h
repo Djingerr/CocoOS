@@ -26,8 +26,20 @@
 
 struct _VIDEO_STATS;
 struct AVFrame;
+struct SDL_Window;
+union SDL_Event;
+class Session;
 
 namespace StreamMenu {
+
+// SDL_USEREVENT émis après la pose du premier rideau, traité sur le fil de la fenêtre.
+constexpr int LaunchPainted = 106;
+bool waitingForFirstFrame();
+void startHiddenDecoder(SDL_Window* window);
+
+// La navigation SDL de l'accueil ignore ces événements privés au flux.
+void postStreamEnd(Session* session);
+bool isStreamEnd(const SDL_Event& event, Session* session);
 
 // Fil de Qt, avant le flux.
 // `system` : SystemStatus (volume, luminosité et batterie ; nul : sans). `info` : l'en-tête du

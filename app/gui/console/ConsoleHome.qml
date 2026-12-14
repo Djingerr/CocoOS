@@ -1786,7 +1786,7 @@ FocusScope {
         })
         session.displayLaunchError.connect(function(text) { failure = text })
         session.connectionStarted.connect(function() {
-            home.launchLog("flux connecté : l'écran de lancement se ferme")
+            home.launchLog("passage de l'écran de lancement au flux")
             home.streamStarted = true
             startedAt = Date.now()
             micDuringStream(session, streamHost, streamAddress)
