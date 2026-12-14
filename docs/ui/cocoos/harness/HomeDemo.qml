@@ -2,7 +2,6 @@ import QtQuick
 import "../../../../app/gui/console"
 import "../../../../app/gui/console/Format.js" as Format
 import "../../../../app/gui/console/Library.js" as Library
-import "../../../../app/gui/console/Accent.js" as Accent
 import "Mock.js" as Mock
 
 // L'accueil CocoOS (HomeScreen) sur les données du mock (../mock/library.mock.json), sans
@@ -36,7 +35,7 @@ import "Mock.js" as Mock
 // retour d'un flux), back (il se lève). Échec (MotionEchec) : reach (l'écran ouvert sur
 // « Connexion à PC-Salon… »), fail, retry.
 //   accent    1 : l'accent suit le jeu au centre (MotionAccent ; la couleur des maquettes, au lieu
-//             de celle qu'AmbientColor tirerait de la jaquette), rendue lisible par Accent.js
+//             de celle qu'une jaquette donnerait), telle quelle
 //   reduce    1 : « Réduire les animations » (MotionReduite) ; actions power / powerclose (le menu
 //             d'alimentation, un dialogue) et x (la bannière des favoris)
 //   time      heure affichée (21:42 par défaut)
@@ -72,7 +71,7 @@ HomeScreen {
     Binding {
         when: demo.args.accent === "1"
         target: Theme; property: "accent"
-        value: Accent.readable(demo.game && demo.game.mockAccent ? Qt.color(demo.game.mockAccent) : undefined, Theme.brand)
+        value: demo.game && demo.game.mockAccent ? Qt.color(demo.game.mockAccent) : Theme.brand
     }
     // MotionJaquettes : instant d'arrivée de chaque jaquette (ms), le fond à 1300.
     readonly property var arrivals: ({ ha: 2600, ce: 2150, hk: 1600, mc: 1200, fh: 1750, sv: 2000, er: 2400 })

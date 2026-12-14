@@ -1,5 +1,4 @@
 #include "systemstatus.h"
-#include "ambientcolor.h"
 #include "inputstatus.h"
 #include "wifisetup.h"
 #include "streammenu.h"
@@ -358,32 +357,6 @@ private slots:
         sys.power(QStringLiteral("poweroff"));
         QCOMPARE(failedSpy.count(), 1);
         QCOMPARE(failedSpy.at(0).at(0).toString(), QStringLiteral("poweroff"));
-    }
-
-    void ambientColorDestructionWhileWorkingIsSafe()
-    {
-        QTemporaryDir dir;
-        QVERIFY(dir.isValid());
-        const QString imgPath = dir.filePath(QStringLiteral("big.png"));
-        QImage img(512, 512, QImage::Format_RGB32);
-        img.fill(QColor(255, 80, 20));
-        QVERIFY(img.save(imgPath, "PNG"));
-
-        for (int i = 0; i < 20; i++) {
-            auto* ac = new AmbientColor;
-            ac->colorFor(QUrl::fromLocalFile(imgPath));
-            delete ac;
-            QThreadPool::globalInstance()->waitForDone(2000);
-            QCoreApplication::processEvents();
-        }
-
-        AmbientColor ac;
-        QSignalSpy readySpy(&ac, &AmbientColor::ready);
-        const QUrl url = QUrl::fromLocalFile(imgPath);
-        QVERIFY(!ac.colorFor(url).isValid());
-        QTRY_COMPARE_WITH_TIMEOUT(readySpy.count(), 1, 2000);
-        QCOMPARE(ac.revision(), 1);
-        QVERIFY(ac.colorFor(url).isValid());
     }
 
     void inputActivityThrottleMonotonic()

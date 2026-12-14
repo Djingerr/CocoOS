@@ -9,11 +9,9 @@ SOURCES += tst_system.cpp \
            ../../systemstatus.cpp \
            ../../wifisetup.cpp \
            ../../inputstatus.cpp \
-           ../../ambientcolor.cpp \
            ../../qrcodegen/qrcodegen.cpp
 HEADERS += stub_inc/backend/computermanager.h \
            ../../systemstatus.h \
            ../../wifisetup.h \
            ../../inputstatus.h \
-           ../../ambientcolor.h \
            ../../qrcodegen/qrcodegen.hpp
