@@ -2242,6 +2242,39 @@ Item {
 
         // Une partie en cours : haut amène la manette aux boutons du héros (Reprendre, Quitter) ;
         // Quitter se tient jusqu'au bout ; bas la rend à l'étagère, la fin de la partie aussi.
+        // Le PC a fermé le jeu : Apollo le dit « en cours » jusqu'à son prochain relevé. L'accueil
+        // ne le propose plus (ni reprise ni « un jeu est déjà en cours ») ; un flux quitté en
+        // gardant le jeu, lui, propose toujours de le reprendre.
+        function test_9y_gameClosedByThePcIsNotOffered() {
+            var apps = home.appModel, tile = home.currentTile()
+            apps.setProperty(tile.appIndex, "running", true)
+            apps.runningName = tile.name
+            apps.runningAppId = 100 + tile.appIndex
+            verify(screen.running)
+
+            InputStatus.streamExit = "home"             // quitté d'ici : le jeu tourne encore
+            home.streamStarted = true
+            home.returnedHome()
+            compare(home.runningGame, tile.name)
+
+            InputStatus.streamExit = "gone"
+            home.streamStarted = true
+            home.returnedHome()
+            compare(home.runningGame, "")
+            verify(!screen.running)
+            compare(home.runningName(), "")
+            compare(home.runningId(), 0)
+            compare(home.reconnectTries, 0)
+
+            home.closedGame = ""                        // (délai passé : le PC fait de nouveau foi)
+            compare(home.runningGame, tile.name)
+            apps.setProperty(tile.appIndex, "running", false)
+            apps.runningName = ""
+            apps.runningAppId = 0
+            tryCompare(curtain, "visible", false, 3000)
+            home.homeGuardUntil = 0
+        }
+
         function test_9y_resumeAndQuitButtons() {
             var apps = home.appModel, tile = home.currentTile(), hero = screen.hero
             keyClick(Qt.Key_Up)                             // pas de partie : la barre haute
