@@ -84,6 +84,14 @@ Idées retenues par Coco ensuite (2026-11-04) :
 Écarté par Coco : **veille du PC** quand la console dort (Coco joue à distance, hors du réseau local :
 le réveil Wake-on-LAN ne marcherait pas) ; **contrôle parental / limite de temps**.
 
+**Notre propre banque d'images de jeux** (idée de Marco, 2026-12-14). Héberger nous-mêmes les
+jaquettes et les fonds, choisis avec soin, pour avoir les plus beaux visuels sans dépendre d'une base
+tierce (Steam, IGDB, SteamGridDB). À trancher avant de commencer :
+- **droits** : les visuels officiels appartiennent aux éditeurs ; les redistribuer demande leur accord,
+  ou des visuels que nous créons ou que leurs auteurs nous autorisent à diffuser ;
+- **coût et entretien** : hébergement, bande passante, sélection à la main de chaque nouveau jeu ;
+- **repli** : les sources actuelles restent pour les jeux que la banque n'a pas.
+
 **Bouton d'alimentation de la console** (ne dépend pas de HostCompanion) : appui court = veille, écran
 éteint, réveil très rapide comme le Steam Deck ; appui long = menu Veille / Redémarrer / Éteindre.
 Déjà codé à l'accueil (`ConsoleHome.onPowerKey`, `PowerMenu`, inhibition logind de la touche) ;
