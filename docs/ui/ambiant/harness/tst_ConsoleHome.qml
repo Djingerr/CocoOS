@@ -640,6 +640,25 @@ Item {
             tryVerify(function() { InputStatus.activity(); return !screen.napping }, Theme.sleepAfter + 3000)
         }
 
+        // Extinction avec un jeu ouvert sur le PC (Companion) : la console propose de le fermer aussi.
+        function test_5i3_powerOffOffersToCloseTheGame() {
+            var apps = home.appModel
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            apps.runningAppId = 101; apps.runningName = "Elden Ring"
+            var quits = CompanionClient.companionQuits
+            home.powerAction("poweroff")
+            var d = dialog("Éteindre la console")
+            verify(d)
+            compare(d.actions[0].key, "close")
+            d.activate()
+            compare(CompanionClient.companionQuits, quits + 1)
+            tryCompare(home, "shutdownAction", "poweroff", 1000)
+            home.cancelShutdown()
+            home.shutdownAction = ""
+            apps.runningAppId = 0; apps.runningName = ""
+            CompanionClient.paired = false; CompanionClient.eventsConnected = false
+        }
+
         // Reprise rapide : au réveil de la console, l'accueil se place sur le jeu qui tourne encore
         // sur le PC, même si son état n'arrive qu'après le réveil ; pas au-delà de companionWait.
         function test_5i2_wakeFocusesTheRunningGame() {
