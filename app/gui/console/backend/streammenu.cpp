@@ -440,7 +440,7 @@ const Uint32 LAUNCH_WAIT_MAX = 45000;
 const Uint32 LAUNCH_WAIT_SLOW = 20000;  // « Le jeu met du temps à s'ouvrir… »
 const Uint32 LAUNCH_SILENT = 5000;      // le Companion ne répond pas (ancien, injoignable) : on lève
 const Uint32 LAUNCH_HINT = 8000;        // toujours pas de jeu : « A » montre l'écran du PC (demande de Steam…)
-const Uint32 SESSION_POLL_MS = 250;     // la session relue (AudioMixerClient la lit à ce rythme)
+const Uint32 SESSION_POLL_MS = 20;      // la dernière réponse relue (AudioMixerClient interroge le PC à son rythme)
 bool s_launchWanted = false;            // préparé par l'accueil
 bool s_readySoundPending = false;
 bool s_launchWait = false;              // le rideau attend le jeu (la manette ne va pas au PC)
@@ -733,7 +733,7 @@ StreamPainter::Frame frame(Uint32 now)
         frame.launch.title = s_artOnly ? QString() : s_game;
         frame.launch.status = s_launchWait && now - s_launchWaitAt >= LAUNCH_WAIT_SLOW
             ? Text::tr("Le jeu met du temps à s'ouvrir…") : Text::tr("Lancement de %1…").arg(s_game);
-        frame.launch.spin = (now % 1000) / 1000.0;
+        frame.launch.spin = (now % 1100) / 1100.0;   // Theme.ringSpin
     }
     if (s_launchWait && now - s_launchWaitAt >= LAUNCH_HINT) {
         frame.launch.hint = AudioMixerClient::instance()->launch().steamPromptStable()
@@ -1130,7 +1130,7 @@ int windowWatch(void*, SDL_Event* event)
     return 0;
 }
 
-// Minuteur de la session (son propre fil, toutes les SESSION_POLL_MS) : la réponse du PC à
+// Minuteur de la session (son propre fil, toutes les SESSION_POLL_MS, soit une image) : la réponse du PC à
 // GET /v1/session. Le rideau suit l'écran du PC (levé quand le jeu y est, retombé quand il en
 // part) ; le flux se ferme quand la session est finie.
 Uint32 sessionTick(Uint32, void*)
