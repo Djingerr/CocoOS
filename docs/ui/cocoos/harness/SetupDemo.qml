@@ -8,7 +8,7 @@ import SystemStatus 1.0
 //   ./shot.sh /tmp/s.png view=SetupDemo step=wifi delay=1500
 //   ./filmstrip.sh /tmp/p.png 10000 view=SetupDemo step=pair paired=5200
 //
-// step : hello | language | wifi | pc | install | pair | library ; paired=ms (le PC accepte le code à tant),
+// step : hello | language | wifi | pc | install | pair | speed | accounts | library ; paired=ms (le PC accepte le code à tant),
 // companion=1 (le code à 6 chiffres à saisir), finish=ms (« Commencer » à tant : MotionSetupFin),
 // covers=n (jaquettes déjà là, 11 par défaut). Au clavier comme à la manette.
 Item {
@@ -62,6 +62,16 @@ Item {
               group: "mic", section: "Micro", height: Theme.micRowTwoLine, sub: "PC-Salon l'entend : chat vocal, jeux, appels" },
             { key: "images", label: "Plus belles images", action: true, group: "images", section: "Images des jeux",
               sub: "Facultatif · une clé gratuite SteamGridDB, depuis le téléphone" } ]
+        speedRows: [
+            { key: "quality", label: "Qualité d'image", sub: "Latence 8 ms · débit 85 Mb/s · conseillé : Qualité", height: Theme.micRowTwoLine,
+              options: ["Équilibré", "Qualité", "Compétitif", "Éco"], index: 1, group: "speed", section: "Connexion" },
+            { key: "continue", label: "Continuer", action: true, group: "next" } ]
+        accountRows: [
+            { key: "lib:1", label: "Steam", sub: "Connecté", check: true, chevron: false, group: "libs", section: "Magasins sur PC-Salon" },
+            { key: "lib:2", label: "Epic Games", sub: "Non connecté · A : se connecter sur PC-Salon", action: true, chevron: false, group: "libs" },
+            { key: "lib:3", label: "GOG", sub: "Connexion ouverte sur l'écran de PC-Salon", action: true, chevron: false, group: "libs" },
+            { key: "lib:4", label: "Ubisoft Connect", sub: "Jeux lus sur le PC, sans compte", chevron: false, group: "libs" },
+            { key: "continue", label: "Continuer", action: true, group: "next" } ]
         pair.hostName: "PC-Salon"
         pair.code: demo.args.companion === "1" ? "" : "4827"
         pair.mode: demo.args.companion === "1" ? "companion" : "moonlight"

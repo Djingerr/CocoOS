@@ -65,6 +65,16 @@ function launchSettings(profile, ctx) {
     return { width: w, height: h, fps: fps, bitrateKbps: kbps }
 }
 
+// Le profil conseillé par le test de connexion (première configuration) : le débit mesuré vers le
+// PC (Mb/s, -1 inconnu) et sa latence (ms, -1 inconnue). Compétitif n'est jamais conseillé : il
+// dépend de l'écran et du goût, pas du réseau.
+function recommend(mbps, latencyMs) {
+    if (!(mbps >= 0)) return DEFAULT
+    if (mbps < 12) return "saver"
+    if (mbps >= 60 && latencyMs >= 0 && latencyMs <= 15) return "quality"
+    return "balanced"
+}
+
 // Données consommées en une heure à ce débit, en Go.
 function gigabytesPerHour(kbps) {
     return kbps * 3600 / 8 / 1e6

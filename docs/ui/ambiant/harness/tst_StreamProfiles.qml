@@ -12,6 +12,15 @@ TestCase {
         return { width: width, height: height, refresh: refresh, quality: quality, defaultKbps: kbps }
     }
 
+    function test_recommend() {
+        compare(Profiles.recommend(-1, 5), Profiles.DEFAULT)      // mesure ratée
+        compare(Profiles.recommend(8, 5), "saver")
+        compare(Profiles.recommend(40, 5), "balanced")
+        compare(Profiles.recommend(90, 8), "quality")
+        compare(Profiles.recommend(90, 40), "balanced")          // bon débit, latence trop haute
+        compare(Profiles.recommend(90, -1), "balanced")          // latence inconnue
+    }
+
     function test_manualLeavesTheUserSettings() {
         compare(Profiles.launchSettings("manual", ctx(1920, 1080, 60, "good")), null)
         compare(Profiles.launchSettings("inconnu", ctx(1920, 1080, 60, "good")), null)

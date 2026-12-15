@@ -408,6 +408,72 @@ private slots:
         QCOMPARE(done.last().first().toBool(), false);
         QCOMPARE(quits, 2);
     }
+
+    // Première configuration : comptes de jeux, connexion d'un compte, débit trop court pour valoir.
+    void setupLibrariesAndSpeedTest()
+    {
+        QTemporaryDir dir;
+        QProcess openssl;
+        openssl.setWorkingDirectory(dir.path());
+        openssl.start(QStringLiteral("openssl"), { "req", "-x509", "-subj", "/CN=pc", "-newkey", "ec", "-pkeyopt",
+                      "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1", "-keyout", "k.pem", "-out", "c.pem" });
+        QVERIFY2(openssl.waitForFinished(15000) && openssl.exitCode() == 0, "openssl indisponible");
+        QFile certFile(dir.filePath(QStringLiteral("c.pem"))), keyFile(dir.filePath(QStringLiteral("k.pem")));
+        QVERIFY(certFile.open(QIODevice::ReadOnly) && keyFile.open(QIODevice::ReadOnly));
+        const QSslCertificate cert(&certFile);
+        QSslServer server;
+        QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
+        ssl.setLocalCertificate(cert);
+        ssl.setPrivateKey(QSslKey(&keyFile, QSsl::Ec));
+        ssl.setPeerVerifyMode(QSslSocket::VerifyNone);
+        server.setSslConfiguration(ssl);
+        const QByteArray list = R"({"libraries":[{"pluginId":"cb91dfc9-b977-43bf-8e70-55f46e410fab","name":"Steam","clientInstalled":true,"canConnect":true,"connected":true},{"pluginId":"00000002-dbd1-46c6-b5d0-b1ba559d10e4","name":"Epic","clientInstalled":false,"canConnect":true,"connected":false}]})";
+        int connects = 0;
+        connect(&server, &QSslServer::pendingConnectionAvailable, this, [&] {
+            while (QTcpSocket* s = server.nextPendingConnection())
+                connect(s, &QIODevice::readyRead, this, [&, s] {
+                    const QByteArray request = s->readAll();
+                    if (request.contains("GET /v1/libraries "))
+                        s->write("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(list.size()) + "\r\nConnection: close\r\n\r\n" + list);
+                    else if (request.contains("POST /v1/libraries/connect ")) {
+                        connects++;
+                        s->write("HTTP/1.1 202 Accepted\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    } else if (request.contains("GET /v1/speedtest"))
+                        s->write("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n" + QByteArray(1000, 'x'));
+                });
+        });
+        QVERIFY2(server.listen(QHostAddress::LocalHost), "boucle locale indisponible (ip link set lo up)");
+
+        CompanionClient client;
+        client.m_hostAddress = QHostAddress(QHostAddress::LocalHost);
+        client.m_port = server.serverPort();
+        client.m_token = QStringLiteral("jeton");
+        client.m_pinnedFingerprint = client.m_certFingerprint
+            = QString::fromLatin1(cert.digest(QCryptographicHash::Sha256).toHex());
+
+        QSignalSpy libs(&client, &CompanionClient::libraries);
+        client.fetchLibraries();
+        QTRY_COMPARE_WITH_TIMEOUT(libs.size(), 1, 10000);
+        QVERIFY(libs.first().at(1).toBool());
+        const QVariantList got = libs.first().at(0).toList();
+        QCOMPARE(got.size(), 2);
+        QCOMPARE(got.at(1).toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Epic"));
+        QVERIFY(!got.at(1).toMap().value(QStringLiteral("connected")).toBool());
+
+        QSignalSpy connected(&client, &CompanionClient::libraryConnect);
+        client.connectLibrary(QStringLiteral("pas-un-guid"));       // refusé sans requête
+        QCOMPARE(connected.size(), 1);
+        QVERIFY(!connected.first().at(1).toBool());
+        client.connectLibrary(QStringLiteral("00000002-dbd1-46c6-b5d0-b1ba559d10e4"));
+        QTRY_COMPARE_WITH_TIMEOUT(connected.size(), 2, 10000);
+        QVERIFY(connected.last().at(1).toBool());
+        QCOMPARE(connects, 1);
+
+        QSignalSpy speed(&client, &CompanionClient::speedTestDone);
+        client.speedTest();                                      // 1000 octets : rien de fiable
+        QTRY_COMPARE_WITH_TIMEOUT(speed.size(), 1, 10000);
+        QCOMPARE(speed.first().first().toDouble(), -1.0);
+    }
     // SEC-A-11 : le fichier de réglages qui porte le jeton n'est lisible que par son propriétaire,
     // y compris après une réécriture par un autre réglage (Moonlight écrit le même fichier).
     void jetonDansUnFichierPrive() {

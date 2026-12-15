@@ -2871,6 +2871,94 @@ FocusScope {
         return { total: allTiles.length, done: allTiles.length, playnite: false }
     }
     readonly property var setupSleepChoices: [30, 60, 120, 300, 600, 1800, 0]
+    // --- Première configuration : test de connexion et comptes de jeux ---
+    readonly property var setupProfileKeys: ["balanced", "quality", "competitive", "saver"]
+    readonly property var setupProfileNames: ({ competitive: qsTr("Compétitif"), balanced: qsTr("Équilibré"),
+                                                quality: qsTr("Qualité"), saver: qsTr("Éco") })
+    property var setupSpeed: ({ state: "idle", mbps: -1, latency: -1, profile: "" })
+    function startSetupSpeed() {
+        if (setupSpeed.state === "testing") return
+        setupSpeed = { state: "testing", mbps: -1, latency: -1, profile: "" }
+        CompanionClient.speedTest()
+    }
+    function chooseSetupProfile(index) {
+        var profile = setupProfileKeys[index]
+        consoleConfig.streamProfile = profile
+        setupSpeed = { state: setupSpeed.state, mbps: setupSpeed.mbps, latency: setupSpeed.latency, profile: profile,
+                       recommended: setupSpeed.recommended }
+    }
+    readonly property var setupSpeedRows: {
+        var s = setupSpeed, rows
+        if (s.state === "testing" || s.state === "idle") {
+            rows = [ { key: "testing", label: qsTr("Mesure en cours…"), sub: qsTr("Latence et débit vers %1").arg(activeHostName),
+                       group: "speed", section: qsTr("Connexion") } ]
+        } else {
+            var facts = s.state === "failed" ? qsTr("Mesure impossible : profil %1").arg(setupProfileNames[s.recommended])
+                : qsTr("Latence %1 · débit %2 Mb/s · conseillé : %3")
+                      .arg(s.latency >= 0 ? s.latency + " ms" : "—").arg(Math.round(s.mbps)).arg(setupProfileNames[s.recommended])
+            rows = [ { key: "quality", label: qsTr("Qualité d'image"), sub: facts, height: Theme.micRowTwoLine,
+                       options: setupProfileKeys.map(function(k) { return setupProfileNames[k] }),
+                       index: Math.max(0, setupProfileKeys.indexOf(s.profile)), group: "speed", section: qsTr("Connexion") } ]
+        }
+        return rows.concat([ { key: "continue", label: qsTr("Continuer"), action: true, group: "next" } ])
+    }
+    Connections {
+        target: CompanionClient
+        function onSpeedTestDone(mbps) {
+            if (home.setupSpeed.state !== "testing") return
+            var latency = SystemStatus.latencyMs
+            var profile = StreamProfiles.recommend(mbps, latency)
+            consoleConfig.streamProfile = profile           // conseillée, et appliquée tout de suite
+            consoleConfig.streamProfileInitialized = true
+            home.setupSpeed = { state: mbps >= 0 ? "done" : "failed", mbps: mbps, latency: latency,
+                                profile: profile, recommended: profile }
+        }
+        function onLibraries(list, ok) {
+            home.setupAccounts = { state: ok ? "done" : "failed", list: ok ? list : home.setupAccounts.list,
+                                   opening: home.setupAccounts.opening }
+        }
+        function onLibraryConnect(pluginId, ok) {
+            home.setupAccounts = { state: home.setupAccounts.state, list: home.setupAccounts.list,
+                                   opening: ok ? pluginId : "" }
+        }
+    }
+    property var setupAccounts: ({ state: "idle", list: [], opening: "" })
+    function refreshSetupAccounts() {
+        if (setupAccounts.state === "idle") setupAccounts = { state: "loading", list: [], opening: "" }
+        CompanionClient.fetchLibraries()
+    }
+    function setupAccountAction(key) {
+        if (key === "refresh") refreshSetupAccounts()
+        else if (key.indexOf("lib:") === 0) CompanionClient.connectLibrary(key.slice(4))
+    }
+    // Pendant l'étape, la liste se relit seule (une connexion se termine sur le PC).
+    Timer {
+        interval: 5000; repeat: true
+        running: setupFlow.shown && setupFlow.step === "accounts" && home.setupAccounts.state !== "loading"
+        onTriggered: CompanionClient.fetchLibraries()
+    }
+    readonly property var setupAccountRows: {
+        var a = setupAccounts, host = activeHostName, rows
+        if (a.state === "loading" || a.state === "idle") {
+            rows = [ { key: "loading", label: qsTr("Recherche de vos comptes sur %1…").arg(host), group: "libs" } ]
+        } else if (a.state === "failed" && a.list.length === 0) {
+            rows = [ { key: "failed", label: qsTr("Comptes indisponibles"),
+                       sub: qsTr("Playnite ne répond pas sur %1. Vous pourrez les connecter plus tard.").arg(host), group: "libs" } ]
+        } else {
+            rows = a.list.filter(function(l) { return l.clientInstalled || l.connected }).map(function(l, i) {
+                var sub = l.connected ? qsTr("Connecté")
+                        : a.opening === l.pluginId ? qsTr("Connexion ouverte sur l'écran de %1").arg(host)
+                        : l.canConnect ? qsTr("Non connecté · A : se connecter sur %1").arg(host)
+                        : qsTr("Jeux lus sur le PC, sans compte")
+                return { key: "lib:" + l.pluginId, label: l.name, sub: sub, check: l.connected,
+                         action: l.canConnect && !l.connected, chevron: false, group: "libs",
+                         section: i === 0 ? qsTr("Magasins sur %1").arg(host) : undefined }
+            })
+            if (rows.length === 0)
+                rows = [ { key: "none", label: qsTr("Aucun magasin installé sur %1").arg(host), group: "libs" } ]
+        }
+        return rows.concat([ { key: "continue", label: qsTr("Continuer"), action: true, group: "next" } ])
+    }
     property int setupArtBank: 0         // clé SteamGridDB pendant la configuration : 1 acceptée, -1 refusée
     function openSetupArtBank() {
         if (!PhoneUpload.start(qsTr("Banque d’images"),
@@ -3464,6 +3552,15 @@ FocusScope {
             pair.onSubmitted: function(code) { CompanionClient.confirmPairing(code) }
             onPrefChanged: function(key, index) { home.applySetupPref(key, index) }
             onPrefAction: function(key) { if (key === "images") home.openSetupArtBank() }
+            speedRows: home.setupSpeedRows
+            accountRows: home.setupAccountRows
+            onSpeedAction: function(key) { if (key === "retest") home.startSetupSpeed() }
+            onSpeedChanged: function(key, index) { if (key === "quality") home.chooseSetupProfile(index) }
+            onAccountAction: function(key) { home.setupAccountAction(key) }
+            onStepChanged: {
+                if (step === "speed" && home.setupSpeed.state === "idle") home.startSetupSpeed()
+                if (step === "accounts") home.refreshSetupAccounts()
+            }
             onCloseRequested: { home.addingHost = false; home.cancelSetupPairing() }
             onHomeReturn: home.endSetup()
             onFinished: homeScreen.forceActiveFocus()
