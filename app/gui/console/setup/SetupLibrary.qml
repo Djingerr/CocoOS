@@ -19,6 +19,7 @@ FocusScope {
     property bool active: true           // faux quand le contenu est fondu (fin de config)
 
     signal changed(string key, int index)
+    signal action(string key)            // une ligne d'action des préférences (micro, images…)
     signal started()
 
     // Mise en page fidèle à 1280 px de large ; en 4:3, marges, gouttière, grille et préférences
@@ -147,14 +148,18 @@ FocusScope {
         id: prefs
         x: root.prefsX
         y: Theme.libGridTop
-        width: root.prefsWidth; height: contentHeight
+        // Trop de lignes pour l'écran : la liste défile, « Commencer » et la légende restent visibles.
+        width: root.prefsWidth
+        height: Math.min(contentHeight, root.height - Theme.libGridTop - Theme.libStartGap - start.height - Theme.libPrefsBottom)
         metrics: Theme.listSettings
         focus: true
         onChanged: function(key, index) { root.changed(key, index) }
+        onActionRequested: function(key) { root.action(key) }
     }
     PillButton {
+        id: start
         x: root.prefsX + root.prefsWidth - width
-        y: Theme.libGridTop + prefs.contentHeight + Theme.libStartGap
+        y: Theme.libGridTop + prefs.height + Theme.libStartGap
         primary: true
         glyph: "≡"
         label: qsTr("Commencer")

@@ -137,6 +137,7 @@
         <file>gui/console/SearchScreen.qml</file>
         <file>gui/console/ArtPicker.qml</file>
         <file>gui/console/QrCard.qml</file>
+        <file>gui/console/PhonePrompt.qml</file>
         <file>gui/console/Search.js</file>
         <file>gui/console/settings/SettingsScreen.qml</file>
         <file>gui/console/setup/SetupFlow.qml</file>
