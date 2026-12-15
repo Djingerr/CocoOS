@@ -56,11 +56,17 @@ Item {
     // L'engrenage (Réglages) : absent de la maquette AccueilCarrousel, ajouté à la demande de Coco
     // (2026-11-04). Il ouvre les Réglages plein écran ; Y ouvre toujours les Options.
     property bool settingsShown: true
+    // Le profil actif : son avatar et son prénom, à gauche des icônes (A : « Qui joue ? »).
+    property bool profileShown: true
+    property string profileName: ""
+    property string profilePhoto: ""
+    property color profileColor: Theme.accent
     // La pastille du PC se choisit aussi (A : le choix du PC, ChoixPC) ; `hostRing` la cerne
     // tant que ce choix est ouvert.
     property bool hostRing: false
     readonly property var keys: {
         var k = hostName !== "" ? ["host"] : []
+        if (profileShown) k.push("profile")
         if (signalStrength >= 0) k.push("wifi")
         if (batteryPercent >= 0) k.push("battery")
         if (settingsShown) k.push("settings")
@@ -986,6 +992,30 @@ Item {
                             width: 2; height: modelData; radius: 1
                             color: root.controllerBattery > index ? pad.ink : Theme.inkOff
                         }
+                    }
+                }
+            }
+
+            SysButton {
+                key: "profile"
+                visible: root.profileShown
+                width: profileRow.width; height: Theme.profileAvatarSize
+                Row {
+                    id: profileRow
+                    spacing: Theme.profileGap
+                    ProfileAvatar {
+                        anchors.verticalCenter: parent.verticalCenter
+                        size: Theme.profileAvatarSize
+                        name: root.profileName; photo: root.profilePhoto; color: root.profileColor
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        width: Math.min(implicitWidth, Theme.profileNameMax)
+                        elide: Text.ElideRight
+                        text: root.profileName
+                        color: Theme.ink
+                        font.family: Theme.fontUi; font.pixelSize: Theme.profileNameSize; font.weight: Font.Medium
                     }
                 }
             }

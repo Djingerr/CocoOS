@@ -64,6 +64,18 @@ Item {
         readonly property var sleepScreen: find(home.Window.window.contentItem, "asleep")
         readonly property var curtain: find(home.Window.window.contentItem, "revealedAt")
         // Les panneaux latéraux de ConsoleHome (confirmation, menu Home), par leur titre.
+        function findItem(match) {
+            var found = null
+            var walk = function(from) {
+                for (var i = 0; i < from.children.length && !found; i++) {
+                    var c = from.children[i]
+                    if (match(c)) found = c
+                    else walk(c)
+                }
+            }
+            walk(home)
+            return found
+        }
         function dialog(title) {
             var found = null
             var walk = function(from) {
@@ -2780,10 +2792,11 @@ Item {
             home.applySetting("accent", 2)                         // le bleu, pour l'ami
             tryVerify(function() { return Qt.colorEqual(Theme.accent, Theme.accentChoices[2]) })
             home.openWhoPlays()
-            var d = dialog("Qui joue ?")
+            var d = findItem(function(c) { return c.activeId !== undefined && c.opened })
             verify(d)
-            compare(d.actions.length, 2)
-            d.focusedButton = 0
+            compare(d.profiles.length, 2)
+            compare(d.count, 3)                                       // + la tuile « Ajouter »
+            d.focusedIndex = 0
             d.activate()                                              // retour au premier
             compare(home.activeProfileInfo.id, me)
             tryVerify(function() { return Qt.colorEqual(Theme.accent, Theme.accentChoices[0]) })   // son accent
@@ -2809,6 +2822,19 @@ Item {
             CompanionClient.artProviderSet(false)
             compare(home.setupArtBank, -1)
             home.setupArtBank = 0
+        }
+
+        // Le bouton de profil de l'accueil : dans la barre, avec le prénom, et il ouvre « Qui joue ? ».
+        function test_9ld3_profileButtonOnHome() {
+            var bar = findItem(function(c) { return c.profileShown !== undefined && c.keys !== undefined })
+            verify(bar)
+            verify(bar.keys.indexOf("profile") >= 0)
+            compare(bar.profileName, home.activeProfileInfo.name)
+            bar.activate("profile")
+            var d = findItem(function(c) { return c.activeId !== undefined && c.opened })
+            verify(d)
+            compare(d.activeId, home.activeProfileInfo.id)
+            d.close()
         }
 
         function test_9lc2_profileNameAndPhoto() {

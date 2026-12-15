@@ -104,7 +104,10 @@ FocusScope {
     property alias wifi: status.wifi
     property alias batteryDetails: status.batteryDetails
     property alias wifiChangeable: status.wifiChangeable
-    signal systemRequested(string key)               // "wifi", "host", "settings"
+    property alias profileName: status.profileName   // le profil actif (avatar et prénom de la barre haute)
+    property alias profilePhoto: status.profilePhoto
+    property alias profileColor: status.profileColor
+    signal systemRequested(string key)               // "wifi", "host", "profile", "settings"
     signal searchRequested()                         // « ≡ Rechercher » de l'aide, cliqué
     // Île de notification de la barre haute : permise une fois l'accueil entré (le logo de
     // démarrage a atterri), sans panneau ni lancement ; l'appelant y ajoute la veille.

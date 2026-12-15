@@ -633,6 +633,18 @@ QtObject {
     readonly property int sysButtonHeight: 32
     readonly property int sysButtonPad: 7
     readonly property int settingsIconSize: 20
+    // Le profil actif dans la barre haute : avatar rond et prénom.
+    readonly property int profileAvatarSize: 26
+    readonly property int profileGap: 8
+    readonly property int profileNameSize: 14
+    readonly property int profileNameMax: 150
+    // « Qui joue ? » (WhoPlays) : grands avatars et prénoms.
+    readonly property int whoTitleSize: 36
+    readonly property int whoGap: 28
+    readonly property int whoAvatar: 150
+    readonly property int whoPad: 14
+    readonly property int whoNameGap: 16
+    readonly property int whoNameSize: 18
     readonly property int sysCardWidth: 300
     readonly property int sysCardGap: 12
     readonly property int sysCardRadius: 22

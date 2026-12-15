@@ -17,6 +17,7 @@ import "../../../../app/gui/console"
 //          wifi (liste des réseaux), net:<réseau> (le choisir), hosts (« Jouer depuis »), launch (bouton A),
 //          details (bas sur l'étagère : la fiche du jeu ; Elden Ring en a une de démo)
 //   at     instant de `do`, en ms (300 par défaut)
+//   profiles=1  trois profils (Marco, Léa avec photo, Sam), pour le bouton de profil et « Qui joue ? »
 //   noart  noms de jeux (séparés par des virgules) privés de jaquette
 //   offline=1  le PC est hors ligne (la console tente de le réveiller)
 //   nogames=1  aucun jeu : l'écran de recherche
@@ -42,6 +43,15 @@ Item {
         anchors.fill: parent
         focus: true
         Component.onCompleted: {
+            if (demo.args.profiles === "1") {
+                ensureProfiles()
+                var first = profileList[0].id
+                renameProfile(first, "Marco")
+                addProfile("Léa")
+                setProfilePhoto(activeProfileInfo.id, Qt.resolvedUrl("art/hollow.jpg").toString())
+                addProfile("Sam")
+                switchProfile(first)
+            }
             setupDone = demo.args.setup !== "1"
             if (demo.args.light === "1") appearance = "light"
             if (demo.args.nonet === "1") WifiSetup.online = false
@@ -121,6 +131,7 @@ Item {
             else if (action === "details") screen.detailsRequested()
             else if (action === "wifi") home.openWifi()
             else if (action === "hosts") home.openHostPicker()
+            else if (action === "who") home.openWhoPlays()
             else if (action === "options") screen.options.open()
             else if (action === "tab") screen.options.switchTab(1)
             else if (action.indexOf("settings:") === 0) home.openSettings(action.slice(9))   // Réglages, sur cette rubrique

@@ -2644,8 +2644,12 @@ FocusScope {
         batteryDetails: SystemStatus.batteryDetails
         wifi: SystemStatus.wifi
         wifiChangeable: WifiSetup.available
+        profileName: home.activeProfileInfo ? home.activeProfileInfo.name : ""
+        profilePhoto: home.activeProfileInfo ? (home.activeProfileInfo.photo || "") : ""
+        profileColor: home.activeProfileInfo ? home.activeProfileInfo.color : Theme.accent
         onSystemRequested: function(key) {
-            if (key === "wifi") home.openWifi()
+            if (key === "profile") home.openWhoPlays()
+            else if (key === "wifi") home.openWifi()
             else if (key === "host") home.openHostPicker()
             else if (key === "settings") home.openSettings()
         }
@@ -2968,11 +2972,9 @@ FocusScope {
           sub: qsTr("Envoyée depuis votre téléphone, par code QR"), action: true, group: "profile" },
         { key: "continue", label: qsTr("Continuer"), action: true, group: "next" } ]
     function openWhoPlays() {
-        whoPlays.actions = profileList.map(function(p) {
-            return { label: p.id === consoleConfig.activeProfile ? qsTr("%1 · actuel").arg(p.name) : p.name, key: p.id }
-        })
+        whoPlays.profiles = profileList
+        whoPlays.activeId = consoleConfig.activeProfile
         whoPlays.open()
-        whoPlays.focusedButton = Math.max(0, profileList.findIndex(function(p) { return p.id === consoleConfig.activeProfile }))
     }
 
     // --- Première configuration : test de connexion et comptes de jeux ---
@@ -3829,17 +3831,16 @@ FocusScope {
             else home.connectWifi(text)
         }
         onCancelled: settingsScreen.opened ? settingsScreen.forceActiveFocus()
-                   : setupFlow.shown ? setupFlow.focusStep() : home.openWifi()
+                   : setupFlow.shown ? setupFlow.focusStep()
+                   : home.keyboardFor.indexOf("profile") === 0 ? homeScreen.forceActiveFocus() : home.openWifi()
     }
 
     // --- Qui joue ? (démarrage, menu Home) ---
-    ConsoleDialog {
+    WhoPlays {
         id: whoPlays
         anchors.fill: parent
-        centered: true
-        icon: "gamepad"
-        title: qsTr("Qui joue ?")
-        onChosen: function(key) { home.switchProfile(key) }
+        onChosen: function(id) { home.switchProfile(id) }
+        onAddRequested: { home.openKeyboard("profileName", qsTr("Nom du profil")) }
         onClosed: if (!settingsScreen.opened) homeScreen.forceActiveFocus()
     }
 
