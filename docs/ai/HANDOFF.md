@@ -1,9 +1,17 @@
 # Passation — console-ui : accueil, mixeur, sons, fiches dans la langue
 
-Updated: 2026-12-15
+Updated: 2026-12-15 (soir)
 Project: CocoOS
 Branch: console-ui
 Base: a9e276f3160c0b4c10509e12b13a5300563681b3
+
+## Journée du 15/12 — avec Coco
+
+- Apollo de DJINGER : `encoder = amdvce` (accord de Coco, copie `%USERPROFILE%\sunshine.conf.avant-encoder`) ; GMod A → jeu 5,5–6,3 s.
+- DJINGER : ouverture de session automatique (Sysinternals Autologon, mot de passe saisi par Coco) ; redémarrage de test : Companion joignable ~1 min après l'ordre.
+- Première configuration enrichie (`a301bafb`, `9ebc02e5`) : Bonjour → Langue → Wi-Fi → PC → Code → **Connexion** (débit `/v1/speedtest` ~3 s + latence, profil conseillé et appliqué, `StreamProfiles.recommend`) → **Comptes de jeux** (`/v1/libraries`, connexion d'un magasin sur l'écran du PC) → Bibliothèque (+ Apparence, Boutons à l'écran, Micro avec son niveau, clé SteamGridDB par code QR, `PhonePrompt.qml` ; la liste défile) → Fin. 4 étapes au lieu de 3. Mesuré en vrai : 23,5 Mb/s vers DJINGER ; comptes lus (Epic, GOG connectés ; Steam « non connecté » : compte d'un ami dans le client Steam). Jamais parcourue en vrai de bout en bout.
+- Profils CocoOS, niveau 1 (`Profiles.js`) : les valeurs du profil actif vivent dans `consoleConfig`, celles des autres dans `consoleConfig.profileData` ; « Qui joue ? » au démarrage dès 2 profils et dans le menu Home (`whoPlays`) ; Réglages › Profils. Niveau 2 (un compte Steam par profil) : à faire ; sessions Windows séparées : écartées.
+- `ConsoleDialog.icon` (rond de la carte centrée). Harnais : basculer le thème dans `tst_ConsoleHome` dépasse 5 Go (tests d'apparence remplacés par l'accent).
 
 ## Nuit du 14 au 15/12 — travail autonome (Coco absent)
 
