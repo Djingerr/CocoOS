@@ -2926,6 +2926,11 @@ FocusScope {
         if (settingsScreen.opened) refreshSettings()
         homeScreen.toast(qsTr("Bonjour %1 !").arg(activeProfileInfo ? activeProfileInfo.name : ""))
         applyProfileAccount()
+        if (pendingDelete !== "" && pendingDelete !== id) {
+            removeProfile(pendingDelete)
+            homeScreen.toast(qsTr("Profil supprimé."))
+        }
+        pendingDelete = ""
     }
 
     // --- Le compte Steam de chaque profil (protocol.md « Comptes de jeux par profil ») ---
@@ -3020,6 +3025,25 @@ FocusScope {
         consoleConfig.profiles = JSON.stringify(profileList.concat([ profile ]))
         switchProfile(id)
     }
+    // Supprimer un profil ; le sien : on passe d'abord à un autre (avec son code), puis il part.
+    property string pendingDelete: ""
+    function deleteProfile(id) {
+        if (profileList.length < 2) return
+        if (id !== consoleConfig.activeProfile) {
+            removeProfile(id)
+            homeScreen.toast(qsTr("Profil supprimé."))
+            return
+        }
+        pendingDelete = id
+        var others = profileList.filter(function(p) { return p.id !== id })
+        if (others.length === 1) requestProfile(others[0].id)
+        else {
+            whoPlays.profiles = others
+            whoPlays.activeId = ""
+            whoPlays.addable = false
+            whoPlays.open()
+        }
+    }
     function profileById(id) { return profileList.filter(function(p) { return p.id === id })[0] || null }
 
     // --- Code à 4 chiffres des profils (PinPad) ---
@@ -3104,7 +3128,7 @@ FocusScope {
                 { label: qsTr("Changer la photo"), key: "photo" },
                 { label: Profiles.hasPin(p) ? qsTr("Changer le code") : qsTr("Choisir un code"), key: "pin" },
                 { label: qsTr("Compte Steam : %1").arg(p.steamName ? p.steamName : qsTr("aucun")), key: "steam" } ],
-                mine ? [] : [ { label: qsTr("Supprimer ce profil"), key: "delete" } ])
+                profileList.length > 1 ? [ { label: qsTr("Supprimer ce profil"), key: "delete" } ] : [])
             profileMenu.open()
         }
         if (mine) show()
@@ -3120,8 +3144,10 @@ FocusScope {
         else if (key === "steam") pickSteamAccount(id)
         else if (key === "delete")
             confirmDialog.ask(qsTr("Supprimer %1 ?").arg(p.name),
-                              qsTr("Ses favoris, jeux récents et préférences sont effacés de la console."),
-                              qsTr("Supprimer"), function() { removeProfile(id) }, qsTr("Profil supprimé"))
+                              id === consoleConfig.activeProfile
+                              ? qsTr("Ses favoris, jeux récents et préférences sont effacés de la console. Choisissez d'abord le profil qui prend la main.")
+                              : qsTr("Ses favoris, jeux récents et préférences sont effacés de la console."),
+                              qsTr("Supprimer"), function() { deleteProfile(id) }, "", false)
     }
     function removeProfile(id) {
         if (id === consoleConfig.activeProfile || profileList.length < 2) return
@@ -3184,6 +3210,8 @@ FocusScope {
         { key: "continue", label: qsTr("Continuer"), action: true, group: "next" } ]
     // « Qui joue ? » ne s'ouvre qu'à la demande (bouton de profil, menu Home), jamais au démarrage.
     function openWhoPlays() {
+        pendingDelete = ""
+        whoPlays.addable = true
         whoPlays.profiles = profileList
         whoPlays.activeId = consoleConfig.activeProfile
         whoPlays.open()
@@ -3546,16 +3574,10 @@ FocusScope {
         var hiddenCount = Library.parse(consoleConfig.hiddenGames, []).length
         var profileRows = profileList.map(function(p, i) {
             var active = p.id === consoleConfig.activeProfile
-            return { key: "profile:" + p.id, label: p.name, check: active, action: !active, chevron: false, group: "profiles",
-                     sub: active ? qsTr("Profil actuel") : qsTr("A : passer à ce profil"),
+            return { key: "profile:" + p.id, label: p.name, check: active, action: true, chevron: false, group: "profiles",
+                     sub: active ? qsTr("Profil actuel · A : options") : qsTr("A : options"),
                      section: i === 0 ? qsTr("Qui utilise la console") : undefined }
         }).concat([ { key: "profile:add", label: qsTr("Ajouter un profil"), action: true, group: "profileAdd" } ])
-          .concat(profileList.filter(function(p) { return p.id !== consoleConfig.activeProfile }).map(function(p, i) {
-            return { key: "profile:delete:" + p.id, label: qsTr("Supprimer %1").arg(p.name), hold: true,
-                     doneLabel: qsTr("Profil supprimé"), group: "profileDelete",
-                     section: i === 0 ? qsTr("Supprimer un profil") : undefined,
-                     footnote: i === 0 ? qsTr("Ses favoris, jeux récents et préférences sont effacés de la console.") : undefined }
-          }))
         pages.push({ key: "profiles", label: qsTr("Profils"), tile: { color: Theme.setTileSleep, icon: "console" },
                      value: activeProfileInfo ? activeProfileInfo.name : "", group: "system", rows: profileRows })
         pages.push({ key: "general", label: qsTr("Général"), tile: { color: Theme.setTileGeneral, icon: "general" },
@@ -3637,10 +3659,6 @@ FocusScope {
         if (key === "reset") {
             settingsScreen.close()
             resetConsole()
-            return
-        }
-        if (key.indexOf("profile:delete:") === 0) {         // « Supprimer … », maintenu
-            removeProfile(key.slice(15))
             return
         }
         if (key === "hidden") {                     // « Réafficher les jeux masqués », maintenu
@@ -3788,7 +3806,9 @@ FocusScope {
         property var pending: null
         // Pose la question ; `action` est appelée si l'on confirme (A maintenu), `doneLabel`
         // s'affiche alors à la place du libellé.
-        function ask(title, message, confirmLabel, action, doneLabel) {
+        // `hold` faux : un simple appui confirme (Supprimer / Annuler).
+        function ask(title, message, confirmLabel, action, doneLabel, hold) {
+            confirmDialog.holdToConfirm = hold !== false
             confirmDialog.title = title
             confirmDialog.message = message
             confirmDialog.confirmLabel = confirmLabel
@@ -3797,7 +3817,7 @@ FocusScope {
             open()
         }
         onConfirmed: if (pending) pending()
-        onClosed: homeScreen.forceActiveFocus()
+        onClosed: home.refocusAfterPin()
     }
 
     // Réglages plein écran : sur le canevas, comme le panneau d'options.
@@ -4055,6 +4075,7 @@ FocusScope {
         anchors.fill: parent
         onChosen: function(id) { home.requestProfile(id) }
         onAddRequested: home.startAddProfile()
+        onDismissed: home.pendingDelete = ""            // B : la suppression du profil actuel est abandonnée
         onClosed: home.refocusAfterPin()
     }
     // --- Code d'un profil, et son menu (Réglages › Profils) ---
@@ -4062,7 +4083,7 @@ FocusScope {
         id: pinPad
         anchors.fill: parent
         onEntered: function(code) { home.pinEntered(code) }
-        onCancelled: { home.pinStep = null; home.refocusAfterPin() }
+        onCancelled: { home.pinStep = null; home.pendingDelete = ""; home.refocusAfterPin() }
     }
     ConsoleDialog {
         id: profileMenu

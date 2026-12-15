@@ -2859,6 +2859,35 @@ Item {
             d.close()
         }
 
+        // Supprimer : un simple appui confirme ; le profil actuel part après le passage à un autre (avec
+        // son code), et B pendant ce passage annule tout.
+        function test_9ld6_deleteProfiles() {
+            var me = home.activeProfileInfo.id
+            var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
+            home.addProfile("Zoé", "4321")                      // (passe sur Zoé)
+            var zoe = home.activeProfileInfo.id
+            home.openProfileMenu(me)                            // « Joueur 1 » : sans code
+            home.profileMenuChosen("delete")
+            var confirm = findItem(function(c) { return c.holdToConfirm !== undefined && c.opened && c.title === "Supprimer Joueur 1 ?" })
+            verify(confirm)
+            verify(!confirm.holdToConfirm)                      // un appui suffit
+            home.pendingDelete = ""
+            confirm.close()
+            home.deleteProfile(zoe)                             // le profil actuel : on passe d'abord à l'autre
+            compare(home.activeProfileInfo.id, me)              // (sans code)
+            compare(home.profileList.length, 1)
+            compare(home.profileList[0].id, me)
+            home.addProfile("Zoé", "4321")
+            zoe = home.activeProfileInfo.id
+            home.switchProfile(me)
+            home.deleteProfile(me)                              // vers Zoé : son code est demandé
+            verify(pad.opened)
+            keyClick(Qt.Key_Escape)                             // B : rien ne part
+            compare(home.profileList.length, 2)
+            compare(home.pendingDelete, "")
+            home.removeProfile(zoe)
+        }
+
         // Le compte Steam d'un profil : choisi dans son menu, et le PC bascule quand on passe au profil.
         function test_9ld5_profileSteamAccount() {
             var me = home.activeProfileInfo.id
