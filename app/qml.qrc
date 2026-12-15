@@ -132,6 +132,7 @@
         <file>gui/console/StreamProfiles.js</file>
         <file>gui/console/Profiles.js</file>
         <file>gui/console/ProfileAvatar.qml</file>
+        <file>gui/console/WhoPlays.qml</file>
         <file>gui/console/OptionsSheet.qml</file>
         <file>gui/console/SettingsList.qml</file>
         <file>gui/console/Glow.qml</file>
