@@ -11,7 +11,7 @@ Base: a9e276f3160c0b4c10509e12b13a5300563681b3
 - Lancement : HostCompanion `b931383` (lanceur `HostCompanion.Start.exe`, 72 ms au lieu de 700 ms pour que Playnite reçoive l'ordre) et `81045e3` (`steamWaiting`, journal de Steam) déployés sur DJINGER ; GMod A → jeu 5,9–6,6 s (avant 6,8–7,8 s), PC jamais visible. Ouvrir le flux pendant l'animation : écarté (saccades mesurées). Détail : `docs/perf/plan-friction-zero.md` §0.
 - Accueil au repos 32 % → 2 % d'un cœur : le point « PC connecté » caché respirait sans fin (aussi dans la recherche cachée) ; reflet, oscillation de la fiche et flèche d'aide s'arrêtent après 10 s sans manette. Outil : `COCOOS_FRAMES=1` (images par 5 s et animations qui tournent).
 - « Quitter » depuis l'accueil (`40679c68`), extinction avec jeu ouvert (`cfb271b0`), retrait d'`AmbientColor` / `Accent.js` (`4a47fde9`).
-- Thème clair : fait par un sous-agent dans `../.ai-worktrees/CocoOS-theme`, branche `feat/theme-clair` (état : voir le rapport de fin de session).
+- Thème clair (fusionné) : `Theme.light` et fonctions `inkA`, `wash`, `surf`, `scrim`, `shade` ; shader du fond (uniforme `veil`) ; réglage `consoleConfig.appearance`. Reste sombre : menu en jeu (C++), veille. Captures : `/tmp/claude-1000/s/126081783660/scratchpad/theme/` (clair-*.png). Accents vert et rose peu contrastés en clair ; icônes teintées répétées (~15 endroits, `InkImage.qml` à faire, couture qml.qrc).
 - Tests `ConsoleHome` lancés par fonctions seulement (`qmltestrunner-qt6 … ConsoleHome::test_x`, plafond 5 Go) ; `test_9k2_idleClosesTheGame` et `test_9k_sleepSwallowsTheWakingKey` échouent seuls, déjà avant ces changements (ordre des tests probable).
 
 ## Reprise (2026-12-13 soir) — lancement sans friction, phase 1
