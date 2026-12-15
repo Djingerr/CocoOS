@@ -599,6 +599,9 @@ FocusScope {
     component Icon: Image {
         property string name
         property real size: 16
+        property bool tinted: true        // blanche sur une tuile de couleur ; en thème clair, encre ailleurs
+        layer.enabled: Theme.light && tinted
+        layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
         source: name !== "" ? "icons/" + name + ".svg" : ""
         sourceSize: Qt.size(size * Theme.scale * 2, size * Theme.scale * 2)
         width: size; height: size
@@ -852,6 +855,7 @@ FocusScope {
                     color: line.row.tile ? line.row.tile.color : "transparent"
                     Icon {
                         anchors.centerIn: parent
+                        tinted: false
                         name: line.row.tile ? line.row.tile.icon : ""
                         size: line.row.tile && line.row.tile.size ? line.row.tile.size : tile.big ? 22 : 16
                     }

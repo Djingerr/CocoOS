@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 
 // Le clavier de verre CocoOS (ClavierWifi, Recherche), sans son écran : une rangée de
 // raccourcis puis les touches, AZERTY ou QWERTY, sur trois couches (lettres, 123, #+=). Il garde
@@ -334,6 +335,7 @@ FocusScope {
                         readonly property bool focused: root.row === keyRow.index && root.col === index
                         readonly property bool chip: keyRow.index === 0
                         readonly property bool ok: k.cmd === "ok"
+                        readonly property bool onAccent: Theme.light && ok && !focused   // texte sombre sur l'accent
                         readonly property bool fn: k.cmd !== undefined && !ok
                         x: k.cmd === "globe" ? keyRow.width - width : root.keyX(keyRow.index, index)
                         width: k.cmd === "globe" ? globeRow.width + 2 * Theme.kbChipPad : root.keyWidth(k)
@@ -369,19 +371,21 @@ FocusScope {
                                 width: 15; height: 15
                                 sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
                                 opacity: key.focused ? 0 : 0.5
+                                layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
                             }
                         }
                         Row {
                             anchors.centerIn: parent
                             visible: key.k.cmd !== "globe"
                             spacing: Theme.legendGlyphGapCoco
-                            readonly property color ink: key.focused || key.ok ? Theme.inkOnLight : Theme.ink
+                            readonly property color ink: key.onAccent ? Theme.inkOnAccent : key.focused || key.ok ? Theme.inkOnLight : Theme.ink
                             Image {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: key.k.icon !== undefined
                                 source: key.k.icon ? "icons/" + key.k.icon + (key.focused ? "-dark" : "") + ".svg" : ""
                                 width: 24; height: 20
                                 sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
+                                layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: key.focused || key.ok ? Theme.inkOnLight : Theme.ink }
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -397,7 +401,7 @@ FocusScope {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: key.k.glyph !== undefined
                                 label: key.k.glyph || ""
-                                ink: key.focused || key.ok ? Theme.kbGlyphDark : Theme.kbGlyphLight
+                                ink: key.onAccent ? Qt.alpha(Theme.inkOnAccent, 0.45) : key.focused || key.ok ? Theme.kbGlyphDark : Theme.kbGlyphLight
                                 size: Theme.kbGlyph
                             }
                         }

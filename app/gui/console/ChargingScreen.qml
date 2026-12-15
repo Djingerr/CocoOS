@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 
 // Recharge console éteinte (MotionRecharge) : au branchement du câble, l'écran s'allume un
 // instant : un anneau qui se remplit jusqu'au niveau, l'éclair, « 42 % », « En charge · pleine
@@ -69,6 +70,7 @@ Item {
                 width: Theme.chargeBolt.width; height: Theme.chargeBolt.height
                 source: "icons/bolt.svg"
                 sourceSize: Qt.size(width * Math.max(1, Theme.scale) * 2, height * Math.max(1, Theme.scale) * 2)
+                layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
             }
         }
         Column {

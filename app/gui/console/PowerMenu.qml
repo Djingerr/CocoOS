@@ -265,6 +265,7 @@ FocusScope {
                     width: Theme.powerChipIcon; height: width
                     source: "icons/power-off.svg"
                     sourceSize: Qt.size(width * Math.max(1, Theme.scale) * 2, height * Math.max(1, Theme.scale) * 2)
+                    layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
                 }
             }
             Text {

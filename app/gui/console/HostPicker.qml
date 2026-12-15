@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 
 // Choix du PC (ChoixPC) : un menu de verre sous la pastille du PC, « Jouer depuis » : les PC
 // appairés (connecté et coché, en veille avec « Réveiller », introuvable), puis « Ajouter un
@@ -250,6 +251,7 @@ FocusScope {
                             width: Theme.pickerPlus; height: width
                             source: "icons/plus.svg"
                             sourceSize: Qt.size(width * Math.max(1, Theme.scale) * 2, height * Math.max(1, Theme.scale) * 2)
+                            layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter

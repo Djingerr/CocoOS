@@ -187,6 +187,7 @@ Item {
             width: 20; height: 14
             sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
             opacity: 0.5
+            layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
