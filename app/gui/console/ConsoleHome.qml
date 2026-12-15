@@ -2973,6 +2973,14 @@ FocusScope {
         { key: "photo", label: qsTr("Photo"), value: activeProfileInfo && activeProfileInfo.photo ? qsTr("Ajoutée") : qsTr("Aucune"),
           sub: qsTr("Envoyée depuis votre téléphone, par code QR"), action: true, group: "profile" },
         { key: "continue", label: qsTr("Continuer"), action: true, group: "next" } ]
+    // Plusieurs profils : « Qui joue ? » une fois, quand le démarrage est vraiment fini (ni la
+    // séquence ni la jaquette qui s'ouvre ne doivent encore être à l'écran). Un seul : personne ne le voit.
+    property bool whoAsked: false
+    function askWhoPlaysAfterBoot() {
+        if (whoAsked || bootUnfold.active || !setupDone || profileList.length < 2) return
+        whoAsked = true
+        Qt.callLater(openWhoPlays)
+    }
     function openWhoPlays() {
         whoPlays.profiles = profileList
         whoPlays.activeId = consoleConfig.activeProfile
@@ -3976,6 +3984,7 @@ FocusScope {
             id: bootUnfold
             anchors.fill: parent
             z: 2
+            onFinished: home.askWhoPlaysAfterBoot()      // (la jaquette de l'animation recouvrait « Qui joue ? »)
             onUnfolding: {
                 homeScreen.returnStyle = "boot"
                 homeScreen.leaveStyle = "spread"
@@ -4035,7 +4044,7 @@ FocusScope {
                 if (mode === "cold")
                     home.refocus()
                 // Plusieurs profils : qui joue ? (un seul : personne ne le voit jamais)
-                if (mode === "cold" && home.setupDone && home.profileList.length > 1) Qt.callLater(home.openWhoPlays)
+                if (mode === "cold") home.askWhoPlaysAfterBoot()
                 // Leurs premiers relevés (D-Bus, synchrones) attendaient la fin de la
                 // séquence : rien ne doit bloquer le fil GUI pendant l'animation.
                 SystemStatus.start()
