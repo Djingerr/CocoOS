@@ -26,7 +26,8 @@ Companion et Steam), **[V]** lu dans le code, **[H]** hypothèse ou estimation.
   elle (gain perdu : ~1 s). À revoir si ces blocages quittent le fil de l'interface.
 - Reste côté PC, non fait (Apollo intouchable sur DJINGER) : Apollo refait le tour de ses encodeurs
   à chaque partie (`Encoder reenumeration is required`, 0,64 s), parce qu'il crée un écran virtuel
-  neuf. `encoder = amdvce` dans sa configuration en économiserait une partie.
+  neuf. Fait le 15/12 avec l'accord de Marco (`encoder = amdvce`, Apollo redémarré) : la recherche
+  ne teste plus que l'encodeur AMD, ~0,47 s ; GMod A → jeu 5,5 à 6,3 s sur 3 lancements. **[M]**
 
 ## 1. Ce qui se passe aujourd'hui
 
