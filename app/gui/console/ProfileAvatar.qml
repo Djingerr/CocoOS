@@ -14,15 +14,17 @@ Item {
 
     width: size; height: size
 
+    // (le blanc des accents devient gris foncé en thème clair : l'initiale suit la clarté du fond)
+    readonly property color disc: Theme.accentColor(root.color.toString())
     Rectangle {
         anchors.fill: parent
         radius: width / 2
-        color: root.color
+        color: root.disc
         visible: img.status !== Image.Ready
         Text {
             anchors.centerIn: parent
             text: Profiles.initial(root.name)
-            color: "#141416"
+            color: 0.299 * root.disc.r + 0.587 * root.disc.g + 0.114 * root.disc.b > 0.55 ? "#141416" : "#F5F5F7"
             font.family: Theme.fontUi
             font.weight: Font.DemiBold
             font.pixelSize: root.size * 0.46

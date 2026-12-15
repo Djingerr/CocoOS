@@ -2964,7 +2964,10 @@ FocusScope {
     }
     function profileAction(key) {
         var id = consoleConfig.activeProfile
-        if (key === "name") { renameFor = id; openKeyboard("profileRename", qsTr("Votre prénom")) }
+        if (key === "name") {
+            renameFor = id
+            openKeyboard("profileRename", qsTr("Votre prénom"), activeProfileInfo ? activeProfileInfo.name : "")
+        }
         else if (key === "photo") openProfilePhoto(id)
     }
     readonly property var setupProfileRows: [
@@ -3544,13 +3547,13 @@ FocusScope {
     }
     // Le clavier à l'écran, pour : "password" (Wi-Fi), "ssid" (réseau masqué), "address" (IP d'un PC).
     property string keyboardFor: "password"
-    function openKeyboard(purpose, prompt) {
+    function openKeyboard(purpose, prompt, initial) {
         keyboardFor = purpose
         keyboard.prompt = prompt
         keyboard.masked = purpose === "password"
         keyboard.minLength = purpose === "password" ? 8 : 1      // WPA : 8 caractères au moins
         keyboard.context = setupFlow.shown ? qsTr("PREMIÈRE CONFIGURATION") : ""
-        keyboard.open("")
+        keyboard.open(initial || "")
     }
     // Réseau masqué : son nom, puis son mot de passe (vide : réseau ouvert).
     function askWifiPassword(ssid) {
