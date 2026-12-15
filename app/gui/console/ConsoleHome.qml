@@ -2941,6 +2941,7 @@ FocusScope {
         name = name.trim()
         if (name === "") return
         consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, id, { name: name }))
+        if (settingsScreen.opened) refreshSettings()
     }
     function openProfilePhoto(id) {
         if (!PhoneUpload.start(qsTr("Photo de profil"), qsTr("Choisissez une photo : elle sera recadrée en rond."),
@@ -2959,6 +2960,7 @@ FocusScope {
         var url = PhoneUpload.keepImage(path, id)
         if (url === "") { homeScreen.toast(qsTr("La photo n'a pas pu être rangée.")); return }
         consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, id, { photo: url }))
+        if (settingsScreen.opened) refreshSettings()
     }
     function profileAction(key) {
         var id = consoleConfig.activeProfile
@@ -3083,7 +3085,9 @@ FocusScope {
         PhoneUpload.stop()
         setupPhone.url = ""
         setupPhone.busy = false
-        setupFlow.forceActiveFocus()
+        if (setupFlow.shown) setupFlow.forceActiveFocus()
+        else if (settingsScreen.opened) settingsScreen.forceActiveFocus()
+        else homeScreen.forceActiveFocus()
     }
     function sleepLabel(seconds) {
         return seconds === 0 ? qsTr("Jamais")
@@ -3330,12 +3334,16 @@ FocusScope {
                                group: "sleep" } ] })
 
         var hiddenCount = Library.parse(consoleConfig.hiddenGames, []).length
-        var profileRows = profileList.map(function(p, i) {
+        var mine = [ { key: "profile:rename", label: qsTr("Renommer"), value: activeProfileInfo ? activeProfileInfo.name : "",
+                       action: true, group: "profileMine", section: qsTr("Mon profil") },
+                     { key: "profile:photo", label: qsTr("Changer la photo"), sub: qsTr("Envoyée depuis votre téléphone, par code QR"),
+                       action: true, group: "profileMine" } ]
+        var profileRows = mine.concat(profileList.map(function(p, i) {
             var active = p.id === consoleConfig.activeProfile
             return { key: "profile:" + p.id, label: p.name, check: active, action: !active, chevron: false, group: "profiles",
                      sub: active ? qsTr("Profil actuel") : qsTr("A : passer à ce profil"),
                      section: i === 0 ? qsTr("Qui utilise la console") : undefined }
-        }).concat([ { key: "profile:add", label: qsTr("Ajouter un profil"), action: true, group: "profileAdd" } ])
+        })).concat([ { key: "profile:add", label: qsTr("Ajouter un profil"), action: true, group: "profileAdd" } ])
           .concat(profileList.filter(function(p) { return p.id !== consoleConfig.activeProfile }).map(function(p, i) {
             return { key: "profile:delete:" + p.id, label: qsTr("Supprimer %1").arg(p.name), hold: true,
                      doneLabel: qsTr("Profil supprimé"), group: "profileDelete",
@@ -3445,6 +3453,8 @@ FocusScope {
     }
     function settingAction(key) {
         if (key === "profile:add") openKeyboard("profileName", qsTr("Nom du profil"))
+        else if (key === "profile:rename") profileAction("name")
+        else if (key === "profile:photo") profileAction("photo")
         else if (key.indexOf("profile:") === 0) switchProfile(key.slice(8))
         else if (key === "mic:preview") micPreview.open()
         else if (key === "mic:source") openMicSource()
