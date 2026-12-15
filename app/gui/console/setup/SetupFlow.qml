@@ -50,6 +50,7 @@ FocusScope {
     signal rescanHosts()
     signal pairCancelled()
     signal prefChanged(string key, int index)
+    signal prefAction(string key)
     signal closeRequested()
     signal homeReturn()                  // la fin : l'accueil revient (en éventail)
     signal finished()
@@ -527,6 +528,7 @@ FocusScope {
                 focus: true
                 active: content.opacity > 0
                 onChanged: function(key, index) { root.prefChanged(key, index) }
+                onAction: function(key) { root.prefAction(key) }
                 onStarted: root.finish()
             }
             Legend { hints: [ { glyph: "A", label: qsTr("Modifier") }, { glyph: "≡", label: qsTr("Commencer") },

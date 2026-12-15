@@ -905,11 +905,17 @@ FocusScope {
             CompanionClient.uploadArt(artPicker.gameId, artPicker.kind, path)
         }
         function onTextReceived(text) {
+            if (setupPhone.opened) {
+                setupPhone.busy = true
+                CompanionClient.setArtProviderKey(text)
+                return
+            }
             if (!artPicker.opened) return
             artPicker.busy = true
             CompanionClient.setArtProviderKey(text)
         }
         function onUrlChanged() {      // expirée (10 min) : le code disparaît
+            if (PhoneUpload.url === "" && setupPhone.opened && !setupPhone.busy) home.closeSetupPhone()
             if (PhoneUpload.url === "" && !artPicker.busy) artPicker.uploadUrl = ""
         }
     }
@@ -925,6 +931,11 @@ FocusScope {
             if (artPicker.opened) artPicker.bankOffer = !configured
         }
         function onArtProviderSet(ok) {
+            if (setupPhone.opened) {
+                home.setupArtBank = ok ? 1 : -1
+                home.closeSetupPhone()
+                return
+            }
             artPicker.busy = false
             artPicker.uploadUrl = ""
             homeScreen.toast(ok ? qsTr("Banque d’images activée : de nouvelles images arrivent.")
@@ -1694,7 +1705,9 @@ FocusScope {
                                          && !micPreview.opened
                                          && Qt.application.state === Qt.ApplicationActive
                                          && !!settingsPages[settingsScreen.page] && settingsPages[settingsScreen.page].key === "mic"
-    readonly property bool micPageShown: micSettingsShown && !micSimulation
+    // (la première configuration montre aussi le niveau du micro, sur sa page Bibliothèque)
+    readonly property bool micPageShown: (micSettingsShown && !micSimulation)
+                                         || (setupFlow.shown && setupFlow.step === "library" && onTop && !!mic)
     onMicSettingsShownChanged: if (!micSettingsShown) simulatedMic.monitoring = false
     onMicPageShownChanged: {
         if (!mic) return
@@ -2166,6 +2179,9 @@ FocusScope {
     // dans les préférences Moonlight, la conf console ou le système, et y est écrit
     // aussitôt : pas d'état à part.
     property var optionChoices: ({})
+    // Glyphes des boutons : Réglages et première configuration.
+    readonly property var buttonChoices: [ { label: qsTr("Auto"), value: "auto" }, { label: "Xbox", value: "xbox" },
+                                           { label: "PlayStation", value: "playstation" }, { label: "Nintendo", value: "nintendo" } ]
     property var optionTabs: []
     property bool optionAutoBitrate: false   // le débit suit résolution et fréquence
     // Curseur du débit, en Mb/s : bornes et crans marqués.
@@ -2233,8 +2249,7 @@ FocusScope {
                       { label: qsTr("Jamais"), value: 0 } ]
         var closeGame = [ { label: qsTr("15 min"), value: 15 }, { label: qsTr("30 min"), value: 30 },
                           { label: qsTr("60 min"), value: 60 }, { label: qsTr("Jamais"), value: 0 } ]
-        var buttons = [ { label: qsTr("Auto"), value: "auto" }, { label: "Xbox", value: "xbox" },
-                        { label: "PlayStation", value: "playstation" }, { label: "Nintendo", value: "nintendo" } ]
+        var buttons = buttonChoices
         var sounds = [ { label: qsTr("Coupés"), value: false }, { label: qsTr("Activés"), value: true } ]
         var motion = [ { label: qsTr("Non"), value: false }, { label: qsTr("Oui"), value: true } ]
         var rumble = [ { label: qsTr("Off"), value: 0 }, { label: qsTr("Légères"), value: 0.6 },
@@ -2856,12 +2871,38 @@ FocusScope {
         return { total: allTiles.length, done: allTiles.length, playnite: false }
     }
     readonly property var setupSleepChoices: [30, 60, 120, 300, 600, 1800, 0]
+    property int setupArtBank: 0         // clé SteamGridDB pendant la configuration : 1 acceptée, -1 refusée
+    function openSetupArtBank() {
+        if (!PhoneUpload.start(qsTr("Banque d’images"),
+                               qsTr("Créez une clé gratuite sur steamgriddb.com/profile/preferences/api (connexion avec Steam), puis collez-la ici."),
+                               qsTr("Envoyer à la console"), qsTr("Clé envoyée. Regardez la console."), 0, 0)) {
+            setupArtBank = -1
+            return
+        }
+        setupPhone.title = qsTr("Scannez pour coller votre clé SteamGridDB")
+        setupPhone.rows = SystemStatus.qrRows(PhoneUpload.url)
+        setupPhone.busy = false
+        setupPhone.url = PhoneUpload.url
+        setupPhone.forceActiveFocus()
+    }
+    function closeSetupPhone() {
+        PhoneUpload.stop()
+        setupPhone.url = ""
+        setupPhone.busy = false
+        setupFlow.forceActiveFocus()
+    }
     function sleepLabel(seconds) {
         return seconds === 0 ? qsTr("Jamais")
              : seconds < 60 ? qsTr("Après %1 s").arg(seconds) : qsTr("Après %1 min").arg(seconds / 60)
     }
     function applySetupPref(key, index) {
-        if (key === "accent") {
+        if (key.indexOf("mic:") === 0) {
+            applySetting(key, index)
+        } else if (key === "appearance") {
+            consoleConfig.appearance = index === 1 ? "light" : "dark"
+        } else if (key === "buttons") {
+            consoleConfig.buttonLayout = buttonChoices[index].value
+        } else if (key === "accent") {
             consoleConfig.accent = Theme.accentChoices[index]
         } else if (key === "sounds") {
             consoleConfig.sounds = index === 1
@@ -3370,15 +3411,35 @@ FocusScope {
             library.done: home.setupLibrary.done
             library.total: home.setupLibrary.total
             library.rows: [
+                { key: "appearance", label: qsTr("Apparence"), options: [qsTr("Sombre"), qsTr("Clair")],
+                  index: consoleConfig.appearance === "light" ? 1 : 0, group: "prefs", section: qsTr("Préférences") },
                 { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentSwatches,
                   options: [qsTr("Orange"), Theme.light ? qsTr("Noir") : qsTr("Blanc"), qsTr("Bleu"), qsTr("Vert"), qsTr("Rose")],
-                  index: Math.max(0, Theme.accentChoices.indexOf(consoleConfig.accent)), group: "prefs", section: qsTr("Préférences") },
+                  index: Math.max(0, Theme.accentChoices.indexOf(consoleConfig.accent)), group: "prefs" },
+                // La manette branchée est reconnue (Auto) ; on peut imposer ses glyphes.
+                { key: "buttons", label: qsTr("Boutons à l’écran"),
+                  sub: InputStatus.layout !== "" ? qsTr("Manette reconnue : %1").arg(home.buttonChoices.filter(function(b) { return b.value === InputStatus.layout }).map(function(b) { return b.label })[0] || InputStatus.layout) : "",
+                  options: home.buttonChoices.map(function(b) { return b.label }),
+                  index: Math.max(0, home.buttonChoices.map(function(b) { return b.value }).indexOf(consoleConfig.buttonLayout)), group: "prefs" },
                 { key: "sounds", label: qsTr("Sons de l’interface"), toggle: true, options: [qsTr("Coupés"), qsTr("Activés")],
                   index: consoleConfig.sounds ? 1 : 0, group: "prefs" },
                 { key: "uninstalled", label: qsTr("Jeux non installés"), sub: qsTr("Les afficher dans la bibliothèque"),
                   toggle: true, options: [qsTr("Masqués"), qsTr("Affichés")], index: consoleConfig.showUninstalled ? 1 : 0, group: "prefs" },
                 { key: "sleep", label: qsTr("Mise en veille"), options: home.setupSleepChoices.map(home.sleepLabel),
                   index: Math.max(0, home.setupSleepChoices.indexOf(consoleConfig.idleSeconds)), group: "prefs" } ]
+                // Le micro de la console (si le PC le reçoit) : l'activer, et parler pour voir le niveau.
+                .concat(home.mic && home.mic.supported ? [
+                    { key: "mic:send", label: qsTr("Micro de la console"), toggle: true, options: [qsTr("Désactivé"), qsTr("Activé")],
+                      index: home.mic.sending ? 1 : 0, group: "mic", section: qsTr("Micro"), height: Theme.micRowTwoLine,
+                      sub: qsTr("%1 l'entend : chat vocal, jeux, appels").arg(home.activeHostName) } ]
+                    .concat(home.mic.sending ? [ { key: "mic:level", label: qsTr("Parlez pour l'essayer"), meter: home.mic,
+                                                   height: Theme.micRowHeight, group: "mic" } ] : []) : [])
+                // Plus belles jaquettes et fonds : la clé SteamGridDB, collée depuis le téléphone.
+                .concat(CompanionClient.paired ? [ { key: "images", label: qsTr("Plus belles images"), action: true,
+                    group: "images", section: qsTr("Images des jeux"),
+                    sub: home.setupArtBank === 1 ? qsTr("Banque SteamGridDB activée")
+                       : home.setupArtBank === -1 ? qsTr("Clé refusée : réessayez")
+                       : qsTr("Facultatif · une clé gratuite SteamGridDB, depuis le téléphone") } ] : [])
             onLanguageChosen: function(index) {
                 var p = StreamingPreferences
                 p.language = index === 1 ? p.LANG_EN : p.LANG_FR
@@ -3402,10 +3463,18 @@ FocusScope {
             onPairCancelled: home.cancelSetupPairing()
             pair.onSubmitted: function(code) { CompanionClient.confirmPairing(code) }
             onPrefChanged: function(key, index) { home.applySetupPref(key, index) }
+            onPrefAction: function(key) { if (key === "images") home.openSetupArtBank() }
             onCloseRequested: { home.addingHost = false; home.cancelSetupPairing() }
             onHomeReturn: home.endSetup()
             onFinished: homeScreen.forceActiveFocus()
             onShownChanged: shown ? Qt.callLater(focusStep) : homeScreen.forceActiveFocus()
+        }
+        // Code QR de la configuration (clé SteamGridDB), par-dessus elle.
+        PhonePrompt {
+            id: setupPhone
+            anchors.fill: parent
+            z: setupFlow.z + 1
+            onCancelled: home.closeSetupPhone()
         }
 
         SettingsScreen {

@@ -49,12 +49,19 @@ Item {
         library.done: 132
         library.total: 214
         library.rows: [
+            { key: "appearance", label: "Apparence", options: ["Sombre", "Clair"], index: 0, group: "prefs", section: "Préférences" },
             { key: "accent", label: "Couleur d’accent", options: ["Orange", "Blanc", "Bleu", "Vert", "Rose"], index: 0,
-              swatches: Theme.accentChoices, group: "prefs", section: "Préférences" },
+              swatches: Theme.accentChoices, group: "prefs" },
+            { key: "buttons", label: "Boutons à l’écran", sub: "Manette reconnue : PlayStation",
+              options: ["Auto", "Xbox", "PlayStation", "Nintendo"], index: 0, group: "prefs" },
             { key: "sounds", label: "Sons de l’interface", toggle: true, options: ["Coupés", "Activés"], index: 1, group: "prefs" },
             { key: "uninstalled", label: "Jeux non installés", sub: "Les afficher dans la bibliothèque", toggle: true,
               options: ["Masqués", "Affichés"], index: 0, group: "prefs" },
-            { key: "sleep", label: "Mise en veille", options: ["Après 5 min"], index: 0, group: "prefs" } ]
+            { key: "sleep", label: "Mise en veille", options: ["Après 5 min"], index: 0, group: "prefs" },
+            { key: "mic:send", label: "Micro de la console", toggle: true, options: ["Désactivé", "Activé"], index: 1,
+              group: "mic", section: "Micro", height: Theme.micRowTwoLine, sub: "PC-Salon l'entend : chat vocal, jeux, appels" },
+            { key: "images", label: "Plus belles images", action: true, group: "images", section: "Images des jeux",
+              sub: "Facultatif · une clé gratuite SteamGridDB, depuis le téléphone" } ]
         pair.hostName: "PC-Salon"
         pair.code: demo.args.companion === "1" ? "" : "4827"
         pair.mode: demo.args.companion === "1" ? "companion" : "moonlight"

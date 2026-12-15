@@ -7,6 +7,7 @@ import SystemStatus 1.0
 import SystemProperties 1.0
 import InputStatus 1.0
 import WifiSetup 1.0
+import PhoneUpload 1.0
 import "../../../../app/gui/console"
 import "../../../../app/gui/console/StreamProfiles.js" as Profiles
 import "../../../../app/gui/console/BootTimeline.js" as Boot
@@ -1489,9 +1490,16 @@ Item {
             verify(setup.library.total > 0)
             compare(setup.library.covers.length, 10)
             tryVerify(function() { return setup.activeFocus })
+            compare(setup.library.rows.map(function(r) { return r.key }),
+                    ["appearance", "accent", "buttons", "sounds", "uninstalled", "sleep"])
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down)    // Boutons à l'écran : Auto → PlayStation
+            keyClick(Qt.Key_Right); keyClick(Qt.Key_Right)
+            tryCompare(Theme, "buttonLayout", "playstation")
+            keyClick(Qt.Key_Left); keyClick(Qt.Key_Left)     // retour à Auto (stub : aucune manette, Xbox)
+            tryCompare(Theme, "buttonLayout", "xbox")
             keyClick(Qt.Key_Down); keyClick(Qt.Key_Down)    // Jeux non installés : masqués
             keyClick(Qt.Key_Left)
-            tryVerify(function() { return setup.library.rows[2].index === 0 })
+            tryVerify(function() { return setup.library.rows[4].index === 0 })
             InputStatus.start = true                        // Start (≡) : Commencer
             keyPress(Qt.Key_Hangup); keyRelease(Qt.Key_Hangup)
             InputStatus.start = false
@@ -2726,6 +2734,23 @@ Item {
             keyClick(Qt.Key_Escape)
             tryCompare(launchScreen, "active", false, 2000)
             home.closedGame = ""
+        }
+
+        // Première configuration : la clé SteamGridDB collée depuis le téléphone (code QR).
+        function test_9lc_setupArtBankFromThePhone() {
+            var calls = CompanionClient.artCalls.length
+            home.openSetupArtBank()
+            verify(PhoneUpload.url !== "")                   // la page web est ouverte, le code affiché
+            PhoneUpload.textReceived("cle123")
+            compare(CompanionClient.artCalls[calls], "key:cle123")
+            CompanionClient.artProviderSet(true)
+            compare(home.setupArtBank, 1)
+            compare(PhoneUpload.url, "")                     // le code s'en va
+            home.openSetupArtBank()
+            PhoneUpload.textReceived("mauvaise")
+            CompanionClient.artProviderSet(false)
+            compare(home.setupArtBank, -1)
+            home.setupArtBank = 0
         }
 
         // LOG-01 (suite) : ComputerManager retire l'hôte oublié de sa liste dans un fil de travail,

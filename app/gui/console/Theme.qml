@@ -1921,6 +1921,7 @@ QtObject {
     readonly property int libPrefsLeft: 700
     readonly property int libPrefsWidth: 484
     readonly property int libStartGap: 26
+    readonly property int libPrefsBottom: 96          // sous « Commencer » : la place de la légende
     // Accents proposés (SetupBibliotheque) ; l'accent choisi suit en phase 9.
     // Code QR de l'installation (hors maquette) : carte blanche, 4 modules de marge.
     readonly property int qrTopGap: 10
