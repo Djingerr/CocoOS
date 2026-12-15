@@ -18,7 +18,7 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Audit de nuit fusionné (`d409b60f`) | À vérifier | essais à la manette |
 | Téléchargement / désinstallation à distance | Terminée | Coco, 2026-12-10 |
 | Pause d'un téléchargement face à Steam, QUEUED, mauvais compte | À vérifier | tests seulement |
-| Ouverture de session automatique de DJINGER | À faire | par Coco : `netplwiz` (e-mail + mot de passe du compte Microsoft) et « terminer la configuration après une mise à jour » ; `AutoAdminLogon=1` déjà posé |
+| Ouverture de session automatique de DJINGER | Terminée | 2026-12-15 : mot de passe enregistré par Coco avec Sysinternals Autologon (chiffré) ; redémarrage à 09:29:45, session ouverte seule à 09:30:26, Companion joignable à 09:30:41 |
 | Micro en jeu (touche), défauts de revue | À faire | `docs/ai/HANDOFF.md` |
 | Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi pas encore disponible |
 | Fermeture du jeu après inactivité (défaut 30 min) | À vérifier | `test_9k2`, captures de veille ; vrai jeu sur DJINGER |
