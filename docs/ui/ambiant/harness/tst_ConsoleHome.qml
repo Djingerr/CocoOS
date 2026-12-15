@@ -76,6 +76,16 @@ Item {
             walk(home)
             return found
         }
+        // « Joueur 1 » seul, sans code ni compte Steam (la première configuration lui en donne).
+        function profileReset() {
+            var keep = home.profileList[0].id
+            if (home.activeProfileInfo.id !== keep) home.switchProfile(keep)
+            home.profileList.filter(function(p) { return p.id !== keep }).forEach(function(p) { home.removeProfile(p.id) })
+            home.setProfilePin(keep, "")
+            home.setProfileSteam(keep, "", "")
+            home.renameProfile(keep, "Joueur 1")
+            home.addingProfile = false
+        }
         function dialog(title) {
             var found = null
             var walk = function(from) {
@@ -1509,18 +1519,6 @@ Item {
             verify(setup.pair.done)                         // déjà appairé : la coche
             tryVerify(function() { return setup.activeFocus })
             keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // Continuer
-            compare(setup.step, "profile")                  // qui êtes-vous ? : prénom et photo
-            compare(setup.profileRows.map(function(r) { return r.key }), ["name", "photo", "pin", "continue"])
-            tryVerify(function() { return setup.activeFocus })
-            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); keyClick(Qt.Key_Down)    // Continuer
-            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
-            compare(setup.step, "profile")                  // pas sans code : on le choisit d'abord
-            var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
-            verify(pad.opened)
-            for (var k = 0; k < 4; k++) keyClick(Qt.Key_Return)   // 0000
-            verify(pad.opened)                              // la confirmation
-            for (k = 0; k < 4; k++) keyClick(Qt.Key_Return)
-            verify(!pad.opened)
             compare(setup.step, "speed")                    // le test de connexion part seul
             var tests = CompanionClient.speedTests
             tryCompare(home.setupSpeed, "state", "testing")
@@ -1532,20 +1530,50 @@ Item {
             tryVerify(function() { return setup.activeFocus })
             keyClick(Qt.Key_Down)                           // Continuer
             keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
+            compare(setup.step, "profile")                  // qui êtes-vous ? : prénom, photo, code
+            compare(setup.profileRows.map(function(r) { return r.key }), ["name", "photo", "pin", "continue"])
+            tryVerify(function() { return setup.activeFocus })
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); keyClick(Qt.Key_Down)    // Continuer
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
+            compare(setup.step, "profile")                  // pas sans code : on le choisit d'abord
+            var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
+            verify(pad.opened)
+            for (var k = 0; k < 4; k++) keyClick(Qt.Key_Return)   // 0000
+            verify(pad.opened)                              // la confirmation
+            for (k = 0; k < 4; k++) keyClick(Qt.Key_Return)
+            verify(!pad.opened)
+            compare(setup.step, "steam")                    // votre compte Steam (2 comptes sur le PC de démo)
+            tryVerify(function() { return home.setupSteam.state === "done" })
+            compare(setup.steamRows.map(function(r) { return r.key }),
+                    ["steam:765611980001", "steam:765611980002", "missing", "continue"])   // (clé d'API déjà connue)
+            compare(setup.steamRows[3].label, "Passer")     // aucun compte choisi
+            tryVerify(function() { return setup.activeFocus })
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // Marco
+            compare(home.activeProfileInfo.steam, "765611980001")
+            compare(setup.steamRows[3].label, "Continuer")
+            var switches = CompanionClient.accountSwitches.length
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down)    // « Mon compte n'est pas dans la liste »
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
+            compare(setup.steamRows.map(function(r) { return r.key }),
+                    ["steam:765611980001", "steam:765611980002", "missing", "add", "continue"])
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down)    // Continuer
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
+            compare(CompanionClient.accountSwitches.length, switches)   // pas encore : à l'écran Bibliothèque
             compare(setup.step, "accounts")
             CompanionClient.libraries([ { pluginId: "cb91dfc9-b977-43bf-8e70-55f46e410fab", name: "Steam", clientInstalled: true,
                                           canConnect: true, connected: true },
                                         { pluginId: "00000002-dbd1-46c6-b5d0-b1ba559d10e4", name: "Epic", clientInstalled: true,
                                           canConnect: true, connected: false } ], true)
             compare(setup.accountRows.map(function(r) { return r.key }),
-                    ["lib:cb91dfc9-b977-43bf-8e70-55f46e410fab", "lib:00000002-dbd1-46c6-b5d0-b1ba559d10e4", "continue"])
+                    ["lib:00000002-dbd1-46c6-b5d0-b1ba559d10e4", "continue"])   // Steam a son écran
             tryVerify(function() { return setup.activeFocus })
-            keyClick(Qt.Key_Down)                           // Epic : se connecter sur le PC
-            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // Epic : se connecter sur le PC
             compare(CompanionClient.libraryConnects[CompanionClient.libraryConnects.length - 1], "00000002-dbd1-46c6-b5d0-b1ba559d10e4")
             keyClick(Qt.Key_Down)                           // Continuer
             keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
             compare(setup.step, "library")
+            compare(CompanionClient.accountSwitches[switches], "765611980001")   // le compte bascule pendant les réglages
+            CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
             verify(setup.library.total > 0)
             compare(setup.library.covers.length, 10)
             tryVerify(function() { return setup.activeFocus })
@@ -2801,6 +2829,7 @@ Item {
 
         // Profils : chacun ses favoris et son apparence ; « Qui joue ? » change de profil.
         function test_9ld2_profilesKeepTheirOwnFavorites() {
+            profileReset()
             compare(home.profileList.length, 1)                       // « Joueur 1 », d'office
             var me = home.profileList[0].id
             var game = home.currentTile().name
@@ -2862,6 +2891,7 @@ Item {
         // Supprimer : un simple appui confirme ; le profil actuel part après le passage à un autre (avec
         // son code), et B pendant ce passage annule tout.
         function test_9ld6_deleteProfiles() {
+            profileReset()
             var me = home.activeProfileInfo.id
             var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
             home.addProfile("Zoé", "4321")                      // (passe sur Zoé)
@@ -2888,8 +2918,47 @@ Item {
             home.removeProfile(zoe)
         }
 
+        // « + » de Qui joue ? : prénom et code, puis la suite de « Vous » (photo, compte Steam) dans le
+        // parcours de la configuration ; un compte déjà pris se confirme ; le compte bascule à la fin.
+        function test_9ld7_newProfileWalkthrough() {
+            profileReset()
+            var me = home.activeProfileInfo.id
+            home.setProfileSteam(me, "765611980001", "Marco")
+            var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
+            var setup = find(home.Window.window.contentItem, "firstStep")
+            home.newProfileNamed("Zoé")
+            for (var k = 0; k < 2; k++) { keyClick(Qt.Key_1); keyClick(Qt.Key_2); keyClick(Qt.Key_3); keyClick(Qt.Key_4); keyClick(Qt.Key_Return) }
+            verify(!pad.opened)
+            compare(home.activeProfileInfo.name, "Zoé")
+            verify(home.addingProfile && setup.shown)
+            compare(setup.step, "profile")
+            compare(setup.firstStep, "profile")
+            home.profileAction("continue")                       // (son code est déjà là)
+            compare(setup.step, "steam")
+            tryVerify(function() { return home.setupSteam.state === "done" })
+            compare(setup.steamRows[0].sub, "Déjà le compte de Joueur 1")
+            var switches = CompanionClient.accountSwitches.length
+            home.setupSteamAction("steam:765611980001")          // déjà pris : on confirme d'abord
+            var confirm = findItem(function(c) { return c.holdToConfirm !== undefined && c.opened && c.title === "Marco est déjà le compte de Joueur 1" })
+            verify(confirm)
+            verify(!confirm.holdToConfirm)
+            confirm.focusedButton = 1
+            confirm.activate()
+            compare(home.activeProfileInfo.steam, "765611980001")
+            home.setupSteamAction("continue")                    // fini : le parcours se referme, le compte bascule
+            verify(!home.addingProfile)
+            tryVerify(function() { return !setup.shown })
+            compare(CompanionClient.accountSwitches[switches], "765611980001")
+            CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
+            var zoe = home.activeProfileInfo.id
+            home.switchProfile(me)
+            home.removeProfile(zoe)
+            home.setProfileSteam(me, "", "")
+        }
+
         // Le compte Steam d'un profil : choisi dans son menu, et le PC bascule quand on passe au profil.
         function test_9ld5_profileSteamAccount() {
+            profileReset()
             var me = home.activeProfileInfo.id
             var switches = CompanionClient.accountSwitches.length
             home.openProfileMenu(me)
@@ -2956,6 +3025,7 @@ Item {
         // Le code à 4 chiffres : choisi à la création, demandé pour passer au profil, et pour ouvrir
         // le menu de celui de quelqu'un d'autre.
         function test_9ld4_profilePin() {
+            profileReset()
             var me = home.activeProfileInfo.id
             var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
             home.newProfileNamed("Léa")
