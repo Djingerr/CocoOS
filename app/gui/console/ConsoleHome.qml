@@ -918,6 +918,11 @@ FocusScope {
             CompanionClient.uploadArt(artPicker.gameId, artPicker.kind, path)
         }
         function onTextReceived(text) {
+            if (setupPhone.opened && home.phoneTextFor === "steamkey") {
+                setupPhone.busy = true
+                CompanionClient.setSteamApiKey(text)
+                return
+            }
             if (setupPhone.opened) {
                 setupPhone.busy = true
                 CompanionClient.setArtProviderKey(text)
@@ -2942,6 +2947,23 @@ FocusScope {
         accountPickFor = id
         CompanionClient.fetchAccounts()
     }
+    // La clé d'API Web Steam, collée depuis le téléphone (code QR) : le PC connaît alors les jeux
+    // possédés par chaque compte (sinon, seulement ceux installés ou lancés en dernier par lui).
+    property string phoneTextFor: ""            // "steamkey" : le texte reçu est la clé d'API Steam
+    function openSteamKeyPrompt() {
+        if (!PhoneUpload.start(qsTr("Clé d'API Steam"),
+                               qsTr("Connecté à Steam, créez une clé gratuite sur steamcommunity.com/dev/apikey (domaine : cocoos), puis collez-la ici."),
+                               qsTr("Envoyer à la console"), qsTr("Clé envoyée. Regardez la console."), 0, 0)) {
+            homeScreen.toast(qsTr("Pas de réseau : impossible d'afficher le code."))
+            return
+        }
+        phoneTextFor = "steamkey"
+        setupPhone.title = qsTr("Scannez pour coller votre clé d'API Steam")
+        setupPhone.rows = SystemStatus.qrRows(PhoneUpload.url)
+        setupPhone.busy = false
+        setupPhone.url = PhoneUpload.url
+        setupPhone.forceActiveFocus()
+    }
     function applyProfileAccount() {
         var p = activeProfileInfo
         if (!p || !p.steam || accountSwitching) return
@@ -2970,6 +2992,7 @@ FocusScope {
         accountPickFor = ""
         if (!p) return
         if (key === "add") { CompanionClient.addAccount("steam"); return }
+        if (key === "steamkey") { openSteamKeyPrompt(); return }
         var changes = key === "none" ? { steam: "", steamName: "" }
                     : { steam: key.slice(6), steamName: (accountMenu.names || {})[key.slice(6)] || "" }
         consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, p.id, changes))
@@ -2998,7 +3021,8 @@ FocusScope {
             accountMenu.message = qsTr("Les comptes déjà connectés une fois sur le PC, avec « Se souvenir de moi ».")
             accountMenu.actions = steam.accounts.map(function(a) {
                 return { label: a.id === p.steam ? qsTr("%1 · actuel").arg(a.name) : a.name, key: "steam:" + a.id }
-            }).concat([ { label: qsTr("Ajouter un compte sur le PC"), key: "add" },
+            }).concat([ { label: steam.keyConfigured ? qsTr("Changer la clé d'API Steam") : qsTr("Ajouter la clé d'API Steam (jeux de chaque compte)"), key: "steamkey" },
+                        { label: qsTr("Ajouter un compte sur le PC"), key: "add" },
                         { label: qsTr("Aucun : ne pas changer de compte"), key: "none" } ])
             accountMenu.open()
         }
@@ -3006,6 +3030,13 @@ FocusScope {
             if (!home.accountSwitching || id !== home.accountSwitching.id) return
             if (state === "DONE") home.accountSwitchEnded(qsTr("Les jeux de %1 sont là.").arg(home.accountSwitching.name))
             else if (state === "ERROR") home.accountSwitchEnded(home.accountError(error))
+        }
+        function onSteamApiKeySet(ok, code) {
+            home.phoneTextFor = ""
+            home.closeSetupPhone()
+            homeScreen.toast(ok ? qsTr("Clé d'API Steam enregistrée : chaque profil voit les jeux de son compte.")
+                           : code === "INVALID_KEY" ? qsTr("Steam a refusé cette clé.")
+                           : qsTr("Le PC n'a pas pu vérifier la clé auprès de Steam."))
         }
         function onAccountAdd(ok) {
             homeScreen.toast(ok ? qsTr("Steam s'ouvre sur l'écran du PC : connectez-vous avec « Se souvenir de moi », puis choisissez le compte ici.")
@@ -3939,7 +3970,7 @@ FocusScope {
             id: setupPhone
             anchors.fill: parent
             z: setupFlow.z + 1
-            onCancelled: { home.photoFor = ""; home.closeSetupPhone() }
+            onCancelled: { home.photoFor = ""; home.phoneTextFor = ""; home.closeSetupPhone() }
         }
 
         SettingsScreen {

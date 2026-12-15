@@ -2896,7 +2896,19 @@ Item {
             home.profileMenuChosen("steam")
             var menu = null
             tryVerify(function() { menu = dialog("Compte Steam de " + home.activeProfileInfo.name); return menu !== null }, 2000)
-            compare(menu.actions.map(function(a) { return a.key }), ["steam:765611980001", "steam:765611980002", "add", "none"])
+            compare(menu.actions.map(function(a) { return a.key }), ["steam:765611980001", "steam:765611980002", "steamkey", "add", "none"])
+            menu.focusedButton = 2                              // la clé d'API Steam, par le téléphone
+            home.accountPickFor = me
+            menu.activate()
+            verify(PhoneUpload.url !== "")
+            PhoneUpload.textReceived("ABCDEF0123456789ABCDEF0123456789")
+            compare(CompanionClient.steamKeys[CompanionClient.steamKeys.length - 1], "ABCDEF0123456789ABCDEF0123456789")
+            CompanionClient.steamApiKeySet(true, "")
+            compare(PhoneUpload.url, "")                        // le code s'en va
+            compare(home.phoneTextFor, "")
+            home.openProfileMenu(me)
+            home.profileMenuChosen("steam")
+            tryVerify(function() { menu = dialog("Compte Steam de " + home.activeProfileInfo.name); return menu !== null }, 2000)
             menu.focusedButton = 1
             menu.activate()                                     // Léa : le profil actif, donc tout de suite
             compare(home.activeProfileInfo.steam, "765611980002")

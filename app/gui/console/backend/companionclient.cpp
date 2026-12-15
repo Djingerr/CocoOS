@@ -968,6 +968,25 @@ void CompanionClient::addAccount(const QString& store)
     });
 }
 
+void CompanionClient::setSteamApiKey(const QString& key)
+{
+    if (m_token.isEmpty()) {
+        QTimer::singleShot(0, this, [this]() { emit steamApiKeySet(false, QStringLiteral("NOT_PAIRED")); });
+        return;
+    }
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/accounts/steam-key"));
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    req.setTransferTimeout(10000);
+    QNetworkReply* reply = m_nam->post(req, QJsonDocument(QJsonObject{{QStringLiteral("key"), key}}).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        const bool ok = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200;
+        const QString code = ok ? QString() : QJsonDocument::fromJson(reply->readAll()).object()
+                                     .value(QStringLiteral("error")).toObject().value(QStringLiteral("code")).toString();
+        emit steamApiKeySet(ok, code);
+    });
+}
+
 void CompanionClient::connectLibrary(const QString& pluginId)
 {
     if (m_token.isEmpty() || QUuid::fromString(pluginId).isNull()) {

@@ -184,6 +184,9 @@ public:
     Q_INVOKABLE void fetchAccounts();
     Q_INVOKABLE void switchAccount(const QString& store, const QString& id);
     Q_INVOKABLE void addAccount(const QString& store);
+    // POST /v1/accounts/steam-key : la clé d'API Web Steam (jeux possédés de chaque compte) → steamApiKeySet
+    // (`code` : INVALID_KEY, STEAM_UNAVAILABLE, ou vide).
+    Q_INVOKABLE void setSteamApiKey(const QString& key);
     Q_INVOKABLE void connectLibrary(const QString& pluginId);
     Q_INVOKABLE void setArtProviderKey(const QString& key); // → artProviderSet
 
@@ -204,6 +207,7 @@ signals:
     void accounts(const QVariantMap& steam, bool ok);
     void accountSwitch(const QString& store, const QString& id, const QString& state, const QString& error);
     void accountAdd(bool ok);
+    void steamApiKeySet(bool ok, const QString& code);
     void libraryConnect(const QString& pluginId, bool ok);
     void artProviderSet(bool ok);
     void artRemoved(const QString& gameId, int index, bool ok);
