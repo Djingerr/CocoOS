@@ -23,6 +23,7 @@ FocusScope {
     property string yKey: ""
     // Une carte centrée (DialogCard, avec un rond et son icône), au lieu du panneau latéral.
     property bool centered: false
+    property string icon: "mic"             // le rond de la carte centrée (icons/<icon>.svg)
 
     signal confirmed()
     signal chosen(string key)
@@ -157,7 +158,7 @@ FocusScope {
         Loader {
             anchors.fill: parent
             active: root.centered
-            sourceComponent: Component { Item { DialogCard { dialog: root } } }
+            sourceComponent: Component { Item { DialogCard { dialog: root; icon: root.icon } } }
         }
 
         // --- Panneau ---

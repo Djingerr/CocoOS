@@ -2760,6 +2760,35 @@ Item {
             home.closedGame = ""
         }
 
+        // Profils : chacun ses favoris et son apparence ; « Qui joue ? » change de profil.
+        function test_9ld2_profilesKeepTheirOwnFavorites() {
+            compare(home.profileList.length, 1)                       // « Joueur 1 », d'office
+            var me = home.profileList[0].id
+            var game = home.currentTile().name
+            var before = home.favoriteNames().length
+            home.toggleFavorite()
+            compare(home.favoriteNames().length, before + 1)
+            home.addProfile("Ami")
+            compare(home.profileList.length, 2)
+            compare(home.activeProfileInfo.name, "Ami")
+            compare(home.favoriteNames().length, 0)                   // le nouveau profil part de zéro
+            home.applySetting("accent", 2)                         // le bleu, pour l'ami
+            tryVerify(function() { return Qt.colorEqual(Theme.accent, Theme.accentChoices[2]) })
+            home.openWhoPlays()
+            var d = dialog("Qui joue ?")
+            verify(d)
+            compare(d.actions.length, 2)
+            d.focusedButton = 0
+            d.activate()                                              // retour au premier
+            compare(home.activeProfileInfo.id, me)
+            tryVerify(function() { return Qt.colorEqual(Theme.accent, Theme.accentChoices[0]) })   // son accent
+            verify(home.favoriteNames().indexOf(game) >= 0)           // ses favoris
+            home.removeProfile(home.profileList[1].id)
+            compare(home.profileList.length, 1)
+            home.toggleFavorite()
+            compare(home.favoriteNames().length, before)
+        }
+
         // Première configuration : la clé SteamGridDB collée depuis le téléphone (code QR).
         function test_9lc_setupArtBankFromThePhone() {
             var calls = CompanionClient.artCalls.length

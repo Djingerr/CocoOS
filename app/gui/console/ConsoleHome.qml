@@ -21,6 +21,7 @@ import "Format.js" as Format
 import "Library.js" as Library
 import "Search.js" as Search
 import "StreamProfiles.js" as StreamProfiles
+import "Profiles.js" as Profiles
 import "BootTimeline.js" as Boot
 
 // Écran d'accueil de la console : la logique. La présentation est ailleurs :
@@ -113,6 +114,11 @@ FocusScope {
         property string hiddenGames: "[]"      // jeux masqués (« Gérer le jeu » de la fiche), par nom (JSON)
         property string volumeHud: "left"      // indicateur du volume : left, center, right
         property string preferredHost: ""      // PC choisi (ChoixPC) ; vide : le premier trouvé
+        // Profils (« Qui joue ? », Profiles.js) : la liste [{ id, name, color }], l'actif, et les
+        // réglages rangés des autres (JSON).
+        property string profiles: "[]"
+        property string activeProfile: ""
+        property string profileData: "{}"
     }
 
     Component.onCompleted: {
@@ -133,6 +139,7 @@ FocusScope {
         })
         if (devShots.length > 0) devShot.start()
         useIdleMock()
+        ensureProfiles()
         hideUpstreamChrome()
         Sounds.enabled = consoleConfig.sounds
         Theme.reducedMotion = consoleConfig.reduceMotion
@@ -1177,10 +1184,12 @@ FocusScope {
         }
         // L'alimentation : le menu de MenuAlimentation (directement, sans partie en cours).
         var power = SystemStatus.powerActions.length > 0
-        if (running === "") {
+        var profiles = profileList.length > 1
+        if (running === "" && !profiles) {
             if (power) powerMenu.open()
             return
         }
+        if (profiles) actions.push({ label: qsTr("Changer de profil"), key: "profiles" })
         if (power) actions.push({ label: qsTr("Alimentation"), key: "power" })
         homeMenu.message = running !== "" ? qsTr("%1 est en cours sur %2.").arg(running).arg(activeHostName) : ""
         homeMenu.actions = actions
@@ -1335,7 +1344,9 @@ FocusScope {
 
     function homeMenuChosen(key) {
         var running = runningName()
-        if (key === "resume") {
+        if (key === "profiles") {
+            Qt.callLater(openWhoPlays)
+        } else if (key === "resume") {
             var index = findAppIndexByName(running)
             if (index >= 0) launchApp(index)
         } else if (key === "quit") {
@@ -2871,6 +2882,55 @@ FocusScope {
         return { total: allTiles.length, done: allTiles.length, playnite: false }
     }
     readonly property var setupSleepChoices: [30, 60, 120, 300, 600, 1800, 0]
+    // --- Profils : qui joue ---
+    readonly property var profileList: Library.parse(consoleConfig.profiles, [])
+    readonly property var activeProfileInfo: profileList.filter(function(p) { return p.id === consoleConfig.activeProfile })[0] || null
+    // Le premier profil, celui de toujours : « Joueur 1 », avec les réglages déjà là.
+    function ensureProfiles() {
+        if (profileList.length > 0) return
+        consoleConfig.profiles = JSON.stringify([ { id: "p1", name: qsTr("Joueur 1"), color: Theme.accentChoices[0] } ])
+        consoleConfig.activeProfile = "p1"
+    }
+    function profileValues() {
+        var v = {}
+        Profiles.KEYS.forEach(function(k) { v[k] = consoleConfig[k] })
+        return v
+    }
+    function switchProfile(id) {
+        if (id === consoleConfig.activeProfile || !profileList.some(function(p) { return p.id === id })) return
+        var r = Profiles.swap(Library.parse(consoleConfig.profileData, {}), consoleConfig.activeProfile, profileValues(), id)
+        Profiles.KEYS.forEach(function(k) { consoleConfig[k] = r.values[k] })
+        consoleConfig.profileData = JSON.stringify(r.store)
+        consoleConfig.activeProfile = id
+        rebuildShelf()
+        if (settingsScreen.opened) refreshSettings()
+        homeScreen.toast(qsTr("Bonjour %1 !").arg(activeProfileInfo ? activeProfileInfo.name : ""))
+    }
+    function addProfile(name) {
+        name = name.trim()
+        if (name === "") return
+        var id = Profiles.nextId(profileList)
+        var used = profileList.map(function(p) { return p.color })
+        var color = Theme.accentChoices.filter(function(c) { return used.indexOf(c) < 0 })[0] || Theme.accentChoices[0]
+        consoleConfig.profileData = JSON.stringify(Profiles.fresh(Library.parse(consoleConfig.profileData, {}), id, profileValues()))
+        consoleConfig.profiles = JSON.stringify(profileList.concat([ { id: id, name: name, color: color } ]))
+        switchProfile(id)
+    }
+    function removeProfile(id) {
+        if (id === consoleConfig.activeProfile || profileList.length < 2) return
+        var r = Profiles.remove(profileList, Library.parse(consoleConfig.profileData, {}), id)
+        consoleConfig.profileData = JSON.stringify(r.store)
+        consoleConfig.profiles = JSON.stringify(r.list)
+        if (settingsScreen.opened) refreshSettings()
+    }
+    function openWhoPlays() {
+        whoPlays.actions = profileList.map(function(p) {
+            return { label: p.id === consoleConfig.activeProfile ? qsTr("%1 · actuel").arg(p.name) : p.name, key: p.id }
+        })
+        whoPlays.open()
+        whoPlays.focusedButton = Math.max(0, profileList.findIndex(function(p) { return p.id === consoleConfig.activeProfile }))
+    }
+
     // --- Première configuration : test de connexion et comptes de jeux ---
     readonly property var setupProfileKeys: ["balanced", "quality", "competitive", "saver"]
     readonly property var setupProfileNames: ({ competitive: qsTr("Compétitif"), balanced: qsTr("Équilibré"),
@@ -3040,6 +3100,9 @@ FocusScope {
         consoleConfig.accent = Theme.accentChoices[0]
         consoleConfig.appearance = "dark"
         consoleConfig.showUninstalled = true
+        consoleConfig.profiles = "[]"                       // un seul profil, « Joueur 1 », de nouveau
+        consoleConfig.profileData = "{}"
+        ensureProfiles()
         setupFlow.firstStep = "hello"
         setupFlow.go("hello")
         setupDone = false
@@ -3221,6 +3284,20 @@ FocusScope {
                                group: "sleep" } ] })
 
         var hiddenCount = Library.parse(consoleConfig.hiddenGames, []).length
+        var profileRows = profileList.map(function(p, i) {
+            var active = p.id === consoleConfig.activeProfile
+            return { key: "profile:" + p.id, label: p.name, check: active, action: !active, chevron: false, group: "profiles",
+                     sub: active ? qsTr("Profil actuel") : qsTr("A : passer à ce profil"),
+                     section: i === 0 ? qsTr("Qui utilise la console") : undefined }
+        }).concat([ { key: "profile:add", label: qsTr("Ajouter un profil"), action: true, group: "profileAdd" } ])
+          .concat(profileList.filter(function(p) { return p.id !== consoleConfig.activeProfile }).map(function(p, i) {
+            return { key: "profile:delete:" + p.id, label: qsTr("Supprimer %1").arg(p.name), hold: true,
+                     doneLabel: qsTr("Profil supprimé"), group: "profileDelete",
+                     section: i === 0 ? qsTr("Supprimer un profil") : undefined,
+                     footnote: i === 0 ? qsTr("Ses favoris, jeux récents et préférences sont effacés de la console.") : undefined }
+          }))
+        pages.push({ key: "profiles", label: qsTr("Profils"), tile: { color: Theme.setTileSleep, icon: "console" },
+                     value: activeProfileInfo ? activeProfileInfo.name : "", group: "system", rows: profileRows })
         pages.push({ key: "general", label: qsTr("Général"), tile: { color: Theme.setTileGeneral, icon: "general" },
                      group: "system",
                      rows: [ { key: "appearance", label: qsTr("Apparence"), options: [qsTr("Sombre"), qsTr("Clair")],
@@ -3302,6 +3379,10 @@ FocusScope {
             resetConsole()
             return
         }
+        if (key.indexOf("profile:delete:") === 0) {         // « Supprimer … », maintenu
+            removeProfile(key.slice(15))
+            return
+        }
         if (key === "hidden") {                     // « Réafficher les jeux masqués », maintenu
             consoleConfig.hiddenGames = "[]"
             rebuildShelf()
@@ -3317,7 +3398,9 @@ FocusScope {
         refreshSettings()
     }
     function settingAction(key) {
-        if (key === "mic:preview") micPreview.open()
+        if (key === "profile:add") openKeyboard("profileName", qsTr("Nom du profil"))
+        else if (key.indexOf("profile:") === 0) switchProfile(key.slice(8))
+        else if (key === "mic:preview") micPreview.open()
         else if (key === "mic:source") openMicSource()
         else if (key.indexOf("wifi:") === 0) chooseNetwork(key.slice(5))
     }
@@ -3690,12 +3773,24 @@ FocusScope {
         startDown: function() { return InputStatus.startHeld() }
         onAccepted: function(text) {
             home.refocus()                  // le clavier fermé ne doit plus rien avaler
-            if (home.keyboardFor === "ssid") home.askWifiPassword(text)
+            if (home.keyboardFor === "profileName") home.addProfile(text)
+            else if (home.keyboardFor === "ssid") home.askWifiPassword(text)
             else if (home.keyboardFor === "address") home.addHostAt(text)
             else home.connectWifi(text)
         }
         onCancelled: settingsScreen.opened ? settingsScreen.forceActiveFocus()
                    : setupFlow.shown ? setupFlow.focusStep() : home.openWifi()
+    }
+
+    // --- Qui joue ? (démarrage, menu Home) ---
+    ConsoleDialog {
+        id: whoPlays
+        anchors.fill: parent
+        centered: true
+        icon: "gamepad"
+        title: qsTr("Qui joue ?")
+        onChosen: function(key) { home.switchProfile(key) }
+        onClosed: if (!settingsScreen.opened) homeScreen.forceActiveFocus()
     }
 
     // --- « Gérer le jeu » : le menu de la fiche ---
@@ -3878,6 +3973,8 @@ FocusScope {
                              + ", image la plus longue " + longestFrame.toFixed(1) + " ms")
                 if (mode === "cold")
                     home.refocus()
+                // Plusieurs profils : qui joue ? (un seul : personne ne le voit jamais)
+                if (mode === "cold" && home.setupDone && home.profileList.length > 1) Qt.callLater(home.openWhoPlays)
                 // Leurs premiers relevés (D-Bus, synchrones) attendaient la fin de la
                 // séquence : rien ne doit bloquer le fil GUI pendant l'animation.
                 SystemStatus.start()
