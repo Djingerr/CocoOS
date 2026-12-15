@@ -1486,6 +1486,11 @@ Item {
             verify(setup.pair.done)                         // déjà appairé : la coche
             tryVerify(function() { return setup.activeFocus })
             keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // Continuer
+            compare(setup.step, "profile")                  // qui êtes-vous ? : prénom et photo
+            compare(setup.profileRows.map(function(r) { return r.key }), ["name", "photo", "continue"])
+            tryVerify(function() { return setup.activeFocus })
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down)    // Continuer
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
             compare(setup.step, "speed")                    // le test de connexion part seul
             var tests = CompanionClient.speedTests
             tryCompare(home.setupSpeed, "state", "testing")
@@ -2804,6 +2809,20 @@ Item {
             CompanionClient.artProviderSet(false)
             compare(home.setupArtBank, -1)
             home.setupArtBank = 0
+        }
+
+        function test_9lc2_profileNameAndPhoto() {
+            var id = home.activeProfileInfo.id
+            home.profileAction("name")
+            compare(home.keyboardFor, "profileRename")
+            home.renameProfile(id, "  Léa ")
+            compare(home.activeProfileInfo.name, "Léa")
+            home.profileAction("photo")                      // le code QR s'ouvre
+            verify(PhoneUpload.url !== "")
+            PhoneUpload.imageReceived("/tmp/x.jpg")          // (la doublure rend le chemin tel quel)
+            compare(home.activeProfileInfo.photo, "/tmp/x.jpg")
+            compare(home.photoFor, "")
+            PhoneUpload.stop()
         }
 
         // LOG-01 (suite) : ComputerManager retire l'hôte oublié de sa liste dans un fil de travail,

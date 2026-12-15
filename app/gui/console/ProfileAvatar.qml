@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import "Profiles.js" as Profiles
 
 // L'avatar d'un profil : sa photo en rond, ou l'initiale de son nom sur sa couleur.
 Item {

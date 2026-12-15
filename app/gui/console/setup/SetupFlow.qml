@@ -31,6 +31,12 @@ FocusScope {
     // d'action et de choix lui reviennent (« continue » fait avancer ici).
     property var speedRows: []
     property var accountRows: []
+    // Profil : le prénom et la photo du profil actif (ProfileAvatar), les lignes (faites par l'appelant).
+    property var profileRows: []
+    property string profileName: ""
+    property string profilePhoto: ""
+    property color profileColor: Theme.accent
+    signal profileAction(string key)
     signal speedAction(string key)
     signal speedChanged(string key, int index)
     signal accountAction(string key)
@@ -76,7 +82,7 @@ FocusScope {
     }
     function focusStep() {
         var page = { hello: helloPage, language: languageList, wifi: wifiList, pc: pcList, install: installPage,
-                     pair: pairPage, speed: speedList, accounts: accountList, library: libraryPage.list }[step]
+                     pair: pairPage, profile: profileList, speed: speedList, accounts: accountList, library: libraryPage.list }[step]
         if (page) page.forceActiveFocus()
     }
     function back() {
@@ -87,7 +93,7 @@ FocusScope {
             return
         }
         var prev = { language: "hello", wifi: "language", pc: wifiAvailable ? "wifi" : "language",
-                     install: "pc", pair: "pc", speed: "pc", accounts: "speed", library: "accounts" }[step]
+                     install: "pc", pair: "pc", profile: "pc", speed: "profile", accounts: "speed", library: "accounts" }[step]
         if (!prev) return
         Sounds.play("back")
         if (step === "pair") pairCancelled()
@@ -101,7 +107,7 @@ FocusScope {
     }
     property bool finishing: false
     property bool forward: true
-    readonly property var order: ["hello", "language", "wifi", "pc", "install", "pair", "speed", "accounts", "library"]
+    readonly property var order: ["hello", "language", "wifi", "pc", "install", "pair", "profile", "speed", "accounts", "library"]
     readonly property var lists: ({ wifi: wifiList, pc: pcList })
 
     visible: shown || fade.running
@@ -211,7 +217,7 @@ FocusScope {
         layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: content.blurPx / 16 }
 
         // En-tête : trois points (l'étape en cours étirée, les faites plus claires) et le libellé.
-        readonly property int stepNumber: ({ wifi: 1, pc: 2, install: 2, speed: 3, accounts: 3, library: 4 })[root.step] || 0
+        readonly property int stepNumber: ({ wifi: 1, pc: 2, install: 2, profile: 3, speed: 3, accounts: 3, library: 4 })[root.step] || 0
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
             y: Theme.setupDotsTop
@@ -525,9 +531,40 @@ FocusScope {
                 id: pairPage
                 anchors.fill: parent
                 focus: true
-                onContinued: root.firstStep === "pc" ? root.closeRequested() : root.go("speed")
+                onContinued: root.firstStep === "pc" ? root.closeRequested() : root.go("profile")
                 onBackRequested: root.back()
             }
+        }
+
+        // --- Profil : qui êtes-vous ? (prénom, photo) ---
+        Page {
+            key: "profile"
+            title: qsTr("Qui êtes-vous ?")
+            text: qsTr("Votre prénom et votre photo s'affichent sur l'accueil, pour changer de profil d'un geste.")
+            ProfileAvatar {
+                x: (parent.width - width) / 2
+                y: Theme.setupListTop - 34
+                size: 96
+                name: root.profileName
+                photo: root.profilePhoto
+                color: root.profileColor
+            }
+            SettingsList {
+                id: profileList
+                x: (parent.width - width) / 2
+                y: Theme.setupListTop + 82
+                width: Theme.setupLanguageWidth; height: contentHeight
+                metrics: Theme.listSettings
+                focus: true
+                rows: root.profileRows
+                onActionRequested: function(key) { if (key === "continue") root.go("speed"); else root.profileAction(key) }
+            }
+            Legend { hints: [ { glyph: "A", label: qsTr("Choisir") }, { glyph: "B", label: qsTr("Retour") } ]
+                     pressing: profileList.pressing
+                     onTriggered: function(glyph) {
+                         if (glyph === "A") profileList.activate()
+                         else if (glyph === "B") root.back()
+                     } }
         }
 
         // --- Connexion : le débit vers le PC, la qualité d'image conseillée ---

@@ -907,6 +907,12 @@ FocusScope {
     Connections {
         target: PhoneUpload
         function onImageReceived(path) {
+            if (!artPicker.opened && photoFor !== "") {
+                home.setProfilePhoto(photoFor, path)
+                photoFor = ""
+                home.closeSetupPhone()
+                return
+            }
             if (!artPicker.opened) return
             artPicker.busy = true
             CompanionClient.uploadArt(artPicker.gameId, artPicker.kind, path)
@@ -2924,6 +2930,43 @@ FocusScope {
         consoleConfig.profiles = JSON.stringify(r.list)
         if (settingsScreen.opened) refreshSettings()
     }
+    // Renommer un profil, lui donner sa photo (depuis le téléphone, par code QR).
+    property string photoFor: ""           // le profil dont la photo est attendue
+    property string renameFor: ""
+    function renameProfile(id, name) {
+        name = name.trim()
+        if (name === "") return
+        consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, id, { name: name }))
+    }
+    function openProfilePhoto(id) {
+        if (!PhoneUpload.start(qsTr("Photo de profil"), qsTr("Choisissez une photo : elle sera recadrée en rond."),
+                               qsTr("Envoyer à la console"), qsTr("Photo envoyée. Regardez la console."), 512, 512)) {
+            homeScreen.toast(qsTr("Pas de réseau : la photo se fera plus tard, dans Réglages › Profils."))
+            return
+        }
+        photoFor = id
+        setupPhone.title = qsTr("Scannez pour envoyer votre photo")
+        setupPhone.rows = SystemStatus.qrRows(PhoneUpload.url)
+        setupPhone.busy = false
+        setupPhone.url = PhoneUpload.url
+        setupPhone.forceActiveFocus()
+    }
+    function setProfilePhoto(id, path) {
+        var url = PhoneUpload.keepImage(path, id)
+        if (url === "") { homeScreen.toast(qsTr("La photo n'a pas pu être rangée.")); return }
+        consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, id, { photo: url }))
+    }
+    function profileAction(key) {
+        var id = consoleConfig.activeProfile
+        if (key === "name") { renameFor = id; openKeyboard("profileRename", qsTr("Votre prénom")) }
+        else if (key === "photo") openProfilePhoto(id)
+    }
+    readonly property var setupProfileRows: [
+        { key: "name", label: qsTr("Prénom"), value: activeProfileInfo ? activeProfileInfo.name : "", action: true,
+          group: "profile", section: qsTr("Votre profil") },
+        { key: "photo", label: qsTr("Photo"), value: activeProfileInfo && activeProfileInfo.photo ? qsTr("Ajoutée") : qsTr("Aucune"),
+          sub: qsTr("Envoyée depuis votre téléphone, par code QR"), action: true, group: "profile" },
+        { key: "continue", label: qsTr("Continuer"), action: true, group: "next" } ]
     function openWhoPlays() {
         whoPlays.actions = profileList.map(function(p) {
             return { label: p.id === consoleConfig.activeProfile ? qsTr("%1 · actuel").arg(p.name) : p.name, key: p.id }
@@ -3636,6 +3679,11 @@ FocusScope {
             pair.onSubmitted: function(code) { CompanionClient.confirmPairing(code) }
             onPrefChanged: function(key, index) { home.applySetupPref(key, index) }
             onPrefAction: function(key) { if (key === "images") home.openSetupArtBank() }
+            profileRows: home.setupProfileRows
+            profileName: home.activeProfileInfo ? home.activeProfileInfo.name : ""
+            profilePhoto: home.activeProfileInfo ? (home.activeProfileInfo.photo || "") : ""
+            profileColor: home.activeProfileInfo ? home.activeProfileInfo.color : Theme.accent
+            onProfileAction: function(key) { home.profileAction(key) }
             speedRows: home.setupSpeedRows
             accountRows: home.setupAccountRows
             onSpeedAction: function(key) { if (key === "retest") home.startSetupSpeed() }
@@ -3655,7 +3703,7 @@ FocusScope {
             id: setupPhone
             anchors.fill: parent
             z: setupFlow.z + 1
-            onCancelled: home.closeSetupPhone()
+            onCancelled: { home.photoFor = ""; home.closeSetupPhone() }
         }
 
         SettingsScreen {
@@ -3775,6 +3823,7 @@ FocusScope {
         onAccepted: function(text) {
             home.refocus()                  // le clavier fermé ne doit plus rien avaler
             if (home.keyboardFor === "profileName") home.addProfile(text)
+            else if (home.keyboardFor === "profileRename") home.renameProfile(home.renameFor, text)
             else if (home.keyboardFor === "ssid") home.askWifiPassword(text)
             else if (home.keyboardFor === "address") home.addHostAt(text)
             else home.connectWifi(text)
