@@ -74,6 +74,7 @@
 #include "gui/console/backend/inputstatus.h"
 #include "gui/console/backend/wifisetup.h"
 #include "gui/console/backend/phoneupload.h"
+#include "gui/console/backend/singleinstance.h"
 #endif
 
 #if defined(Q_OS_WIN32)
@@ -982,6 +983,11 @@ int main(int argc, char *argv[])
     app.setDesktopFileName("CocoOS");
     qputenv("SDL_VIDEO_WAYLAND_WMCLASS", "CocoOS");
     qputenv("SDL_VIDEO_X11_WMCLASS", "CocoOS");
+    // Une seule console à la fois : la deuxième ramène la première devant et s'arrête.
+    if (!SingleInstance::claim(app)) {
+        qInfo("[console-ui] Une console tourne déjà : elle revient devant, celle-ci s'arrête");
+        return 0;
+    }
 #endif
 
     // Register our C++ types for QML
