@@ -2,11 +2,18 @@
 
 #include <QDir>
 #include <QNetworkInterface>
+#include <QDateTime>
 #include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QUrl>
 #include <QSaveFile>
 #include <QTcpSocket>
 
 namespace {
+
+QDir imageDir() { return QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/profiles"); }
+bool validId(const QString& id) { return QRegularExpression("^[A-Za-z0-9]+$").match(id).hasMatch(); }
 
 constexpr int MaxHeader = 8 * 1024;
 constexpr int MaxClients = 4;
@@ -191,4 +198,21 @@ void PhoneUpload::readRequest(QTcpSocket* socket)
     reply(socket, "200 OK");
     stop();
     emit imageReceived(path);
+}
+
+void PhoneUpload::removeImage(const QString& id)
+{
+    if (!validId(id)) return;
+    QDir dir = imageDir();
+    for (const QString& old : dir.entryList({id + "-*.jpg"}, QDir::Files)) dir.remove(old);
+}
+
+QString PhoneUpload::keepImage(const QString& path, const QString& id)
+{
+    if (!validId(id)) return QString();
+    const QDir dir = imageDir();
+    if (!dir.mkpath(".")) return QString();
+    removeImage(id);
+    const QString target = dir.filePath(QString("%1-%2.jpg").arg(id).arg(QDateTime::currentMSecsSinceEpoch()));
+    return QFile::copy(path, target) ? QUrl::fromLocalFile(target).toString() : QString();
 }

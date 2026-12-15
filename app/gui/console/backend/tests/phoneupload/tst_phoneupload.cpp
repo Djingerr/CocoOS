@@ -1,4 +1,7 @@
+#include <QFile>
 #include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTcpSocket>
 #include <QTest>
 #include <QUrl>
@@ -42,6 +45,26 @@ private slots:
         QVERIFY(send(url, post + "4\r\n\r\n\xFF\xD8\xFF\xE0").startsWith("HTTP/1.1 200"));
         QCOMPARE(received.count(), 1);
         QVERIFY(upload.url().isEmpty());        // refermée après un envoi
+    }
+
+    void keep()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        QTemporaryDir tmp;
+        const QString src = tmp.filePath("a.jpg");
+        QFile f(src);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("\xFF\xD8\xFF");
+        f.close();
+        QVERIFY(PhoneUpload::keepImage(src, "../x").isEmpty());       // id refusé
+        const QString first = PhoneUpload::keepImage(src, "p9");
+        QVERIFY(first.startsWith("file://") && QFile::exists(QUrl(first).toLocalFile()));
+        QTest::qWait(5);
+        const QString second = PhoneUpload::keepImage(src, "p9");
+        QVERIFY(first != second);
+        QVERIFY(!QFile::exists(QUrl(first).toLocalFile()));            // l'ancienne a disparu
+        PhoneUpload::removeImage("p9");
+        QVERIFY(!QFile::exists(QUrl(second).toLocalFile()));
     }
 
     void text()

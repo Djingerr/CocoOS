@@ -37,4 +37,14 @@ TestCase {
         compare(r.list.length, 1)
         verify(r.store.p3 === undefined)
     }
+
+    function test_initialAndUpdate() {
+        compare(Profiles.initial("  élodie"), "É")
+        compare(Profiles.initial(""), "?")
+        var list = [ { id: "p1", name: "A" }, { id: "p2", name: "B" } ]
+        var next = Profiles.update(list, "p2", { photo: "x.jpg" })
+        compare(next[1].photo, "x.jpg")
+        compare(next[1].name, "B")
+        verify(list[1].photo === undefined)
+    }
 }

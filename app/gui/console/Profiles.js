@@ -50,3 +50,14 @@ function remove(list, store, id) {
     delete next[id]
     return { list: list.filter(function(p) { return p.id !== id }), store: next }
 }
+
+// La lettre d'un profil sans photo : l'initiale de son nom, en majuscule.
+function initial(name) {
+    var t = (name || "").trim()
+    return t === "" ? "?" : t.charAt(0).toUpperCase()
+}
+
+// Le profil `id` avec ces changements (nom, photo…) ; la liste d'origine n'est pas touchée.
+function update(list, id, changes) {
+    return list.map(function(p) { return p.id === id ? Object.assign({}, p, changes) : p })
+}

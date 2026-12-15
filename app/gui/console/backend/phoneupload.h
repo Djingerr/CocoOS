@@ -33,6 +33,12 @@ public:
                            const QString& smallWarning = QString());
     Q_INVOKABLE void stop();
 
+    // Range une image reçue (`path`, fichier temporaire) dans les données de la console, sous le nom
+    // `id` (lettres et chiffres) ; l'ancienne image de cet id disparaît. Rend son URL ("" : échec).
+    // Le nom change à chaque appel : l'affichage ne garde pas l'ancienne image en cache.
+    Q_INVOKABLE static QString keepImage(const QString& path, const QString& id);
+    Q_INVOKABLE static void removeImage(const QString& id);
+
 signals:
     void urlChanged();
     void imageReceived(const QString& path);   // fichier temporaire (JPEG)
