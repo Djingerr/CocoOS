@@ -56,7 +56,7 @@ Item {
     // L'engrenage (Réglages) : absent de la maquette AccueilCarrousel, ajouté à la demande de Coco
     // (2026-11-04). Il ouvre les Réglages plein écran ; Y ouvre toujours les Options.
     property bool settingsShown: true
-    // Le profil actif : son avatar et son prénom, à gauche des icônes (A : « Qui joue ? »).
+    // Le profil actif : son avatar, à gauche des icônes (A : « Qui joue ? »).
     property bool profileShown: true
     property string profileName: ""
     property string profilePhoto: ""
@@ -999,24 +999,11 @@ Item {
             SysButton {
                 key: "profile"
                 visible: root.profileShown
-                width: profileRow.width; height: Theme.profileAvatarSize
-                Row {
-                    id: profileRow
-                    spacing: Theme.profileGap
-                    ProfileAvatar {
-                        anchors.verticalCenter: parent.verticalCenter
-                        size: Theme.profileAvatarSize
-                        name: root.profileName; photo: root.profilePhoto; color: root.profileColor
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        width: Math.min(implicitWidth, Theme.profileNameMax)
-                        elide: Text.ElideRight
-                        text: root.profileName
-                        color: Theme.ink
-                        font.family: Theme.fontUi; font.pixelSize: Theme.profileNameSize; font.weight: Font.Medium
-                    }
+                width: Theme.profileAvatarSize; height: Theme.profileAvatarSize
+                ProfileAvatar {
+                    anchors.centerIn: parent
+                    size: Theme.profileAvatarSize
+                    name: root.profileName; photo: root.profilePhoto; color: root.profileColor
                 }
             }
 
