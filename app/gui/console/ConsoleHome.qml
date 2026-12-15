@@ -2919,6 +2919,7 @@ FocusScope {
     function removeProfile(id) {
         if (id === consoleConfig.activeProfile || profileList.length < 2) return
         var r = Profiles.remove(profileList, Library.parse(consoleConfig.profileData, {}), id)
+        PhoneUpload.removeImage(id)
         consoleConfig.profileData = JSON.stringify(r.store)
         consoleConfig.profiles = JSON.stringify(r.list)
         if (settingsScreen.opened) refreshSettings()
