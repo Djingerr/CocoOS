@@ -8,6 +8,7 @@ import "../.." as Harness
 // le chemin Companion, puis émettre ses signaux à la main. Mêmes propriétés,
 // méthodes et signaux que le vrai, pour ce qu'en fait ConsoleHome.
 QtObject {
+    id: stub
     property bool paired: false
     property double hostFreeBytes: -1
     property int storageRequests: 0
@@ -143,6 +144,16 @@ QtObject {
     signal artRemoved(string gameId, int index, bool ok)
     signal speedTestDone(real mbps)
     signal libraries(var list, bool ok)
+    signal accounts(var steam, bool ok)
+    signal accountSwitch(string store, string id, string state, string error)
+    signal accountAdd(bool ok)
+    property var steamAccounts: ({ current: "765611980001", accounts: [ { id: "765611980001", name: "Marco" },
+                                                                        { id: "765611980002", name: "Léa" } ] })
+    property var accountSwitches: []
+    property int accountAdds: 0
+    function fetchAccounts() { Qt.callLater(function() { stub.accounts(stub.steamAccounts, true) }) }
+    function switchAccount(store, id) { accountSwitches = accountSwitches.concat([id]) }
+    function addAccount(store) { accountAdds++ }
     signal libraryConnect(string pluginId, bool ok)
     property int speedTests: 0
     property var libraryConnects: []
