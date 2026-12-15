@@ -151,6 +151,9 @@ QtObject {
                                                                         { id: "765611980002", name: "Léa" } ] })
     property var accountSwitches: []
     property int accountAdds: 0
+    signal steamApiKeySet(bool ok, string code)
+    property var steamKeys: []
+    function setSteamApiKey(key) { steamKeys = steamKeys.concat([key]) }
     function fetchAccounts() { Qt.callLater(function() { stub.accounts(stub.steamAccounts, true) }) }
     function switchAccount(store, id) { accountSwitches = accountSwitches.concat([id]) }
     function addAccount(store) { accountAdds++ }
