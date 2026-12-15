@@ -12,6 +12,29 @@
 
 namespace {
 
+// Les adresses du texte d'aide (« steamcommunity.com/dev/apikey ») deviennent des liens, ouverts
+// dans un nouvel onglet : la page de la console reste là pour coller ce qu'on y a copié. `escaped` :
+// déjà échappé pour le HTML.
+QString linkify(const QString& escaped)
+{
+    static const QRegularExpression address(QStringLiteral(
+        R"((?:https?://)?((?:[a-z0-9-]+\.)+(?:com|net|org|io|fr|gg|tv)(?:/[^\s<>"(),]*)?))"),
+        QRegularExpression::CaseInsensitiveOption);
+    QString out;
+    qsizetype last = 0;
+    auto it = address.globalMatch(escaped);
+    while (it.hasNext()) {
+        const auto m = it.next();
+        QString target = m.captured(1);
+        qsizetype end = m.capturedEnd(0);
+        while (target.endsWith('.')) { target.chop(1); end--; }     // (point final de la phrase)
+        out += escaped.mid(last, m.capturedStart(0) - last);
+        out += QStringLiteral("<a href=\"https://%1\" target=\"_blank\" rel=\"noopener\">%1</a>").arg(target);
+        last = end;
+    }
+    return out + escaped.mid(last);
+}
+
 QDir imageDir() { return QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/profiles"); }
 bool validId(const QString& id) { return QRegularExpression("^[A-Za-z0-9]+$").match(id).hasMatch(); }
 
@@ -52,12 +75,12 @@ input[type=range]{width:100%;margin:0 0 24px}[hidden]{display:none!important}</s
 <h2>%TITLE%</h2><p id="s">%HINT%</p>%FIELD%<canvas id="c" hidden></canvas><input id="r" type="range" value="50" hidden><button id="b" disabled>%BUTTON%</button>
 <script>
 var f=document.getElementById("f"),b=document.getElementById("b"),s=document.getElementById("s"),W=%W%,H=%H%;
-var c=document.getElementById("c"),r=document.getElementById("r"),img=null,hint=s.textContent;
+var c=document.getElementById("c"),r=document.getElementById("r"),img=null,hint=s.innerHTML;
 // Le cadrage exact qu'aura la console : W:H, déplaçable sur le côté qui dépasse.
 function draw(){var t=W/H,cw=Math.min(img.width,img.height*t),ch=cw/t,p=r.value/100,k=Math.min(1,W/cw);
  c.width=Math.round(cw*k);c.height=Math.round(ch*k);
  c.getContext("2d").drawImage(img,(img.width-cw)*p,(img.height-ch)*p,cw,ch,0,0,c.width,c.height);
- r.hidden=img.width-cw<2&&img.height-ch<2;s.textContent=c.width<W/3?%SMALL%:hint}
+ r.hidden=img.width-cw<2&&img.height-ch<2;if(c.width<W/3)s.textContent=%SMALL%;else s.innerHTML=hint}
 function send(body){fetch(location.pathname,{method:"POST",body:body}).then(function(x){
  if(!x.ok)throw x.status;s.textContent=%DONE%;f.remove();b.remove();r.remove()}).catch(fail)}
 function fail(e){s.textContent="Erreur / Error "+e;b.disabled=false}
@@ -127,7 +150,7 @@ bool PhoneUpload::start(const QString& title, const QString& hint, const QString
     page.replace("%DONE%", jsString(done));
     page.replace("%SMALL%", jsString(smallWarning));
     // (le nom du jeu vient du PC : échappé, et remplacé en dernier)
-    page.replace("%BUTTON%", button.toHtmlEscaped()).replace("%HINT%", hint.toHtmlEscaped())
+    page.replace("%BUTTON%", button.toHtmlEscaped()).replace("%HINT%", linkify(hint.toHtmlEscaped()))
         .replace("%TITLE%", title.toHtmlEscaped());
     m_page = page.toUtf8();
 

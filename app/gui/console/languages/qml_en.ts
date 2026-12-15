@@ -151,17 +151,17 @@ From my phone</translation>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../ConsoleDialog.qml" line="289"/>
+        <location filename="../ConsoleDialog.qml" line="293"/>
         <source>Fermer</source>
         <translation>Close</translation>
     </message>
     <message>
-        <location filename="../ConsoleDialog.qml" line="290"/>
+        <location filename="../ConsoleDialog.qml" line="294"/>
         <source>Valider</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="../ConsoleDialog.qml" line="290"/>
+        <location filename="../ConsoleDialog.qml" line="294"/>
         <source>Maintenir</source>
         <translation>Hold</translation>
     </message>
@@ -1159,11 +1159,6 @@ The game is still running on the PC.</translation>
         <translation>Change the Steam API key</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3024"/>
-        <source>Ajouter la clé d&apos;API Steam (jeux de chaque compte)</source>
-        <translation>Add the Steam API key (each account&apos;s games)</translation>
-    </message>
-    <message>
         <location filename="../ConsoleHome.qml" line="3025"/>
         <source>Ajouter un compte sur le PC</source>
         <translation>Add an account on the PC</translation>
@@ -1382,6 +1377,11 @@ The game is still running on the PC.</translation>
         <location filename="../ConsoleHome.qml" line="3235"/>
         <source>Prénom</source>
         <translation>First name</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="3024"/>
+        <source>Ajouter la clé d&apos;API Steam</source>
+        <translation>Add the Steam API key</translation>
     </message>
     <message>
         <location filename="../ConsoleHome.qml" line="3236"/>

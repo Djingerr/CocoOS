@@ -67,6 +67,20 @@ private slots:
         QVERIFY(!QFile::exists(QUrl(second).toLocalFile()));
     }
 
+    void links()
+    {
+        PhoneUpload upload;
+        if (!upload.start("t", "Créez une clé sur steamcommunity.com/dev/apikey (domaine : cocoos), ou https://www.steamgriddb.com/profile.",
+                          "ok", "fait", 0, 0)) QSKIP("aucun réseau local");
+        const QUrl url(upload.url());
+        const QByteArray page = send(url, "GET " + url.path().toLatin1() + " HTTP/1.1\r\n\r\n");
+        const QByteArray steam = "<a href=\"https://steamcommunity.com/dev/apikey\" target=\"_blank\" rel=\"noopener\">steamcommunity.com/dev/apikey</a> (domaine";
+        const QByteArray grid = "<a href=\"https://www.steamgriddb.com/profile\" target=\"_blank\" rel=\"noopener\">www.steamgriddb.com/profile</a>.";
+        QVERIFY(page.contains(steam));
+        QVERIFY(page.contains(grid));
+        upload.stop();
+    }
+
     void text()
     {
         PhoneUpload upload;
