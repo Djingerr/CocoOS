@@ -12,6 +12,7 @@ Item {
 
     property bool running: false
     property bool leaving: false
+    property string summary: ""          // « Marco · Steam : Djinger · 42 jeux » ; vide : la bienvenue
     signal homeReturn()
     signal finished()
 
@@ -75,7 +76,7 @@ Item {
         Text {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: qsTr("Bienvenue dans CocoOS.")
+            text: root.summary !== "" ? root.summary : qsTr("Bienvenue dans CocoOS.")
             color: Theme.ink2
             font.family: Theme.fontUi; font.pixelSize: Theme.finSubSize; font.weight: Font.Medium
         }

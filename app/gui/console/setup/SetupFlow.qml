@@ -37,6 +37,12 @@ FocusScope {
     property string profilePhoto: ""
     property color profileColor: Theme.accent
     signal profileAction(string key)
+    // Compte Steam du profil (écran « Votre compte Steam ») : les lignes, faites par l'appelant.
+    property var steamRows: []
+    property string steamText: ""
+    signal steamAction(string key)
+    // Récapitulatif de la fin (« Marco · Steam : Djinger · 42 jeux »).
+    property alias summary: finishPage.summary
     signal speedAction(string key)
     signal speedChanged(string key, int index)
     signal accountAction(string key)
@@ -82,7 +88,7 @@ FocusScope {
     }
     function focusStep() {
         var page = { hello: helloPage, language: languageList, wifi: wifiList, pc: pcList, install: installPage,
-                     pair: pairPage, profile: profileList, speed: speedList, accounts: accountList, library: libraryPage.list }[step]
+                     pair: pairPage, profile: profileList, steam: steamList, speed: speedList, accounts: accountList, library: libraryPage.list }[step]
         if (page) page.forceActiveFocus()
     }
     function back() {
@@ -93,7 +99,7 @@ FocusScope {
             return
         }
         var prev = { language: "hello", wifi: "language", pc: wifiAvailable ? "wifi" : "language",
-                     install: "pc", pair: "pc", profile: "pc", speed: "profile", accounts: "speed", library: "accounts" }[step]
+                     install: "pc", pair: "pc", speed: "pc", profile: "speed", steam: "profile", accounts: "steam", library: "accounts" }[step]
         if (!prev) return
         Sounds.play("back")
         if (step === "pair") pairCancelled()
@@ -107,7 +113,7 @@ FocusScope {
     }
     property bool finishing: false
     property bool forward: true
-    readonly property var order: ["hello", "language", "wifi", "pc", "install", "pair", "profile", "speed", "accounts", "library"]
+    readonly property var order: ["hello", "language", "wifi", "pc", "install", "pair", "speed", "profile", "steam", "accounts", "library"]
     readonly property var lists: ({ wifi: wifiList, pc: pcList })
 
     visible: shown || fade.running
@@ -145,6 +151,9 @@ FocusScope {
         } else if (step === "accounts") {
             Sounds.play("select")
             accountAction("refresh")
+        } else if (step === "steam") {
+            Sounds.play("select")
+            steamAction("refresh")
         }
     }
     Keys.onReleased: function(event) {
@@ -217,7 +226,8 @@ FocusScope {
         layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: content.blurPx / 16 }
 
         // En-tête : trois points (l'étape en cours étirée, les faites plus claires) et le libellé.
-        readonly property int stepNumber: ({ wifi: 1, pc: 2, install: 2, profile: 3, speed: 3, accounts: 3, library: 4 })[root.step] || 0
+        readonly property int stepNumber: ({ wifi: 1, pc: 2, install: 2, speed: 2, profile: 3, steam: 3, accounts: 3, library: 4 })[root.step] || 0
+        readonly property var stepNames: [qsTr("RÉSEAU"), qsTr("PC"), qsTr("VOUS"), qsTr("CONSOLE")]
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
             y: Theme.setupDotsTop
@@ -242,7 +252,10 @@ FocusScope {
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("PREMIÈRE CONFIGURATION · %1 SUR %2").arg(Math.max(1, content.stepNumber)).arg(4)
+                // Un nouveau profil (« + » de Qui joue ?) rejoue seulement « Vous » : pas d'étapes à compter.
+                text: root.firstStep === "profile" ? qsTr("NOUVEAU PROFIL")
+                    : qsTr("ÉTAPE %1 SUR %2 · %3").arg(Math.max(1, content.stepNumber)).arg(4)
+                          .arg(content.stepNames[Math.max(1, content.stepNumber) - 1])
                 color: Theme.ink3
                 font.family: Theme.fontUi; font.pixelSize: Theme.setupStepSize; font.weight: Font.DemiBold
                 font.letterSpacing: 0.08 * Theme.setupStepSize
@@ -531,7 +544,7 @@ FocusScope {
                 id: pairPage
                 anchors.fill: parent
                 focus: true
-                onContinued: root.firstStep === "pc" ? root.closeRequested() : root.go("profile")
+                onContinued: root.firstStep === "pc" ? root.closeRequested() : root.go("speed")
                 onBackRequested: root.back()
             }
         }
@@ -567,6 +580,32 @@ FocusScope {
                      } }
         }
 
+        // --- Votre compte Steam : celui dont le profil voit les jeux (« continue » : décidé par l'appelant) ---
+        Page {
+            key: "steam"
+            title: qsTr("Votre compte Steam")
+            text: root.steamText
+            SettingsList {
+                id: steamList
+                x: (parent.width - width) / 2
+                y: Theme.setupListTop
+                width: Theme.setupLanguageWidth
+                height: Math.min(contentHeight, root.height - Theme.setupListTop - Theme.libPrefsBottom)
+                metrics: Theme.listSettings
+                focus: true
+                rows: root.steamRows
+                onActionRequested: function(key) { root.steamAction(key) }
+            }
+            Legend { hints: [ { glyph: "A", label: qsTr("Choisir") }, { glyph: "Y", label: qsTr("Actualiser") },
+                              { glyph: "B", label: qsTr("Retour") } ]
+                     pressing: steamList.pressing
+                     onTriggered: function(glyph) {
+                         if (glyph === "A") steamList.activate()
+                         else if (glyph === "Y") root.steamAction("refresh")
+                         else if (glyph === "B") root.back()
+                     } }
+        }
+
         // --- Connexion : le débit vers le PC, la qualité d'image conseillée ---
         Page {
             key: "speed"
@@ -581,7 +620,7 @@ FocusScope {
                 focus: true
                 rows: root.speedRows
                 onChanged: function(key, index) { root.speedChanged(key, index) }
-                onActionRequested: function(key) { if (key === "continue") root.go("accounts"); else root.speedAction(key) }
+                onActionRequested: function(key) { if (key === "continue") root.go("profile"); else root.speedAction(key) }
             }
             Legend { hints: [ { glyph: "A", label: qsTr("Choisir") }, { glyph: "Y", label: qsTr("Refaire le test") },
                               { glyph: "B", label: qsTr("Retour") } ]
@@ -596,8 +635,8 @@ FocusScope {
         // --- Comptes de jeux : les magasins de Playnite sur le PC ---
         Page {
             key: "accounts"
-            title: qsTr("Vos comptes de jeux")
-            text: qsTr("Les magasins connectés sur votre PC donnent leurs jeux à la console.")
+            title: qsTr("Vos autres magasins")
+            text: qsTr("Epic, GOG… connectés sur votre PC. Pour l'instant, leurs jeux sont partagés par tous les profils.")
             SettingsList {
                 id: accountList
                 x: (parent.width - width) / 2

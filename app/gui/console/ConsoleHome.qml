@@ -119,6 +119,7 @@ FocusScope {
         property string profiles: "[]"
         property string activeProfile: ""
         property string profileData: "{}"
+        property bool steamHintShown: false       // l'île « Liez votre compte Steam » a déjà été montrée
     }
 
     Component.onCompleted: {
@@ -2974,8 +2975,8 @@ FocusScope {
     function accountSwitchEnded(message) {
         accountSwitching = null
         accountSwitchTimeout.stop()
-        homeScreen.forceActiveFocus()
-        if (message !== "") homeScreen.toast(message)
+        refocusAfterPin()
+        if (message !== "" && !setupFlow.shown) homeScreen.toast(message)
     }
     function accountError(code) {
         return code === "GAME_RUNNING" ? qsTr("Fermez d'abord le jeu en cours sur le PC : Steam garde l'ancien compte.")
@@ -2993,11 +2994,123 @@ FocusScope {
         if (!p) return
         if (key === "add") { CompanionClient.addAccount("steam"); return }
         if (key === "steamkey") { openSteamKeyPrompt(); return }
-        var changes = key === "none" ? { steam: "", steamName: "" }
-                    : { steam: key.slice(6), steamName: (accountMenu.names || {})[key.slice(6)] || "" }
-        consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, p.id, changes))
+        if (key === "none") { setProfileSteam(p.id, "", ""); return }
+        chooseSteamAccount(p.id, key.slice(6), (accountMenu.names || {})[key.slice(6)] || "", true)
+    }
+    // Le compte `steamId` pour le profil `id` ; déjà celui d'un autre profil : on le confirme d'abord.
+    // `now` : le PC bascule tout de suite si c'est le profil actif (sinon au passage à ce profil).
+    function chooseSteamAccount(id, steamId, name, now) {
+        var owner = profileList.filter(function(o) { return o.id !== id && o.steam === steamId })[0]
+        var apply = function() {
+            setProfileSteam(id, steamId, name)
+            if (now && id === consoleConfig.activeProfile) applyProfileAccount()
+        }
+        if (!owner) { apply(); return }
+        confirmDialog.ask(qsTr("%1 est déjà le compte de %2").arg(name).arg(owner.name),
+                          qsTr("Les deux profils verront les mêmes jeux Steam, et joueront avec ce compte."),
+                          qsTr("Utiliser aussi"), apply, "", false)
+    }
+    function setProfileSteam(id, steamId, name) {
+        consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, id, { steam: steamId, steamName: name }))
         if (settingsScreen.opened) refreshSettings()
-        if (p.id === consoleConfig.activeProfile && changes.steam !== "") applyProfileAccount()
+    }
+
+    // --- « Votre compte Steam » : première configuration, et nouveau profil (« + » de Qui joue ?) ---
+    // Le compte choisi ne bascule pas tout de suite : à l'écran Bibliothèque (configuration), ou en
+    // refermant le nouveau profil — Steam et Playnite redémarrent sur le PC pendant 30 à 60 s.
+    property bool addingProfile: false
+    property var setupSteam: ({ state: "idle", accounts: [], keyConfigured: true })   // idle | loading | done
+    property bool setupSteamMissing: false      // « Mon compte n'est pas dans la liste » ouvert
+    property string steamFetchFor: ""           // "setup" : la réponse de GET /v1/accounts va à cet écran
+    // Console configurée avant les comptes par profil : une fois, si le PC a des comptes Steam et que le
+    // profil n'en a pas, on le dit (au démarrage).
+    function maybeSteamHint() {
+        var me = activeProfileInfo
+        if (!setupDone || consoleConfig.steamHintShown || !me || me.steam || steamFetchFor !== "") return
+        steamFetchFor = "hint"
+        CompanionClient.fetchAccounts()
+    }
+    function enterSteamStep() {
+        setupSteamMissing = false
+        refreshSetupSteam()
+        setupFlow.go("steam")
+    }
+    function refreshSetupSteam() {
+        setupSteam = { state: "loading", accounts: setupSteam.accounts || [], keyConfigured: setupSteam.keyConfigured }
+        steamFetchFor = "setup"
+        CompanionClient.fetchAccounts()
+    }
+    // Rien à choisir (PC sans Steam, Companion sans comptes) : l'écran passe tout seul.
+    function setupSteamLoaded(steam, ok) {
+        var list = ok && steam.accounts ? steam.accounts : []
+        setupSteam = { state: "done", accounts: list, keyConfigured: steam.keyConfigured !== false }
+        var me = activeProfileInfo
+        if (list.length === 0) {
+            if (setupFlow.shown && setupFlow.step === "steam" && setupFlow.forward) leaveSteamStep()
+            return
+        }
+        // Un seul compte sur le PC : c'est le sien, déjà coché (sauf s'il est pris par un autre profil).
+        if (me && !me.steam && list.length === 1
+                && !profileList.some(function(o) { return o.id !== me.id && o.steam === list[0].id }))
+            setProfileSteam(me.id, list[0].id, list[0].name)
+    }
+    function setupSteamAction(key) {
+        var me = activeProfileInfo
+        if (!me) return
+        if (key === "refresh") refreshSetupSteam()
+        else if (key === "missing") setupSteamMissing = !setupSteamMissing
+        else if (key === "add") CompanionClient.addAccount("steam")
+        else if (key === "steamkey") openSteamKeyPrompt()
+        else if (key === "continue") leaveSteamStep()
+        else if (key.indexOf("steam:") === 0) {
+            var id = key.slice(6)
+            var account = setupSteam.accounts.filter(function(a) { return a.id === id })[0]
+            if (me.steam === id) setProfileSteam(me.id, "", "")        // A sur le compte coché : décoché
+            else chooseSteamAccount(me.id, id, account ? account.name : "", false)
+        }
+    }
+    function leaveSteamStep() {
+        if (!addingProfile) { setupFlow.go("accounts"); return }
+        addingProfile = false                   // le nouveau profil est prêt : la console bascule son compte
+        applyProfileAccount()
+    }
+    readonly property var setupSteamRows: {
+        var s = setupSteam, me = activeProfileInfo, host = activeHostName
+        var section = qsTr("Comptes Steam de %1").arg(host)
+        if (s.state !== "done")
+            return [ { key: "loading", label: qsTr("Recherche des comptes Steam de %1…").arg(host), group: "steam", section: section },
+                     { key: "continue", label: qsTr("Passer"), action: true, group: "next" } ]
+        var rows = s.accounts.map(function(a, i) {
+            var owner = profileList.filter(function(o) { return me && o.id !== me.id && o.steam === a.id })[0]
+            return { key: "steam:" + a.id, label: a.name, check: !!me && me.steam === a.id, action: true, chevron: false,
+                     sub: owner ? qsTr("Déjà le compte de %1").arg(owner.name) : undefined,
+                     group: "steam", section: i === 0 ? section : undefined }
+        })
+        rows.push({ key: "missing", label: qsTr("Mon compte n'est pas dans la liste"), action: true, chevron: false,
+                    sub: setupSteamMissing ? qsTr("Une fois, devant le PC : connectez-vous à Steam avec « Se souvenir de moi »") : undefined,
+                    group: "steamMissing" })
+        if (setupSteamMissing)
+            rows.push({ key: "add", label: qsTr("Ouvrir Steam sur l'écran du PC"), sub: qsTr("Puis Y : actualiser la liste"),
+                        action: true, group: "steamMissing" })
+        if (s.accounts.length >= 2 && !s.keyConfigured)
+            rows.push({ key: "steamkey", label: qsTr("Clé d'API Steam (facultatif)"),
+                        sub: qsTr("Pour que chacun voie tous ses jeux · 2 min, depuis votre téléphone"),
+                        action: true, group: "steamKey", section: qsTr("Plusieurs comptes sur ce PC") })
+        rows.push({ key: "continue", label: me && me.steam ? qsTr("Continuer") : qsTr("Passer"), action: true, group: "next" })
+        return rows
+    }
+    readonly property string setupSteamText: addingProfile && activeProfileInfo
+        ? qsTr("Celui dont %1 verra les jeux.").arg(activeProfileInfo.name)
+        : qsTr("Celui dont vous verrez les jeux. Les autres membres choisiront le leur dans leur profil.")
+    // La fin de la configuration : qui, quel compte, combien de jeux.
+    readonly property string setupSummary: {
+        var me = activeProfileInfo
+        if (!me) return ""
+        var parts = [me.name]
+        if (me.steamName) parts.push(qsTr("Steam : %1").arg(me.steamName))
+        if (accountSwitching) parts.push(qsTr("vos jeux arrivent"))
+        else if (allTiles.length > 0) parts.push(qsTr("%n jeu(x)", "", allTiles.length))
+        return parts.join(" · ")
     }
     Timer {
         id: accountSwitchTimeout
@@ -3007,6 +3120,18 @@ FocusScope {
     Connections {
         target: CompanionClient
         function onAccounts(steam, ok) {
+            if (home.steamFetchFor === "hint") {
+                home.steamFetchFor = ""
+                if (!ok || !steam.accounts || steam.accounts.length === 0) return
+                consoleConfig.steamHintShown = true
+                homeScreen.toast(qsTr("Liez votre compte Steam à votre profil : Réglages › Profils."))
+                return
+            }
+            if (home.steamFetchFor === "setup") {
+                home.steamFetchFor = ""
+                home.setupSteamLoaded(steam, ok)
+                return
+            }
             var p = home.profileById(home.accountPickFor)
             if (!p) return
             if (!ok || !steam.accounts) {
@@ -3034,6 +3159,7 @@ FocusScope {
         function onSteamApiKeySet(ok, code) {
             home.phoneTextFor = ""
             home.closeSetupPhone()
+            if (ok && setupFlow.shown) home.refreshSetupSteam()
             homeScreen.toast(ok ? qsTr("Clé d'API Steam enregistrée : chaque profil voit les jeux de son compte.")
                            : code === "INVALID_KEY" ? qsTr("Steam a refusé cette clé.")
                            : qsTr("Le PC n'a pas pu vérifier la clé auprès de Steam."))
@@ -3111,8 +3237,9 @@ FocusScope {
                    function() { then(first) })
         })
     }
+    // `pin` vide : le profil n'a plus de code (code oublié, remis à zéro).
     function setProfilePin(id, pin) {
-        consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, id, { pin: Profiles.pinHash(id, pin) }))
+        consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, id, { pin: pin === "" ? "" : Profiles.pinHash(id, pin) }))
         if (settingsScreen.opened) refreshSettings()
     }
     // Le code du profil `id`, puis `then()` ; un profil sans code passe tout de suite.
@@ -3143,7 +3270,12 @@ FocusScope {
     function newProfileNamed(name) {
         name = name.trim()
         if (name === "") return
-        choosePin(name, function(pin) { addProfile(name, pin) })
+        choosePin(name, function(pin) {
+            addProfile(name, pin)
+            addingProfile = true
+            setupFlow.firstStep = "profile"
+            setupFlow.go("profile")
+        })
     }
     // Le menu d'un profil (Réglages › Profils) ; celui d'un autre demande son code d'abord.
     property string profileMenuFor: ""
@@ -3227,8 +3359,8 @@ FocusScope {
         else if (key === "photo") openProfilePhoto(me.id)
         else if (key === "pin") choosePin(me.name, function(pin) { setProfilePin(me.id, pin) })
         else if (key === "continue") {
-            if (Profiles.hasPin(me)) setupFlow.go("speed")
-            else choosePin(me.name, function(pin) { setProfilePin(me.id, pin); setupFlow.go("speed") })
+            if (Profiles.hasPin(me)) enterSteamStep()
+            else choosePin(me.name, function(pin) { setProfilePin(me.id, pin); enterSteamStep() })
         }
     }
     readonly property var setupProfileRows: [
@@ -3293,6 +3425,10 @@ FocusScope {
         function onLibraries(list, ok) {
             home.setupAccounts = { state: ok ? "done" : "failed", list: ok ? list : home.setupAccounts.list,
                                    opening: home.setupAccounts.opening }
+            // Aucun autre magasin que Steam sur le PC : « Vos autres magasins » passe tout seul (en avançant).
+            var others = list.filter(function(l) { return (l.clientInstalled || l.connected) && l.pluginId !== home.steamPluginId })
+            if (ok && others.length === 0 && setupFlow.shown && setupFlow.step === "accounts" && setupFlow.forward)
+                setupFlow.go("library")
         }
         function onLibraryConnect(pluginId, ok) {
             home.setupAccounts = { state: home.setupAccounts.state, list: home.setupAccounts.list,
@@ -3314,6 +3450,8 @@ FocusScope {
         running: setupFlow.shown && setupFlow.step === "accounts" && home.setupAccounts.state !== "loading"
         onTriggered: CompanionClient.fetchLibraries()
     }
+    // Steam a son propre écran (« Votre compte Steam ») : « Vos autres magasins » ne le montre pas.
+    readonly property string steamPluginId: "cb91dfc9-b977-43bf-8e70-55f46e410fab"
     readonly property var setupAccountRows: {
         var a = setupAccounts, host = activeHostName, rows
         if (a.state === "loading" || a.state === "idle") {
@@ -3322,7 +3460,7 @@ FocusScope {
             rows = [ { key: "failed", label: qsTr("Comptes indisponibles"),
                        sub: qsTr("Playnite ne répond pas sur %1. Vous pourrez les connecter plus tard.").arg(host), group: "libs" } ]
         } else {
-            rows = a.list.filter(function(l) { return l.clientInstalled || l.connected }).map(function(l, i) {
+            rows = a.list.filter(function(l) { return (l.clientInstalled || l.connected) && l.pluginId !== home.steamPluginId }).map(function(l, i) {
                 var sub = l.connected ? qsTr("Connecté")
                         : a.opening === l.pluginId ? qsTr("Connexion ouverte sur l'écran de %1").arg(host)
                         : l.canConnect ? qsTr("Non connecté · A : se connecter sur %1").arg(host)
@@ -3862,7 +4000,7 @@ FocusScope {
         SetupFlow {
             id: setupFlow
             anchors.fill: parent
-            shown: !home.setupDone || home.addingHost
+            shown: !home.setupDone || home.addingHost || home.addingProfile
             padReady: InputStatus.controllerCount > 0
             startDown: function() { return InputStatus.startHeld() }
             languages: [ { label: "Français" }, { label: "English" } ]   // chaque langue dans sa langue
@@ -3951,6 +4089,10 @@ FocusScope {
             profilePhoto: home.activeProfileInfo ? (home.activeProfileInfo.photo || "") : ""
             profileColor: home.activeProfileInfo ? home.activeProfileInfo.color : Theme.accent
             onProfileAction: function(key) { home.profileAction(key) }
+            steamRows: home.setupSteamRows
+            steamText: home.setupSteamText
+            onSteamAction: function(key) { home.setupSteamAction(key) }
+            summary: home.setupSummary
             speedRows: home.setupSpeedRows
             accountRows: home.setupAccountRows
             onSpeedAction: function(key) { if (key === "retest") home.startSetupSpeed() }
@@ -3959,8 +4101,9 @@ FocusScope {
             onStepChanged: {
                 if (step === "speed" && home.setupSpeed.state === "idle") home.startSetupSpeed()
                 if (step === "accounts") home.refreshSetupAccounts()
+                if (step === "library" && !home.addingProfile) home.applyProfileAccount()   // le compte bascule pendant les réglages
             }
-            onCloseRequested: { home.addingHost = false; home.cancelSetupPairing() }
+            onCloseRequested: { home.addingHost = false; home.addingProfile = false; home.cancelSetupPairing() }
             onHomeReturn: home.endSetup()
             onFinished: homeScreen.forceActiveFocus()
             onShownChanged: shown ? Qt.callLater(focusStep) : homeScreen.forceActiveFocus()
@@ -4308,8 +4451,10 @@ FocusScope {
                              + (mode === "cold" && readyAt > Boot.loaderShowAt ? ", avec chargeur (prêt à "
                                 + Math.round(readyAt) + " ms)" : "")
                              + ", image la plus longue " + longestFrame.toFixed(1) + " ms")
-                if (mode === "cold")
+                if (mode === "cold") {
                     home.refocus()
+                    Qt.callLater(home.maybeSteamHint)
+                }
                 // Plusieurs profils : qui joue ? (un seul : personne ne le voit jamais)
                 // Leurs premiers relevés (D-Bus, synchrones) attendaient la fin de la
                 // séquence : rien ne doit bloquer le fil GUI pendant l'animation.
