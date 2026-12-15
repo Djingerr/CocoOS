@@ -2916,15 +2916,119 @@ FocusScope {
         if (settingsScreen.opened) refreshSettings()
         homeScreen.toast(qsTr("Bonjour %1 !").arg(activeProfileInfo ? activeProfileInfo.name : ""))
     }
-    function addProfile(name) {
+    // `pin` : les 4 chiffres choisis à la création (gardés hachés).
+    function addProfile(name, pin) {
         name = name.trim()
         if (name === "") return
         var id = Profiles.nextId(profileList)
         var used = profileList.map(function(p) { return p.color })
         var color = Theme.accentChoices.filter(function(c) { return used.indexOf(c) < 0 })[0] || Theme.accentChoices[0]
         consoleConfig.profileData = JSON.stringify(Profiles.fresh(Library.parse(consoleConfig.profileData, {}), id, profileValues()))
-        consoleConfig.profiles = JSON.stringify(profileList.concat([ { id: id, name: name, color: color } ]))
+        var profile = { id: id, name: name, color: color }
+        if (pin && Profiles.validPin(pin)) profile.pin = Profiles.pinHash(id, pin)
+        consoleConfig.profiles = JSON.stringify(profileList.concat([ profile ]))
         switchProfile(id)
+    }
+    function profileById(id) { return profileList.filter(function(p) { return p.id === id })[0] || null }
+
+    // --- Code à 4 chiffres des profils (PinPad) ---
+    // `pinStep` : { check(code) → bool (null : tout code va), then(code) }. Un mauvais code fait
+    // trembler les cases et laisse réessayer ; B abandonne.
+    property var pinStep: null
+    function askPin(title, subtitle, check, then) {
+        pinStep = { check: check, then: then }
+        pinPad.open(title, subtitle)
+    }
+    function pinEntered(code) {
+        var step = pinStep
+        if (!step) return
+        if (step.check && !step.check(code)) {
+            pinPad.opened = true
+            pinPad.forceActiveFocus()
+            pinPad.refuse()
+            return
+        }
+        pinStep = null
+        step.then(code)
+        refocusAfterPin()
+    }
+    function refocusAfterPin() {
+        if (pinPad.opened || keyboard.opened || profileMenu.opened || confirmDialog.opened || setupPhone.opened) return
+        if (setupFlow.shown) setupFlow.focusStep()
+        else if (settingsScreen.opened) settingsScreen.forceActiveFocus()
+        else homeScreen.forceActiveFocus()
+    }
+    // Choisir un code : deux fois les mêmes 4 chiffres.
+    function choosePin(name, then) {
+        askPin(qsTr("Choisissez un code"), qsTr("4 chiffres, demandés pour passer au profil de %1").arg(name), null, function(first) {
+            askPin(qsTr("Confirmez le code"), qsTr("Les mêmes 4 chiffres"), function(code) { return code === first },
+                   function() { then(first) })
+        })
+    }
+    function setProfilePin(id, pin) {
+        consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, id, { pin: Profiles.pinHash(id, pin) }))
+        if (settingsScreen.opened) refreshSettings()
+    }
+    // Le code du profil `id`, puis `then()` ; un profil sans code passe tout de suite.
+    function unlockProfile(id, then) {
+        var p = profileById(id)
+        if (!p) return
+        if (!Profiles.hasPin(p)) { then(); return }
+        askPin(qsTr("Code de %1").arg(p.name), "", function(code) { return Profiles.checkPin(p, code) },
+               function() { then() })
+    }
+    function requestProfile(id) {
+        if (id === consoleConfig.activeProfile) return
+        unlockProfile(id, function() { switchProfile(id) })
+    }
+    // Nouveau profil : le profil actuel choisit d'abord son code s'il n'en a pas (sinon on y
+    // reviendrait librement), puis le prénom du nouveau et son code.
+    function startAddProfile() {
+        var me = activeProfileInfo
+        if (me && !Profiles.hasPin(me)) {
+            choosePin(me.name, function(pin) {
+                setProfilePin(me.id, pin)
+                openKeyboard("profileName", qsTr("Prénom du nouveau profil"))
+            })
+            return
+        }
+        openKeyboard("profileName", qsTr("Prénom du nouveau profil"))
+    }
+    function newProfileNamed(name) {
+        name = name.trim()
+        if (name === "") return
+        choosePin(name, function(pin) { addProfile(name, pin) })
+    }
+    // Le menu d'un profil (Réglages › Profils) ; celui d'un autre demande son code d'abord.
+    property string profileMenuFor: ""
+    function openProfileMenu(id) {
+        var p = profileById(id)
+        if (!p) return
+        var mine = id === consoleConfig.activeProfile
+        var show = function() {
+            profileMenuFor = id
+            profileMenu.title = p.name
+            profileMenu.actions = (mine ? [] : [ { label: qsTr("Passer à ce profil"), key: "switch" } ]).concat([
+                { label: qsTr("Renommer"), key: "rename" },
+                { label: qsTr("Changer la photo"), key: "photo" },
+                { label: Profiles.hasPin(p) ? qsTr("Changer le code") : qsTr("Choisir un code"), key: "pin" } ],
+                mine ? [] : [ { label: qsTr("Supprimer ce profil"), key: "delete" } ])
+            profileMenu.open()
+        }
+        if (mine) show()
+        else unlockProfile(id, show)
+    }
+    function profileMenuChosen(key) {
+        var id = profileMenuFor, p = profileById(id)
+        if (!p) return
+        if (key === "switch") switchProfile(id)
+        else if (key === "rename") { renameFor = id; openKeyboard("profileRename", qsTr("Prénom"), p.name) }
+        else if (key === "photo") openProfilePhoto(id)
+        else if (key === "pin") choosePin(p.name, function(pin) { setProfilePin(id, pin); homeScreen.toast(qsTr("Code changé.")) })
+        else if (key === "delete")
+            confirmDialog.ask(qsTr("Supprimer %1 ?").arg(p.name),
+                              qsTr("Ses favoris, jeux récents et préférences sont effacés de la console."),
+                              qsTr("Supprimer"), function() { removeProfile(id) }, qsTr("Profil supprimé"))
     }
     function removeProfile(id) {
         if (id === consoleConfig.activeProfile || profileList.length < 2) return
@@ -2962,19 +3066,28 @@ FocusScope {
         consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, id, { photo: url }))
         if (settingsScreen.opened) refreshSettings()
     }
+    // Première configuration, étape « Qui êtes-vous ? » (le profil actif).
     function profileAction(key) {
-        var id = consoleConfig.activeProfile
+        var me = activeProfileInfo
+        if (!me) return
         if (key === "name") {
-            renameFor = id
-            openKeyboard("profileRename", qsTr("Votre prénom"), activeProfileInfo ? activeProfileInfo.name : "")
+            renameFor = me.id
+            openKeyboard("profileRename", qsTr("Votre prénom"), me.name)
         }
-        else if (key === "photo") openProfilePhoto(id)
+        else if (key === "photo") openProfilePhoto(me.id)
+        else if (key === "pin") choosePin(me.name, function(pin) { setProfilePin(me.id, pin) })
+        else if (key === "continue") {
+            if (Profiles.hasPin(me)) setupFlow.go("speed")
+            else choosePin(me.name, function(pin) { setProfilePin(me.id, pin); setupFlow.go("speed") })
+        }
     }
     readonly property var setupProfileRows: [
         { key: "name", label: qsTr("Prénom"), value: activeProfileInfo ? activeProfileInfo.name : "", action: true,
           group: "profile", section: qsTr("Votre profil") },
         { key: "photo", label: qsTr("Photo"), value: activeProfileInfo && activeProfileInfo.photo ? qsTr("Ajoutée") : qsTr("Aucune"),
           sub: qsTr("Envoyée depuis votre téléphone, par code QR"), action: true, group: "profile" },
+        { key: "pin", label: qsTr("Code à 4 chiffres"), value: Profiles.hasPin(activeProfileInfo) ? qsTr("Choisi") : qsTr("À choisir"),
+          sub: qsTr("Demandé pour passer à votre profil"), action: true, group: "profile" },
         { key: "continue", label: qsTr("Continuer"), action: true, group: "next" } ]
     // « Qui joue ? » ne s'ouvre qu'à la demande (bouton de profil, menu Home), jamais au démarrage.
     function openWhoPlays() {
@@ -3338,16 +3451,12 @@ FocusScope {
                                group: "sleep" } ] })
 
         var hiddenCount = Library.parse(consoleConfig.hiddenGames, []).length
-        var mine = [ { key: "profile:rename", label: qsTr("Renommer"), value: activeProfileInfo ? activeProfileInfo.name : "",
-                       action: true, group: "profileMine", section: qsTr("Mon profil") },
-                     { key: "profile:photo", label: qsTr("Changer la photo"), sub: qsTr("Envoyée depuis votre téléphone, par code QR"),
-                       action: true, group: "profileMine" } ]
-        var profileRows = mine.concat(profileList.map(function(p, i) {
+        var profileRows = profileList.map(function(p, i) {
             var active = p.id === consoleConfig.activeProfile
             return { key: "profile:" + p.id, label: p.name, check: active, action: !active, chevron: false, group: "profiles",
                      sub: active ? qsTr("Profil actuel") : qsTr("A : passer à ce profil"),
                      section: i === 0 ? qsTr("Qui utilise la console") : undefined }
-        })).concat([ { key: "profile:add", label: qsTr("Ajouter un profil"), action: true, group: "profileAdd" } ])
+        }).concat([ { key: "profile:add", label: qsTr("Ajouter un profil"), action: true, group: "profileAdd" } ])
           .concat(profileList.filter(function(p) { return p.id !== consoleConfig.activeProfile }).map(function(p, i) {
             return { key: "profile:delete:" + p.id, label: qsTr("Supprimer %1").arg(p.name), hold: true,
                      doneLabel: qsTr("Profil supprimé"), group: "profileDelete",
@@ -3456,10 +3565,8 @@ FocusScope {
         refreshSettings()
     }
     function settingAction(key) {
-        if (key === "profile:add") openKeyboard("profileName", qsTr("Nom du profil"))
-        else if (key === "profile:rename") profileAction("name")
-        else if (key === "profile:photo") profileAction("photo")
-        else if (key.indexOf("profile:") === 0) switchProfile(key.slice(8))
+        if (key === "profile:add") startAddProfile()
+        else if (key.indexOf("profile:") === 0) openProfileMenu(key.slice(8))
         else if (key === "mic:preview") micPreview.open()
         else if (key === "mic:source") openMicSource()
         else if (key.indexOf("wifi:") === 0) chooseNetwork(key.slice(5))
@@ -3838,7 +3945,7 @@ FocusScope {
         startDown: function() { return InputStatus.startHeld() }
         onAccepted: function(text) {
             home.refocus()                  // le clavier fermé ne doit plus rien avaler
-            if (home.keyboardFor === "profileName") home.addProfile(text)
+            if (home.keyboardFor === "profileName") home.newProfileNamed(text)
             else if (home.keyboardFor === "profileRename") home.renameProfile(home.renameFor, text)
             else if (home.keyboardFor === "ssid") home.askWifiPassword(text)
             else if (home.keyboardFor === "address") home.addHostAt(text)
@@ -3853,9 +3960,22 @@ FocusScope {
     WhoPlays {
         id: whoPlays
         anchors.fill: parent
-        onChosen: function(id) { home.switchProfile(id) }
-        onAddRequested: { home.openKeyboard("profileName", qsTr("Nom du profil")) }
-        onClosed: if (!settingsScreen.opened) homeScreen.forceActiveFocus()
+        onChosen: function(id) { home.requestProfile(id) }
+        onAddRequested: home.startAddProfile()
+        onClosed: home.refocusAfterPin()
+    }
+    // --- Code d'un profil, et son menu (Réglages › Profils) ---
+    PinPad {
+        id: pinPad
+        anchors.fill: parent
+        onEntered: function(code) { home.pinEntered(code) }
+        onCancelled: { home.pinStep = null; home.refocusAfterPin() }
+    }
+    ConsoleDialog {
+        id: profileMenu
+        anchors.fill: parent
+        onChosen: function(key) { home.profileMenuChosen(key) }
+        onClosed: home.refocusAfterPin()
     }
 
     // --- « Gérer le jeu » : le menu de la fiche ---

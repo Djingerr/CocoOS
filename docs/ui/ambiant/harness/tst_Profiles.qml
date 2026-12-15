@@ -47,4 +47,16 @@ TestCase {
         compare(next[1].name, "B")
         verify(list[1].photo === undefined)
     }
+
+    function test_pin() {
+        var p = { id: "p2", name: "Léa" }
+        verify(!Profiles.hasPin(p))
+        verify(!Profiles.checkPin(p, "0000"))                     // sans code : rien ne passe ici
+        p.pin = Profiles.pinHash("p2", "1234")
+        verify(Profiles.hasPin(p))
+        verify(Profiles.checkPin(p, "1234"))
+        verify(!Profiles.checkPin(p, "1235"))
+        verify(Profiles.pinHash("p1", "1234") !== p.pin)          // lié au profil
+        verify(Profiles.validPin("0042") && !Profiles.validPin("42") && !Profiles.validPin("12a4"))
+    }
 }
