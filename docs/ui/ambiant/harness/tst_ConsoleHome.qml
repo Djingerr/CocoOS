@@ -2849,6 +2849,12 @@ Item {
             compare(home.activeProfileInfo.photo, "/tmp/x.jpg")
             compare(home.photoFor, "")
             PhoneUpload.stop()
+            home.settingAction("profile:rename")             // et depuis Réglages › Profils
+            compare(home.keyboardFor, "profileRename")
+            home.settingAction("profile:photo")
+            compare(home.photoFor, id)
+            PhoneUpload.stop()
+            home.photoFor = ""
         }
 
         // LOG-01 (suite) : ComputerManager retire l'hôte oublié de sa liste dans un fil de travail,
