@@ -557,7 +557,7 @@ FocusScope {
                 metrics: Theme.listSettings
                 focus: true
                 rows: root.profileRows
-                onActionRequested: function(key) { if (key === "continue") root.go("speed"); else root.profileAction(key) }
+                onActionRequested: function(key) { root.profileAction(key) }   // (« continue » : le code d'abord, puis go("speed"))
             }
             Legend { hints: [ { glyph: "A", label: qsTr("Choisir") }, { glyph: "B", label: qsTr("Retour") } ]
                      pressing: profileList.pressing

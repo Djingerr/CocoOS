@@ -1510,10 +1510,17 @@ Item {
             tryVerify(function() { return setup.activeFocus })
             keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // Continuer
             compare(setup.step, "profile")                  // qui êtes-vous ? : prénom et photo
-            compare(setup.profileRows.map(function(r) { return r.key }), ["name", "photo", "continue"])
+            compare(setup.profileRows.map(function(r) { return r.key }), ["name", "photo", "pin", "continue"])
             tryVerify(function() { return setup.activeFocus })
-            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down)    // Continuer
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); keyClick(Qt.Key_Down)    // Continuer
             keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
+            compare(setup.step, "profile")                  // pas sans code : on le choisit d'abord
+            var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
+            verify(pad.opened)
+            for (var k = 0; k < 4; k++) keyClick(Qt.Key_Return)   // 0000
+            verify(pad.opened)                              // la confirmation
+            for (k = 0; k < 4; k++) keyClick(Qt.Key_Return)
+            verify(!pad.opened)
             compare(setup.step, "speed")                    // le test de connexion part seul
             var tests = CompanionClient.speedTests
             tryCompare(home.setupSpeed, "state", "testing")
@@ -2864,12 +2871,53 @@ Item {
             compare(home.activeProfileInfo.photo, "/tmp/x.jpg")
             compare(home.photoFor, "")
             PhoneUpload.stop()
-            home.settingAction("profile:rename")             // et depuis Réglages › Profils
+            home.openProfileMenu(id)                         // et depuis Réglages › Profils (le sien : sans code)
+            home.profileMenuChosen("rename")
             compare(home.keyboardFor, "profileRename")
-            home.settingAction("profile:photo")
+            compare(home.renameFor, id)
+            home.profileMenuChosen("photo")
             compare(home.photoFor, id)
             PhoneUpload.stop()
             home.photoFor = ""
+        }
+
+        // Le code à 4 chiffres : choisi à la création, demandé pour passer au profil, et pour ouvrir
+        // le menu de celui de quelqu'un d'autre.
+        function test_9ld4_profilePin() {
+            var me = home.activeProfileInfo.id
+            var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
+            home.newProfileNamed("Léa")
+            verify(pad.opened)
+            keyClick(Qt.Key_1); keyClick(Qt.Key_2); keyClick(Qt.Key_3); keyClick(Qt.Key_4); keyClick(Qt.Key_Return)
+            keyClick(Qt.Key_1); keyClick(Qt.Key_2); keyClick(Qt.Key_3); keyClick(Qt.Key_9); keyClick(Qt.Key_Return)
+            verify(pad.opened)                                // confirmation différente : on recommence
+            keyClick(Qt.Key_1); keyClick(Qt.Key_2); keyClick(Qt.Key_3); keyClick(Qt.Key_4); keyClick(Qt.Key_Return)
+            verify(!pad.opened)
+            compare(home.activeProfileInfo.name, "Léa")
+            var lea = home.activeProfileInfo.id
+            home.requestProfile(me)                           // « Joueur 1 » n'a pas de code : tout de suite
+            compare(home.activeProfileInfo.id, me)
+            home.requestProfile(lea)
+            verify(pad.opened)
+            keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_Return)
+            verify(pad.opened)                                // mauvais code : on réessaie
+            compare(home.activeProfileInfo.id, me)
+            keyClick(Qt.Key_Escape)                           // B : abandon
+            verify(!pad.opened)
+            compare(home.activeProfileInfo.id, me)
+            home.openProfileMenu(lea)                         // son menu : son code d'abord
+            verify(pad.opened)
+            keyClick(Qt.Key_1); keyClick(Qt.Key_2); keyClick(Qt.Key_3); keyClick(Qt.Key_4); keyClick(Qt.Key_Return)
+            verify(!pad.opened)
+            var menu = dialog("Léa")
+            verify(menu)
+            compare(menu.actions.map(function(a) { return a.key }), ["switch", "rename", "photo", "pin", "delete"])
+            menu.close()
+            home.startAddProfile()                            // un 3e profil : « Joueur 1 » choisit d'abord son code
+            verify(pad.opened)
+            keyClick(Qt.Key_Escape)
+            home.removeProfile(lea)
+            compare(home.profileList.length, 1)
         }
 
         // LOG-01 (suite) : ComputerManager retire l'hôte oublié de sa liste dans un fil de travail,

@@ -642,6 +642,7 @@ QtObject {
     readonly property int whoPad: 14
     readonly property int whoNameGap: 16
     readonly property int whoNameSize: 18
+    readonly property int pinGap: 28              // PinPad : titre, sous-titre, cases
     readonly property int sysCardWidth: 300
     readonly property int sysCardGap: 12
     readonly property int sysCardRadius: 22

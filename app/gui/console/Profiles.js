@@ -61,3 +61,10 @@ function initial(name) {
 function update(list, id, changes) {
     return list.map(function(p) { return p.id === id ? Object.assign({}, p, changes) : p })
 }
+
+// Le code à 4 chiffres d'un profil, gardé haché (avec l'id du profil) : un verrou de famille,
+// pas une sécurité (10 000 codes possibles).
+function pinHash(id, pin) { return Qt.md5("cocoos-profile:" + id + ":" + pin) }
+function hasPin(profile) { return !!profile && typeof profile.pin === "string" && profile.pin !== "" }
+function checkPin(profile, pin) { return hasPin(profile) && profile.pin === pinHash(profile.id, pin) }
+function validPin(pin) { return /^[0-9]{4}$/.test(pin) }
