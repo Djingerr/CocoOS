@@ -916,6 +916,58 @@ void CompanionClient::fetchLibraries()
     });
 }
 
+void CompanionClient::fetchAccounts()
+{
+    if (m_token.isEmpty()) {
+        QTimer::singleShot(0, this, [this]() { emit accounts(QVariantMap(), false); });
+        return;
+    }
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/accounts"));
+    req.setTransferTimeout(8000);
+    QNetworkReply* reply = m_nam->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        const bool ok = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200;
+        const QJsonObject steam = ok ? QJsonDocument::fromJson(reply->readAll()).object()
+                                           .value(QStringLiteral("steam")).toObject() : QJsonObject();
+        emit accounts(steam.toVariantMap(), ok);
+    });
+}
+
+void CompanionClient::switchAccount(const QString& store, const QString& id)
+{
+    if (m_token.isEmpty()) {
+        QTimer::singleShot(0, this, [this, store, id]() { emit accountSwitch(store, id, QStringLiteral("ERROR"), QStringLiteral("NOT_PAIRED")); });
+        return;
+    }
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/accounts/switch"));
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    const QJsonObject body{{QStringLiteral("store"), store}, {QStringLiteral("id"), id}};
+    QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, store, id]() {
+        reply->deleteLater();
+        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 202) return;   // la suite en WS
+        const QString code = QJsonDocument::fromJson(reply->readAll()).object().value(QStringLiteral("error"))
+                                 .toObject().value(QStringLiteral("code")).toString();
+        emit accountSwitch(store, id, QStringLiteral("ERROR"), code.isEmpty() ? QStringLiteral("UNREACHABLE") : code);
+    });
+}
+
+void CompanionClient::addAccount(const QString& store)
+{
+    if (m_token.isEmpty()) {
+        QTimer::singleShot(0, this, [this]() { emit accountAdd(false); });
+        return;
+    }
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/accounts/add"));
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    QNetworkReply* reply = m_nam->post(req, QJsonDocument(QJsonObject{{QStringLiteral("store"), store}}).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        emit accountAdd(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 202);
+    });
+}
+
 void CompanionClient::connectLibrary(const QString& pluginId)
 {
     if (m_token.isEmpty() || QUuid::fromString(pluginId).isNull()) {
@@ -1124,6 +1176,9 @@ void CompanionClient::onWsTextMessage(const QString& message)
         emit downloadStateChanged(download.gameId, download.state, download.bytesDone, download.bytesTotal);
     } else if (type == QLatin1String("UNINSTALL_STATE")) {
         emit uninstallStateChanged(p.value("gameId").toString(), p.value("state").toString());
+    } else if (type == QLatin1String("ACCOUNT_SWITCH")) {
+        emit accountSwitch(p.value("store").toString(), p.value("id").toString(),
+                           p.value("state").toString(), p.value("error").toString());
     } else if (type == QLatin1String("LIBRARY_UPDATED")) {
         // Le GET conditionnel (If-None-Match) déduplique : refetch systématique sûr.
         refreshLibrary();

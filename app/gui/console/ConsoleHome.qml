@@ -2757,6 +2757,16 @@ FocusScope {
 
     // Liaison Moonlight : le code à saisir une fois sur le PC (repli quand le
     // Companion n'est pas appairé, sinon il soumet ce code à Apollo tout seul).
+    // Changement de compte Steam (passage à un profil) : l'étagère attend les jeux du compte.
+    MessageScreen {
+        id: accountScreen
+        parent: homeScreen.stage
+        shown: home.accountSwitching !== null
+        focus: shown
+        busy: true
+        title: home.accountSwitching ? qsTr("Les jeux de %1 arrivent").arg(home.accountSwitching.name) : ""
+        text: qsTr("Steam change de compte sur le PC. Quelques secondes…")
+    }
     MessageScreen {
         id: pinScreen
         parent: homeScreen.stage
@@ -2915,6 +2925,87 @@ FocusScope {
         rebuildShelf()
         if (settingsScreen.opened) refreshSettings()
         homeScreen.toast(qsTr("Bonjour %1 !").arg(activeProfileInfo ? activeProfileInfo.name : ""))
+        applyProfileAccount()
+    }
+
+    // --- Le compte Steam de chaque profil (protocol.md « Comptes de jeux par profil ») ---
+    // Le profil garde l'id de son compte (`steam`) et son nom (`steamName`) ; passer au profil
+    // demande au PC de basculer Steam sur ce compte, et la bibliothèque suit.
+    property string accountPickFor: ""          // profil dont on choisit le compte
+    property var accountSwitching: null         // { id, name } pendant une bascule
+    function pickSteamAccount(id) {
+        accountPickFor = id
+        CompanionClient.fetchAccounts()
+    }
+    function applyProfileAccount() {
+        var p = activeProfileInfo
+        if (!p || !p.steam || accountSwitching) return
+        accountSwitching = { id: p.steam, name: p.name }
+        accountSwitchTimeout.restart()
+        CompanionClient.switchAccount("steam", p.steam)
+    }
+    function accountSwitchEnded(message) {
+        accountSwitching = null
+        accountSwitchTimeout.stop()
+        homeScreen.forceActiveFocus()
+        if (message !== "") homeScreen.toast(message)
+    }
+    function accountError(code) {
+        return code === "GAME_RUNNING" ? qsTr("Fermez d'abord le jeu en cours sur le PC : Steam garde l'ancien compte.")
+             : code === "STEAM_LOGIN" ? qsTr("Steam demande le mot de passe de ce compte sur le PC.")
+             : code === "STEAM_BUSY" ? qsTr("Steam ne s'est pas fermé sur le PC : le compte n'a pas changé.")
+             : code === "UNKNOWN_ACCOUNT" ? qsTr("Ce compte Steam n'est plus mémorisé sur le PC.")
+             : code === "SWITCH_IN_PROGRESS" ? qsTr("Un changement de compte est déjà en cours sur le PC.")
+             : code === "STEAM_UNAVAILABLE" || code === "UNREACHABLE" || code === "NOT_PAIRED"
+               ? qsTr("Ce PC ne sait pas changer de compte Steam.")
+             : qsTr("Le compte Steam n'a pas pu être changé.")
+    }
+    function accountMenuChosen(key) {
+        var p = profileById(accountPickFor)
+        accountPickFor = ""
+        if (!p) return
+        if (key === "add") { CompanionClient.addAccount("steam"); return }
+        var changes = key === "none" ? { steam: "", steamName: "" }
+                    : { steam: key.slice(6), steamName: (accountMenu.names || {})[key.slice(6)] || "" }
+        consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, p.id, changes))
+        if (settingsScreen.opened) refreshSettings()
+        if (p.id === consoleConfig.activeProfile && changes.steam !== "") applyProfileAccount()
+    }
+    Timer {
+        id: accountSwitchTimeout
+        interval: 120000                        // Steam et Playnite redémarrent : ~30-60 s
+        onTriggered: home.accountSwitchEnded(qsTr("Le PC n'a pas confirmé le changement de compte Steam."))
+    }
+    Connections {
+        target: CompanionClient
+        function onAccounts(steam, ok) {
+            var p = home.profileById(home.accountPickFor)
+            if (!p) return
+            if (!ok || !steam.accounts) {
+                home.accountPickFor = ""
+                homeScreen.toast(qsTr("Ce PC ne sait pas encore changer de compte Steam."))
+                return
+            }
+            var names = {}
+            steam.accounts.forEach(function(a) { names[a.id] = a.name })
+            accountMenu.names = names
+            accountMenu.title = qsTr("Compte Steam de %1").arg(p.name)
+            accountMenu.message = qsTr("Les comptes déjà connectés une fois sur le PC, avec « Se souvenir de moi ».")
+            accountMenu.actions = steam.accounts.map(function(a) {
+                return { label: a.id === p.steam ? qsTr("%1 · actuel").arg(a.name) : a.name, key: "steam:" + a.id }
+            }).concat([ { label: qsTr("Ajouter un compte sur le PC"), key: "add" },
+                        { label: qsTr("Aucun : ne pas changer de compte"), key: "none" } ])
+            accountMenu.open()
+        }
+        function onAccountSwitch(store, id, state, error) {
+            if (!home.accountSwitching || id !== home.accountSwitching.id) return
+            if (state === "DONE") home.accountSwitchEnded(qsTr("Les jeux de %1 sont là.").arg(home.accountSwitching.name))
+            else if (state === "ERROR") home.accountSwitchEnded(home.accountError(error))
+        }
+        function onAccountAdd(ok) {
+            homeScreen.toast(ok ? qsTr("Steam s'ouvre sur l'écran du PC : connectez-vous avec « Se souvenir de moi », puis choisissez le compte ici.")
+                                : qsTr("Le PC n'a pas pu ouvrir Steam."))
+        }
     }
     // `pin` : les 4 chiffres choisis à la création (gardés hachés).
     function addProfile(name, pin) {
@@ -2953,7 +3044,7 @@ FocusScope {
         refocusAfterPin()
     }
     function refocusAfterPin() {
-        if (pinPad.opened || keyboard.opened || profileMenu.opened || confirmDialog.opened || setupPhone.opened) return
+        if (pinPad.opened || keyboard.opened || profileMenu.opened || accountMenu.opened || confirmDialog.opened || setupPhone.opened) return
         if (setupFlow.shown) setupFlow.focusStep()
         else if (settingsScreen.opened) settingsScreen.forceActiveFocus()
         else homeScreen.forceActiveFocus()
@@ -3011,7 +3102,8 @@ FocusScope {
             profileMenu.actions = (mine ? [] : [ { label: qsTr("Passer à ce profil"), key: "switch" } ]).concat([
                 { label: qsTr("Renommer"), key: "rename" },
                 { label: qsTr("Changer la photo"), key: "photo" },
-                { label: Profiles.hasPin(p) ? qsTr("Changer le code") : qsTr("Choisir un code"), key: "pin" } ],
+                { label: Profiles.hasPin(p) ? qsTr("Changer le code") : qsTr("Choisir un code"), key: "pin" },
+                { label: qsTr("Compte Steam : %1").arg(p.steamName ? p.steamName : qsTr("aucun")), key: "steam" } ],
                 mine ? [] : [ { label: qsTr("Supprimer ce profil"), key: "delete" } ])
             profileMenu.open()
         }
@@ -3025,6 +3117,7 @@ FocusScope {
         else if (key === "rename") { renameFor = id; openKeyboard("profileRename", qsTr("Prénom"), p.name) }
         else if (key === "photo") openProfilePhoto(id)
         else if (key === "pin") choosePin(p.name, function(pin) { setProfilePin(id, pin); homeScreen.toast(qsTr("Code changé.")) })
+        else if (key === "steam") pickSteamAccount(id)
         else if (key === "delete")
             confirmDialog.ask(qsTr("Supprimer %1 ?").arg(p.name),
                               qsTr("Ses favoris, jeux récents et préférences sont effacés de la console."),
@@ -3976,6 +4069,13 @@ FocusScope {
         anchors.fill: parent
         onChosen: function(key) { home.profileMenuChosen(key) }
         onClosed: home.refocusAfterPin()
+    }
+    ConsoleDialog {
+        id: accountMenu
+        property var names: ({})                // id → nom affiché, du dernier relevé
+        anchors.fill: parent
+        onChosen: function(key) { home.accountMenuChosen(key) }
+        onClosed: { home.accountPickFor = ""; home.refocusAfterPin() }
     }
 
     // --- « Gérer le jeu » : le menu de la fiche ---

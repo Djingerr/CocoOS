@@ -176,6 +176,14 @@ public:
     // GET /v1/libraries → libraries (liste vide et `ok` faux si le PC ne répond pas) ;
     // POST /v1/libraries/connect : la connexion au compte s'ouvre sur l'écran du PC → libraryConnect.
     Q_INVOKABLE void fetchLibraries();
+    // Comptes de jeux par profil (protocol.md « Comptes de jeux par profil ») : GET /v1/accounts →
+    // accounts({ current, accounts: [{ id, name }] } de Steam ; `ok` faux : PC sans cette capacité) ;
+    // POST /v1/accounts/switch → accountSwitch(store, id, state, error), puis en WS ACCOUNT_SWITCH
+    // (SWITCHING, DONE, ERROR) ; un refus REST arrive en ERROR avec son code ; POST /v1/accounts/add
+    // (la connexion à Steam s'ouvre sur l'écran du PC) → accountAdd.
+    Q_INVOKABLE void fetchAccounts();
+    Q_INVOKABLE void switchAccount(const QString& store, const QString& id);
+    Q_INVOKABLE void addAccount(const QString& store);
     Q_INVOKABLE void connectLibrary(const QString& pluginId);
     Q_INVOKABLE void setArtProviderKey(const QString& key); // → artProviderSet
 
@@ -193,6 +201,9 @@ signals:
     void artProvider(bool configured);
     void speedTestDone(double mbps);
     void libraries(const QVariantList& list, bool ok);
+    void accounts(const QVariantMap& steam, bool ok);
+    void accountSwitch(const QString& store, const QString& id, const QString& state, const QString& error);
+    void accountAdd(bool ok);
     void libraryConnect(const QString& pluginId, bool ok);
     void artProviderSet(bool ok);
     void artRemoved(const QString& gameId, int index, bool ok);

@@ -2859,6 +2859,37 @@ Item {
             d.close()
         }
 
+        // Le compte Steam d'un profil : choisi dans son menu, et le PC bascule quand on passe au profil.
+        function test_9ld5_profileSteamAccount() {
+            var me = home.activeProfileInfo.id
+            var switches = CompanionClient.accountSwitches.length
+            home.openProfileMenu(me)
+            home.profileMenuChosen("steam")
+            var menu = null
+            tryVerify(function() { menu = dialog("Compte Steam de " + home.activeProfileInfo.name); return menu !== null }, 2000)
+            compare(menu.actions.map(function(a) { return a.key }), ["steam:765611980001", "steam:765611980002", "add", "none"])
+            menu.focusedButton = 1
+            menu.activate()                                     // Léa : le profil actif, donc tout de suite
+            compare(home.activeProfileInfo.steam, "765611980002")
+            compare(home.activeProfileInfo.steamName, "Léa")
+            compare(CompanionClient.accountSwitches[switches], "765611980002")
+            verify(home.accountSwitching !== null)              // l'étagère attend
+            CompanionClient.accountSwitch("steam", "765611980002", "SWITCHING", "")
+            verify(home.accountSwitching !== null)
+            CompanionClient.accountSwitch("steam", "765611980002", "DONE", "")
+            compare(home.accountSwitching, null)
+            // Refus du PC (jeu en cours) : l'attente s'arrête, la raison est dite.
+            home.applyProfileAccount()
+            CompanionClient.accountSwitch("steam", "765611980002", "ERROR", "GAME_RUNNING")
+            compare(home.accountSwitching, null)
+            compare(home.accountError("GAME_RUNNING"), "Fermez d'abord le jeu en cours sur le PC : Steam garde l'ancien compte.")
+            home.accountPickFor = me                            // « Aucun » : plus de bascule
+            home.accountMenuChosen("none")
+            compare(home.activeProfileInfo.steam, "")
+            home.applyProfileAccount()
+            compare(home.accountSwitching, null)
+        }
+
         function test_9lc2_profileNameAndPhoto() {
             var id = home.activeProfileInfo.id
             home.profileAction("name")
@@ -2911,7 +2942,7 @@ Item {
             verify(!pad.opened)
             var menu = dialog("Léa")
             verify(menu)
-            compare(menu.actions.map(function(a) { return a.key }), ["switch", "rename", "photo", "pin", "delete"])
+            compare(menu.actions.map(function(a) { return a.key }), ["switch", "rename", "photo", "pin", "steam", "delete"])
             menu.close()
             home.startAddProfile()                            // un 3e profil : « Joueur 1 » choisit d'abord son code
             verify(pad.opened)
