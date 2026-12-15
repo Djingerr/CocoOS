@@ -16,6 +16,7 @@ FocusScope {
     signal chosen(string id)
     signal addRequested()
     signal closed()
+    signal dismissed()                   // fermé par B (sans choix)
 
     property real reveal: opened ? 1 : 0
     Behavior on reveal { NumberAnimation { duration: Theme.reducedMotion ? Theme.reducedSpring.duration : Theme.sheetSlide; easing.type: Theme.easeQuint } }
@@ -34,6 +35,7 @@ FocusScope {
         opened = false
         pressing = false
         Sounds.play("close")
+        dismissed()
         closed()
     }
     function activate() {
