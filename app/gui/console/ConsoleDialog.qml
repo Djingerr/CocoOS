@@ -233,12 +233,16 @@ FocusScope {
                         Text {
                             textFormat: Text.PlainText
                             anchors.verticalCenter: parent.verticalCenter
+                            // (jamais sous le glyphe A : la place qui reste avant lui, puis « … »)
+                            width: parent.width - Theme.sheetHintRight - rowGlyph.width - Theme.sheetHintRight
+                            elide: Text.ElideRight
                             text: modelData
                             color: parent.focused ? Theme.ink : Theme.ink2
                             font.family: Theme.fontUi; font.pixelSize: Theme.sheetLabelSize
                             Behavior on color { ColorAnimation { duration: Theme.sheetFocusFade } }
                         }
                         ButtonGlyph {
+                            id: rowGlyph
                             anchors.right: parent.right
                             anchors.rightMargin: Theme.sheetHintRight
                             anchors.verticalCenter: parent.verticalCenter

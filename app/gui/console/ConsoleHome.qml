@@ -3021,7 +3021,7 @@ FocusScope {
             accountMenu.message = qsTr("Les comptes déjà connectés une fois sur le PC, avec « Se souvenir de moi ».")
             accountMenu.actions = steam.accounts.map(function(a) {
                 return { label: a.id === p.steam ? qsTr("%1 · actuel").arg(a.name) : a.name, key: "steam:" + a.id }
-            }).concat([ { label: steam.keyConfigured ? qsTr("Changer la clé d'API Steam") : qsTr("Ajouter la clé d'API Steam (jeux de chaque compte)"), key: "steamkey" },
+            }).concat([ { label: steam.keyConfigured ? qsTr("Changer la clé d'API Steam") : qsTr("Ajouter la clé d'API Steam"), key: "steamkey" },
                         { label: qsTr("Ajouter un compte sur le PC"), key: "add" },
                         { label: qsTr("Aucun : ne pas changer de compte"), key: "none" } ])
             accountMenu.open()

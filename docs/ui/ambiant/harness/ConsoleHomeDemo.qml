@@ -133,6 +133,7 @@ Item {
             else if (action === "hosts") home.openHostPicker()
             else if (action === "who") home.openWhoPlays()
             else if (action === "code") home.newProfileNamed("Zoé")   // le code d'un nouveau profil (PinPad)
+            else if (action === "steam") home.pickSteamAccount(home.activeProfileInfo.id)   // le menu des comptes Steam
             else if (action === "options") screen.options.open()
             else if (action === "tab") screen.options.switchTab(1)
             else if (action.indexOf("settings:") === 0) home.openSettings(action.slice(9))   // Réglages, sur cette rubrique
