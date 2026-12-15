@@ -170,7 +170,7 @@ From my phone</translation>
     <name>ConsoleHome</name>
     <message>
         <location filename="../ConsoleHome.qml" line="216"/>
-        <location filename="../ConsoleHome.qml" line="1377"/>
+        <location filename="../ConsoleHome.qml" line="1383"/>
         <source>Fermeture de %1…</source>
         <translation>Closing %1…</translation>
     </message>
@@ -276,522 +276,517 @@ From my phone</translation>
         <translation>The files of %1 already downloaded will be deleted from the PC.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="973"/>
+        <location filename="../ConsoleHome.qml" line="979"/>
         <source>Désinstaller %1 ?</source>
         <translation>Uninstall %1?</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="974"/>
+        <location filename="../ConsoleHome.qml" line="980"/>
         <source>Le jeu sera supprimé du PC (%1 libérés). Vous pourrez le retélécharger depuis la console.</source>
         <translation>The game will be removed from the PC (%1 freed). You can download it again from the console.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="975"/>
+        <location filename="../ConsoleHome.qml" line="981"/>
         <source>Le jeu sera supprimé du PC. Vous pourrez le retélécharger depuis la console.</source>
         <translation>The game will be removed from the PC. You can download it again from the console.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="976"/>
+        <location filename="../ConsoleHome.qml" line="982"/>
         <source>Désinstaller</source>
         <translation>Uninstall</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1034"/>
+        <location filename="../ConsoleHome.qml" line="1040"/>
         <source>Démarrage des services</source>
         <translation>Starting services</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1035"/>
+        <location filename="../ConsoleHome.qml" line="1041"/>
         <source>Recherche de l’hôte</source>
         <translation>Looking for the host</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1036"/>
+        <location filename="../ConsoleHome.qml" line="1042"/>
         <source>Connexion à l’hôte</source>
         <translation>Connecting to the host</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1037"/>
+        <location filename="../ConsoleHome.qml" line="1043"/>
         <source>Chargement de la bibliothèque</source>
         <translation>Loading the library</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1182"/>
+        <location filename="../ConsoleHome.qml" line="1188"/>
         <source>Reprendre %1</source>
         <translation>Resume %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1183"/>
+        <location filename="../ConsoleHome.qml" line="1189"/>
         <source>Quitter %1</source>
         <translation>Quit %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1366"/>
+        <location filename="../ConsoleHome.qml" line="1372"/>
         <source>Redémarrer</source>
         <translation>Restart</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1369"/>
+        <location filename="../ConsoleHome.qml" line="1375"/>
         <source>Éteindre</source>
         <translation>Turn off</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1194"/>
+        <location filename="../ConsoleHome.qml" line="1200"/>
         <source>%1 est en cours sur %2.</source>
         <translation>%1 is running on %2.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1332"/>
+        <location filename="../ConsoleHome.qml" line="1338"/>
         <source>Batterie très faible · %1 %</source>
         <translation>Battery very low · %1%</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1333"/>
+        <location filename="../ConsoleHome.qml" line="1339"/>
         <source>Mise en veille dans 2 min</source>
         <translation>Going to sleep in 2 min</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1353"/>
+        <location filename="../ConsoleHome.qml" line="1359"/>
         <source>Quitter %1 ?</source>
         <translation>Quit %1?</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1354"/>
+        <location filename="../ConsoleHome.qml" line="1360"/>
         <source>Toute progression non sauvegardée sera perdue.</source>
         <translation>Any unsaved progress will be lost.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1355"/>
+        <location filename="../ConsoleHome.qml" line="1361"/>
         <source>Quitter</source>
         <translation>Quit</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1366"/>
+        <location filename="../ConsoleHome.qml" line="1372"/>
         <source>Redémarrer la console ?</source>
         <translation>Restart the console?</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1369"/>
+        <location filename="../ConsoleHome.qml" line="1375"/>
         <source>Éteindre la console ?</source>
         <translation>Turn off the console?</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1400"/>
+        <location filename="../ConsoleHome.qml" line="1406"/>
         <source>Le jeu n&apos;a pas pu être fermé.</source>
         <translation>The game couldn&apos;t be closed.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2274"/>
+        <location filename="../ConsoleHome.qml" line="2280"/>
         <source>À gauche</source>
         <translation>Left</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2274"/>
+        <location filename="../ConsoleHome.qml" line="2280"/>
         <source>Au centre</source>
         <translation>Center</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2275"/>
+        <location filename="../ConsoleHome.qml" line="2281"/>
         <source>À droite</source>
         <translation>Right</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3225"/>
+        <location filename="../ConsoleHome.qml" line="3275"/>
         <source>Indicateur du volume</source>
         <translation>Volume indicator</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3317"/>
+        <location filename="../ConsoleHome.qml" line="3371"/>
         <source>CocoOS Alpha · moonlight-qt %1</source>
         <translation>CocoOS Alpha · moonlight-qt %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3428"/>
+        <location filename="../ConsoleHome.qml" line="3484"/>
         <source>1 jeu</source>
         <translation>1 game</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3428"/>
+        <location filename="../ConsoleHome.qml" line="3484"/>
         <source>%1 jeux</source>
         <translation>%1 games</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3432"/>
+        <location filename="../ConsoleHome.qml" line="3488"/>
         <source>En ligne</source>
         <translation>Online</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3433"/>
+        <location filename="../ConsoleHome.qml" line="3489"/>
         <source>En veille</source>
         <translation>Asleep</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3433"/>
+        <location filename="../ConsoleHome.qml" line="3489"/>
         <source>Introuvable sur ce réseau</source>
         <translation>Not found on this network</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3669"/>
+        <location filename="../ConsoleHome.qml" line="3730"/>
         <source>PC : %1 libres</source>
         <translation>PC: %1 free</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3791"/>
-        <source>Qui joue ?</source>
-        <translation>Who is playing?</translation>
-    </message>
-    <message>
-        <location filename="../ConsoleHome.qml" line="3842"/>
+        <location filename="../ConsoleHome.qml" line="3903"/>
         <source>Votre micro est partagé</source>
         <translation>Your mic is shared</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3873"/>
+        <location filename="../ConsoleHome.qml" line="3934"/>
         <source>Autre compte Steam sur le PC</source>
         <translation>Different Steam account on the PC</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3874"/>
+        <location filename="../ConsoleHome.qml" line="3935"/>
         <source>OK</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4009"/>
+        <location filename="../ConsoleHome.qml" line="4070"/>
         <source>%1 a été fermé pendant la veille</source>
         <translation>%1 was closed during sleep</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4036"/>
+        <location filename="../ConsoleHome.qml" line="4097"/>
         <source>Mise à jour de %1 sur le PC…</source>
         <translation>Updating %1 on the PC…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4037"/>
+        <location filename="../ConsoleHome.qml" line="4098"/>
         <source>Mise à jour sur le PC…</source>
         <translation>Updating on the PC…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1585"/>
+        <location filename="../ConsoleHome.qml" line="1591"/>
         <source>o</source>
         <translation>B</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1585"/>
+        <location filename="../ConsoleHome.qml" line="1591"/>
         <source>Ko</source>
         <translation>KB</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1585"/>
+        <location filename="../ConsoleHome.qml" line="1591"/>
         <source>Mo</source>
         <translation>MB</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1585"/>
+        <location filename="../ConsoleHome.qml" line="1591"/>
         <source>Go</source>
         <translation>GB</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1585"/>
+        <location filename="../ConsoleHome.qml" line="1591"/>
         <source>To</source>
         <translation>TB</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2730"/>
+        <location filename="../ConsoleHome.qml" line="2740"/>
         <source>Réveil de %1</source>
         <translation>Waking %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2732"/>
+        <location filename="../ConsoleHome.qml" line="2742"/>
         <source>%1 est hors ligne</source>
         <translation>%1 is offline</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1807"/>
+        <location filename="../ConsoleHome.qml" line="1813"/>
         <source>Un jeu est déjà en cours</source>
         <translation>A game is already running</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1193"/>
+        <location filename="../ConsoleHome.qml" line="1199"/>
         <source>Alimentation</source>
         <translation>Power</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1247"/>
+        <location filename="../ConsoleHome.qml" line="1253"/>
         <source>Redémarrage…</source>
         <translation>Restarting…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1319"/>
+        <location filename="../ConsoleHome.qml" line="1325"/>
         <source>Batterie %1 %</source>
         <translation>Battery %1%</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1320"/>
+        <location filename="../ConsoleHome.qml" line="1326"/>
         <source>%1 min</source>
         <translation>%1 min</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1321"/>
+        <location filename="../ConsoleHome.qml" line="1327"/>
         <source>%1 h %2</source>
         <translation>%1 h %2</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1322"/>
+        <location filename="../ConsoleHome.qml" line="1328"/>
         <source>Batterie %1 % · environ %2</source>
         <translation>Battery %1% · about %2</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1808"/>
+        <location filename="../ConsoleHome.qml" line="1814"/>
         <source>%1 est en cours sur votre PC. Le fermer et lancer %2 ? Toute progression non sauvegardée sera perdue.</source>
         <translation>%1 is running on your PC. Close it and launch %2? Any unsaved progress will be lost.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1810"/>
+        <location filename="../ConsoleHome.qml" line="1816"/>
         <source>Fermer et jouer</source>
         <translation>Close and play</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2228"/>
+        <location filename="../ConsoleHome.qml" line="2234"/>
         <source>Natif %1×%2</source>
         <translation>Native %1×%2</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2194"/>
-        <location filename="../ConsoleHome.qml" line="2251"/>
+        <location filename="../ConsoleHome.qml" line="2200"/>
+        <location filename="../ConsoleHome.qml" line="2257"/>
         <source>Auto</source>
         <translation>Auto</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2257"/>
+        <location filename="../ConsoleHome.qml" line="2263"/>
         <source>30 s</source>
         <translation>30 s</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2257"/>
+        <location filename="../ConsoleHome.qml" line="2263"/>
         <source>1 min</source>
         <translation>1 min</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2265"/>
+        <location filename="../ConsoleHome.qml" line="2271"/>
         <source>Non</source>
         <translation>No</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2265"/>
+        <location filename="../ConsoleHome.qml" line="2271"/>
         <source>Oui</source>
         <translation>Yes</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3193"/>
+        <location filename="../ConsoleHome.qml" line="3243"/>
         <source>Manette</source>
         <translation>Controller</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3193"/>
+        <location filename="../ConsoleHome.qml" line="3243"/>
         <source>Joueur %1</source>
         <translation>Player %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3194"/>
+        <location filename="../ConsoleHome.qml" line="3244"/>
         <source>Connectées</source>
         <translation>Connected</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3197"/>
+        <location filename="../ConsoleHome.qml" line="3247"/>
         <source>Bluetooth et manettes</source>
         <translation>Bluetooth &amp; controllers</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3200"/>
+        <location filename="../ConsoleHome.qml" line="3250"/>
         <source>Glyphes à l&apos;écran</source>
         <translation>On-screen glyphs</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3201"/>
+        <location filename="../ConsoleHome.qml" line="3251"/>
         <source>Commandes</source>
         <translation>Controls</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3206"/>
+        <location filename="../ConsoleHome.qml" line="3256"/>
         <source>PC et streaming</source>
         <translation>PC &amp; streaming</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2782"/>
-        <location filename="../ConsoleHome.qml" line="3211"/>
+        <location filename="../ConsoleHome.qml" line="2792"/>
+        <location filename="../ConsoleHome.qml" line="3261"/>
         <source>Hors ligne</source>
         <translation>Offline</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1688"/>
+        <location filename="../ConsoleHome.qml" line="1694"/>
         <source>Micro coupé</source>
         <translation>Mic muted</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1688"/>
+        <location filename="../ConsoleHome.qml" line="1694"/>
         <source>%1 ne vous entend plus</source>
         <translation>%1 can no longer hear you</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1689"/>
+        <location filename="../ConsoleHome.qml" line="1695"/>
         <source>Micro activé</source>
         <translation>Mic on</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1689"/>
+        <location filename="../ConsoleHome.qml" line="1695"/>
         <source>%1 vous entend</source>
         <translation>%1 can hear you</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1693"/>
-        <location filename="../ConsoleHome.qml" line="1728"/>
+        <location filename="../ConsoleHome.qml" line="1699"/>
+        <location filename="../ConsoleHome.qml" line="1734"/>
         <source>Micro du casque</source>
         <translation>Headset mic</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1693"/>
+        <location filename="../ConsoleHome.qml" line="1699"/>
         <source>Casque branché · le son et le micro passent par le casque</source>
         <translation>Headset connected · sound and mic go through the headset</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1694"/>
-        <location filename="../ConsoleHome.qml" line="1728"/>
-        <location filename="../ConsoleHome.qml" line="3239"/>
-        <location filename="../ConsoleHome.qml" line="3603"/>
+        <location filename="../ConsoleHome.qml" line="1700"/>
+        <location filename="../ConsoleHome.qml" line="1734"/>
+        <location filename="../ConsoleHome.qml" line="3289"/>
+        <location filename="../ConsoleHome.qml" line="3659"/>
         <source>Micro de la console</source>
         <translation>Console mic</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1694"/>
+        <location filename="../ConsoleHome.qml" line="1700"/>
         <source>Casque débranché · le micro intégré reprend</source>
         <translation>Headset unplugged · the built-in mic takes over</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1756"/>
+        <location filename="../ConsoleHome.qml" line="1762"/>
         <source>%1 entend le micro de la console : chat vocal, jeux, appels. Coupez-le à tout moment avec le bouton micro.</source>
         <translation>%1 hears the console&apos;s mic: voice chat, games, calls. Mute it at any time with the mic button.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1757"/>
+        <location filename="../ConsoleHome.qml" line="1763"/>
         <source>Compris</source>
         <translation>Got it</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1757"/>
+        <location filename="../ConsoleHome.qml" line="1763"/>
         <source>Réglages du micro</source>
         <translation>Mic settings</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2783"/>
+        <location filename="../ConsoleHome.qml" line="2793"/>
         <source>Apollo · HostCompanion · Playnite</source>
         <translation>Apollo · HostCompanion · Playnite</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2784"/>
+        <location filename="../ConsoleHome.qml" line="2794"/>
         <source>Apollo seulement · installez HostCompanion pour la bibliothèque</source>
         <translation>Apollo only · install HostCompanion for the library</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2786"/>
+        <location filename="../ConsoleHome.qml" line="2796"/>
         <source>Prêt</source>
         <translation>Ready</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2786"/>
+        <location filename="../ConsoleHome.qml" line="2796"/>
         <source>Sans jaquettes</source>
         <translation>No covers</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2820"/>
+        <location filename="../ConsoleHome.qml" line="2830"/>
         <source>%1 est hors ligne. Allumez-le, puis réessayez.</source>
         <translation>%1 is offline. Turn it on, then try again.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2871"/>
+        <location filename="../ConsoleHome.qml" line="2881"/>
         <source>Le PC répond, mais ses ports sont bloqués : vérifiez son pare-feu.</source>
         <translation>The PC answers, but its ports are blocked: check its firewall.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2872"/>
+        <location filename="../ConsoleHome.qml" line="2882"/>
         <source>Aucun PC ne répond à cette adresse.</source>
         <translation>No PC answers at this address.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3044"/>
+        <location filename="../ConsoleHome.qml" line="3094"/>
         <source>Après %1 s</source>
         <translation>After %1 s</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3044"/>
+        <location filename="../ConsoleHome.qml" line="3094"/>
         <source>Après %1 min</source>
         <translation>After %1 min</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3219"/>
+        <location filename="../ConsoleHome.qml" line="3269"/>
         <source>Écran</source>
         <translation>Display</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3223"/>
-        <location filename="../ConsoleHome.qml" line="3228"/>
+        <location filename="../ConsoleHome.qml" line="3273"/>
+        <location filename="../ConsoleHome.qml" line="3278"/>
         <source>Son</source>
         <translation>Sound</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3227"/>
+        <location filename="../ConsoleHome.qml" line="3277"/>
         <source>Sons de l&apos;interface</source>
         <translation>Interface sounds</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3229"/>
+        <location filename="../ConsoleHome.qml" line="3279"/>
         <source>Les sons de l&apos;interface ne s&apos;entendent jamais par-dessus le jeu, sauf le volume, les captures et les alertes.</source>
         <translation>Interface sounds never play over the game, except volume, captures and alerts.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3236"/>
-        <location filename="../ConsoleHome.qml" line="3604"/>
+        <location filename="../ConsoleHome.qml" line="3286"/>
+        <location filename="../ConsoleHome.qml" line="3660"/>
         <source>Micro</source>
         <translation>Mic</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3237"/>
+        <location filename="../ConsoleHome.qml" line="3287"/>
         <source>Coupé</source>
         <translation>Muted</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3237"/>
+        <location filename="../ConsoleHome.qml" line="3287"/>
         <source>Aperçu</source>
         <translation>Preview</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3238"/>
+        <location filename="../ConsoleHome.qml" line="3288"/>
         <source>Envoyer le micro au PC</source>
         <translation>Send mic to PC</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3240"/>
+        <location filename="../ConsoleHome.qml" line="3290"/>
         <source>Aperçu uniquement — aucun son envoyé</source>
         <translation>Preview only — no audio sent</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1699"/>
-        <location filename="../ConsoleHome.qml" line="3241"/>
+        <location filename="../ConsoleHome.qml" line="1705"/>
+        <location filename="../ConsoleHome.qml" line="3291"/>
         <source>%1 ne reçoit pas le micro</source>
         <translation>%1 isn&apos;t receiving the mic</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3242"/>
+        <location filename="../ConsoleHome.qml" line="3292"/>
         <source>%1 · micro virtuel prêt</source>
         <translation>%1 · virtual mic ready</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3243"/>
-        <location filename="../ConsoleHome.qml" line="3855"/>
+        <location filename="../ConsoleHome.qml" line="3293"/>
+        <location filename="../ConsoleHome.qml" line="3916"/>
         <source>Source</source>
         <translation>Source</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1728"/>
+        <location filename="../ConsoleHome.qml" line="1734"/>
         <source>Automatique · casque si branché</source>
         <translation>Automatic · headset if connected</translation>
     </message>
@@ -806,17 +801,17 @@ From my phone</translation>
         <translation>Waiting: Steam is finishing other downloads on the PC.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1700"/>
+        <location filename="../ConsoleHome.qml" line="1706"/>
         <source>Le jeu continue sans micro. Réessayez depuis le menu en jeu.</source>
         <translation>The game continues without a mic. Retry from the in-game menu.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1702"/>
+        <location filename="../ConsoleHome.qml" line="1708"/>
         <source>Micro rétabli</source>
         <translation>Mic restored</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1703"/>
+        <location filename="../ConsoleHome.qml" line="1709"/>
         <source>%1 vous entend à nouveau</source>
         <translation>%1 can hear you again</translation>
     </message>
@@ -891,851 +886,930 @@ From my phone</translation>
         <translation>%1 is hidden. Settings › General to show it again.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="935"/>
+        <location filename="../ConsoleHome.qml" line="941"/>
         <source>Image supprimée.</source>
         <translation>Picture deleted.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="935"/>
+        <location filename="../ConsoleHome.qml" line="941"/>
         <source>Le PC n’a pas pu supprimer l’image.</source>
         <translation>The PC couldn’t delete the picture.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="948"/>
+        <location filename="../ConsoleHome.qml" line="954"/>
         <source>Banque d’images activée : de nouvelles images arrivent.</source>
         <translation>Picture library enabled: new pictures are coming.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="949"/>
+        <location filename="../ConsoleHome.qml" line="955"/>
         <source>Cette clé n’a pas été acceptée.</source>
         <translation>This key was not accepted.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="963"/>
+        <location filename="../ConsoleHome.qml" line="969"/>
         <source>Le PC n’a pas pu changer l’image.</source>
         <translation>The PC couldn’t change the image.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="966"/>
+        <location filename="../ConsoleHome.qml" line="972"/>
         <source>Jaquette changée.</source>
         <translation>Cover changed.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="966"/>
+        <location filename="../ConsoleHome.qml" line="972"/>
         <source>Fond changé.</source>
         <translation>Background changed.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1192"/>
+        <location filename="../ConsoleHome.qml" line="1198"/>
         <source>Changer de profil</source>
         <translation>Switch profile</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1226"/>
+        <location filename="../ConsoleHome.qml" line="1232"/>
         <source>Redémarrer la console</source>
         <translation>Restart the console</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1226"/>
+        <location filename="../ConsoleHome.qml" line="1232"/>
         <source>Éteindre la console</source>
         <translation>Turn off the console</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1227"/>
+        <location filename="../ConsoleHome.qml" line="1233"/>
         <source>%1 est encore ouvert sur %2. Toute progression non sauvegardée du jeu sera perdue si vous le fermez.</source>
         <translation>%1 is still open on %2. Any unsaved progress in the game will be lost if you close it.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1229"/>
+        <location filename="../ConsoleHome.qml" line="1235"/>
         <source>Fermer %1 aussi</source>
         <translation>Close %1 too</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1230"/>
+        <location filename="../ConsoleHome.qml" line="1236"/>
         <source>Le laisser ouvert</source>
         <translation>Leave it open</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1563"/>
+        <location filename="../ConsoleHome.qml" line="1569"/>
         <source>%1 est encore ouvert sur %2. Fermez-le, puis réessayez.</source>
         <translation>%1 is still open on %2. Close it, then try again.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1565"/>
+        <location filename="../ConsoleHome.qml" line="1571"/>
         <source>Steam n&apos;a pas pu mettre le jeu à jour sur %1. Réessayez dans un instant.</source>
         <translation>Steam couldn&apos;t update the game on %1. Try again in a moment.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1566"/>
+        <location filename="../ConsoleHome.qml" line="1572"/>
         <source>Le jeu ne s&apos;est pas ouvert sur %1.</source>
         <translation>The game didn&apos;t open on %1.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1567"/>
+        <location filename="../ConsoleHome.qml" line="1573"/>
         <source>Un autre jeu est déjà en cours sur %1.</source>
         <translation>Another game is already running on %1.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1568"/>
+        <location filename="../ConsoleHome.qml" line="1574"/>
         <source>Ce jeu n&apos;est plus installé sur %1.</source>
         <translation>This game is no longer installed on %1.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1570"/>
+        <location filename="../ConsoleHome.qml" line="1576"/>
         <source>%1 n&apos;est pas encore prêt à lancer des jeux. Réessayez dans un instant.</source>
         <translation>%1 isn&apos;t ready to launch games yet. Try again in a moment.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1571"/>
+        <location filename="../ConsoleHome.qml" line="1577"/>
         <source>%1 n&apos;a pas pu ouvrir le jeu. Réessayez dans un instant.</source>
         <translation>%1 couldn&apos;t open the game. Try again in a moment.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1750"/>
+        <location filename="../ConsoleHome.qml" line="1756"/>
         <source>%1 se lancera après la fermeture.</source>
         <translation>%1 will start once the game has closed.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2070"/>
+        <location filename="../ConsoleHome.qml" line="2076"/>
         <source>Connexion perdue</source>
         <translation>Connection lost</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2071"/>
+        <location filename="../ConsoleHome.qml" line="2077"/>
         <source>Impossible de rejoindre %1.
 Le jeu reste ouvert sur le PC.</source>
         <translation>Cannot reach %1.
 The game is still running on the PC.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2084"/>
+        <location filename="../ConsoleHome.qml" line="2090"/>
         <source>Reconnexion à %1…</source>
         <translation>Reconnecting to %1…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2261"/>
+        <location filename="../ConsoleHome.qml" line="2267"/>
         <source>15 min</source>
         <translation>15 min</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2262"/>
+        <location filename="../ConsoleHome.qml" line="2268"/>
         <source>60 min</source>
         <translation>60 min</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2603"/>
+        <location filename="../ConsoleHome.qml" line="2609"/>
         <source>Reprendre / Annuler</source>
         <translation>Resume / Cancel</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2603"/>
+        <location filename="../ConsoleHome.qml" line="2609"/>
         <source>Pause / Annuler</source>
         <translation>Pause / Cancel</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2607"/>
+        <location filename="../ConsoleHome.qml" line="2613"/>
         <source>Mise à jour disponible · %1</source>
         <translation>Update available · %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2608"/>
+        <location filename="../ConsoleHome.qml" line="2614"/>
         <source>Mise à jour disponible</source>
         <translation>Update available</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2728"/>
+        <location filename="../ConsoleHome.qml" line="2738"/>
         <source>Aucun jeu sur ce PC</source>
         <translation>No games on this PC</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2734"/>
+        <location filename="../ConsoleHome.qml" line="2744"/>
         <source>Ajoutez des jeux sur votre PC, ils apparaîtront ici.</source>
         <translation>Add games on your PC and they will show up here.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2891"/>
+        <location filename="../ConsoleHome.qml" line="2901"/>
         <source>Joueur 1</source>
         <translation>Player 1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2907"/>
+        <location filename="../ConsoleHome.qml" line="2917"/>
         <source>Bonjour %1 !</source>
         <translation>Hi %1!</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2928"/>
-        <source>%1 · actuel</source>
-        <translation>%1 · current</translation>
-    </message>
-    <message>
-        <location filename="../ConsoleHome.qml" line="2953"/>
+        <location filename="../ConsoleHome.qml" line="3001"/>
         <source>Mesure en cours…</source>
         <translation>Measuring…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2953"/>
+        <location filename="../ConsoleHome.qml" line="3001"/>
         <source>Latence et débit vers %1</source>
         <translation>Latency and bandwidth to %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2954"/>
-        <location filename="../ConsoleHome.qml" line="2961"/>
+        <location filename="../ConsoleHome.qml" line="3002"/>
+        <location filename="../ConsoleHome.qml" line="3009"/>
         <source>Connexion</source>
         <translation>Connection</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2956"/>
+        <location filename="../ConsoleHome.qml" line="3004"/>
         <source>Mesure impossible : profil %1</source>
         <translation>Measurement failed: %1 profile</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2957"/>
+        <location filename="../ConsoleHome.qml" line="3005"/>
         <source>Latence %1 · débit %2 Mb/s · conseillé : %3</source>
         <translation>Latency %1 · bandwidth %2 Mb/s · suggested: %3</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2959"/>
+        <location filename="../ConsoleHome.qml" line="3007"/>
         <source>Qualité d&apos;image</source>
         <translation>Picture quality</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2963"/>
-        <location filename="../ConsoleHome.qml" line="3020"/>
+        <location filename="../ConsoleHome.qml" line="2975"/>
+        <location filename="../ConsoleHome.qml" line="3011"/>
+        <location filename="../ConsoleHome.qml" line="3068"/>
         <source>Continuer</source>
         <translation>Continue</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3003"/>
+        <location filename="../ConsoleHome.qml" line="2947"/>
+        <source>Photo de profil</source>
+        <translation>Profile photo</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2947"/>
+        <source>Choisissez une photo : elle sera recadrée en rond.</source>
+        <translation>Choose a photo: it will be cropped to a circle.</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2948"/>
+        <source>Photo envoyée. Regardez la console.</source>
+        <translation>Photo sent. Look at the console.</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2949"/>
+        <source>Pas de réseau : la photo se fera plus tard, dans Réglages › Profils.</source>
+        <translation>No network: add the photo later in Settings › Profiles.</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2953"/>
+        <source>Scannez pour envoyer votre photo</source>
+        <translation>Scan to send your photo</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2961"/>
+        <source>La photo n&apos;a pas pu être rangée.</source>
+        <translation>The photo could not be saved.</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2967"/>
+        <source>Votre prénom</source>
+        <translation>Your first name</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2971"/>
+        <source>Prénom</source>
+        <translation>First name</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2972"/>
+        <source>Votre profil</source>
+        <translation>Your profile</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2973"/>
+        <source>Photo</source>
+        <translation>Photo</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2973"/>
+        <source>Ajoutée</source>
+        <translation>Added</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2973"/>
+        <source>Aucune</source>
+        <translation>None</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="2974"/>
+        <location filename="../ConsoleHome.qml" line="3339"/>
+        <source>Envoyée depuis votre téléphone, par code QR</source>
+        <translation>Sent from your phone, by QR code</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="3051"/>
         <source>Recherche de vos comptes sur %1…</source>
         <translation>Looking for your accounts on %1…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3005"/>
+        <location filename="../ConsoleHome.qml" line="3053"/>
         <source>Comptes indisponibles</source>
         <translation>Accounts unavailable</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3006"/>
+        <location filename="../ConsoleHome.qml" line="3054"/>
         <source>Playnite ne répond pas sur %1. Vous pourrez les connecter plus tard.</source>
         <translation>Playnite is not answering on %1. You can connect them later.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3010"/>
+        <location filename="../ConsoleHome.qml" line="3058"/>
         <source>Connexion ouverte sur l&apos;écran de %1</source>
         <translation>Sign-in opened on %1&apos;s screen</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3011"/>
+        <location filename="../ConsoleHome.qml" line="3059"/>
         <source>Non connecté · A : se connecter sur %1</source>
         <translation>Not connected · A: sign in on %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3012"/>
+        <location filename="../ConsoleHome.qml" line="3060"/>
         <source>Jeux lus sur le PC, sans compte</source>
         <translation>Games read on the PC, no account</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3015"/>
+        <location filename="../ConsoleHome.qml" line="3063"/>
         <source>Magasins sur %1</source>
         <translation>Stores on %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3018"/>
+        <location filename="../ConsoleHome.qml" line="3066"/>
         <source>Aucun magasin installé sur %1</source>
         <translation>No store installed on %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3187"/>
+        <location filename="../ConsoleHome.qml" line="3237"/>
         <source>Recherche des réseaux…</source>
         <translation>Looking for networks…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3187"/>
+        <location filename="../ConsoleHome.qml" line="3237"/>
         <source>Aucun réseau trouvé</source>
         <translation>No networks found</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3245"/>
+        <location filename="../ConsoleHome.qml" line="3295"/>
         <source>Niveau d&apos;entrée</source>
         <translation>Input level</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3245"/>
+        <location filename="../ConsoleHome.qml" line="3295"/>
         <source>Niveau d&apos;entrée (simulé)</source>
         <translation>Input level (simulated)</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3246"/>
+        <location filename="../ConsoleHome.qml" line="3296"/>
         <source>Niveau</source>
         <translation>Level</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3247"/>
+        <location filename="../ConsoleHome.qml" line="3297"/>
         <source>Volume du micro</source>
         <translation>Mic volume</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3249"/>
+        <location filename="../ConsoleHome.qml" line="3299"/>
         <source>M&apos;écouter</source>
         <translation>Hear myself</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3250"/>
+        <location filename="../ConsoleHome.qml" line="3300"/>
         <source>Disponible ici et dans le panneau du micro. Jamais en jeu : s&apos;arrête dès que vous quittez cette page.</source>
         <translation>Available here and in the mic panel. Never in game: stops as soon as you leave this page.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3251"/>
+        <location filename="../ConsoleHome.qml" line="3301"/>
         <source>Pastille en jeu</source>
         <translation>In-game badge</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3252"/>
+        <location filename="../ConsoleHome.qml" line="3302"/>
         <source>Témoins et alertes</source>
         <translation>Indicators and alerts</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3252"/>
+        <location filename="../ConsoleHome.qml" line="3302"/>
         <source>Dans le coin de l&apos;écran quand le micro est coupé</source>
         <translation>In the corner of the screen when the mic is muted</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3253"/>
+        <location filename="../ConsoleHome.qml" line="3303"/>
         <source>Prévenir si je parle micro coupé</source>
         <translation>Warn me if I talk while muted</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3254"/>
+        <location filename="../ConsoleHome.qml" line="3304"/>
         <source>« Vous parlez ? Votre micro est coupé. »</source>
         <translation>&quot;Talking? Your mic is muted.&quot;</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3255"/>
+        <location filename="../ConsoleHome.qml" line="3305"/>
         <source>Aperçu de l&apos;interface micro</source>
         <translation>Preview the mic interface</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3256"/>
+        <location filename="../ConsoleHome.qml" line="3306"/>
         <source>Panneau, coupure, témoins et alertes — sans lancer de jeu</source>
         <translation>Panel, mute, indicators and alerts — without starting a game</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3265"/>
+        <location filename="../ConsoleHome.qml" line="3315"/>
         <source>Batterie</source>
         <translation>Battery</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3267"/>
+        <location filename="../ConsoleHome.qml" line="3317"/>
         <source>État</source>
         <translation>Status</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3268"/>
+        <location filename="../ConsoleHome.qml" line="3318"/>
         <source>En charge</source>
         <translation>Charging</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3268"/>
+        <location filename="../ConsoleHome.qml" line="3318"/>
         <source>Chargée</source>
         <translation>Charged</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3269"/>
+        <location filename="../ConsoleHome.qml" line="3319"/>
         <source>Branchée, sans charger</source>
         <translation>Plugged in, not charging</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3269"/>
+        <location filename="../ConsoleHome.qml" line="3319"/>
         <source>Sur batterie</source>
         <translation>On battery</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3270"/>
+        <location filename="../ConsoleHome.qml" line="3320"/>
         <source>Pleine dans</source>
         <translation>Full in</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3270"/>
+        <location filename="../ConsoleHome.qml" line="3320"/>
         <source>Autonomie restante</source>
         <translation>Time remaining</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3272"/>
+        <location filename="../ConsoleHome.qml" line="3322"/>
         <source>Puissance de charge</source>
         <translation>Charging power</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3272"/>
+        <location filename="../ConsoleHome.qml" line="3322"/>
         <source>Consommation</source>
         <translation>Power draw</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3273"/>
+        <location filename="../ConsoleHome.qml" line="3323"/>
         <source>%1 W</source>
         <translation>%1 W</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3278"/>
-        <location filename="../ConsoleHome.qml" line="3599"/>
+        <location filename="../ConsoleHome.qml" line="3328"/>
+        <location filename="../ConsoleHome.qml" line="3655"/>
         <source>Mise en veille</source>
         <translation>Sleep</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3281"/>
+        <location filename="../ConsoleHome.qml" line="3331"/>
         <source>Fermer le jeu après</source>
         <translation>Close the game after</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3282"/>
+        <location filename="../ConsoleHome.qml" line="3332"/>
         <source>Un jeu resté ouvert sur l’écran de veille ; la partie non sauvegardée est perdue</source>
         <translation>A game left open on the sleep screen; unsaved progress is lost</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3290"/>
+        <location filename="../ConsoleHome.qml" line="3337"/>
+        <source>Renommer</source>
+        <translation>Rename</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="3338"/>
+        <source>Mon profil</source>
+        <translation>My profile</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="3339"/>
+        <source>Changer la photo</source>
+        <translation>Change photo</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="3344"/>
         <source>Profil actuel</source>
         <translation>Current profile</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3290"/>
+        <location filename="../ConsoleHome.qml" line="3344"/>
         <source>A : passer à ce profil</source>
         <translation>A: switch to this profile</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3291"/>
+        <location filename="../ConsoleHome.qml" line="3345"/>
         <source>Qui utilise la console</source>
         <translation>Who uses the console</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3292"/>
+        <location filename="../ConsoleHome.qml" line="3346"/>
         <source>Ajouter un profil</source>
         <translation>Add a profile</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3294"/>
+        <location filename="../ConsoleHome.qml" line="3348"/>
         <source>Supprimer %1</source>
         <translation>Delete %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3295"/>
+        <location filename="../ConsoleHome.qml" line="3349"/>
         <source>Profil supprimé</source>
         <translation>Profile deleted</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3296"/>
+        <location filename="../ConsoleHome.qml" line="3350"/>
         <source>Supprimer un profil</source>
         <translation>Delete a profile</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3297"/>
+        <location filename="../ConsoleHome.qml" line="3351"/>
         <source>Ses favoris, jeux récents et préférences sont effacés de la console.</source>
         <translation>Their favorites, recent games and preferences are erased from the console.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3299"/>
+        <location filename="../ConsoleHome.qml" line="3353"/>
         <source>Profils</source>
         <translation>Profiles</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3301"/>
+        <location filename="../ConsoleHome.qml" line="3355"/>
         <source>Général</source>
         <translation>General</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3303"/>
-        <location filename="../ConsoleHome.qml" line="3585"/>
+        <location filename="../ConsoleHome.qml" line="3357"/>
+        <location filename="../ConsoleHome.qml" line="3641"/>
         <source>Apparence</source>
         <translation>Appearance</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3303"/>
-        <location filename="../ConsoleHome.qml" line="3585"/>
+        <location filename="../ConsoleHome.qml" line="3357"/>
+        <location filename="../ConsoleHome.qml" line="3641"/>
         <source>Sombre</source>
         <translation>Dark</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3303"/>
-        <location filename="../ConsoleHome.qml" line="3585"/>
+        <location filename="../ConsoleHome.qml" line="3357"/>
+        <location filename="../ConsoleHome.qml" line="3641"/>
         <source>Clair</source>
         <translation>Light</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3305"/>
+        <location filename="../ConsoleHome.qml" line="3359"/>
         <source>Personnalisation</source>
         <translation>Personalization</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3307"/>
-        <location filename="../ConsoleHome.qml" line="3588"/>
+        <location filename="../ConsoleHome.qml" line="3361"/>
+        <location filename="../ConsoleHome.qml" line="3644"/>
         <source>Noir</source>
         <translation>Black</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3310"/>
+        <location filename="../ConsoleHome.qml" line="3364"/>
         <source>Réafficher les jeux masqués</source>
         <translation>Show hidden games again</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3311"/>
+        <location filename="../ConsoleHome.qml" line="3365"/>
         <source>Jeux réaffichés</source>
         <translation>Games shown again</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3311"/>
+        <location filename="../ConsoleHome.qml" line="3365"/>
         <source>Bibliothèque</source>
         <translation>Library</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3314"/>
+        <location filename="../ConsoleHome.qml" line="3368"/>
         <source>Nom</source>
         <translation>Name</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3315"/>
+        <location filename="../ConsoleHome.qml" line="3369"/>
         <source>À propos</source>
         <translation>About</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3316"/>
+        <location filename="../ConsoleHome.qml" line="3370"/>
         <source>Version</source>
         <translation>Version</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3318"/>
+        <location filename="../ConsoleHome.qml" line="3372"/>
         <source>Réinitialiser la console</source>
         <translation>Reset the console</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3319"/>
+        <location filename="../ConsoleHome.qml" line="3373"/>
         <source>Réinitialisation</source>
         <translation>Resetting</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3320"/>
+        <location filename="../ConsoleHome.qml" line="3374"/>
         <source>Oublie les PC et les préférences, puis relance la première configuration.</source>
         <translation>Forgets the PCs and preferences, then starts the first setup again.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3321"/>
+        <location filename="../ConsoleHome.qml" line="3375"/>
         <source>Accessibilité</source>
         <translation>Accessibility</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3401"/>
+        <location filename="../ConsoleHome.qml" line="3455"/>
+        <location filename="../ConsoleHome.qml" line="3853"/>
         <source>Nom du profil</source>
         <translation>Profile name</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3469"/>
-        <location filename="../ConsoleHome.qml" line="3494"/>
-        <location filename="../ConsoleHome.qml" line="3507"/>
-        <location filename="../ConsoleHome.qml" line="3518"/>
+        <location filename="../ConsoleHome.qml" line="3525"/>
+        <location filename="../ConsoleHome.qml" line="3550"/>
+        <location filename="../ConsoleHome.qml" line="3563"/>
+        <location filename="../ConsoleHome.qml" line="3574"/>
         <source>Mot de passe de « %1 »</source>
         <translation>Password for “%1”</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3488"/>
+        <location filename="../ConsoleHome.qml" line="3544"/>
         <source>PREMIÈRE CONFIGURATION</source>
         <translation>FIRST SETUP</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3559"/>
+        <location filename="../ConsoleHome.qml" line="3615"/>
         <source>Région France · clavier AZERTY · format 24 h</source>
         <translation>QWERTY keyboard · 24-hour clock</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3575"/>
+        <location filename="../ConsoleHome.qml" line="3631"/>
         <source>Recherche de vos jeux sur %1…</source>
         <translation>Looking for your games on %1…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3576"/>
+        <location filename="../ConsoleHome.qml" line="3632"/>
         <source>1 jeu trouvé</source>
         <translation>1 game found</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3576"/>
+        <location filename="../ConsoleHome.qml" line="3632"/>
         <source>%1 jeux trouvés</source>
         <translation>%1 games found</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3577"/>
+        <location filename="../ConsoleHome.qml" line="3633"/>
         <source>%1 dans Playnite sur %2.</source>
         <translation>%1 in Playnite on %2.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3577"/>
+        <location filename="../ConsoleHome.qml" line="3633"/>
         <source>%1 sur %2.</source>
         <translation>%1 on %2.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3578"/>
+        <location filename="../ConsoleHome.qml" line="3634"/>
         <source>Réglez quelques préférences pendant le chargement.</source>
         <translation>Set a few preferences while it loads.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3591"/>
+        <location filename="../ConsoleHome.qml" line="3647"/>
         <source>Boutons à l’écran</source>
         <translation>On-screen buttons</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3592"/>
+        <location filename="../ConsoleHome.qml" line="3648"/>
         <source>Manette reconnue : %1</source>
         <translation>Controller detected: %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3605"/>
+        <location filename="../ConsoleHome.qml" line="3661"/>
         <source>%1 l&apos;entend : chat vocal, jeux, appels</source>
         <translation>%1 hears it: voice chat, games, calls</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3606"/>
+        <location filename="../ConsoleHome.qml" line="3662"/>
         <source>Parlez pour l&apos;essayer</source>
         <translation>Speak to try it</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3609"/>
+        <location filename="../ConsoleHome.qml" line="3665"/>
         <source>Plus belles images</source>
         <translation>Better artwork</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3610"/>
+        <location filename="../ConsoleHome.qml" line="3666"/>
         <source>Images des jeux</source>
         <translation>Game artwork</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3611"/>
+        <location filename="../ConsoleHome.qml" line="3667"/>
         <source>Banque SteamGridDB activée</source>
         <translation>SteamGridDB library enabled</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3612"/>
+        <location filename="../ConsoleHome.qml" line="3668"/>
         <source>Clé refusée : réessayez</source>
         <translation>Key rejected: try again</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3613"/>
+        <location filename="../ConsoleHome.qml" line="3669"/>
         <source>Facultatif · une clé gratuite SteamGridDB, depuis le téléphone</source>
         <translation>Optional · a free SteamGridDB key, from your phone</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3705"/>
+        <location filename="../ConsoleHome.qml" line="3766"/>
         <source>Jaquette · %1</source>
         <translation>Cover · %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3705"/>
+        <location filename="../ConsoleHome.qml" line="3766"/>
         <source>Fond · %1</source>
         <translation>Background · %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3706"/>
+        <location filename="../ConsoleHome.qml" line="3767"/>
         <source>Choisissez une image.</source>
         <translation>Choose a picture.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3026"/>
-        <location filename="../ConsoleHome.qml" line="3706"/>
-        <location filename="../ConsoleHome.qml" line="3718"/>
+        <location filename="../ConsoleHome.qml" line="2948"/>
+        <location filename="../ConsoleHome.qml" line="3074"/>
+        <location filename="../ConsoleHome.qml" line="3767"/>
+        <location filename="../ConsoleHome.qml" line="3779"/>
         <source>Envoyer à la console</source>
         <translation>Send to the console</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3707"/>
+        <location filename="../ConsoleHome.qml" line="3768"/>
         <source>Image envoyée. Regardez la console.</source>
         <translation>Picture sent. Look at the console.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3709"/>
+        <location filename="../ConsoleHome.qml" line="3770"/>
         <source>Image petite : elle sera un peu floue sur la télé.</source>
         <translation>Small picture: it will look a bit blurry on the TV.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3710"/>
-        <location filename="../ConsoleHome.qml" line="3719"/>
+        <location filename="../ConsoleHome.qml" line="3771"/>
+        <location filename="../ConsoleHome.qml" line="3780"/>
         <source>La console n’est sur aucun réseau local.</source>
         <translation>The console is not on any local network.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3713"/>
+        <location filename="../ConsoleHome.qml" line="3774"/>
         <source>Scannez avec votre téléphone, sur le même Wi-Fi que la console</source>
         <translation>Scan with your phone, on the same Wi-Fi as the console</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3024"/>
-        <location filename="../ConsoleHome.qml" line="3716"/>
+        <location filename="../ConsoleHome.qml" line="3072"/>
+        <location filename="../ConsoleHome.qml" line="3777"/>
         <source>Banque d’images</source>
         <translation>Picture library</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3025"/>
-        <location filename="../ConsoleHome.qml" line="3717"/>
+        <location filename="../ConsoleHome.qml" line="3073"/>
+        <location filename="../ConsoleHome.qml" line="3778"/>
         <source>Créez une clé gratuite sur steamgriddb.com/profile/preferences/api (connexion avec Steam), puis collez-la ici.</source>
         <translation>Create a free key at steamgriddb.com/profile/preferences/api (sign in with Steam), then paste it here.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3026"/>
-        <location filename="../ConsoleHome.qml" line="3718"/>
+        <location filename="../ConsoleHome.qml" line="3074"/>
+        <location filename="../ConsoleHome.qml" line="3779"/>
         <source>Clé envoyée. Regardez la console.</source>
         <translation>Key sent. Look at the console.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3030"/>
-        <location filename="../ConsoleHome.qml" line="3722"/>
+        <location filename="../ConsoleHome.qml" line="3078"/>
+        <location filename="../ConsoleHome.qml" line="3783"/>
         <source>Scannez pour coller votre clé SteamGridDB</source>
         <translation>Scan to paste your SteamGridDB key</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4228"/>
+        <location filename="../ConsoleHome.qml" line="4289"/>
         <source>Steam réessaie dans %1 min…</source>
         <translation>Steam will retry in %1 min…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4229"/>
+        <location filename="../ConsoleHome.qml" line="4290"/>
         <source>Steam réessaie dans un instant…</source>
         <translation>Steam will retry in a moment…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4252"/>
+        <location filename="../ConsoleHome.qml" line="4313"/>
         <source>La mise à jour a échoué</source>
         <translation>Update failed</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3306"/>
-        <location filename="../ConsoleHome.qml" line="3587"/>
+        <location filename="../ConsoleHome.qml" line="3360"/>
+        <location filename="../ConsoleHome.qml" line="3643"/>
         <source>Couleur d’accent</source>
         <translation>Accent color</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3307"/>
-        <location filename="../ConsoleHome.qml" line="3588"/>
+        <location filename="../ConsoleHome.qml" line="3361"/>
+        <location filename="../ConsoleHome.qml" line="3644"/>
         <source>Orange</source>
         <translation>Orange</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3307"/>
-        <location filename="../ConsoleHome.qml" line="3588"/>
+        <location filename="../ConsoleHome.qml" line="3361"/>
+        <location filename="../ConsoleHome.qml" line="3644"/>
         <source>Blanc</source>
         <translation>White</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3307"/>
-        <location filename="../ConsoleHome.qml" line="3588"/>
+        <location filename="../ConsoleHome.qml" line="3361"/>
+        <location filename="../ConsoleHome.qml" line="3644"/>
         <source>Bleu</source>
         <translation>Blue</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3307"/>
-        <location filename="../ConsoleHome.qml" line="3588"/>
+        <location filename="../ConsoleHome.qml" line="3361"/>
+        <location filename="../ConsoleHome.qml" line="3644"/>
         <source>Vert</source>
         <translation>Green</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3307"/>
-        <location filename="../ConsoleHome.qml" line="3588"/>
+        <location filename="../ConsoleHome.qml" line="3361"/>
+        <location filename="../ConsoleHome.qml" line="3644"/>
         <source>Rose</source>
         <translation>Pink</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3586"/>
+        <location filename="../ConsoleHome.qml" line="3642"/>
         <source>Préférences</source>
         <translation>Preferences</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3595"/>
+        <location filename="../ConsoleHome.qml" line="3651"/>
         <source>Sons de l’interface</source>
         <translation>Interface sounds</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3597"/>
+        <location filename="../ConsoleHome.qml" line="3653"/>
         <source>Jeux non installés</source>
         <translation>Games not installed</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3597"/>
+        <location filename="../ConsoleHome.qml" line="3653"/>
         <source>Les afficher dans la bibliothèque</source>
         <translation>Show them in the library</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3598"/>
+        <location filename="../ConsoleHome.qml" line="3654"/>
         <source>Masqués</source>
         <translation>Hidden</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3598"/>
+        <location filename="../ConsoleHome.qml" line="3654"/>
         <source>Affichés</source>
         <translation>Shown</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3625"/>
+        <location filename="../ConsoleHome.qml" line="3681"/>
         <source>Nom du réseau</source>
         <translation>Network name</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3628"/>
+        <location filename="../ConsoleHome.qml" line="3684"/>
         <source>Adresse IP du PC</source>
         <translation>PC IP address</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3202"/>
+        <location filename="../ConsoleHome.qml" line="3252"/>
         <source>Vibrations</source>
         <translation>Vibration</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2294"/>
-        <location filename="../ConsoleHome.qml" line="3323"/>
+        <location filename="../ConsoleHome.qml" line="2300"/>
+        <location filename="../ConsoleHome.qml" line="3377"/>
         <source>Réduire les animations</source>
         <translation>Reduce motion</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2311"/>
-        <location filename="../ConsoleHome.qml" line="2936"/>
+        <location filename="../ConsoleHome.qml" line="2317"/>
+        <location filename="../ConsoleHome.qml" line="2984"/>
         <source>Compétitif</source>
         <translation>Competitive</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2311"/>
-        <location filename="../ConsoleHome.qml" line="2936"/>
+        <location filename="../ConsoleHome.qml" line="2317"/>
+        <location filename="../ConsoleHome.qml" line="2984"/>
         <source>Équilibré</source>
         <translation>Balanced</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2311"/>
-        <location filename="../ConsoleHome.qml" line="2937"/>
+        <location filename="../ConsoleHome.qml" line="2317"/>
+        <location filename="../ConsoleHome.qml" line="2985"/>
         <source>Qualité</source>
         <translation>Quality</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2312"/>
+        <location filename="../ConsoleHome.qml" line="2318"/>
         <source>Manuel</source>
         <translation>Manual</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2316"/>
+        <location filename="../ConsoleHome.qml" line="2322"/>
         <source>≈ %1 Go/h</source>
         <translation>≈ %1 GB/h</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2326"/>
+        <location filename="../ConsoleHome.qml" line="2332"/>
         <source>Profil</source>
         <translation>Profile</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2338"/>
+        <location filename="../ConsoleHome.qml" line="2344"/>
         <source>Images/s</source>
         <translation>FPS</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2339"/>
-        <location filename="../ConsoleHome.qml" line="2363"/>
-        <location filename="../ConsoleHome.qml" line="3177"/>
+        <location filename="../ConsoleHome.qml" line="2345"/>
+        <location filename="../ConsoleHome.qml" line="2369"/>
+        <location filename="../ConsoleHome.qml" line="3227"/>
         <source>%1 Mb/s</source>
         <translation>%1 Mbps</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2254"/>
-        <location filename="../ConsoleHome.qml" line="3235"/>
-        <location filename="../ConsoleHome.qml" line="3237"/>
-        <location filename="../ConsoleHome.qml" line="3603"/>
+        <location filename="../ConsoleHome.qml" line="2260"/>
+        <location filename="../ConsoleHome.qml" line="3285"/>
+        <location filename="../ConsoleHome.qml" line="3287"/>
+        <location filename="../ConsoleHome.qml" line="3659"/>
         <source>Désactivé</source>
         <translation>Off</translation>
     </message>
@@ -1745,605 +1819,605 @@ The game is still running on the PC.</translation>
         <translation>Download cancelled</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="979"/>
+        <location filename="../ConsoleHome.qml" line="985"/>
         <source>Désinstallation lancée</source>
         <translation>Uninstall started</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1355"/>
+        <location filename="../ConsoleHome.qml" line="1361"/>
         <source>Fermeture du jeu</source>
         <translation>Closing the game</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1367"/>
+        <location filename="../ConsoleHome.qml" line="1373"/>
         <source>Redémarrage</source>
         <translation>Restarting</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1370"/>
+        <location filename="../ConsoleHome.qml" line="1376"/>
         <source>Extinction</source>
         <translation>Shutting down</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1813"/>
+        <location filename="../ConsoleHome.qml" line="1819"/>
         <source>C&apos;est parti</source>
         <translation>Here we go</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2254"/>
-        <location filename="../ConsoleHome.qml" line="3235"/>
-        <location filename="../ConsoleHome.qml" line="3237"/>
-        <location filename="../ConsoleHome.qml" line="3603"/>
+        <location filename="../ConsoleHome.qml" line="2260"/>
+        <location filename="../ConsoleHome.qml" line="3285"/>
+        <location filename="../ConsoleHome.qml" line="3287"/>
+        <location filename="../ConsoleHome.qml" line="3659"/>
         <source>Activé</source>
         <translation>On</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2285"/>
-        <location filename="../ConsoleHome.qml" line="3176"/>
-        <location filename="../ConsoleHome.qml" line="3219"/>
-        <location filename="../ConsoleHome.qml" line="3223"/>
-        <location filename="../ConsoleHome.qml" line="3248"/>
-        <location filename="../ConsoleHome.qml" line="3266"/>
-        <location filename="../ConsoleHome.qml" line="3668"/>
+        <location filename="../ConsoleHome.qml" line="2291"/>
+        <location filename="../ConsoleHome.qml" line="3226"/>
+        <location filename="../ConsoleHome.qml" line="3269"/>
+        <location filename="../ConsoleHome.qml" line="3273"/>
+        <location filename="../ConsoleHome.qml" line="3298"/>
+        <location filename="../ConsoleHome.qml" line="3316"/>
+        <location filename="../ConsoleHome.qml" line="3729"/>
         <source>%1 %</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2258"/>
+        <location filename="../ConsoleHome.qml" line="2264"/>
         <source>2 min</source>
         <translation>2 min</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2258"/>
+        <location filename="../ConsoleHome.qml" line="2264"/>
         <source>5 min</source>
         <translation>5 min</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2259"/>
+        <location filename="../ConsoleHome.qml" line="2265"/>
         <source>10 min</source>
         <translation>10 min</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2259"/>
-        <location filename="../ConsoleHome.qml" line="2261"/>
+        <location filename="../ConsoleHome.qml" line="2265"/>
+        <location filename="../ConsoleHome.qml" line="2267"/>
         <source>30 min</source>
         <translation>30 min</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2260"/>
-        <location filename="../ConsoleHome.qml" line="2262"/>
-        <location filename="../ConsoleHome.qml" line="3043"/>
+        <location filename="../ConsoleHome.qml" line="2266"/>
+        <location filename="../ConsoleHome.qml" line="2268"/>
+        <location filename="../ConsoleHome.qml" line="3093"/>
         <source>Jamais</source>
         <translation>Never</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2264"/>
-        <location filename="../ConsoleHome.qml" line="3595"/>
+        <location filename="../ConsoleHome.qml" line="2270"/>
+        <location filename="../ConsoleHome.qml" line="3651"/>
         <source>Activés</source>
         <translation>On</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2264"/>
-        <location filename="../ConsoleHome.qml" line="3595"/>
+        <location filename="../ConsoleHome.qml" line="2270"/>
+        <location filename="../ConsoleHome.qml" line="3651"/>
         <source>Coupés</source>
         <translation>Off</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2288"/>
-        <location filename="../ConsoleHome.qml" line="3217"/>
+        <location filename="../ConsoleHome.qml" line="2294"/>
+        <location filename="../ConsoleHome.qml" line="3267"/>
         <source>Luminosité</source>
         <translation>Brightness</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2290"/>
-        <location filename="../ConsoleHome.qml" line="3221"/>
+        <location filename="../ConsoleHome.qml" line="2296"/>
+        <location filename="../ConsoleHome.qml" line="3271"/>
         <source>Volume</source>
         <translation>Volume</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2293"/>
+        <location filename="../ConsoleHome.qml" line="2299"/>
         <source>Sons</source>
         <translation>Sounds</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2295"/>
+        <location filename="../ConsoleHome.qml" line="2301"/>
         <source>Langue</source>
         <translation>Language</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3169"/>
+        <location filename="../ConsoleHome.qml" line="3219"/>
         <source>6 GHz</source>
         <translation>6 GHz</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3169"/>
+        <location filename="../ConsoleHome.qml" line="3219"/>
         <source>5 GHz</source>
         <translation>5 GHz</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3170"/>
+        <location filename="../ConsoleHome.qml" line="3220"/>
         <source>2,4 GHz</source>
         <translation>2.4 GHz</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3171"/>
+        <location filename="../ConsoleHome.qml" line="3221"/>
         <source>signal excellent</source>
         <translation>excellent signal</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3171"/>
+        <location filename="../ConsoleHome.qml" line="3221"/>
         <source>signal bon</source>
         <translation>good signal</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3172"/>
+        <location filename="../ConsoleHome.qml" line="3222"/>
         <source>signal faible</source>
         <translation>weak signal</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3176"/>
+        <location filename="../ConsoleHome.qml" line="3226"/>
         <source>Signal</source>
         <translation>Signal</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3177"/>
+        <location filename="../ConsoleHome.qml" line="3227"/>
         <source>Lien</source>
         <translation>Link</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3178"/>
+        <location filename="../ConsoleHome.qml" line="3228"/>
         <source>Vers le PC</source>
         <translation>To the PC</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3183"/>
-        <location filename="../ConsoleHome.qml" line="3186"/>
+        <location filename="../ConsoleHome.qml" line="3233"/>
+        <location filename="../ConsoleHome.qml" line="3236"/>
         <source>Autres réseaux</source>
         <translation>Other networks</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3188"/>
+        <location filename="../ConsoleHome.qml" line="3238"/>
         <source>Wi-Fi</source>
         <translation>Wi-Fi</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2305"/>
+        <location filename="../ConsoleHome.qml" line="2311"/>
         <source>Réglages communs</source>
         <translation>Default settings</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2306"/>
+        <location filename="../ConsoleHome.qml" line="2312"/>
         <source>Réglages à part</source>
         <translation>Custom settings</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2337"/>
-        <location filename="../ConsoleHome.qml" line="2358"/>
+        <location filename="../ConsoleHome.qml" line="2343"/>
+        <location filename="../ConsoleHome.qml" line="2364"/>
         <source>Résolution</source>
         <translation>Resolution</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2359"/>
+        <location filename="../ConsoleHome.qml" line="2365"/>
         <source>Images par seconde</source>
         <translation>Frame rate</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2346"/>
+        <location filename="../ConsoleHome.qml" line="2352"/>
         <source>Débit automatique</source>
         <translation>Automatic bitrate</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2266"/>
+        <location filename="../ConsoleHome.qml" line="2272"/>
         <source>Off</source>
         <translation>Off</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2266"/>
+        <location filename="../ConsoleHome.qml" line="2272"/>
         <source>Légères</source>
         <translation>Light</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2267"/>
+        <location filename="../ConsoleHome.qml" line="2273"/>
         <source>Fortes</source>
         <translation>Strong</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2319"/>
+        <location filename="../ConsoleHome.qml" line="2325"/>
         <source>Le plus réactif : toutes les images de l&apos;écran, pour les jeux rapides.</source>
         <translation>The most responsive: every frame your screen can show, for fast games.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2320"/>
+        <location filename="../ConsoleHome.qml" line="2326"/>
         <source>Le meilleur compromis entre image et fluidité, adapté à votre réseau.</source>
         <translation>The best balance of picture and smoothness, tuned to your network.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2321"/>
+        <location filename="../ConsoleHome.qml" line="2327"/>
         <source>La plus belle image, quand le réseau suit.</source>
         <translation>The sharpest picture, when your network keeps up.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2322"/>
+        <location filename="../ConsoleHome.qml" line="2328"/>
         <source>Moins de données et de batterie : environ %1 Go par heure.</source>
         <translation>Less data and battery: about %1 GB per hour.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2323"/>
+        <location filename="../ConsoleHome.qml" line="2329"/>
         <source>Vos propres réglages, dans les réglages avancés.</source>
         <translation>Your own settings, in the advanced settings.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2339"/>
-        <location filename="../ConsoleHome.qml" line="2361"/>
+        <location filename="../ConsoleHome.qml" line="2345"/>
+        <location filename="../ConsoleHome.qml" line="2367"/>
         <source>Débit</source>
         <translation>Bitrate</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2340"/>
+        <location filename="../ConsoleHome.qml" line="2346"/>
         <source>Priorité</source>
         <translation>Priority</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2354"/>
+        <location filename="../ConsoleHome.qml" line="2360"/>
         <source>Réglages avancés</source>
         <translation>Advanced settings</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2365"/>
+        <location filename="../ConsoleHome.qml" line="2371"/>
         <source>Codec</source>
         <translation>Codec</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2366"/>
+        <location filename="../ConsoleHome.qml" line="2372"/>
         <source>HDR</source>
         <translation>HDR</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2302"/>
-        <location filename="../ConsoleHome.qml" line="2368"/>
-        <location filename="../ConsoleHome.qml" line="2832"/>
-        <location filename="../ConsoleHome.qml" line="4121"/>
+        <location filename="../ConsoleHome.qml" line="2308"/>
+        <location filename="../ConsoleHome.qml" line="2374"/>
+        <location filename="../ConsoleHome.qml" line="2842"/>
+        <location filename="../ConsoleHome.qml" line="4182"/>
         <source>Console</source>
         <translation>Console</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1825"/>
+        <location filename="../ConsoleHome.qml" line="1831"/>
         <source>Réveil de %1…</source>
         <translation>Waking %1…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1825"/>
-        <location filename="../ConsoleHome.qml" line="1855"/>
+        <location filename="../ConsoleHome.qml" line="1831"/>
+        <location filename="../ConsoleHome.qml" line="1861"/>
         <source>Lancement de %1…</source>
         <translation>Launching %1…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1853"/>
+        <location filename="../ConsoleHome.qml" line="1859"/>
         <source>Préparation de %1…</source>
         <translation>Preparing %1…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1855"/>
+        <location filename="../ConsoleHome.qml" line="1861"/>
         <source>Reprise de %1…</source>
         <translation>Resuming %1…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1856"/>
+        <location filename="../ConsoleHome.qml" line="1862"/>
         <source>Connexion au flux vidéo…</source>
         <translation>Connecting to the video stream…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="1953"/>
+        <location filename="../ConsoleHome.qml" line="1959"/>
         <source>La connexion au flux a échoué (%1, erreur %2).</source>
         <translation>Could not connect to the stream (%1, error %2).</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2074"/>
+        <location filename="../ConsoleHome.qml" line="2080"/>
         <source>Vérifiez que le PC est allumé et relié au même réseau,
 ou réveillez-le à distance.</source>
         <translation>Check that the PC is on and connected to the same network,
 or wake it remotely.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2076"/>
-        <location filename="../ConsoleHome.qml" line="2077"/>
+        <location filename="../ConsoleHome.qml" line="2082"/>
+        <location filename="../ConsoleHome.qml" line="2083"/>
         <source>Le lancement a échoué</source>
         <translation>Launch failed</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2112"/>
+        <location filename="../ConsoleHome.qml" line="2118"/>
         <source>Nouvelle tentative…</source>
         <translation>Trying again…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2285"/>
-        <location filename="../ConsoleHome.qml" line="3230"/>
+        <location filename="../ConsoleHome.qml" line="2291"/>
+        <location filename="../ConsoleHome.qml" line="3280"/>
         <source>Écran et son</source>
         <translation>Display &amp; sound</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2291"/>
-        <location filename="../ConsoleHome.qml" line="3280"/>
+        <location filename="../ConsoleHome.qml" line="2297"/>
+        <location filename="../ConsoleHome.qml" line="3330"/>
         <source>Veille après</source>
         <translation>Sleep after</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2296"/>
+        <location filename="../ConsoleHome.qml" line="2302"/>
         <source>Tous les réglages</source>
         <translation>All settings</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2312"/>
-        <location filename="../ConsoleHome.qml" line="2937"/>
+        <location filename="../ConsoleHome.qml" line="2318"/>
+        <location filename="../ConsoleHome.qml" line="2985"/>
         <source>Éco</source>
         <translation>Eco</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2315"/>
+        <location filename="../ConsoleHome.qml" line="2321"/>
         <source>Latence</source>
         <translation>Latency</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2315"/>
+        <location filename="../ConsoleHome.qml" line="2321"/>
         <source>Équilibre</source>
         <translation>Balance</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2315"/>
+        <location filename="../ConsoleHome.qml" line="2321"/>
         <source>Image</source>
         <translation>Picture</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2316"/>
+        <location filename="../ConsoleHome.qml" line="2322"/>
         <source>Vos réglages</source>
         <translation>Your settings</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2327"/>
+        <location filename="../ConsoleHome.qml" line="2333"/>
         <source>Profil de stream</source>
         <translation>Stream profile</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2334"/>
+        <location filename="../ConsoleHome.qml" line="2340"/>
         <source>Réseau moyen : le profil descend automatiquement d&apos;un cran.</source>
         <translation>Fair network: the profile automatically drops one step.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2335"/>
+        <location filename="../ConsoleHome.qml" line="2341"/>
         <source>Réseau faible : le profil descend automatiquement de deux crans.</source>
         <translation>Weak network: the profile automatically drops two steps.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2350"/>
-        <location filename="../ConsoleHome.qml" line="3213"/>
+        <location filename="../ConsoleHome.qml" line="2356"/>
+        <location filename="../ConsoleHome.qml" line="3263"/>
         <source>Oublier ce PC</source>
         <translation>Forget this PC</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2350"/>
-        <location filename="../ConsoleHome.qml" line="3213"/>
+        <location filename="../ConsoleHome.qml" line="2356"/>
+        <location filename="../ConsoleHome.qml" line="3263"/>
         <source>PC oublié</source>
         <translation>PC forgotten</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2352"/>
+        <location filename="../ConsoleHome.qml" line="2358"/>
         <source>Stream</source>
         <translation>Stream</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2355"/>
+        <location filename="../ConsoleHome.qml" line="2361"/>
         <source>Avancé</source>
         <translation>Advanced</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2598"/>
+        <location filename="../ConsoleHome.qml" line="2604"/>
         <source>Ouvrir</source>
         <translation>Open</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2601"/>
+        <location filename="../ConsoleHome.qml" line="2607"/>
         <source>Télécharger</source>
         <translation>Download</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2605"/>
+        <location filename="../ConsoleHome.qml" line="2611"/>
         <source>Désinstallation en cours</source>
         <translation>Uninstalling</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2623"/>
+        <location filename="../ConsoleHome.qml" line="2629"/>
         <source>Recherche…</source>
         <translation>Searching…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2655"/>
+        <location filename="../ConsoleHome.qml" line="2665"/>
         <source>connecté</source>
         <translation>connected</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2655"/>
+        <location filename="../ConsoleHome.qml" line="2665"/>
         <source>hors ligne</source>
         <translation>offline</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2656"/>
-        <location filename="../ConsoleHome.qml" line="3178"/>
-        <location filename="../ConsoleHome.qml" line="3210"/>
-        <location filename="../ConsoleHome.qml" line="3431"/>
+        <location filename="../ConsoleHome.qml" line="2666"/>
+        <location filename="../ConsoleHome.qml" line="3228"/>
+        <location filename="../ConsoleHome.qml" line="3260"/>
+        <location filename="../ConsoleHome.qml" line="3487"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2686"/>
+        <location filename="../ConsoleHome.qml" line="2696"/>
         <source>%1 n&apos;est plus installé</source>
         <translation>%1 is no longer installed</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2716"/>
+        <location filename="../ConsoleHome.qml" line="2726"/>
         <source>Options</source>
         <translation>Options</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2729"/>
+        <location filename="../ConsoleHome.qml" line="2739"/>
         <source>Chargement de vos jeux</source>
         <translation>Loading your games</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2073"/>
-        <location filename="../ConsoleHome.qml" line="2731"/>
+        <location filename="../ConsoleHome.qml" line="2079"/>
+        <location filename="../ConsoleHome.qml" line="2741"/>
         <source>%1 ne répond pas</source>
         <translation>%1 isn&apos;t responding</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2733"/>
+        <location filename="../ConsoleHome.qml" line="2743"/>
         <source>Recherche de votre PC</source>
         <translation>Looking for your PC</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2736"/>
+        <location filename="../ConsoleHome.qml" line="2746"/>
         <source>Votre PC démarre, cela peut prendre une minute.</source>
         <translation>Your PC is starting up. This can take a minute.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2737"/>
+        <location filename="../ConsoleHome.qml" line="2747"/>
         <source>Vérifiez qu&apos;il est branché et que le réveil à distance (Wake-on-LAN) est activé.</source>
         <translation>Check that it&apos;s plugged in and that Wake-on-LAN is enabled.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2738"/>
+        <location filename="../ConsoleHome.qml" line="2748"/>
         <source>Il est peut-être éteint ou en veille.</source>
         <translation>It may be turned off or asleep.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2739"/>
+        <location filename="../ConsoleHome.qml" line="2749"/>
         <source>Vérifiez qu&apos;il est allumé et sur le même réseau que la console.</source>
         <translation>Check that it&apos;s turned on and on the same network as the console.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2741"/>
+        <location filename="../ConsoleHome.qml" line="2751"/>
         <source>Réessayer</source>
         <translation>Try again</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2741"/>
+        <location filename="../ConsoleHome.qml" line="2751"/>
         <source>Réveiller</source>
         <translation>Wake up</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2755"/>
+        <location filename="../ConsoleHome.qml" line="2765"/>
         <source>Liaison avec %1</source>
         <translation>Pairing with %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2755"/>
+        <location filename="../ConsoleHome.qml" line="2765"/>
         <source>votre PC</source>
         <translation>your PC</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2756"/>
+        <location filename="../ConsoleHome.qml" line="2766"/>
         <source>Saisissez ce code sur votre PC. La console se connectera ensuite toute seule.</source>
         <translation>Enter this code on your PC. The console will then connect on its own.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2758"/>
+        <location filename="../ConsoleHome.qml" line="2768"/>
         <source>La liaison a échoué. Nouvelle tentative dans un instant…</source>
         <translation>Pairing failed. Trying again in a moment…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2759"/>
+        <location filename="../ConsoleHome.qml" line="2769"/>
         <source>En attente de votre PC…</source>
         <translation>Waiting for your PC…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3009"/>
-        <location filename="../ConsoleHome.qml" line="3175"/>
-        <location filename="../ConsoleHome.qml" line="3209"/>
-        <location filename="../ConsoleHome.qml" line="3431"/>
+        <location filename="../ConsoleHome.qml" line="3057"/>
+        <location filename="../ConsoleHome.qml" line="3225"/>
+        <location filename="../ConsoleHome.qml" line="3259"/>
+        <location filename="../ConsoleHome.qml" line="3487"/>
         <source>Connecté</source>
         <translation>Connected</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2112"/>
-        <location filename="../ConsoleHome.qml" line="3478"/>
+        <location filename="../ConsoleHome.qml" line="2118"/>
+        <location filename="../ConsoleHome.qml" line="3534"/>
         <source>Connexion à %1…</source>
         <translation>Connecting to %1…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3512"/>
+        <location filename="../ConsoleHome.qml" line="3568"/>
         <source>Connecté à %1</source>
         <translation>Connected to %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="3809"/>
+        <location filename="../ConsoleHome.qml" line="3870"/>
         <source>Menu</source>
         <translation>Menu</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="2599"/>
-        <location filename="../ConsoleHome.qml" line="4022"/>
+        <location filename="../ConsoleHome.qml" line="2605"/>
+        <location filename="../ConsoleHome.qml" line="4083"/>
         <source>Mettre à jour</source>
         <translation>Update</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4023"/>
+        <location filename="../ConsoleHome.qml" line="4084"/>
         <source>Annuler</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4144"/>
+        <location filename="../ConsoleHome.qml" line="4205"/>
         <source>Code expiré — relancez la liaison depuis le PC.</source>
         <translation>Code expired — restart pairing from the PC.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4145"/>
+        <location filename="../ConsoleHome.qml" line="4206"/>
         <source>Trop de tentatives. Réessayez dans %1 min.</source>
         <translation>Too many attempts. Try again in %1 min.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4147"/>
+        <location filename="../ConsoleHome.qml" line="4208"/>
         <source>Code incorrect — réessayez.</source>
         <translation>Wrong code — try again.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4161"/>
+        <location filename="../ConsoleHome.qml" line="4222"/>
         <source>%1 a été désinstallé</source>
         <translation>%1 was uninstalled</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4164"/>
-        <location filename="../ConsoleHome.qml" line="4171"/>
+        <location filename="../ConsoleHome.qml" line="4225"/>
+        <location filename="../ConsoleHome.qml" line="4232"/>
         <source>La désinstallation de %1 a échoué</source>
         <translation>Uninstalling %1 failed</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4169"/>
-        <location filename="../ConsoleHome.qml" line="4189"/>
+        <location filename="../ConsoleHome.qml" line="4230"/>
+        <location filename="../ConsoleHome.qml" line="4250"/>
         <source>Impossible pendant le lancement d&apos;un jeu</source>
         <translation>Not possible while a game is launching</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4170"/>
-        <location filename="../ConsoleHome.qml" line="4190"/>
+        <location filename="../ConsoleHome.qml" line="4231"/>
+        <location filename="../ConsoleHome.qml" line="4251"/>
         <source>Steam est introuvable sur %1</source>
         <translation>Steam can&apos;t be found on %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4191"/>
+        <location filename="../ConsoleHome.qml" line="4252"/>
         <source>Le téléchargement de %1 a échoué</source>
         <translation>Downloading %1 failed</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4216"/>
+        <location filename="../ConsoleHome.qml" line="4277"/>
         <source>Mise à jour requise</source>
         <translation>Update required</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4218"/>
+        <location filename="../ConsoleHome.qml" line="4279"/>
         <source>Ce jeu doit être mis à jour (%1) avant d&apos;y jouer.</source>
         <translation>This game needs an update (%1) before you can play it.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4219"/>
+        <location filename="../ConsoleHome.qml" line="4280"/>
         <source>Ce jeu doit être mis à jour avant d&apos;y jouer.</source>
         <translation>This game needs an update before you can play it.</translation>
     </message>
@@ -2654,7 +2728,7 @@ or wake it remotely.</translation>
 <context>
     <name>HomeScreen</name>
     <message>
-        <location filename="../HomeScreen.qml" line="504"/>
+        <location filename="../HomeScreen.qml" line="507"/>
         <source>Maintenez A pour quitter la partie</source>
         <translation>Hold A to quit the game</translation>
     </message>
@@ -3554,186 +3628,198 @@ or wake it remotely.</translation>
 <context>
     <name>SetupFlow</name>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="239"/>
+        <location filename="../setup/SetupFlow.qml" line="245"/>
         <source>PREMIÈRE CONFIGURATION · %1 SUR %2</source>
         <translation>FIRST SETUP · %1 OF %2</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="354"/>
+        <location filename="../setup/SetupFlow.qml" line="360"/>
         <source>Choisissez votre langue</source>
         <translation>Choose your language</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="355"/>
+        <location filename="../setup/SetupFlow.qml" line="361"/>
         <source>Vous pourrez la changer plus tard dans Réglages › Général.</source>
         <translation>You can change it later in Settings › General.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="382"/>
-        <location filename="../setup/SetupFlow.qml" line="432"/>
-        <location filename="../setup/SetupFlow.qml" line="549"/>
-        <location filename="../setup/SetupFlow.qml" line="575"/>
+        <location filename="../setup/SetupFlow.qml" line="388"/>
+        <location filename="../setup/SetupFlow.qml" line="438"/>
+        <location filename="../setup/SetupFlow.qml" line="562"/>
+        <location filename="../setup/SetupFlow.qml" line="586"/>
+        <location filename="../setup/SetupFlow.qml" line="612"/>
         <source>Choisir</source>
         <translation>Choose</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="382"/>
-        <location filename="../setup/SetupFlow.qml" line="433"/>
-        <location filename="../setup/SetupFlow.qml" line="487"/>
-        <location filename="../setup/SetupFlow.qml" line="517"/>
-        <location filename="../setup/SetupFlow.qml" line="550"/>
-        <location filename="../setup/SetupFlow.qml" line="576"/>
-        <location filename="../setup/SetupFlow.qml" line="600"/>
+        <location filename="../setup/SetupFlow.qml" line="388"/>
+        <location filename="../setup/SetupFlow.qml" line="439"/>
+        <location filename="../setup/SetupFlow.qml" line="493"/>
+        <location filename="../setup/SetupFlow.qml" line="523"/>
+        <location filename="../setup/SetupFlow.qml" line="562"/>
+        <location filename="../setup/SetupFlow.qml" line="587"/>
+        <location filename="../setup/SetupFlow.qml" line="613"/>
+        <location filename="../setup/SetupFlow.qml" line="637"/>
         <source>Retour</source>
         <translation>Back</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="390"/>
+        <location filename="../setup/SetupFlow.qml" line="396"/>
         <source>Connectez la console à Internet</source>
         <translation>Connect the console to the Internet</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="391"/>
+        <location filename="../setup/SetupFlow.qml" line="397"/>
         <source>Pour une latence minimale, branchez le PC en Ethernet et placez la console sur le même réseau en 5 GHz.</source>
         <translation>For the lowest latency, plug the PC in with Ethernet and put the console on the same network at 5 GHz.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="411"/>
+        <location filename="../setup/SetupFlow.qml" line="417"/>
         <source>6 GHz</source>
         <translation>6 GHz</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="411"/>
+        <location filename="../setup/SetupFlow.qml" line="417"/>
         <source>5 GHz</source>
         <translation>5 GHz</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="411"/>
+        <location filename="../setup/SetupFlow.qml" line="417"/>
         <source>2,4 GHz</source>
         <translation>2.4 GHz</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="415"/>
-        <location filename="../setup/SetupFlow.qml" line="419"/>
+        <location filename="../setup/SetupFlow.qml" line="421"/>
+        <location filename="../setup/SetupFlow.qml" line="425"/>
         <source>Réseaux Wi-Fi</source>
         <translation>Wi-Fi networks</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="418"/>
+        <location filename="../setup/SetupFlow.qml" line="424"/>
         <source>Recherche des réseaux…</source>
         <translation>Looking for networks…</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="420"/>
+        <location filename="../setup/SetupFlow.qml" line="426"/>
         <source>Autre réseau…</source>
         <translation>Other network…</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="422"/>
-        <location filename="../setup/SetupFlow.qml" line="471"/>
+        <location filename="../setup/SetupFlow.qml" line="428"/>
+        <location filename="../setup/SetupFlow.qml" line="477"/>
         <source>Autres options</source>
         <translation>Other options</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="432"/>
-        <location filename="../setup/SetupFlow.qml" line="486"/>
-        <location filename="../setup/SetupFlow.qml" line="575"/>
+        <location filename="../setup/SetupFlow.qml" line="438"/>
+        <location filename="../setup/SetupFlow.qml" line="492"/>
+        <location filename="../setup/SetupFlow.qml" line="612"/>
         <source>Actualiser</source>
         <translation>Refresh</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="445"/>
+        <location filename="../setup/SetupFlow.qml" line="451"/>
         <source>Choisissez votre PC</source>
         <translation>Choose your PC</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="446"/>
+        <location filename="../setup/SetupFlow.qml" line="452"/>
         <source>Lancez Apollo sur le PC. HostCompanion ajoute vos jeux Playnite, leurs jaquettes et leurs informations.</source>
         <translation>Start Apollo on the PC. HostCompanion adds your Playnite games, their covers and their details.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="460"/>
+        <location filename="../setup/SetupFlow.qml" line="466"/>
         <source>PC trouvés sur %1</source>
         <translation>PCs found on %1</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="460"/>
+        <location filename="../setup/SetupFlow.qml" line="466"/>
         <source>PC trouvés sur le réseau</source>
         <translation>PCs found on the network</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="467"/>
+        <location filename="../setup/SetupFlow.qml" line="473"/>
         <source>Recherche de votre PC…</source>
         <translation>Looking for your PC…</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="469"/>
+        <location filename="../setup/SetupFlow.qml" line="475"/>
         <source>Ajouter avec une adresse IP</source>
         <translation>Add with an IP address</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="473"/>
-        <location filename="../setup/SetupFlow.qml" line="500"/>
+        <location filename="../setup/SetupFlow.qml" line="479"/>
+        <location filename="../setup/SetupFlow.qml" line="506"/>
         <source>Installer Apollo et HostCompanion</source>
         <translation>Install Apollo and HostCompanion</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="474"/>
+        <location filename="../setup/SetupFlow.qml" line="480"/>
         <source>Code QR</source>
         <translation>QR code</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="486"/>
+        <location filename="../setup/SetupFlow.qml" line="492"/>
         <source>Associer</source>
         <translation>Pair</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="501"/>
+        <location filename="../setup/SetupFlow.qml" line="507"/>
         <source>Scannez ce code avec votre téléphone pour ouvrir la page d’installation, ou saisissez l’adresse dans le navigateur du PC.</source>
         <translation>Scan this code with your phone to open the install page, or type the address in the PC’s browser.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="536"/>
+        <location filename="../setup/SetupFlow.qml" line="542"/>
+        <source>Qui êtes-vous ?</source>
+        <translation>Who are you?</translation>
+    </message>
+    <message>
+        <location filename="../setup/SetupFlow.qml" line="543"/>
+        <source>Votre prénom et votre photo s&apos;affichent sur l&apos;accueil, pour changer de profil d&apos;un geste.</source>
+        <translation>Your name and photo appear on the home screen, to switch profile in one move.</translation>
+    </message>
+    <message>
+        <location filename="../setup/SetupFlow.qml" line="573"/>
         <source>Test de la connexion</source>
         <translation>Connection test</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="537"/>
+        <location filename="../setup/SetupFlow.qml" line="574"/>
         <source>Quelques secondes pour choisir la meilleure image entre la console et votre PC.</source>
         <translation>A few seconds to choose the best picture between the console and your PC.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="549"/>
+        <location filename="../setup/SetupFlow.qml" line="586"/>
         <source>Refaire le test</source>
         <translation>Test again</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="562"/>
+        <location filename="../setup/SetupFlow.qml" line="599"/>
         <source>Vos comptes de jeux</source>
         <translation>Your game accounts</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="563"/>
+        <location filename="../setup/SetupFlow.qml" line="600"/>
         <source>Les magasins connectés sur votre PC donnent leurs jeux à la console.</source>
         <translation>The stores connected on your PC bring their games to the console.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="588"/>
+        <location filename="../setup/SetupFlow.qml" line="625"/>
         <source>Votre bibliothèque est prête</source>
         <translation>Your library is ready</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="588"/>
+        <location filename="../setup/SetupFlow.qml" line="625"/>
         <source>Votre bibliothèque arrive</source>
         <translation>Your library is on its way</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="599"/>
+        <location filename="../setup/SetupFlow.qml" line="636"/>
         <source>Modifier</source>
         <translation>Change</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="599"/>
+        <location filename="../setup/SetupFlow.qml" line="636"/>
         <source>Commencer</source>
         <translation>Start</translation>
     </message>
@@ -3840,201 +3926,201 @@ or wake it remotely.</translation>
 <context>
     <name>StatusBar</name>
     <message>
-        <location filename="../StatusBar.qml" line="190"/>
+        <location filename="../StatusBar.qml" line="196"/>
         <source>Manette connectée</source>
         <translation>Controller connected</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="193"/>
+        <location filename="../StatusBar.qml" line="199"/>
         <source>Manette déconnectée</source>
         <translation>Controller disconnected</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="195"/>
+        <location filename="../StatusBar.qml" line="201"/>
         <source>Manette presque vide</source>
         <translation>Controller battery low</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="195"/>
+        <location filename="../StatusBar.qml" line="201"/>
         <source>Pensez à la recharger</source>
         <translation>Time to charge it</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="198"/>
+        <location filename="../StatusBar.qml" line="204"/>
         <source>Batterie faible</source>
         <translation>Battery low</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="199"/>
+        <location filename="../StatusBar.qml" line="205"/>
         <source>Branchez la console</source>
         <translation>Plug in the console</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="200"/>
-        <location filename="../StatusBar.qml" line="1073"/>
-        <location filename="../StatusBar.qml" line="1086"/>
+        <location filename="../StatusBar.qml" line="206"/>
+        <location filename="../StatusBar.qml" line="1103"/>
+        <location filename="../StatusBar.qml" line="1116"/>
         <source>%1 %</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="206"/>
+        <location filename="../StatusBar.qml" line="212"/>
         <source>%1 perdu</source>
         <translation>%1 lost</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="207"/>
+        <location filename="../StatusBar.qml" line="213"/>
         <source>Reconnexion…</source>
         <translation>Reconnecting…</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="210"/>
+        <location filename="../StatusBar.qml" line="216"/>
         <source>%1 retrouvé</source>
         <translation>%1 is back</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="211"/>
+        <location filename="../StatusBar.qml" line="217"/>
         <source>Connexion rétablie</source>
         <translation>Connection restored</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="228"/>
+        <location filename="../StatusBar.qml" line="234"/>
         <source>Réseau instable</source>
         <translation>Unstable network</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="229"/>
+        <location filename="../StatusBar.qml" line="235"/>
         <source>Latence %1 ms · gigue %2 ms</source>
         <translation>Latency %1 ms · jitter %2 ms</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="237"/>
+        <location filename="../StatusBar.qml" line="243"/>
         <source>Informations du PC indisponibles</source>
         <translation>PC info unavailable</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="238"/>
+        <location filename="../StatusBar.qml" line="244"/>
         <source>Les jeux se lancent quand même</source>
         <translation>Games still launch</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="782"/>
+        <location filename="../StatusBar.qml" line="788"/>
         <source>En veille</source>
         <translation>Asleep</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="783"/>
+        <location filename="../StatusBar.qml" line="789"/>
         <source>hors ligne</source>
         <translation>offline</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="784"/>
+        <location filename="../StatusBar.qml" line="790"/>
         <source>connexion…</source>
         <translation>connecting…</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="808"/>
+        <location filename="../StatusBar.qml" line="814"/>
         <source>Réveil de %1…</source>
         <translation>Waking %1…</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="831"/>
+        <location filename="../StatusBar.qml" line="837"/>
         <source>%1 est en ligne</source>
         <translation>%1 is online</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1070"/>
+        <location filename="../StatusBar.qml" line="1100"/>
         <source>Wi-Fi</source>
         <translation>Wi-Fi</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1071"/>
+        <location filename="../StatusBar.qml" line="1101"/>
         <source>Connecté · réseau ouvert</source>
         <translation>Connected · open network</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1071"/>
+        <location filename="../StatusBar.qml" line="1101"/>
         <source>Connecté · sécurisé</source>
         <translation>Connected · secured</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1073"/>
+        <location filename="../StatusBar.qml" line="1103"/>
         <source>Signal</source>
         <translation>Signal</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1074"/>
+        <location filename="../StatusBar.qml" line="1104"/>
         <source>Latence vers %1</source>
         <translation>Latency to %1</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1076"/>
+        <location filename="../StatusBar.qml" line="1106"/>
         <source>%1 ms · gigue %2 ms</source>
         <translation>%1 ms · jitter %2 ms</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1079"/>
+        <location filename="../StatusBar.qml" line="1109"/>
         <source>Changer de réseau</source>
         <translation>Change network</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1087"/>
+        <location filename="../StatusBar.qml" line="1117"/>
         <source>En charge</source>
         <translation>Charging</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1088"/>
+        <location filename="../StatusBar.qml" line="1118"/>
         <source>Chargée</source>
         <translation>Charged</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1089"/>
+        <location filename="../StatusBar.qml" line="1119"/>
         <source>Branchée, sans charger</source>
         <translation>Plugged in, not charging</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1090"/>
+        <location filename="../StatusBar.qml" line="1120"/>
         <source>Sur batterie</source>
         <translation>On battery</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1093"/>
+        <location filename="../StatusBar.qml" line="1123"/>
         <source>Pleine dans</source>
         <translation>Full in</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1093"/>
+        <location filename="../StatusBar.qml" line="1123"/>
         <source>Autonomie restante</source>
         <translation>Time remaining</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1095"/>
+        <location filename="../StatusBar.qml" line="1125"/>
         <source>Puissance de charge</source>
         <translation>Charging power</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1095"/>
+        <location filename="../StatusBar.qml" line="1125"/>
         <source>Consommation</source>
         <translation>Power draw</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1096"/>
+        <location filename="../StatusBar.qml" line="1126"/>
         <source>%1 W</source>
         <translation>%1 W</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1106"/>
+        <location filename="../StatusBar.qml" line="1136"/>
         <source>Paramètres</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="1107"/>
+        <location filename="../StatusBar.qml" line="1137"/>
         <source>Ouvrir</source>
         <translation>Open</translation>
     </message>
     <message>
-        <location filename="../StatusBar.qml" line="212"/>
-        <location filename="../StatusBar.qml" line="785"/>
-        <location filename="../StatusBar.qml" line="1077"/>
+        <location filename="../StatusBar.qml" line="218"/>
+        <location filename="../StatusBar.qml" line="791"/>
+        <location filename="../StatusBar.qml" line="1107"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
@@ -4954,6 +5040,29 @@ or wake it remotely.</translation>
         <location filename="../VuMeter.qml" line="96"/>
         <source>zone idéale</source>
         <translation>ideal zone</translation>
+    </message>
+</context>
+<context>
+    <name>WhoPlays</name>
+    <message>
+        <location filename="../WhoPlays.qml" line="76"/>
+        <source>Qui joue ?</source>
+        <translation>Who is playing?</translation>
+    </message>
+    <message>
+        <location filename="../WhoPlays.qml" line="140"/>
+        <source>Ajouter</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <location filename="../WhoPlays.qml" line="154"/>
+        <source>Choisir</source>
+        <translation>Choose</translation>
+    </message>
+    <message>
+        <location filename="../WhoPlays.qml" line="154"/>
+        <source>Fermer</source>
+        <translation>Close</translation>
     </message>
 </context>
 <context>
