@@ -72,14 +72,19 @@ Item {
             slot: index
             text: "Coco"[index]
             restX: root.geo.xs[index]
-            color: Qt.rgba(l, l, l, 1)
+            // (luminance l : du blanc au noir ; en clair, de la couleur du fond à l'encre)
+            color: !Theme.light ? Qt.rgba(l, l, l, 1)
+                 : Qt.rgba(Theme.background.r + (Theme.ink.r - Theme.background.r) * l,
+                           Theme.background.g + (Theme.ink.g - Theme.background.g) * l,
+                           Theme.background.b + (Theme.ink.b - Theme.background.b) * l, 1)
         }
     }
     Letter {
         slot: 4
         text: "S"
         restX: root.geo.xS
-        color: Qt.rgba(Theme.accent.r * l, Theme.accent.g * l, Theme.accent.b * l, 1)
+        color: Qt.rgba(Theme.accent.r * l + Theme.background.r * (1 - l), Theme.accent.g * l + Theme.background.g * (1 - l),
+                       Theme.accent.b * l + Theme.background.b * (1 - l), 1)
     }
     Letter {
         id: oLetter

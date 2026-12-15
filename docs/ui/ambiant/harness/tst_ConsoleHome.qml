@@ -1695,6 +1695,21 @@ Item {
             keyClick(Qt.Key_Left)
         }
 
+        // « Apparence » (Réglages › Général) : sombre par défaut, clair à la demande, appliqué tout de suite ;
+        // le « Blanc » de l'accent devient l'encre en clair.
+        function test_9ld_appearanceSwitchesTheme() {
+            compare(Theme.light, false)
+            home.applySetting("appearance", 1)
+            tryVerify(function() { return Theme.light }, 3000)
+            compare(home.appearance, "light")
+            home.applySetting("accent", 1)                  // « Noir » en clair
+            tryVerify(function() { return Qt.colorEqual(Theme.accent, "#1C1C1E") }, 3000)
+            home.applySetting("accent", 0)
+            home.applySetting("appearance", 0)
+            tryVerify(function() { return !Theme.light }, 3000)
+            compare(home.appearance, "dark")
+        }
+
         // X épingle le jeu en tête de l'étagère (la sélection le suit), puis le détache.
         // X : favori (MotionFavori) ; le jeu reste à sa place dans le carrousel, la bannière le dit.
         function test_9e_xMarksAFavoriteInPlace() {

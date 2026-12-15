@@ -604,8 +604,9 @@ FocusScope {
                             text: slot.name
                             visible: slot.side > 0
                             opacity: slot.side
-                            color: Qt.rgba(Theme.ink.r * slot.brightness, Theme.ink.g * slot.brightness,
-                                           Theme.ink.b * slot.brightness, 1)
+                            color: Qt.rgba(Theme.ink.r * slot.brightness + Theme.background.r * (1 - slot.brightness),
+                                           Theme.ink.g * slot.brightness + Theme.background.g * (1 - slot.brightness),
+                                           Theme.ink.b * slot.brightness + Theme.background.b * (1 - slot.brightness), 1)
                             font.family: Theme.fontUi
                             font.pixelSize: Theme.coverTitleSize
                             font.weight: Font.DemiBold
@@ -661,10 +662,10 @@ FocusScope {
                         Rectangle {
                             anchors.fill: parent
                             radius: Theme.radiusCover
-                            color: "black"
+                            color: Theme.background
                             opacity: 1 - slot.brightness
                             border.width: 1
-                            border.color: Qt.rgba(1, 1, 1, Theme.coverRing * (1 - slot.side))
+                            border.color: Theme.wash(Theme.coverRing * (1 - slot.side))
                         }
                     }
                 }
@@ -710,7 +711,7 @@ FocusScope {
         width: Theme.coverEdgeFade; height: Theme.canvasHeight    // jusqu'en bas : sinon, une coupure sur la photo
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Qt.rgba(0, 0, 0, Theme.coverEdgeFadeAlpha) }
+            GradientStop { position: 0; color: Theme.scrim(Theme.coverEdgeFadeAlpha) }
             GradientStop { position: 1; color: "transparent" }
         }
     }
@@ -721,7 +722,7 @@ FocusScope {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: 1; color: Qt.rgba(0, 0, 0, Theme.coverEdgeFadeAlpha) }
+            GradientStop { position: 1; color: Theme.scrim(Theme.coverEdgeFadeAlpha) }
         }
     }
 

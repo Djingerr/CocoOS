@@ -15,6 +15,7 @@ import "../../../../app/gui/console"
 //   out    chemin du PNG à écrire ; la fenêtre se ferme ensuite
 //   delay  attente avant la capture, en ms (1500 par défaut)
 //   size   taille de la fenêtre, « 960x600 » par exemple (1280x800 par défaut)
+//   light  1 : thème clair (Theme.light) ; ConsoleHomeDemo le pose par le réglage « Apparence »
 //
 // Avec QT_QPA_PLATFORM=offscreen, Qt Quick rend en logiciel : positions et textes
 // sont fidèles, mais les petits tracés (icônes) sont approximatifs et ShaderEffect /
@@ -36,6 +37,7 @@ Window {
     width: Number(size[0])
     height: Number(size[1])
     visible: true
+    Component.onCompleted: if (args.light === "1") Theme.light = true
     color: Theme.background
     // Capture : sans décoration, pour que la scène fasse exactement 1280 × 800.
     flags: args.out !== undefined ? Qt.Window | Qt.FramelessWindowHint : Qt.Window

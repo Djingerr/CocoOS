@@ -1,7 +1,7 @@
 #version 440
 // Fond CocoOS (BackdropLayer), en un passage : l'art du jeu déjà flouté (une petite
 // texture, floutée une fois), cadré comme `inset: -100px` puis zoomé et décalé (dérive
-// lente cocoBgPan), légèrement saturé (saturate 1.1), assombri par le vignettage radial
+// lente cocoBgPan), légèrement saturé (saturate 1.1), estompé vers `veil` (noir, ou le fond clair) par le vignettage radial
 // (ellipse en `vignetteAt`, farthest-corner) et grainé à 7 % en mode « overlay ».
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -18,6 +18,7 @@ layout(std140, binding = 0) uniform buf {
     float grain;      // intensité du grain (0,07)
     float grainSize;  // côté de la texture de grain, px
     vec2 vignetteAt;  // centre du vignettage, fraction de l'écran (0,5 0,4 ; fiche : 0,26 0,5)
+    vec4 veil;        // couleur vers laquelle le vignettage tire : noir en sombre, le fond en thème clair
 };
 layout(binding = 1) uniform sampler2D source;
 layout(binding = 2) uniform sampler2D grainMap;
@@ -37,7 +38,7 @@ void main() {
     vec2 radius = side * sqrt(2.0);
     float t = length((p - center) / radius);
     float shade = mix(vignetteIn, vignetteOut, clamp(t / 0.75, 0.0, 1.0)) * vignette;
-    col *= 1.0 - shade;
+    col = mix(col, veil.rgb, shade);
 
     float n = texture(grainMap, fract(p / grainSize)).r;
     vec3 over = mix(2.0 * col * n, 1.0 - 2.0 * (1.0 - col) * (1.0 - n), step(0.5, col));

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 
 // Clavier à l'écran CocoOS (ClavierWifi, MotionClavier) : saisie d'un mot de passe Wi-Fi à la
 // manette, sans bureau. Plein écran : la question, le champ (masqué, le dernier caractère
@@ -161,6 +162,7 @@ FocusScope {
                 width: 13; height: 16
                 sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
                 opacity: 0.55
+                layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
             }
             Item {                                  // la fenêtre du texte : il défile pour garder le curseur visible
                 id: charsView
