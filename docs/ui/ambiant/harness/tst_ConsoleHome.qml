@@ -1486,6 +1486,30 @@ Item {
             verify(setup.pair.done)                         // déjà appairé : la coche
             tryVerify(function() { return setup.activeFocus })
             keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)   // Continuer
+            compare(setup.step, "speed")                    // le test de connexion part seul
+            var tests = CompanionClient.speedTests
+            tryCompare(home.setupSpeed, "state", "testing")
+            compare(setup.speedRows[0].key, "testing")
+            CompanionClient.speedTestDone(85)
+            tryCompare(home.setupSpeed, "state", "done")
+            compare(setup.speedRows[0].key, "quality")      // un profil conseillé, déjà appliqué
+            verify(home.setupSpeed.profile !== "")
+            tryVerify(function() { return setup.activeFocus })
+            keyClick(Qt.Key_Down)                           // Continuer
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
+            compare(setup.step, "accounts")
+            CompanionClient.libraries([ { pluginId: "cb91dfc9-b977-43bf-8e70-55f46e410fab", name: "Steam", clientInstalled: true,
+                                          canConnect: true, connected: true },
+                                        { pluginId: "00000002-dbd1-46c6-b5d0-b1ba559d10e4", name: "Epic", clientInstalled: true,
+                                          canConnect: true, connected: false } ], true)
+            compare(setup.accountRows.map(function(r) { return r.key }),
+                    ["lib:cb91dfc9-b977-43bf-8e70-55f46e410fab", "lib:00000002-dbd1-46c6-b5d0-b1ba559d10e4", "continue"])
+            tryVerify(function() { return setup.activeFocus })
+            keyClick(Qt.Key_Down)                           // Epic : se connecter sur le PC
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
+            compare(CompanionClient.libraryConnects[CompanionClient.libraryConnects.length - 1], "00000002-dbd1-46c6-b5d0-b1ba559d10e4")
+            keyClick(Qt.Key_Down)                           // Continuer
+            keyPress(Qt.Key_Return); keyRelease(Qt.Key_Return)
             compare(setup.step, "library")
             verify(setup.library.total > 0)
             compare(setup.library.covers.length, 10)

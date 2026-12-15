@@ -27,6 +27,13 @@ FocusScope {
     property bool wifiScanning: false
     // PC : [{ name, detail, pill: { text, accent } }], le réseau (« LIVEBOX-7A3C »).
     property var hosts: []
+    // Connexion (test de débit) et comptes de jeux : les lignes, faites par l'appelant ; ses lignes
+    // d'action et de choix lui reviennent (« continue » fait avancer ici).
+    property var speedRows: []
+    property var accountRows: []
+    signal speedAction(string key)
+    signal speedChanged(string key, int index)
+    signal accountAction(string key)
     property bool hostScanning: false
     property string lanName: ""
     property string notice: ""           // sous la liste : échec d'un ajout, d'une connexion
@@ -69,7 +76,7 @@ FocusScope {
     }
     function focusStep() {
         var page = { hello: helloPage, language: languageList, wifi: wifiList, pc: pcList, install: installPage,
-                     pair: pairPage, library: libraryPage.list }[step]
+                     pair: pairPage, speed: speedList, accounts: accountList, library: libraryPage.list }[step]
         if (page) page.forceActiveFocus()
     }
     function back() {
@@ -80,7 +87,7 @@ FocusScope {
             return
         }
         var prev = { language: "hello", wifi: "language", pc: wifiAvailable ? "wifi" : "language",
-                     install: "pc", pair: "pc", library: "pc" }[step]
+                     install: "pc", pair: "pc", speed: "pc", accounts: "speed", library: "accounts" }[step]
         if (!prev) return
         Sounds.play("back")
         if (step === "pair") pairCancelled()
@@ -94,7 +101,7 @@ FocusScope {
     }
     property bool finishing: false
     property bool forward: true
-    readonly property var order: ["hello", "language", "wifi", "pc", "install", "pair", "library"]
+    readonly property var order: ["hello", "language", "wifi", "pc", "install", "pair", "speed", "accounts", "library"]
     readonly property var lists: ({ wifi: wifiList, pc: pcList })
 
     visible: shown || fade.running
@@ -126,6 +133,12 @@ FocusScope {
         } else if (step === "pc") {
             Sounds.play("select")
             rescanHosts()
+        } else if (step === "speed") {
+            Sounds.play("select")
+            speedAction("retest")
+        } else if (step === "accounts") {
+            Sounds.play("select")
+            accountAction("refresh")
         }
     }
     Keys.onReleased: function(event) {
@@ -198,7 +211,7 @@ FocusScope {
         layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: content.blurPx / 16 }
 
         // En-tête : trois points (l'étape en cours étirée, les faites plus claires) et le libellé.
-        readonly property int stepNumber: ({ wifi: 1, pc: 2, install: 2, library: 3 })[root.step] || 0
+        readonly property int stepNumber: ({ wifi: 1, pc: 2, install: 2, speed: 3, accounts: 3, library: 4 })[root.step] || 0
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
             y: Theme.setupDotsTop
@@ -209,7 +222,7 @@ FocusScope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: Theme.setupDotGap
                 Repeater {
-                    model: 3
+                    model: 4
                     Rectangle {
                         required property int index
                         readonly property int n: index + 1
@@ -223,7 +236,7 @@ FocusScope {
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("PREMIÈRE CONFIGURATION · %1 SUR %2").arg(Math.max(1, content.stepNumber)).arg(3)
+                text: qsTr("PREMIÈRE CONFIGURATION · %1 SUR %2").arg(Math.max(1, content.stepNumber)).arg(4)
                 color: Theme.ink3
                 font.family: Theme.fontUi; font.pixelSize: Theme.setupStepSize; font.weight: Font.DemiBold
                 font.letterSpacing: 0.08 * Theme.setupStepSize
@@ -512,9 +525,61 @@ FocusScope {
                 id: pairPage
                 anchors.fill: parent
                 focus: true
-                onContinued: root.firstStep === "pc" ? root.closeRequested() : root.go("library")
+                onContinued: root.firstStep === "pc" ? root.closeRequested() : root.go("speed")
                 onBackRequested: root.back()
             }
+        }
+
+        // --- Connexion : le débit vers le PC, la qualité d'image conseillée ---
+        Page {
+            key: "speed"
+            title: qsTr("Test de la connexion")
+            text: qsTr("Quelques secondes pour choisir la meilleure image entre la console et votre PC.")
+            SettingsList {
+                id: speedList
+                x: (parent.width - width) / 2
+                y: Theme.setupListTop
+                width: Theme.setupLanguageWidth; height: contentHeight
+                metrics: Theme.listSettings
+                focus: true
+                rows: root.speedRows
+                onChanged: function(key, index) { root.speedChanged(key, index) }
+                onActionRequested: function(key) { if (key === "continue") root.go("accounts"); else root.speedAction(key) }
+            }
+            Legend { hints: [ { glyph: "A", label: qsTr("Choisir") }, { glyph: "Y", label: qsTr("Refaire le test") },
+                              { glyph: "B", label: qsTr("Retour") } ]
+                     pressing: speedList.pressing
+                     onTriggered: function(glyph) {
+                         if (glyph === "A") speedList.activate()
+                         else if (glyph === "Y") root.speedAction("retest")
+                         else if (glyph === "B") root.back()
+                     } }
+        }
+
+        // --- Comptes de jeux : les magasins de Playnite sur le PC ---
+        Page {
+            key: "accounts"
+            title: qsTr("Vos comptes de jeux")
+            text: qsTr("Les magasins connectés sur votre PC donnent leurs jeux à la console.")
+            SettingsList {
+                id: accountList
+                x: (parent.width - width) / 2
+                y: Theme.setupListTop
+                width: Theme.setupLanguageWidth
+                height: Math.min(contentHeight, root.height - Theme.setupListTop - Theme.libPrefsBottom)
+                metrics: Theme.listSettings
+                focus: true
+                rows: root.accountRows
+                onActionRequested: function(key) { if (key === "continue") root.go("library"); else root.accountAction(key) }
+            }
+            Legend { hints: [ { glyph: "A", label: qsTr("Choisir") }, { glyph: "Y", label: qsTr("Actualiser") },
+                              { glyph: "B", label: qsTr("Retour") } ]
+                     pressing: accountList.pressing
+                     onTriggered: function(glyph) {
+                         if (glyph === "A") accountList.activate()
+                         else if (glyph === "Y") root.accountAction("refresh")
+                         else if (glyph === "B") root.back()
+                     } }
         }
 
         // --- Bibliothèque ---

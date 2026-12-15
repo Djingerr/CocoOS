@@ -125,7 +125,7 @@ Item {
             keyPress(Qt.Key_Hangup)
             verify(flow.library.pressing)
             keyClick(Qt.Key_Escape)
-            compare(flow.step, "pc")
+            compare(flow.step, "accounts")
             verify(!flow.library.pressing)
             keyRelease(Qt.Key_Hangup)
             verify(!flow.finishing)

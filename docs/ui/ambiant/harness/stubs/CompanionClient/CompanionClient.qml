@@ -141,6 +141,14 @@ QtObject {
     function fetchArtChoice(gameId, kind, index) { artChoiceReady(gameId, kind, index, artPreview) }
     function uploadArt(gameId, kind, path) { artCalls = artCalls.concat([gameId + ":" + kind + ":" + path]) }
     signal artRemoved(string gameId, int index, bool ok)
+    signal speedTestDone(real mbps)
+    signal libraries(var list, bool ok)
+    signal libraryConnect(string pluginId, bool ok)
+    property int speedTests: 0
+    property var libraryConnects: []
+    function speedTest() { speedTests++ }
+    function fetchLibraries() {}
+    function connectLibrary(pluginId) { libraryConnects = libraryConnects.concat([pluginId]) }
     function removeArt(gameId, kind, index) { artCalls = artCalls.concat(["remove:" + gameId + ":" + kind + ":" + index]) }
     signal artProvider(bool configured)
     signal artProviderSet(bool ok)

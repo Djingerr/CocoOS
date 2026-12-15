@@ -170,6 +170,13 @@ public:
     Q_INVOKABLE void removeArt(const QString& gameId, const QString& kind, int index);
     // GET / POST /v1/art/provider : la banque d'images SteamGridDB du PC a-t-elle sa clé ?
     Q_INVOKABLE void fetchArtProvider();                    // → artProvider (rien si le PC ne sait pas)
+    // Première configuration. GET /v1/speedtest : ~3 s de téléchargement chronométré → speedTestDone
+    // (Mb/s, -1 si la mesure a échoué).
+    Q_INVOKABLE void speedTest();
+    // GET /v1/libraries → libraries (liste vide et `ok` faux si le PC ne répond pas) ;
+    // POST /v1/libraries/connect : la connexion au compte s'ouvre sur l'écran du PC → libraryConnect.
+    Q_INVOKABLE void fetchLibraries();
+    Q_INVOKABLE void connectLibrary(const QString& pluginId);
     Q_INVOKABLE void setArtProviderKey(const QString& key); // → artProviderSet
 
 signals:
@@ -184,6 +191,9 @@ signals:
 
     void libraryChanged();
     void artProvider(bool configured);
+    void speedTestDone(double mbps);
+    void libraries(const QVariantList& list, bool ok);
+    void libraryConnect(const QString& pluginId, bool ok);
     void artProviderSet(bool ok);
     void artRemoved(const QString& gameId, int index, bool ok);
     void languageChanged();

@@ -1,4 +1,7 @@
 #include "companionclient.h"
+
+#include <QElapsedTimer>
+#include <QUuid>
 #include "micstreamer.h"
 #include "audiomixerclient.h"
 #include "downloadprotocol.h"
@@ -854,6 +857,77 @@ void CompanionClient::removeArt(const QString& gameId, const QString& kind, int 
         const bool ok = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200;
         emit artRemoved(gameId, index, ok);
         if (ok) refreshLibrary();
+    });
+}
+
+void CompanionClient::speedTest()
+{
+    if (m_token.isEmpty()) {
+        QTimer::singleShot(0, this, [this]() { emit speedTestDone(-1); });
+        return;
+    }
+    // Bien plus que ce qu'on lira en 3 s, même sur un très bon réseau ; coupé ensuite.
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/speedtest?bytes=67108864"));
+    req.setTransferTimeout(8000);
+    QNetworkReply* reply = m_nam->get(req);
+    auto clock = QSharedPointer<QElapsedTimer>::create();
+    auto bytes = QSharedPointer<qint64>::create(0);
+    auto done = QSharedPointer<bool>::create(false);
+    const auto finish = [this, reply, clock, bytes, done]() {
+        if (*done) return;
+        *done = true;
+        const qint64 ms = clock->isValid() ? clock->elapsed() : 0;
+        // Moins d'une demi-seconde ou de 256 Ko : rien de fiable.
+        const double mbps = ms >= 500 && *bytes >= 256 * 1024 ? *bytes * 8.0 / (ms / 1000.0) / 1e6 : -1;
+        qInfo() << "CompanionClient: débit vers le PC" << mbps << "Mb/s (" << *bytes << "octets en" << ms << "ms)";
+        emit speedTestDone(mbps);
+        reply->abort();
+    };
+    connect(reply, &QNetworkReply::readyRead, this, [reply, clock, bytes, finish]() {
+        if (!clock->isValid()) {
+            clock->start();                       // depuis le premier octet : sans la poignée de main TLS
+            reply->readAll();
+            return;
+        }
+        *bytes += reply->readAll().size();
+        if (clock->elapsed() >= 3000) finish();
+    });
+    connect(reply, &QNetworkReply::finished, this, [reply, finish]() {
+        reply->deleteLater();
+        finish();
+    });
+}
+
+void CompanionClient::fetchLibraries()
+{
+    if (m_token.isEmpty()) {
+        QTimer::singleShot(0, this, [this]() { emit libraries(QVariantList(), false); });
+        return;
+    }
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/libraries"));
+    req.setTransferTimeout(8000);
+    QNetworkReply* reply = m_nam->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        const bool ok = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200;
+        const QJsonArray list = ok ? QJsonDocument::fromJson(reply->readAll()).object()
+                                         .value(QStringLiteral("libraries")).toArray() : QJsonArray();
+        emit libraries(list.toVariantList(), ok);
+    });
+}
+
+void CompanionClient::connectLibrary(const QString& pluginId)
+{
+    if (m_token.isEmpty() || QUuid::fromString(pluginId).isNull()) {
+        emit libraryConnect(pluginId, false);
+        return;
+    }
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/libraries/connect"));
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    QNetworkReply* reply = m_nam->post(req, QJsonDocument(QJsonObject{{QStringLiteral("pluginId"), pluginId}}).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, pluginId]() {
+        reply->deleteLater();
+        emit libraryConnect(pluginId, reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 202);
     });
 }
 
