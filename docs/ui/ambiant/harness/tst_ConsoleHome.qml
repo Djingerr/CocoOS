@@ -2919,6 +2919,25 @@ Item {
             home.removeProfile(zoe)
         }
 
+        // « … est associé » : survolé à la souris, « Continuer » reste là (ses états remplaçaient ceux
+        // du survol : il disparaissait).
+        function test_9lc3_pairContinueSurvivesHover() {
+            var setup = find(home.Window.window.contentItem, "firstStep")
+            setup.pair.done = true
+            var cta = null
+            for (var i = 0; i < setup.pair.children.length; i++) {
+                var c = setup.pair.children[i]
+                if (c.held !== undefined && c.primary === true && c.glyph === "A") cta = c
+            }
+            verify(cta)
+            tryCompare(cta, "opacity", 1, 3000)
+            cta.hovered = true
+            wait(400)
+            compare(cta.opacity, 1)                           // (visible dépend aussi des parents, masqués ici)
+            cta.hovered = false
+            setup.pair.done = false
+        }
+
         // Un code QR de clé : la ligne « même Wi-Fi », et Y pour la saisir à la manette à la place.
         function test_9ld8_typeTheKeyInstead() {
             var prompt = findItem(function(c) { return c.typeRequested !== undefined && c.typeable !== undefined })
