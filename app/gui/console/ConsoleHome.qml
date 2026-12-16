@@ -950,7 +950,8 @@ FocusScope {
             if (artPicker.opened) artPicker.bankOffer = !configured
         }
         function onArtProviderSet(ok) {
-            if (setupPhone.opened) {
+            if (setupPhone.opened || home.typedArtKey) {
+                home.typedArtKey = false
                 home.setupArtBank = ok ? 1 : -1
                 home.closeSetupPhone()
                 return
@@ -2951,6 +2952,15 @@ FocusScope {
     // La clé d'API Web Steam, collée depuis le téléphone (code QR) : le PC connaît alors les jeux
     // possédés par chaque compte (sinon, seulement ceux installés ou lancés en dernier par lui).
     property string phoneTextFor: ""            // "steamkey" : le texte reçu est la clé d'API Steam
+    // Le code QR d'une clé, remplacé par le clavier à l'écran (Y) : la page du téléphone n'est servie
+    // que sur le réseau local de la console.
+    property bool typedArtKey: false            // la clé SteamGridDB vient du clavier (réponse attendue)
+    function typeKeyInstead() {
+        var steam = phoneTextFor === "steamkey"
+        phoneTextFor = ""
+        closeSetupPhone()
+        openKeyboard(steam ? "keySteam" : "keyArt", steam ? qsTr("Clé d'API Steam") : qsTr("Clé SteamGridDB"))
+    }
     function openSteamKeyPrompt() {
         if (!PhoneUpload.start(qsTr("Clé d'API Steam"),
                                qsTr("Connecté à Steam, créez une clé gratuite sur steamcommunity.com/dev/apikey (domaine : cocoos), puis collez-la ici."),
@@ -3109,7 +3119,7 @@ FocusScope {
         var parts = [me.name]
         if (me.steamName) parts.push(qsTr("Steam : %1").arg(me.steamName))
         if (accountSwitching) parts.push(qsTr("vos jeux arrivent"))
-        else if (allTiles.length > 0) parts.push(qsTr("%n jeu(x)", "", allTiles.length))
+        else if (allTiles.length > 0) parts.push(allTiles.length === 1 ? qsTr("1 jeu") : qsTr("%1 jeux").arg(allTiles.length))
         return parts.join(" · ")
     }
     Timer {
@@ -4114,6 +4124,8 @@ FocusScope {
             anchors.fill: parent
             z: setupFlow.z + 1
             onCancelled: { home.photoFor = ""; home.phoneTextFor = ""; home.closeSetupPhone() }
+            typeable: home.photoFor === ""          // une clé : aussi à la manette (téléphone sur un autre réseau)
+            onTypeRequested: home.typeKeyInstead()
         }
 
         SettingsScreen {
@@ -4234,13 +4246,16 @@ FocusScope {
             home.refocus()                  // le clavier fermé ne doit plus rien avaler
             if (home.keyboardFor === "profileName") home.newProfileNamed(text)
             else if (home.keyboardFor === "profileRename") home.renameProfile(home.renameFor, text)
+            else if (home.keyboardFor === "keySteam") CompanionClient.setSteamApiKey(text.trim())
+            else if (home.keyboardFor === "keyArt") { home.typedArtKey = true; CompanionClient.setArtProviderKey(text.trim()) }
             else if (home.keyboardFor === "ssid") home.askWifiPassword(text)
             else if (home.keyboardFor === "address") home.addHostAt(text)
             else home.connectWifi(text)
         }
         onCancelled: settingsScreen.opened ? settingsScreen.forceActiveFocus()
                    : setupFlow.shown ? setupFlow.focusStep()
-                   : home.keyboardFor.indexOf("profile") === 0 ? homeScreen.forceActiveFocus() : home.openWifi()
+                   : home.keyboardFor.indexOf("profile") === 0 || home.keyboardFor.indexOf("key") === 0
+                     ? homeScreen.forceActiveFocus() : home.openWifi()
     }
 
     // --- Qui joue ? (démarrage, menu Home) ---

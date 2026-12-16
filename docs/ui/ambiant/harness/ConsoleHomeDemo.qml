@@ -135,6 +135,7 @@ Item {
             else if (action === "code") home.newProfileNamed("Zoé")   // le code d'un nouveau profil (PinPad)
             else if (action === "steam") home.pickSteamAccount(home.activeProfileInfo.id)   // le menu des comptes Steam
             else if (action === "steamstep") home.enterSteamStep()   // configuration : « Votre compte Steam » (avec setup=1)
+            else if (action === "steamkey") home.openSteamKeyPrompt()   // le code QR de la clé d'API Steam
             else if (action === "options") screen.options.open()
             else if (action === "tab") screen.options.switchTab(1)
             else if (action.indexOf("settings:") === 0) home.openSettings(action.slice(9))   // Réglages, sur cette rubrique
