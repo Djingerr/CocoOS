@@ -2909,6 +2909,16 @@ FocusScope {
         return { total: allTiles.length, done: allTiles.length, playnite: false }
     }
     readonly property var setupSleepChoices: [30, 60, 120, 300, 600, 1800, 0]
+    // La grille de « Votre bibliothèque » : les jeux installés d'abord, puis, grisés, des jeux pas encore
+    // téléchargés (un tiers de la grille au plus si les installés la rempliraient ; « Jeux non
+    // installés » décoché : aucun, l'étagère n'en a plus).
+    readonly property var setupLibraryTiles: {
+        var room = Theme.libTiles
+        var installed = allTiles.filter(function(t) { return !t.pending })
+        var pending = allTiles.filter(function(t) { return t.pending })
+        var p = Math.min(pending.length, installed.length >= room ? Math.floor(room / 3) : room - installed.length)
+        return installed.slice(0, room - p).concat(pending.slice(0, p))
+    }
     // --- Profils : qui joue ---
     readonly property var profileList: Library.parse(consoleConfig.profiles, [])
     readonly property var activeProfileInfo: profileList.filter(function(p) { return p.id === consoleConfig.activeProfile })[0] || null
@@ -4036,7 +4046,8 @@ FocusScope {
                 return (home.setupLibrary.playnite ? qsTr("%1 dans Playnite sur %2.") : qsTr("%1 sur %2.")).arg(games).arg(pc)
                        + " " + qsTr("Réglez quelques préférences pendant le chargement.")
             }
-            library.covers: home.allTiles.slice(0, Theme.libTiles).map(function(t) { return t.cover || t.boxart || "" })
+            library.covers: home.setupLibraryTiles.map(function(t) { return t.cover || t.boxart || "" })
+            library.dimmed: home.setupLibraryTiles.map(function(t) { return t.pending === true })
                                          .filter(function(u) { return u !== "" })
             library.done: home.setupLibrary.done
             library.total: home.setupLibrary.total
