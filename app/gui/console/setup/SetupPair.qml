@@ -369,24 +369,27 @@ FocusScope {
         id: cta
         anchors.horizontalCenter: parent.horizontalCenter
         y: Theme.pairCtaTop + shift * Theme.move
-        property real shift: Theme.pairCtaShift
+        // (pas d'états ici : ils remplaceraient ceux de Pressable — survol, appui — et le survol
+        // à la souris faisait sortir le bouton de son état visible : il disparaissait)
+        property real shift: root.done ? 0 : Theme.pairCtaShift
         primary: true
         glyph: "A"
         label: qsTr("Continuer")
         held: root.pressing && root.done
-        opacity: 0
+        opacity: root.done ? 1 : 0
         visible: opacity > 0
         enabled: root.done && opacity > 0
         onClicked: if (root.done && opacity > 0) { Sounds.play("select"); root.continued() }
-        states: State { name: "on"; when: root.done; PropertyChanges { cta.opacity: 1; cta.shift: 0 } }
-        transitions: Transition {
-            to: "on"
+        Behavior on opacity {
             SequentialAnimation {
                 PauseAnimation { duration: Theme.pairCtaDelay }
-                ParallelAnimation {
-                    NumberAnimation { property: "opacity"; duration: Theme.pairCtaFade }
-                    NumberAnimation { property: "shift"; duration: Theme.pairCtaMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
-                }
+                NumberAnimation { duration: Theme.pairCtaFade }
+            }
+        }
+        Behavior on shift {
+            SequentialAnimation {
+                PauseAnimation { duration: Theme.pairCtaDelay }
+                NumberAnimation { duration: Theme.pairCtaMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
             }
         }
     }
