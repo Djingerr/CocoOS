@@ -336,9 +336,9 @@
     "semantic_hash": ""
   },
   "app/gui/console/Profiles.js": {
-    "mtime": 1797326855.0288928,
-    "seen": 1797327305.0541167,
-    "ast_hash": "bc2bcbe8bba8eb608fc66cbf0d792bc5",
+    "mtime": 1797347992.6815958,
+    "seen": 1797407716.0942006,
+    "ast_hash": "1dab6d8bdaf7fb3fadda43d61dd53f17",
     "semantic_hash": ""
   },
   "app/gui/console/Search.js": {
@@ -372,15 +372,15 @@
     "semantic_hash": ""
   },
   "app/gui/console/backend/companionclient.cpp": {
-    "mtime": 1797324127.6498313,
-    "seen": 1797327305.0541246,
-    "ast_hash": "ddfddbd5a3c814effd8568581c4fb738",
+    "mtime": 1797352345.020295,
+    "seen": 1797407716.0942085,
+    "ast_hash": "b5407c8aff561c2381b7941a22b34730",
     "semantic_hash": ""
   },
   "app/gui/console/backend/companionclient.h": {
-    "mtime": 1797324122.8986235,
-    "seen": 1797327305.0541258,
-    "ast_hash": "d284f294624a1f1366b0c4d2d7263022",
+    "mtime": 1797352345.0196536,
+    "seen": 1797407716.0942094,
+    "ast_hash": "142e90673dfe259e8eac16830e9a7ae9",
     "semantic_hash": ""
   },
   "app/gui/console/backend/downloadprotocol.h": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "app/gui/console/backend/phoneupload.cpp": {
-    "mtime": 1797326880.5653982,
-    "seen": 1797327305.0541432,
-    "ast_hash": "302f2e2ea681dcc6ec5325070b2a25f6",
+    "mtime": 1797353325.226737,
+    "seen": 1797407716.0942223,
+    "ast_hash": "dc0118d8ab3cb6fafdcd99ae29bb71a6",
     "semantic_hash": ""
   },
   "app/gui/console/backend/phoneupload.h": {
@@ -540,9 +540,9 @@
     "semantic_hash": ""
   },
   "app/gui/console/backend/tests/phoneupload/tst_phoneupload.cpp": {
-    "mtime": 1797326855.0287511,
-    "seen": 1797327305.0541666,
-    "ast_hash": "172071239fa2f6c5f2cc2ab846c844f1",
+    "mtime": 1797353339.050954,
+    "seen": 1797407716.0942402,
+    "ast_hash": "67b6e53fefed3faf63c37d756053eaba",
     "semantic_hash": ""
   },
   "app/gui/console/backend/tests/streamlog/main.cpp": {
@@ -636,9 +636,9 @@
     "semantic_hash": ""
   },
   "app/gui/console/languages/qml_en.ts": {
-    "mtime": 1797327218.3910677,
-    "seen": 1797327305.0541875,
-    "ast_hash": "5d29aed0a89da6839ff2fc52a2a6451e",
+    "mtime": 1797405568.6520286,
+    "seen": 1797407716.0942566,
+    "ast_hash": "8214679b0dd4ed529426c96edbccfdc7",
     "semantic_hash": ""
   },
   "app/gui/console/shaders/build-shaders.sh": {
@@ -840,9 +840,9 @@
     "semantic_hash": ""
   },
   "app/main.cpp": {
-    "mtime": 1797291142.8380544,
-    "seen": 1797327305.054231,
-    "ast_hash": "03d2c87efb0b627bfd5b988474eb7920",
+    "mtime": 1797340534.91827,
+    "seen": 1797407716.0942867,
+    "ast_hash": "4d104fcfbf85266209199eb7dc9b91f9",
     "semantic_hash": ""
   },
   "app/masterhook.c": {
@@ -2658,9 +2658,9 @@
     "semantic_hash": ""
   },
   "scripts/dev/test.sh": {
-    "mtime": 1796994670.319755,
-    "seen": 1797327305.0546072,
-    "ast_hash": "885f9924a7dc4ea1b1d71efcb68aab82",
+    "mtime": 1797343201.5391376,
+    "seen": 1797407716.0945377,
+    "ast_hash": "7660cb8577b0cf2d1dbc8b63f762a6ad",
     "semantic_hash": ""
   },
   "scripts/dev/test_memory.py": {
@@ -3180,9 +3180,9 @@
     "semantic_hash": ""
   },
   "docs/ai/HANDOFF.md": {
-    "mtime": 1797327282.8392417,
-    "seen": 1797327305.0547185,
-    "ast_hash": "c3ced2cb92696d6a9d65efd019346fbd",
+    "mtime": 1797407633.489674,
+    "seen": 1797407716.0946064,
+    "ast_hash": "6f18986a85d84291480d6da1b4be8025",
     "semantic_hash": ""
   },
   "docs/ai/HARDWARE.md": {
@@ -4338,9 +4338,9 @@
     "semantic_hash": ""
   },
   "next_steps.md": {
-    "mtime": 1797327282.850356,
-    "seen": 1797327305.0550067,
-    "ast_hash": "1af2a4028a9ff7f686ee3d740a50aa4f",
+    "mtime": 1797407633.4887633,
+    "seen": 1797407716.094758,
+    "ast_hash": "1b952db064f4f209924f9d06dcb3476e",
     "semantic_hash": ""
   },
   "qmdnsengine/qmdnsengine/CMakeLists.txt": {
@@ -7425,6 +7425,12 @@
     "mtime": 1796082101.164179,
     "seen": 1797327305.0556767,
     "ast_hash": "4f8e7cdebfe16bf5a2e70770525fb26d",
+    "semantic_hash": ""
+  },
+  "app/gui/console/backend/singleinstance.h": {
+    "mtime": 1797340534.804268,
+    "seen": 1797407716.0942278,
+    "ast_hash": "7b89096c753d53637c765f293eae0fb2",
     "semantic_hash": ""
   }
 }
