@@ -265,6 +265,8 @@ vidéo ≈ 32 ms hors jeu et écran (RTT 25 ms), encodage hôte 4,0 ms en 1080p 
 
 Ces pistes demandent un hôte modifié, donc la réouverture du no-fork (§8). **À évaluer d'abord :
 [Vibepollo](https://github.com/Nonary/Vibepollo)**, qui expose déjà un changement de débit à chaud.
+Plan de portage et points à adapter : HostCompanion `docs/portage-vibepollo.md`
+(branche `docs/portage-vibepollo`).
 
 | Ordre | Piste | Ce qu'on teste | Gain attendu (estimation) | Effort |
 |---|---|---|---|---|
