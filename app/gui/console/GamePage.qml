@@ -138,7 +138,7 @@ FocusScope {
         // pixellisé. Il s'annule donc à `ficheBlurEnd` d'opacité, et le calque part avec lui.
         layer.enabled: blurred && opacity > 0 && opacity < Theme.ficheBlurEnd
         layer.smooth: true
-        layer.textureSize: Qt.size(Math.ceil(width * Theme.scale), Math.ceil(height * Theme.scale))
+        layer.textureSize: Qt.size(Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio)), Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio)))
         layer.effect: MultiEffect {
             blurEnabled: true; blurMax: 16
             blur: Math.max(0, 1 - block.opacity / Theme.ficheBlurEnd) * Theme.ficheInBlur / 16

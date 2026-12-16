@@ -105,7 +105,7 @@ FocusScope {
         width: parent.width
         y: Theme.pairStepTop
         horizontalAlignment: Text.AlignHCenter
-        text: qsTr("PREMIÈRE CONFIGURATION · %1 SUR %2").arg(2).arg(3)
+        text: qsTr("ÉTAPE %1 SUR %2 · %3").arg(2).arg(4).arg(qsTr("PC"))
         color: Theme.ink3
         font.family: Theme.fontUi; font.pixelSize: Theme.setupStepSize; font.weight: Font.DemiBold
         font.letterSpacing: 0.08 * Theme.setupStepSize
@@ -277,6 +277,16 @@ FocusScope {
         }
     }
 
+    // La lueur sous la coche (0 20 60, accent 45 % des maquettes) : un dégradé, net à toute échelle.
+    // (une ombre MultiEffect comptait son flou en pixels du calque, agrandi : copie à peine floue du rond)
+    Glow {
+        x: root.cx - width / 2
+        y: check.y + check.height / 2 + 20 - height / 2
+        width: check.width + 2 * 60; height: width
+        color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.pairCheckGlow / 100)
+        opacity: check.opacity
+        scale: check.scale
+    }
     // La coche, sur un rond orange.
     Rectangle {
         id: check
@@ -286,14 +296,6 @@ FocusScope {
         color: Theme.accent
         opacity: 0
         scale: 1 - (1 - Theme.pairCheckFrom) * Theme.move
-        layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && opacity > 0
-        layer.smooth: true
-        layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio))),
-                                   Math.max(1, Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio))))
-        layer.effect: MultiEffect {
-            shadowEnabled: true; shadowColor: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.pairCheckGlow / 100)
-            shadowVerticalOffset: 20; shadowBlur: 1
-        }
         CheckMark {
             anchors.centerIn: parent
             width: Theme.pairCheckMark; height: width

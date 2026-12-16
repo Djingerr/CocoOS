@@ -344,7 +344,7 @@ FocusScope {
         layer.enabled: (blurPx > 0 || root.grey > 0) && GraphicsInfo.api !== GraphicsInfo.Software
         // À la taille de l'écran, pas du canevas de 800 px que HomeScreen agrandit : sinon les
         // jaquettes floutées en défilant sont pixellisées (cf. cocoos-ui, couches et `scale`).
-        layer.textureSize: Qt.size(Math.ceil(width * Theme.scale), Math.ceil(height * Theme.scale))
+        layer.textureSize: Qt.size(Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio)), Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio)))
         layer.smooth: true
         layer.effect: MultiEffect {
             blurEnabled: strip.blurPx > 0; blurMax: 16; blur: strip.blurPx / 16

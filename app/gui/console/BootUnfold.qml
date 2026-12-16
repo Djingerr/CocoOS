@@ -11,6 +11,7 @@ Item {
 
     property rect origin: Qt.rect(0, 0, 0, 0)   // la jaquette centrale, sur le canevas
     property url cover
+    property bool round: false                  // vers un rond (le A de Bonjour, premier démarrage) plutôt qu'une jaquette
     property bool active: false
 
     signal unfolding()                           // l'accueil peut revenir
@@ -116,7 +117,7 @@ Item {
             Go { property: "y"; to: root.hasCover ? root.origin.y : Theme.shutdownRingY }
             Go { property: "width"; to: root.hasCover ? root.origin.width : 0 }
             Go { property: "height"; to: root.hasCover ? root.origin.height : 0 }
-            Go { property: "radius"; to: root.hasCover ? Theme.radiusCover : 0 }
+            Go { property: "radius"; to: root.hasCover ? (root.round ? root.origin.width / 2 : Theme.radiusCover) : 0 }
             Go { property: "border.width"; to: 0 }
             NumberAnimation { target: art; property: "opacity"; to: 1; duration: Theme.bootUnfoldMove }
             SequentialAnimation {

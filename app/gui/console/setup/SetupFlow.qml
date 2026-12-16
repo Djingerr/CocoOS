@@ -74,6 +74,7 @@ FocusScope {
     signal homeReturn()                  // la fin : l'accueil revient (en éventail)
     signal finished()
 
+    function helloDiscRect() { return helloPage.discRect() }
     // L'étape `next` s'affiche (et prend la manette).
     function go(next) {
         if ((shown && finishing) || next === step) return

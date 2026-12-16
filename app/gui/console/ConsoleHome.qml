@@ -4456,8 +4456,11 @@ FocusScope {
                     return
                 }
                 var tile = shelfModel.count > 0 ? shelfModel.get(Math.min(homeScreen.currentIndex, shelfModel.count - 1)) : null
-                bootUnfold.origin = tile && !homeScreen.staged ? homeScreen.activeThumbRect : Qt.rect(0, 0, 0, 0)
-                bootUnfold.cover = tile ? (tile.cover || tile.boxart || "") : ""
+                // Premier allumage : la configuration est dessous ; le O se pose sur le A de Bonjour.
+                bootUnfold.round = !home.setupDone
+                bootUnfold.origin = !home.setupDone ? setupFlow.helloDiscRect()
+                                  : tile && !homeScreen.staged ? homeScreen.activeThumbRect : Qt.rect(0, 0, 0, 0)
+                bootUnfold.cover = home.setupDone && tile ? (tile.cover || tile.boxart || "") : ""
                 bootUnfold.start(restLogo)
             }
             onSoundCue: function(name) { Sounds.play(mode === "wake" ? "wake" : "boot-" + name) }
