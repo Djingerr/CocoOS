@@ -2909,13 +2909,14 @@ FocusScope {
         return { total: allTiles.length, done: allTiles.length, playnite: false }
     }
     readonly property var setupSleepChoices: [30, 60, 120, 300, 600, 1800, 0]
-    // La grille de « Votre bibliothèque » : les jeux installés d'abord, puis, grisés, des jeux pas encore
+    // La grille de « Votre bibliothèque » : les jeux (pas les applications) installés d'abord, puis, grisés, des jeux pas encore
     // téléchargés (un tiers de la grille au plus si les installés la rempliraient ; « Jeux non
     // installés » décoché : aucun, l'étagère n'en a plus).
     readonly property var setupLibraryTiles: {
         var room = Theme.libTiles
-        var installed = allTiles.filter(function(t) { return !t.pending })
-        var pending = allTiles.filter(function(t) { return t.pending })
+        var games = allTiles.filter(function(t) { return !t.utility })   // (pas Desktop, Steam… : des jeux)
+        var installed = games.filter(function(t) { return !t.pending })
+        var pending = games.filter(function(t) { return t.pending })
         var p = Math.min(pending.length, installed.length >= room ? Math.floor(room / 3) : room - installed.length)
         return installed.slice(0, room - p).concat(pending.slice(0, p))
     }
