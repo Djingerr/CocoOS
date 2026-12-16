@@ -166,6 +166,20 @@ décodage V4L2 (NV12, DMA-BUF) → texture EGL (zéro copie) → YUV→RGB
   Comparer coût, contrôle (RCAS piloté ?) et nombre de coutures.
 - Rester en zéro copie : une copie CPU coûterait bien plus que FSR.
 
+### Choix de l'upscaler : à comparer avant de figer FSR1 (ajout du 2026-12-16, non décidé)
+
+FSR 2 et suivants demandent les vecteurs de mouvement et la profondeur du moteur de jeu : la
+console ne reçoit qu'une vidéo. Seuls les upscalers spatiaux (image par image) conviennent.
+
+| Candidat | Intérêt | Réserve |
+|---|---|---|
+| FSR1 (EASU + RCAS) | Référence prévue ici | Deux passes |
+| [SGSR1](https://github.com/SnapdragonStudios/snapdragon-gsr) | Une seule passe | Optimisé pour Adreno ; gain sur Mali non vérifié |
+| [MWSR](https://moonlightweb.top/mwsr/) (MIT) | Une passe, pensé pour le streaming, source GLSL ES 3.00 | Chiffres de l'auteur : navigateur, images non encodées. Qualité partagée avec FSR1 selon la mesure |
+
+À mesurer sur l'Orange Pi avec un vrai flux compressé : temps GPU, vsync ratées, qualité visuelle.
+Le gate de la phase 5 (§7) s'applique au candidat retenu.
+
 ---
 
 ## 7. Phases (chacune se termine par un gate validé par Coco)
@@ -292,7 +306,13 @@ console par la part des images en retard ou répétées, avant et après.
 | 5 | VRR | Afficher chaque image dès qu'elle est prête ; étudier le [fork moonlight-qt de Nonary](https://gamestreampro.com/clients) | Prise en charge par la dalle et le pilote RK3588 **non vérifiée** ; pas d'async flip en mainline (VOP2) | Élevé |
 | 6 | Frame warp | Déformer la dernière image selon le stick quand la suivante tarde (idée vue côté hôte chez [Rubylight](https://github.com/RamazanKara/Rubylight)) | HUD déformé, réglage propre à chaque jeu ; recherche seulement | Très élevé |
 
-Écartée : l'interpolation d'images, qui doit attendre l'image suivante et ajoute donc de la latence.
+**Génération d'images (frame generation)**
+
+| Variante | Effet | Verdict |
+|---|---|---|
+| Interpolation sur la console | Attend l'image suivante : ajoute de la latence | Écartée |
+| Extrapolation sur la console | Pas d'attente, mais les méthodes repérées ([GFFE](https://dl.acm.org/doi/10.1145/3687923), [Mob-FGSR](https://sites.cs.ucsb.edu/~lingqi/publications/paper_sig24mobfgsr.pdf)) visent un moteur de rendu, pas une vidéo reçue ; artefacts et coût GPU | Recherche seulement |
+| Génération sur le PC hôte | Mouvement plus fluide sur écran 120 Hz, réactivité inchangée ; deux fois plus d'images à encoder, transmettre et décoder | Option à essayer pour les jeux calmes |
 
 ### 9.3 Cibles par rapport à aujourd'hui (hypothèses)
 
