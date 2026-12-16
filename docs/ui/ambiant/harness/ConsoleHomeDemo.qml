@@ -136,6 +136,9 @@ Item {
             else if (action === "steam") home.pickSteamAccount(home.activeProfileInfo.id)   // le menu des comptes Steam
             else if (action === "steamstep") home.enterSteamStep()   // configuration : « Votre compte Steam » (avec setup=1)
             else if (action === "steamkey") home.openSteamKeyPrompt()   // le code QR de la clé d'API Steam
+            else if (action.indexOf("setupgo:") === 0) demo.find(home, "firstStep").go(action.slice(8))   // configuration : aller à une étape (setup=1)
+            else if (action === "pairdone") demo.find(home, "firstStep").pair.done = true   // l'écran du code : « … est associé »
+            else if (action === "micon") { CompanionClient.mic.supported = true; CompanionClient.mic.sending = true }
             else if (action === "options") screen.options.open()
             else if (action === "tab") screen.options.switchTab(1)
             else if (action.indexOf("settings:") === 0) home.openSettings(action.slice(9))   // Réglages, sur cette rubrique

@@ -189,8 +189,9 @@ FocusScope {
 
     // --- Défilement : la ligne en focus reste visible ---
     property real scroll: 0
+    property bool wheeling: false        // (la molette défile sans animation : chaque cran part du précédent)
     Behavior on scroll {
-        enabled: root.live && !root.settling
+        enabled: root.live && !root.settling && !root.wheeling
         NumberAnimation { duration: Theme.sheetFocusMove; easing.type: Theme.easeOut }
     }
     function revealCurrent() {
@@ -211,6 +212,16 @@ FocusScope {
     onCurrentChanged: {
         syncFocusKey()
         revealCurrent()
+    }
+    // À la souris ou au pavé tactile : la liste défile aussi (la manette, elle, suit la ligne en focus).
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: function(event) {
+            var max = Math.max(0, layout.height + (root.hintShown ? hintBox.height + Theme.sheetHintTop : 0) - root.height)
+            root.wheeling = true
+            root.scroll = Math.max(0, Math.min(max, root.scroll - (event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 2)))
+            root.wheeling = false
+        }
     }
     onHeightChanged: revealCurrent()
     onRowsChanged: {
@@ -1364,9 +1375,11 @@ FocusScope {
     Behavior on bottomFade { NumberAnimation { duration: Theme.sheetFocusFade } }
     layer.enabled: (topFade > 0 || bottomFade > 0)
                    && GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
-    // (le canevas est mis à l'échelle : un calque à la taille de l'élément serait pixellisé)
+    // (le canevas est mis à l'échelle, et l'écran a sa propre densité (1,5 sur le portable de dev) :
+    // un calque à la taille de l'élément, ou sans la densité, serait pixellisé)
     layer.smooth: true
-    layer.textureSize: Qt.size(Math.ceil(width * Theme.scale), Math.ceil(height * Theme.scale))
+    layer.textureSize: Qt.size(Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio)),
+                               Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio)))
     // (seuil 0,5 et étalement 1 : le masque suit son alpha de 0 à 1 ; avec un seuil à 0, rien n'est masqué)
     layer.effect: MultiEffect { maskEnabled: true; maskSource: edgeMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
     Item {

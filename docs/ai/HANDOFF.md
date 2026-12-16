@@ -5,6 +5,14 @@ Project: CocoOS
 Branch: console-ui
 Base: a9e276f3160c0b4c10509e12b13a5300563681b3
 
+
+## 15-16/12 — profils, comptes Steam, première configuration
+
+- Profils : code à 4 chiffres (`PinPad.qml`, haché `Profiles.pinHash`), menu par profil (Réglages › Profils), suppression d'un simple appui (aussi le profil actif : passage à un autre d'abord), bouton avatar de la barre haute, « Qui joue ? » à la demande seulement.
+- Compte Steam par profil : HostCompanion `/v1/accounts` (+ `switch`, `add`, `steam-key`), déployé sur DJINGER (`d8b7349`). Comptes mémorisés : « Djinger », « hilanguillaume2 ». Aucune bascule réelle faite.
+- Première configuration revue (voir `next_steps.md`). `scripts/dev/test.sh` lance `tst_ConsoleHome` par lots plafonnés ; `test_9ld`, `test_9o` ignorés (2e ConsoleHome / bascule du thème : mémoire qui s'emballe dans le harnais, cause inconnue).
+- Lancement : HostCompanion ramène le jeu au premier plan (`a4cefad`) ; CCleaner désactivé au démarrage de DJINGER ; une seule console à la fois (`5132ccdc`, couture `main.cpp` accordée).
+- Reste : essai réel (bascule Steam, première configuration de bout en bout), Epic par profil, code oublié (`setProfilePin(id, "")` existe, pas d'interface).
 ## Journée du 15/12 — avec Coco
 
 - Apollo de DJINGER : `encoder = amdvce` (accord de Coco, copie `%USERPROFILE%\sunshine.conf.avant-encoder`) ; GMod A → jeu 5,5–6,3 s.

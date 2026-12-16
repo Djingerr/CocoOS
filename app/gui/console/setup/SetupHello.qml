@@ -12,6 +12,11 @@ Item {
     property bool running: false
     property bool padReady: false
     property bool pressing: false        // A enfoncé : le rond s'écrase
+    // Le rond du A, sur le canevas : le O du démarrage s'y pose au premier allumage (BootUnfold).
+    function discRect() {
+        var p = discBox.mapToItem(root, 0, 0)
+        return Qt.rect(p.x, p.y, discBox.width, discBox.height)
+    }
 
     readonly property var words: [ { text: "Bonjour", lang: "fr" }, { text: "Hello", lang: "en" },
                                    { text: "Hola", lang: "es" }, { text: "Hallo", lang: "de" },
@@ -121,6 +126,7 @@ Item {
         y: Theme.canvasHeight - Theme.helloCtaBottom - height
         spacing: Theme.helloCtaGap
         Item {
+            id: discBox
             anchors.horizontalCenter: parent.horizontalCenter
             width: Theme.helloDisc; height: width
             Rectangle {

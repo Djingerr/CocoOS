@@ -453,17 +453,17 @@ From my phone</translation>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4505"/>
+        <location filename="../ConsoleHome.qml" line="4508"/>
         <source>%1 a été fermé pendant la veille</source>
         <translation>%1 was closed during sleep</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4532"/>
+        <location filename="../ConsoleHome.qml" line="4535"/>
         <source>Mise à jour de %1 sur le PC…</source>
         <translation>Updating %1 on the PC…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4533"/>
+        <location filename="../ConsoleHome.qml" line="4536"/>
         <source>Mise à jour sur le PC…</source>
         <translation>Updating on the PC…</translation>
     </message>
@@ -1987,17 +1987,17 @@ The game is still running on the PC.</translation>
         <translation>Scan to paste your SteamGridDB key</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4724"/>
+        <location filename="../ConsoleHome.qml" line="4727"/>
         <source>Steam réessaie dans %1 min…</source>
         <translation>Steam will retry in %1 min…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4725"/>
+        <location filename="../ConsoleHome.qml" line="4728"/>
         <source>Steam réessaie dans un instant…</source>
         <translation>Steam will retry in a moment…</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4748"/>
+        <location filename="../ConsoleHome.qml" line="4751"/>
         <source>La mise à jour a échoué</source>
         <translation>Update failed</translation>
     </message>
@@ -2404,7 +2404,7 @@ The game is still running on the PC.</translation>
         <location filename="../ConsoleHome.qml" line="2315"/>
         <location filename="../ConsoleHome.qml" line="2381"/>
         <location filename="../ConsoleHome.qml" line="2859"/>
-        <location filename="../ConsoleHome.qml" line="4617"/>
+        <location filename="../ConsoleHome.qml" line="4620"/>
         <source>Console</source>
         <translation>Console</translation>
     </message>
@@ -2682,70 +2682,70 @@ or wake it remotely.</translation>
     </message>
     <message>
         <location filename="../ConsoleHome.qml" line="2612"/>
-        <location filename="../ConsoleHome.qml" line="4518"/>
+        <location filename="../ConsoleHome.qml" line="4521"/>
         <source>Mettre à jour</source>
         <translation>Update</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4519"/>
+        <location filename="../ConsoleHome.qml" line="4522"/>
         <source>Annuler</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4640"/>
+        <location filename="../ConsoleHome.qml" line="4643"/>
         <source>Code expiré — relancez la liaison depuis le PC.</source>
         <translation>Code expired — restart pairing from the PC.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4641"/>
+        <location filename="../ConsoleHome.qml" line="4644"/>
         <source>Trop de tentatives. Réessayez dans %1 min.</source>
         <translation>Too many attempts. Try again in %1 min.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4643"/>
+        <location filename="../ConsoleHome.qml" line="4646"/>
         <source>Code incorrect — réessayez.</source>
         <translation>Wrong code — try again.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4657"/>
+        <location filename="../ConsoleHome.qml" line="4660"/>
         <source>%1 a été désinstallé</source>
         <translation>%1 was uninstalled</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4660"/>
-        <location filename="../ConsoleHome.qml" line="4667"/>
+        <location filename="../ConsoleHome.qml" line="4663"/>
+        <location filename="../ConsoleHome.qml" line="4670"/>
         <source>La désinstallation de %1 a échoué</source>
         <translation>Uninstalling %1 failed</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4665"/>
-        <location filename="../ConsoleHome.qml" line="4685"/>
+        <location filename="../ConsoleHome.qml" line="4668"/>
+        <location filename="../ConsoleHome.qml" line="4688"/>
         <source>Impossible pendant le lancement d&apos;un jeu</source>
         <translation>Not possible while a game is launching</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4666"/>
-        <location filename="../ConsoleHome.qml" line="4686"/>
+        <location filename="../ConsoleHome.qml" line="4669"/>
+        <location filename="../ConsoleHome.qml" line="4689"/>
         <source>Steam est introuvable sur %1</source>
         <translation>Steam can&apos;t be found on %1</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4687"/>
+        <location filename="../ConsoleHome.qml" line="4690"/>
         <source>Le téléchargement de %1 a échoué</source>
         <translation>Downloading %1 failed</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4712"/>
+        <location filename="../ConsoleHome.qml" line="4715"/>
         <source>Mise à jour requise</source>
         <translation>Update required</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4714"/>
+        <location filename="../ConsoleHome.qml" line="4717"/>
         <source>Ce jeu doit être mis à jour (%1) avant d&apos;y jouer.</source>
         <translation>This game needs an update (%1) before you can play it.</translation>
     </message>
     <message>
-        <location filename="../ConsoleHome.qml" line="4715"/>
+        <location filename="../ConsoleHome.qml" line="4718"/>
         <source>Ce jeu doit être mis à jour avant d&apos;y jouer.</source>
         <translation>This game needs an update before you can play it.</translation>
     </message>
@@ -3989,231 +3989,231 @@ or wake it remotely.</translation>
 <context>
     <name>SetupFlow</name>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="230"/>
+        <location filename="../setup/SetupFlow.qml" line="231"/>
         <source>RÉSEAU</source>
         <translation>NETWORK</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="230"/>
+        <location filename="../setup/SetupFlow.qml" line="231"/>
         <source>PC</source>
         <translation>PC</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="230"/>
+        <location filename="../setup/SetupFlow.qml" line="231"/>
         <source>VOUS</source>
         <translation>YOU</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="230"/>
+        <location filename="../setup/SetupFlow.qml" line="231"/>
         <source>CONSOLE</source>
         <translation>CONSOLE</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="256"/>
+        <location filename="../setup/SetupFlow.qml" line="257"/>
         <source>NOUVEAU PROFIL</source>
         <translation>NEW PROFILE</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="257"/>
+        <location filename="../setup/SetupFlow.qml" line="258"/>
         <source>ÉTAPE %1 SUR %2 · %3</source>
         <translation>STEP %1 OF %2 · %3</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="373"/>
+        <location filename="../setup/SetupFlow.qml" line="374"/>
         <source>Choisissez votre langue</source>
         <translation>Choose your language</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="374"/>
+        <location filename="../setup/SetupFlow.qml" line="375"/>
         <source>Vous pourrez la changer plus tard dans Réglages › Général.</source>
         <translation>You can change it later in Settings › General.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="401"/>
-        <location filename="../setup/SetupFlow.qml" line="451"/>
-        <location filename="../setup/SetupFlow.qml" line="575"/>
-        <location filename="../setup/SetupFlow.qml" line="599"/>
-        <location filename="../setup/SetupFlow.qml" line="625"/>
-        <location filename="../setup/SetupFlow.qml" line="651"/>
+        <location filename="../setup/SetupFlow.qml" line="402"/>
+        <location filename="../setup/SetupFlow.qml" line="452"/>
+        <location filename="../setup/SetupFlow.qml" line="576"/>
+        <location filename="../setup/SetupFlow.qml" line="600"/>
+        <location filename="../setup/SetupFlow.qml" line="626"/>
+        <location filename="../setup/SetupFlow.qml" line="652"/>
         <source>Choisir</source>
         <translation>Choose</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="401"/>
-        <location filename="../setup/SetupFlow.qml" line="452"/>
-        <location filename="../setup/SetupFlow.qml" line="506"/>
-        <location filename="../setup/SetupFlow.qml" line="536"/>
-        <location filename="../setup/SetupFlow.qml" line="575"/>
-        <location filename="../setup/SetupFlow.qml" line="600"/>
-        <location filename="../setup/SetupFlow.qml" line="626"/>
-        <location filename="../setup/SetupFlow.qml" line="652"/>
-        <location filename="../setup/SetupFlow.qml" line="676"/>
+        <location filename="../setup/SetupFlow.qml" line="402"/>
+        <location filename="../setup/SetupFlow.qml" line="453"/>
+        <location filename="../setup/SetupFlow.qml" line="507"/>
+        <location filename="../setup/SetupFlow.qml" line="537"/>
+        <location filename="../setup/SetupFlow.qml" line="576"/>
+        <location filename="../setup/SetupFlow.qml" line="601"/>
+        <location filename="../setup/SetupFlow.qml" line="627"/>
+        <location filename="../setup/SetupFlow.qml" line="653"/>
+        <location filename="../setup/SetupFlow.qml" line="677"/>
         <source>Retour</source>
         <translation>Back</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="409"/>
+        <location filename="../setup/SetupFlow.qml" line="410"/>
         <source>Connectez la console à Internet</source>
         <translation>Connect the console to the Internet</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="410"/>
+        <location filename="../setup/SetupFlow.qml" line="411"/>
         <source>Pour une latence minimale, branchez le PC en Ethernet et placez la console sur le même réseau en 5 GHz.</source>
         <translation>For the lowest latency, plug the PC in with Ethernet and put the console on the same network at 5 GHz.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="430"/>
+        <location filename="../setup/SetupFlow.qml" line="431"/>
         <source>6 GHz</source>
         <translation>6 GHz</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="430"/>
+        <location filename="../setup/SetupFlow.qml" line="431"/>
         <source>5 GHz</source>
         <translation>5 GHz</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="430"/>
+        <location filename="../setup/SetupFlow.qml" line="431"/>
         <source>2,4 GHz</source>
         <translation>2.4 GHz</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="434"/>
-        <location filename="../setup/SetupFlow.qml" line="438"/>
+        <location filename="../setup/SetupFlow.qml" line="435"/>
+        <location filename="../setup/SetupFlow.qml" line="439"/>
         <source>Réseaux Wi-Fi</source>
         <translation>Wi-Fi networks</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="437"/>
+        <location filename="../setup/SetupFlow.qml" line="438"/>
         <source>Recherche des réseaux…</source>
         <translation>Looking for networks…</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="439"/>
+        <location filename="../setup/SetupFlow.qml" line="440"/>
         <source>Autre réseau…</source>
         <translation>Other network…</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="441"/>
-        <location filename="../setup/SetupFlow.qml" line="490"/>
+        <location filename="../setup/SetupFlow.qml" line="442"/>
+        <location filename="../setup/SetupFlow.qml" line="491"/>
         <source>Autres options</source>
         <translation>Other options</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="451"/>
-        <location filename="../setup/SetupFlow.qml" line="505"/>
-        <location filename="../setup/SetupFlow.qml" line="599"/>
-        <location filename="../setup/SetupFlow.qml" line="651"/>
+        <location filename="../setup/SetupFlow.qml" line="452"/>
+        <location filename="../setup/SetupFlow.qml" line="506"/>
+        <location filename="../setup/SetupFlow.qml" line="600"/>
+        <location filename="../setup/SetupFlow.qml" line="652"/>
         <source>Actualiser</source>
         <translation>Refresh</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="464"/>
+        <location filename="../setup/SetupFlow.qml" line="465"/>
         <source>Choisissez votre PC</source>
         <translation>Choose your PC</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="465"/>
+        <location filename="../setup/SetupFlow.qml" line="466"/>
         <source>Lancez Apollo sur le PC. HostCompanion ajoute vos jeux Playnite, leurs jaquettes et leurs informations.</source>
         <translation>Start Apollo on the PC. HostCompanion adds your Playnite games, their covers and their details.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="479"/>
+        <location filename="../setup/SetupFlow.qml" line="480"/>
         <source>PC trouvés sur %1</source>
         <translation>PCs found on %1</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="479"/>
+        <location filename="../setup/SetupFlow.qml" line="480"/>
         <source>PC trouvés sur le réseau</source>
         <translation>PCs found on the network</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="486"/>
+        <location filename="../setup/SetupFlow.qml" line="487"/>
         <source>Recherche de votre PC…</source>
         <translation>Looking for your PC…</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="488"/>
+        <location filename="../setup/SetupFlow.qml" line="489"/>
         <source>Ajouter avec une adresse IP</source>
         <translation>Add with an IP address</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="492"/>
-        <location filename="../setup/SetupFlow.qml" line="519"/>
+        <location filename="../setup/SetupFlow.qml" line="493"/>
+        <location filename="../setup/SetupFlow.qml" line="520"/>
         <source>Installer Apollo et HostCompanion</source>
         <translation>Install Apollo and HostCompanion</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="493"/>
+        <location filename="../setup/SetupFlow.qml" line="494"/>
         <source>Code QR</source>
         <translation>QR code</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="505"/>
+        <location filename="../setup/SetupFlow.qml" line="506"/>
         <source>Associer</source>
         <translation>Pair</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="520"/>
+        <location filename="../setup/SetupFlow.qml" line="521"/>
         <source>Scannez ce code avec votre téléphone pour ouvrir la page d’installation, ou saisissez l’adresse dans le navigateur du PC.</source>
         <translation>Scan this code with your phone to open the install page, or type the address in the PC’s browser.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="555"/>
+        <location filename="../setup/SetupFlow.qml" line="556"/>
         <source>Qui êtes-vous ?</source>
         <translation>Who are you?</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="556"/>
+        <location filename="../setup/SetupFlow.qml" line="557"/>
         <source>Votre prénom et votre photo s&apos;affichent sur l&apos;accueil, pour changer de profil d&apos;un geste.</source>
         <translation>Your name and photo appear on the home screen, to switch profile in one move.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="586"/>
+        <location filename="../setup/SetupFlow.qml" line="587"/>
         <source>Votre compte Steam</source>
         <translation>Your Steam account</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="612"/>
+        <location filename="../setup/SetupFlow.qml" line="613"/>
         <source>Test de la connexion</source>
         <translation>Connection test</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="613"/>
+        <location filename="../setup/SetupFlow.qml" line="614"/>
         <source>Quelques secondes pour choisir la meilleure image entre la console et votre PC.</source>
         <translation>A few seconds to choose the best picture between the console and your PC.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="625"/>
+        <location filename="../setup/SetupFlow.qml" line="626"/>
         <source>Refaire le test</source>
         <translation>Test again</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="638"/>
+        <location filename="../setup/SetupFlow.qml" line="639"/>
         <source>Vos autres magasins</source>
         <translation>Your other stores</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="639"/>
+        <location filename="../setup/SetupFlow.qml" line="640"/>
         <source>Epic, GOG… connectés sur votre PC. Pour l&apos;instant, leurs jeux sont partagés par tous les profils.</source>
         <translation>Epic, GOG… signed in on your PC. For now, their games are shared by all profiles.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="664"/>
+        <location filename="../setup/SetupFlow.qml" line="665"/>
         <source>Votre bibliothèque est prête</source>
         <translation>Your library is ready</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="664"/>
+        <location filename="../setup/SetupFlow.qml" line="665"/>
         <source>Votre bibliothèque arrive</source>
         <translation>Your library is on its way</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="675"/>
+        <location filename="../setup/SetupFlow.qml" line="676"/>
         <source>Modifier</source>
         <translation>Change</translation>
     </message>
     <message>
-        <location filename="../setup/SetupFlow.qml" line="675"/>
+        <location filename="../setup/SetupFlow.qml" line="676"/>
         <source>Commencer</source>
         <translation>Start</translation>
     </message>
@@ -4221,12 +4221,12 @@ or wake it remotely.</translation>
 <context>
     <name>SetupHello</name>
     <message>
-        <location filename="../setup/SetupHello.qml" line="163"/>
+        <location filename="../setup/SetupHello.qml" line="169"/>
         <source>Appuyez pour commencer</source>
         <translation>Press to start</translation>
     </message>
     <message>
-        <location filename="../setup/SetupHello.qml" line="194"/>
+        <location filename="../setup/SetupHello.qml" line="200"/>
         <source>Manette intégrée prête</source>
         <translation>Built-in controller ready</translation>
     </message>
@@ -4253,8 +4253,13 @@ or wake it remotely.</translation>
     <name>SetupPair</name>
     <message>
         <location filename="../setup/SetupPair.qml" line="108"/>
-        <source>PREMIÈRE CONFIGURATION · %1 SUR %2</source>
-        <translation>FIRST SETUP · %1 OF %2</translation>
+        <source>ÉTAPE %1 SUR %2 · %3</source>
+        <translation>STEP %1 OF %2 · %3</translation>
+    </message>
+    <message>
+        <location filename="../setup/SetupPair.qml" line="108"/>
+        <source>PC</source>
+        <translation>PC</translation>
     </message>
     <message>
         <location filename="../setup/SetupPair.qml" line="184"/>
@@ -4282,37 +4287,37 @@ or wake it remotely.</translation>
         <translation>All set. Your library is on its way.</translation>
     </message>
     <message>
-        <location filename="../setup/SetupPair.qml" line="341"/>
+        <location filename="../setup/SetupPair.qml" line="343"/>
         <source>Vérification…</source>
         <translation>Checking…</translation>
     </message>
     <message>
-        <location filename="../setup/SetupPair.qml" line="342"/>
+        <location filename="../setup/SetupPair.qml" line="344"/>
         <source>En attente de %1…</source>
         <translation>Waiting for %1…</translation>
     </message>
     <message>
-        <location filename="../setup/SetupPair.qml" line="357"/>
+        <location filename="../setup/SetupPair.qml" line="359"/>
         <source>Chiffre</source>
         <translation>Digit</translation>
     </message>
     <message>
-        <location filename="../setup/SetupPair.qml" line="357"/>
+        <location filename="../setup/SetupPair.qml" line="359"/>
         <source>Case</source>
         <translation>Move</translation>
     </message>
     <message>
-        <location filename="../setup/SetupPair.qml" line="358"/>
+        <location filename="../setup/SetupPair.qml" line="360"/>
         <source>Valider</source>
         <translation>Confirm</translation>
     </message>
     <message>
-        <location filename="../setup/SetupPair.qml" line="358"/>
+        <location filename="../setup/SetupPair.qml" line="360"/>
         <source>Retour</source>
         <translation>Back</translation>
     </message>
     <message>
-        <location filename="../setup/SetupPair.qml" line="373"/>
+        <location filename="../setup/SetupPair.qml" line="375"/>
         <source>Continuer</source>
         <translation>Continue</translation>
     </message>
