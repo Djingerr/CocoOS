@@ -335,3 +335,53 @@ délai par frame plutôt que sur la moyenne.
 - [ACE, rafales d'envoi (SIGCOMM 2025)](https://datatracker.ietf.org/doc/slides-123-iccrg-ace-sending-burstiness-control-for-high-quality-real-time-communication/)
 - [GRACE, codec neuronal résistant aux pertes (NSDI 2024)](https://arxiv.org/abs/2305.12333)
 - [PyroWave](https://themaister.net/blog/2025/06/16/i-designed-my-own-ridiculously-fast-game-streaming-video-codec-pyrowave/)
+
+---
+
+## 10. Profils automatiques et changements en direct (ajout du 2026-12-16)
+
+### 10.1 Règle retenue par Coco
+
+**Aucune coupure volontaire en pleine partie.** Tant qu'un réglage ne peut pas changer en direct,
+il reste tel quel jusqu'à la prochaine session. Si le flux s'effondre, la coupure est subie : figer
+la dernière image, reprendre seul, et profiter de la reprise pour repartir sur de meilleurs réglages.
+
+### 10.2 Trois étapes
+
+| Étape | Ce qui change en direct | Prérequis |
+|---|---|---|
+| Aujourd'hui | Rien côté hôte : bien choisir au lancement, la console absorbe les variations | Aucun |
+| Vibepollo | Débit (`GET /bitrate`) | Portage (HostCompanion `docs/portage-vibepollo.md`, branche `docs/portage-vibepollo`) |
+| Notre fork hôte | Images par seconde, puis résolution | Réouverture du no-fork (§8), message « changer de réglages » avec repli si un côté l'ignore |
+
+Résolution en direct : le jeu et l'écran virtuel gardent leur taille ; l'hôte réduit l'image avant
+l'encodage et la console l'agrandit (§6). L'encodeur repart sur une image clé. **À prouver d'abord
+par un prototype : le décodeur du RK3588 suit-il sans réinitialisation visible ?** Le codec, lui,
+reste choisi au lancement.
+
+### 10.3 Arbre de décision des profils auto (proposition, non validée)
+
+Le réseau fixe ce qui est possible, le type de jeu ce qu'on privilégie.
+
+```
+AVANT le lancement
+├─ Jeu nerveux (tir, combat, course) → réactivité
+├─ Jeu posé (RPG, stratégie, récit)  → image
+├─ Inconnu                           → équilibré
+└─ Réseau (mesure + mémoire des parties précédentes)
+     ├─ Très bon → résolution native, haut débit
+     ├─ Moyen    → nerveux : moins de résolution, mêmes images/s ; posé : l'inverse au besoin
+     └─ Mauvais  → 720p ou moins + upscaling
+PENDANT la partie (baisser vite, remonter lentement)
+├─ Arrivée irrégulière → tampon plus grand (surtout jeu posé)
+├─ Saturation          → baisser le débit (Vibepollo)
+├─ Pertes              → plus de correction d'erreurs (hôte modifié)
+└─ Coupure             → figer la dernière image, reprendre seul
+APRÈS la partie
+└─ Retenir ce qui a tenu, par jeu et par réseau
+```
+
+Type de jeu : genres détaillés (IGDB), petite liste corrigée à la main, mémoire des parties.
+
+Ordre de construction : mesurer en jeu ; type de jeu au lancement ; tampon adaptatif ; débit en
+direct. « Zéro lag spike » ne peut pas être garanti : on vise des saccades rares et courtes.
