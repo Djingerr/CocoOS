@@ -2918,6 +2918,24 @@ Item {
             home.removeProfile(zoe)
         }
 
+        // Un code QR de clé : la ligne « même Wi-Fi », et Y pour la saisir à la manette à la place.
+        function test_9ld8_typeTheKeyInstead() {
+            var prompt = findItem(function(c) { return c.typeRequested !== undefined && c.typeable !== undefined })
+            var keys = CompanionClient.steamKeys.length
+            home.openSteamKeyPrompt()
+            verify(prompt.opened && prompt.typeable)
+            prompt.typeRequested()                              // Y
+            verify(!prompt.opened)
+            compare(PhoneUpload.url, "")                        // la page du téléphone est refermée
+            compare(home.keyboardFor, "keySteam")
+            var kb = findItem(function(c) { return c.minLength !== undefined && c.masked !== undefined })
+            kb.accepted(" abcdef0123456789abcdef0123456789 ")
+            compare(CompanionClient.steamKeys[keys], "abcdef0123456789abcdef0123456789")
+            home.openProfilePhoto(home.activeProfileInfo.id)    // une photo : pas de saisie possible
+            verify(prompt.opened && !prompt.typeable)
+            prompt.cancelled()
+        }
+
         // « + » de Qui joue ? : prénom et code, puis la suite de « Vous » (photo, compte Steam) dans le
         // parcours de la configuration ; un compte déjà pris se confirme ; le compte bascule à la fin.
         function test_9ld7_newProfileWalkthrough() {
