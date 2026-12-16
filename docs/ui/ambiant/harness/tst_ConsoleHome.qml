@@ -1575,7 +1575,9 @@ Item {
             compare(CompanionClient.accountSwitches[switches], "765611980001")   // le compte bascule pendant les réglages
             CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
             verify(setup.library.total > 0)
-            compare(setup.library.covers.length, 10)
+            compare(setup.library.covers.length, 11)                // 10 installés, puis 1 pas encore téléchargé…
+            compare(setup.library.dimmed.filter(function(d) { return d }).length, 1)   // …grisé
+            compare(setup.library.dimmed[10], true)
             tryVerify(function() { return setup.activeFocus })
             compare(setup.library.rows.map(function(r) { return r.key }),
                     ["appearance", "accent", "buttons", "sounds", "uninstalled", "sleep"])
