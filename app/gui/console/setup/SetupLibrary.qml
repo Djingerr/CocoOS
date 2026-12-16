@@ -11,6 +11,7 @@ FocusScope {
     id: root
 
     property var covers: []              // images des premières jaquettes (url)
+    property var dimmed: []              // jaquette par jaquette : jeu pas encore téléchargé (grisé)
     property int done: 0                 // jaquettes et informations reçues…
     property int total: 0                // …sur tant
     property alias rows: prefs.rows
@@ -46,6 +47,7 @@ FocusScope {
                 id: tile
                 required property int index
                 readonly property url art: root.covers[index] || ""
+                readonly property bool dim: root.dimmed[index] === true
                 x: (index % Theme.libColumns) * (Theme.libTile.width + Theme.libTileGapX) * root.tileScale
                 y: Math.floor(index / Theme.libColumns) * (Theme.libTile.height + Theme.libTileGapY) * root.tileScale
                 width: Theme.libTile.width * root.tileScale; height: Theme.libTile.height * root.tileScale
@@ -86,13 +88,13 @@ FocusScope {
                     fillMode: Image.PreserveAspectCrop
                     sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
                     asynchronous: true
-                    opacity: status === Image.Ready ? 1 : 0
+                    opacity: status === Image.Ready ? (tile.dim ? Theme.libDimmedOpacity : 1) : 0
                     Behavior on opacity { NumberAnimation { duration: Theme.libTileFade } }
                     layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
                     layer.smooth: true
                     layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio))),
                                                Math.max(1, Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio))))
-                    layer.effect: MultiEffect { maskEnabled: true; maskSource: mask }
+                    layer.effect: MultiEffect { maskEnabled: true; maskSource: mask; saturation: tile.dim ? -1 : 0 }
                 }
                 Rectangle {
                     id: mask

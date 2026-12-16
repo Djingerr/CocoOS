@@ -1916,6 +1916,7 @@ QtObject {
     readonly property int libTileRadius: radiusCoverS
     readonly property int libColumns: 6
     readonly property int libTiles: 18
+    readonly property real libDimmedOpacity: 0.45   // jaquette d'un jeu pas encore téléchargé (en noir et blanc)
     readonly property color libSkeleton: wash(0.07)
     readonly property color libShimmer: wash(0.08)
     readonly property int libShimmerSweep: 1600
