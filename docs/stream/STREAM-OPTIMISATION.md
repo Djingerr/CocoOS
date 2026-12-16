@@ -277,6 +277,23 @@ Plan de portage et points à adapter : HostCompanion `docs/portage-vibepollo.md`
 | 5 | PyroWave (mode salon, LAN) | Codec à ondelettes intra, Vulkan à vérifier sur Mali | Quelques ms, contre des centaines de Mb/s | Élevé |
 | 6 | Format maison | Recherche seulement | Incertain : sans décodeur matériel, risque de faire pire que HEVC | Très élevé |
 
+### 9.4 Fluidité côté console (ajout du 2026-12-16)
+
+FSR (§6) n'améliore pas la fluidité par lui-même : il permet un flux de plus basse résolution,
+donc moins de débit, au prix d'un peu de GPU. Les pistes ci-dessous sont à mesurer sur la vraie
+console par la part des images en retard ou répétées, avant et après.
+
+| Ordre | Piste | Ce qu'on teste | Limite | Effort |
+|---|---|---|---|---|
+| 1 | Rythme d'affichage en KMSDRM | Source de vsync / pacer KMS : le frame pacing y est aujourd'hui sans effet (`docs/perf/diagnostic.md`) | Code upstream, risque élevé : seulement si la mesure le justifie | Élevé |
+| 2 | Réglages système | Au-delà du Wi-Fi (§9.1) : fréquence CPU fixée pendant le flux, priorité des fils de décodage et d'affichage, suivi de la chauffe | Consommation, chaleur | Faible |
+| 3 | Cadence du jeu | Limiter le jeu à la fréquence du flux sur le PC (§9.1) | Réglage par jeu ou côté hôte | Faible |
+| 4 | Écran 120 Hz, flux 60 images/s | Attente d'une image en retard (§9.1) | Choix de la dalle | Matériel |
+| 5 | VRR | Afficher chaque image dès qu'elle est prête ; étudier le [fork moonlight-qt de Nonary](https://gamestreampro.com/clients) | Prise en charge par la dalle et le pilote RK3588 **non vérifiée** ; pas d'async flip en mainline (VOP2) | Élevé |
+| 6 | Frame warp | Déformer la dernière image selon le stick quand la suivante tarde (idée vue côté hôte chez [Rubylight](https://github.com/RamazanKara/Rubylight)) | HUD déformé, réglage propre à chaque jeu ; recherche seulement | Très élevé |
+
+Écartée : l'interpolation d'images, qui doit attendre l'image suivante et ajoute donc de la latence.
+
 ### 9.3 Cibles par rapport à aujourd'hui (hypothèses)
 
 | Situation (hors jeu et écran) | Aujourd'hui | Cible sans modifier Apollo | Cible avec notre Apollo |
