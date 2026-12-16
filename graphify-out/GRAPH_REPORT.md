@@ -1,17 +1,17 @@
-# Graph Report - CocoOS  (2026-12-15)
+# Graph Report - CocoOS  (2026-12-16)
 
 ## Corpus Check
-- 535 files · ~3,461,760 words
+- 536 files · ~3,464,913 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 365 file(s) not represented in the graph (top: .qml 184, (none) 33, .qm 31)
+- Unclassified: 367 file(s) not represented in the graph (top: .qml 186, (none) 33, .qm 31)
 
 ## Summary
-- 7754 nodes · 15174 edges · 376 communities (275 shown, 101 thin omitted)
-- Extraction: 87% EXTRACTED · 13% INFERRED · 0% AMBIGUOUS · INFERRED: 1988 edges (avg confidence: 0.85)
+- 7776 nodes · 15226 edges · 397 communities (297 shown, 100 thin omitted)
+- Extraction: 87% EXTRACTED · 13% INFERRED · 0% AMBIGUOUS · INFERRED: 2000 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bfa57e9f`
+- Built from commit: `252c709f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,13 +19,13 @@
 - CompanionClient
 - StreamingPreferences
 - MicController
-- Mixer
+- Mic
 - QStringList
 - MicSystem
-- Message
+- Record
 - DrmRenderer
 - SystemStatus
-- Limelight.h
+- vt_metal.mm
 - EGLRenderer
 - MicStreamer
 - streampainter.cpp
@@ -48,10 +48,10 @@
 - Pairing.c
 - SystemProperties
 - Overlay
-- t
+- CocoOS — Animation de démarrage (« le O »)
 - VDPAURenderer
 - test.c
-- Record
+- instance
 - NvComputer
 - FFmpegVideoDecoder
 - InputStatus
@@ -64,9 +64,9 @@
 - ComputerManager
 - LauncherPrivate
 - PlatformCrypto.c
-- startControlStream
+- AudioStream.c
 - streamutils.cpp
-- LauncherPrivate
+- session
 - LauncherPrivate
 - companionclient.cpp
 - WifiSetup
@@ -89,7 +89,7 @@
 - DxVsyncSource
 - ControlStream.c
 - 11. Notes de build durables
-- utility.h
+- SdlGamepadMapping
 - MmalRenderer
 - message.cpp
 - .get
@@ -97,13 +97,13 @@
 - SdlRenderer
 - ResolverPrivate
 - SdlGamepadKeyNavigation
-- utils.h
+- GenericHwAccelRenderer
 - CocoOS
 - mat_variantes.py
 - rs16_afft.c
 - app/main.cpp
-- nvhttp.h
-- stdlib
+- QtNetworkReplyException
+- stdio
 - Spécification — Micro : passthrough, coupure, réglages
 - Stats
 - TstSystem
@@ -115,7 +115,7 @@
 - masterhook.c
 - App
 - MicFrameBuilder
-- Mic
+- Mixer
 - cuda.cpp
 - oblas16_afft.c
 - make-art.py
@@ -128,9 +128,9 @@
 - AntiHookingProtection
 - identitymanager.cpp
 - QrCode
-- StreamPainter::paintFrame
+- QPointF
 - Diagnostic performance et stabilité — CocoOS
-- os
+- pathlib
 - BoxArtManager
 - ComputerSeeker
 - dxva2.cpp
@@ -138,7 +138,7 @@
 - HostnamePrivate
 - app/backend/computermanager.h
 - PendingAddTask
-- MicBallistics
+- State
 - qrcodegen.cpp
 - SLAudioRenderer
 - plvk.cpp
@@ -157,7 +157,7 @@
 - BandwidthTracker
 - _VIDEO_STATS
 - Service
-- State
+- downloadprotocol.h
 - QrSegment
 - GamepadState
 - ffmpeg.cpp
@@ -165,7 +165,7 @@
 - Platform.h
 - Row
 - Passation — console-ui : accueil, mixeur, sons, fiches dans la langue
-- input.cpp
+- SDL_compat.h
 - DualSenseOutputReport
 - morphdomFactory
 - Misc.c
@@ -182,9 +182,9 @@
 - Limelight-internal.h
 - AutoUpdateChecker
 - NvAddress
-- TestCache.cpp
-- path.cpp
-- stdint
+- WaylandVsyncSource
+- QString
+- Limelight.h
 - enet.h
 - RtpAudioQueue.c
 - SdpGenerator.c
@@ -202,7 +202,7 @@
 - NvAddress
 - ComputerModel
 - Sample
-- pathlib
+- AVFrame
 - 4. Les étapes
 - FleetTests
 - connectEvents
@@ -212,19 +212,19 @@
 - enet_host_connect
 - MessagePrivate
 - QFile
-- _DECODER_PARAMETERS
+- session.h
 - fleet.py
 - Système de design CocoOS
 - opencode.json
 - commands
-- Event
+- inputstatus.cpp
 - TstDownloadProtocol
 - SDL_GameControllerDB
 - getVideoTextureSRVFormats
 - initialize
 - enet_peer_queue_incoming_command
 - compress.c
-- qrcodegen.hpp
+- backend/streammenu.h
 - Mode
 - Library.js
 - IAudioRenderer
@@ -242,15 +242,15 @@
 - overlaymanager.h
 - Mélangeur de volume — spécification
 - MicLayout
-- writeBuffer
+- Control
 - d3d11va.h
 - notifyOverlayUpdated
-- launch-report.py
+- memory.py
 - Qualité : preuves et limites
 - build-appimage.sh
-- memory.py
-- onSslErrors
-- LiGetMicroseconds
+- Message
+- audio.cpp
+- submitDecodeUnit
 - initialize
 - Brief Claude Code — Mélangeur de volume
 - Brief Claude Code — Mélangeur de volume
@@ -268,18 +268,18 @@
 - explorer
 - reviewer
 - verifier
-- L'interface custom (direction artistique validée)
+- QHash
 - windows
-- DeferredWakeHostTask
-- .status
+- vector
+- StreamingPreferences
 - _CSC_CONST_BUF
 - 6. Matériel
 - generate-dmg.sh
-- QVector
+- wm.cpp
 - Change
-- getPenaltyScore
+- t
 - networkItem
-- SupportedVideoFormatList
+- nvhttp.h
 - _VERTEX
 - VDPAURenderer::VDPAURenderer
 - Voir les UI Micro sans PC
@@ -289,9 +289,9 @@
 - setup.sh
 - Mémoire commune — reprise / passation
 - moonlight.sh
-- data
+- Profiles.js
 - grab.sh script
-- handleTouchFingerEvent
+- MappingFetcher
 - Console DIY — cockpit quotidien
 - task-next
 - task-resume
@@ -347,9 +347,30 @@
 - worktree-init.sh
 - generate-ico.sh
 - svg2icns
+- initialize
+- Snapshot
+- Écran de veille CocoOS — spécification (version Premium, écrans 09 à 12)
+- CocoOS : écran d'accueil « Ambiant » (brief d'implémentation)
+- companionclient.h
+- StreamMenu::prepare
+- Mélangeur de volume — spécification
+- onWsTextMessage
+- QGuiApplication
+- 4. Analyse de la latence
+- 4. Timeline du démarrage à froid
+- StreamProfiles.js
+- sdlaud.cpp
+- Brief Claude Code — Micro (passthrough, coupure, réglages)
+- enet_uint32
+- DeferredHostDeletionTask
+- _WINDOW_STATE_CHANGE_INFO
+- eglvid.h
+- wake
+- ffmpeg.h
+- DrmRenderer::exportEGLImages
 
 ## God Nodes (most connected - your core abstractions)
-1. `CompanionClient` - 179 edges
+1. `CompanionClient` - 187 edges
 2. `QByteArray` - 130 edges
 3. `SystemStatus` - 126 edges
 4. `Session` - 106 edges
@@ -375,11 +396,11 @@
 ## Import Cycles
 - None detected.
 
-## Communities (376 total, 101 thin omitted)
+## Communities (397 total, 100 thin omitted)
 
 ### Community 0 - "CompanionClient"
 Cohesion: 0.02
-Nodes (93): CompanionClient, artChoiceReady, artChosen, artProvider, artProviderSet, artRemoved, discovered, downloadFailed (+85 more)
+Nodes (91): CompanionClient, accountAdd, accounts, accountSwitch, artChoiceReady, artChosen, artProvider, artProviderSet (+83 more)
 
 ### Community 1 - "StreamingPreferences"
 Cohesion: 0.02
@@ -387,63 +408,63 @@ Nodes (89): AudioConfig, CaptureSysKeysMode, Language, Q_ENUM, Q_OBJECT, QObject
 
 ### Community 2 - "MicController"
 Cohesion: 0.04
-Nodes (63): Status, Q_ENUM, Q_INVOKABLE, QMutex, QObject, MicController, captureNeedChanged, changed (+55 more)
+Nodes (60): Status, Q_ENUM, QMutex, QObject, quint64, Status, MicController, captureNeedChanged (+52 more)
 
-### Community 3 - "Mixer"
+### Community 3 - "Mic"
 Cohesion: 0.03
-Nodes (80): QSize, StreamMenu::onAxis(), StreamMenu::onButton(), Control, activateLabel, battery, cover, focus (+72 more)
+Nodes (79): Banner, accent, alert, icon, sub, title, QColor, QImage (+71 more)
 
 ### Community 4 - "QStringList"
 Cohesion: 0.05
-Nodes (60): CommandLineParser, m_Choices, QMap, QPair, QString, StreamingPreferences, T, GlobalCommandLineParser (+52 more)
+Nodes (58): CommandLineParser, m_Choices, QMap, QPair, QString, StreamingPreferences, T, GlobalCommandLineParser (+50 more)
 
 ### Community 5 - "MicSystem"
 Cohesion: 0.04
-Nodes (71): quint64, quint64, systemMuteApplied, arrayOf(), QJsonArray, QJsonObject, QObject, QString (+63 more)
+Nodes (66): arrayOf(), QJsonArray, QJsonObject, QObject, QString, quint64, function, Q_OBJECT (+58 more)
 
-### Community 6 - "Message"
-Cohesion: 0.04
-Nodes (62): cerrno, cstring, dns, mdns, qhostinfo, Message(), AbstractServer::AbstractServer(), QObject (+54 more)
+### Community 6 - "Record"
+Cohesion: 0.03
+Nodes (85): dns, phoneupload, qdatetime, qjsondocument, Cache, Record(), Cache::addRecord(), Cache::Cache() (+77 more)
 
 ### Community 7 - "DrmRenderer"
 Cohesion: 0.04
-Nodes (76): AVCodecContext, AVDictionary, AVDRMFrameDescriptor, AVHWDeviceType, AVPixelFormat, EGLDisplay, EGLImage, OverlayType (+68 more)
+Nodes (66): AVCodecContext, AVDictionary, AVPixelFormat, OverlayType, SDL_Rect, SDL_Surface, DrmRenderer, blitOverlayToCompositionSurface (+58 more)
 
 ### Community 8 - "SystemStatus"
 Cohesion: 0.03
-Nodes (65): Animation de démarrage : debug et validation, ComputerManager, Q_INVOKABLE, QElapsedTimer, QList, QObject, qreal, QSet (+57 more)
+Nodes (67): Animation de démarrage : debug et validation, ComputerManager, Q_INVOKABLE, QElapsedTimer, QList, QObject, qreal, QSet (+59 more)
 
-### Community 9 - "Limelight.h"
-Cohesion: 0.04
-Nodes (48): StreamingPreferences, QSet, POPUS_MULTISTREAM_CONFIGURATION, Session::arInit(), Session::createAudioRenderer(), Session::initializeAudioRenderer(), Session::testAudio(), AudioFormat (+40 more)
+### Community 9 - "vt_metal.mm"
+Cohesion: 0.15
+Nodes (17): VTView, -hitTest, DisplayLinkDelegate, -initWithRenderer, -metalDisplayLinkneedsUpdate, avfoundation, CAMetalDisplayLinkDelegate, cocoa (+9 more)
 
 ### Community 10 - "EGLRenderer"
 Cohesion: 0.04
-Nodes (71): AVCodecContext, AVDictionary, AVPixelFormat, OverlayType, PDECODER_PARAMETERS, PWINDOW_STATE_CHANGE_INFO, EGLRenderer, cleanupRenderContext (+63 more)
+Nodes (74): Uint32, SdlInputHandler::longPressTimerCallback(), AVCodecContext, AVDictionary, AVPixelFormat, PDECODER_PARAMETERS, PWINDOW_STATE_CHANGE_INFO, EGLRenderer (+66 more)
 
 ### Community 11 - "MicStreamer"
 Cohesion: 0.05
 Nodes (68): QObject, QString, quint16, QVector, Q_OBJECT, QElapsedTimer, qint64, QObject (+60 more)
 
 ### Community 12 - "streampainter.cpp"
-Cohesion: 0.14
-Nodes (70): QColor, QList, QPair, qreal, QString, Type, curveSpring(), drawBanner() (+62 more)
+Cohesion: 0.12
+Nodes (75): QColor, QList, QPair, qreal, QString, Type, curveMain(), curveSpring() (+67 more)
 
 ### Community 13 - "MainWindow"
 Cohesion: 0.04
-Nodes (60): qapplication, qcheckbox, qgridlayout, qhboxlayout, qheaderview, qintvalidator, qlabel, qlineedit (+52 more)
+Nodes (65): qapplication, qcheckbox, qgridlayout, qhboxlayout, qheaderview, qintvalidator, qlabel, qlineedit (+57 more)
 
 ### Community 15 - "IFFmpegRenderer"
-Cohesion: 0.05
-Nodes (39): AVFrame, scaleSourceToDestinationSurface, bindColorConversion, getDrmColorEncodingValue, getDrmColorRangeValue, renderFrame, renderFrame, renderFrame (+31 more)
+Cohesion: 0.04
+Nodes (30): AVHWDeviceType, DrmRenderer::DrmRenderer(), getEGLImagePixelFormat(), AVCodecContext, AVColorTransferCharacteristic, AVPixelFormat, InitFailureReason, OverlayType (+22 more)
 
 ### Community 16 - "QObject"
-Cohesion: 0.04
-Nodes (42): QNetworkAccessManager, QObject, QHostAddress, QList, QMap, handleResolvedAddress(), qdatetime, qdebug (+34 more)
+Cohesion: 0.06
+Nodes (24): QNetworkAccessManager, QObject, QHostAddress, handleResolvedAddress(), qglobal, Message, AbstractServer, Cache (+16 more)
 
 ### Community 17 - "QByteArray"
-Cohesion: 0.06
-Nodes (60): QByteArray, QMap, QString, quint16, T, fromPacket(), parseInteger(), parseName() (+52 more)
+Cohesion: 0.04
+Nodes (70): QMap, QByteArray, Message, Record, QDebug, QHostAddress, QMap, quint16 (+62 more)
 
 ### Community 18 - "Session"
 Cohesion: 0.03
@@ -455,7 +476,7 @@ Nodes (63): D3D11VARenderer, m_AdapterIndex, m_AllowTearing, m_BindDecoderOutput
 
 ### Community 20 - "SdlInputHandler"
 Cohesion: 0.03
-Nodes (61): CaptureSysKeysMode, QSet, QString, SDL_TouchFingerEvent, SdlInputHandler, dragTimerCallback, handleControllerAxisEvent, handleControllerButtonEvent (+53 more)
+Nodes (65): SDL_TouchFingerEvent, CaptureSysKeysMode, QSet, QString, SDL_TouchFingerEvent, SdlInputHandler, dragTimerCallback, handleAbsoluteFingerEvent (+57 more)
 
 ### Community 21 - "nvhttp.cpp"
 Cohesion: 0.08
@@ -463,27 +484,27 @@ Nodes (58): fetchServerInfo(), run(), QString, NvAddress, NvComputer, PSTREAM_CO
 
 ### Community 22 - "TstMicStreamer"
 Cohesion: 0.06
-Nodes (26): instance, Q_OBJECT, QList, QObject, QSslCertificate, QSslKey, QString, quint16 (+18 more)
+Nodes (23): push, reset, Q_OBJECT, QList, QSslCertificate, QSslKey, quint16, quint32 (+15 more)
 
 ### Community 23 - "Pacer"
-Cohesion: 0.05
-Nodes (55): PVIDEO_STATS, QQueue, PVIDEO_STATS, QMutex, QWaitCondition, SDL_Thread, IVsyncSource, initialize (+47 more)
+Cohesion: 0.08
+Nodes (36): QWaitCondition, QQueue, PVIDEO_STATS, QMutex, QQueue, QWaitCondition, SDL_Thread, Pacer (+28 more)
 
 ### Community 24 - "AudioMixerClient"
 Cohesion: 0.06
-Nodes (54): QHash, AudioMixerClient, applyList, AudioMixerClient::AudioMixerClient(), close, configure, ensureNetwork, launch (+46 more)
+Nodes (53): AudioMixerClient, applyList, AudioMixerClient::AudioMixerClient(), close, configure, ensureNetwork, launch, m_host (+45 more)
 
 ### Community 25 - "TestAudioMixerClient"
 Cohesion: 0.07
-Nodes (32): function, Q_OBJECT, QHash, QList, QMutex, QObject, QPair, QSslCertificate (+24 more)
+Nodes (36): Logs Qt invisibles sur Fedora (journald), function, Q_OBJECT, QHash, QList, QMutex, QObject, QPair (+28 more)
 
 ### Community 26 - "string"
 Cohesion: 0.06
-Nodes (28): DrmProperty, m_InitialValue, m_ObjectId, m_ObjectType, m_Prop, m_Values, DrmPropertyMap, m_ObjectId (+20 more)
+Nodes (27): DrmProperty, m_InitialValue, m_ObjectId, m_ObjectType, m_Prop, m_Values, DrmPropertyMap, m_ObjectId (+19 more)
 
 ### Community 27 - "streammenu.cpp"
 Cohesion: 0.06
-Nodes (41): QMutex, instance, snapshot, atomic, Anim, duration, easing, from (+33 more)
+Nodes (34): Anim, duration, easing, from, start, to, bezier(), qreal (+26 more)
 
 ### Community 28 - "VAAPIRenderer"
 Cohesion: 0.04
@@ -495,27 +516,27 @@ Nodes (53): generatePinString, ctype, expat, allocFormatString(), allocFormatStr
 
 ### Community 30 - "SystemProperties"
 Cohesion: 0.05
-Nodes (49): QRect, QSize, QThread, Q_OBJECT, QList, QObject, QRect, QString (+41 more)
+Nodes (48): QRect, QSize, QThread, Q_OBJECT, QList, QObject, QString, QThread (+40 more)
 
 ### Community 31 - "Overlay"
-Cohesion: 0.04
-Nodes (52): Banner, accent, alert, icon, sub, title, micBadgeShown(), MicIsland (+44 more)
+Cohesion: 0.06
+Nodes (37): micBadgeShown(), Overlay, backdrop, backdropShow, banner, bannerIn, bannerOut, barsPhase (+29 more)
 
-### Community 32 - "t"
-Cohesion: 0.04
-Nodes (47): cubicBezier(), Brief Claude Code — Micro (passthrough, coupure, réglages), Contenu du dossier, Contraintes non négociables, Mission, Phases et portes, Questions pour Marco (à poser en phase 0, ne pas deviner), 10. Correspondances maquette → Qt (+39 more)
+### Community 32 - "CocoOS — Animation de démarrage (« le O »)"
+Cohesion: 0.15
+Nodes (12): 11. Critères d'acceptation, 1. Contexte et contraintes, 2. Police Sora, 3. Architecture, 7. Variante sortie de veille (`mode: "wake"`), 8. Shaders (Qt 6 `ShaderEffect`), 9. Son, API de `BootSplash.qml` (+4 more)
 
 ### Community 33 - "VDPAURenderer"
 Cohesion: 0.04
 Nodes (51): AVBufferRef, SDL_mutex, VdpOutputSurface, VDPAURenderer, k_OutputFormats10Bit, k_OutputFormats8Bit, m_DecoderSelectionPass, m_Device (+43 more)
 
 ### Community 34 - "test.c"
-Cohesion: 0.10
-Nodes (46): assert, immintrin, oblas16_afft_compute_gamma(), __builtin_ctz(), __builtin_popcount(), obl_alloc(), obl_free(), oblas_get_impl() (+38 more)
+Cohesion: 0.11
+Nodes (45): time, assert, immintrin, oblas16_afft_compute_gamma(), __builtin_ctz(), obl_alloc(), obl_free(), oblas_get_impl() (+37 more)
 
-### Community 35 - "Record"
-Cohesion: 0.05
-Nodes (45): Cache, Record(), Cache::addRecord(), Cache::Cache(), Cache::invalidateRecord(), Cache::lookupRecord(), Cache::lookupRecords(), CachePrivate::CachePrivate() (+37 more)
+### Community 35 - "instance"
+Cohesion: 0.13
+Nodes (12): quint64, Q_INVOKABLE, instance, notifyMonitoringChanged, setMonitorContext, setMonitoring, setMuted, syncSystemMute (+4 more)
 
 ### Community 36 - "NvComputer"
 Cohesion: 0.05
@@ -526,32 +547,32 @@ Cohesion: 0.04
 Nodes (49): FFmpegVideoDecoder, k_AV1High10_444TestFrame, k_AV1High8_444TestFrame, k_AV1Main10TestFrame, k_AV1Main8TestFrame, k_h264High_444TestFrame, k_H264TestFrame, k_HEVCMain10TestFrame (+41 more)
 
 ### Community 38 - "InputStatus"
-Cohesion: 0.06
-Nodes (43): QObject, QString, QVariantMap, QElapsedTimer, QObject, QString, InputStatus, activity (+35 more)
+Cohesion: 0.07
+Nodes (26): QElapsedTimer, QObject, QString, InputStatus, activity, bumperPressed, controllersChanged, homePressed (+18 more)
 
 ### Community 39 - "systemstatus.cpp"
-Cohesion: 0.08
-Nodes (45): ComputerManager, NvComputer, QList, QObject, qreal, QString, QVariantMap, QVector (+37 more)
+Cohesion: 0.09
+Nodes (34): QList, QString, QVariantMap, readLine(), backlightDir, barsForStrength, deviceName, drainPendingVolume (+26 more)
 
 ### Community 40 - "Platform.c"
-Cohesion: 0.09
-Nodes (46): setHdrMode, Métriques manquantes, 5. Architecture cible (côté console), asyncCallbackThreadFunc(), flushInputOnControlStream(), isControlDataInTransit(), LiGetEstimatedRttInfo(), LiGetHdrMetadata() (+38 more)
+Cohesion: 0.07
+Nodes (57): setHdrMode, 3. Audit de l'instrumentation, Bug d'alignement « 4 libellés pour 5 valeurs », Calcul de chaque métrique (code : `SM`, `FF`), Métriques manquantes, TOTAL, 5. Architecture cible (côté console), asyncCallbackThreadFunc() (+49 more)
 
 ### Community 41 - "ProviderPrivate"
-Cohesion: 0.05
-Nodes (44): Hostname(), Provider(), AbstractServer, QObject, AbstractServer, Q_OBJECT, QObject, Hostname (+36 more)
+Cohesion: 0.06
+Nodes (38): Hostname(), AbstractServer, QObject, AbstractServer, Q_OBJECT, QObject, Hostname, Message (+30 more)
 
 ### Community 42 - "PhoneUpload"
 Cohesion: 0.07
-Nodes (41): QDir, QHostAddress, QObject, QString, QTcpSocket, QHash, QObject, QString (+33 more)
+Nodes (42): QDir, QHostAddress, QObject, QString, QTcpSocket, QHash, QObject, QString (+34 more)
 
 ### Community 43 - "InputStream.c"
-Cohesion: 0.11
-Nodes (46): SDL_TouchFingerEvent, SdlInputHandler::emulateAbsoluteFingerEvent(), SdlInputHandler::handleAbsoluteFingerEvent(), SdlInputHandler::handleControllerButtonEvent(), disableTouchFeedback, emulateAbsoluteFingerEvent, isCaptureActive, isMouseInVideoRegion (+38 more)
+Cohesion: 0.10
+Nodes (49): SDL_TouchFingerEvent, SdlInputHandler::emulateAbsoluteFingerEvent(), SdlInputHandler::handleAbsoluteFingerEvent(), SdlInputHandler::handleControllerButtonEvent(), disableTouchFeedback, emulateAbsoluteFingerEvent, SdlInputHandler::handleMouseMotionEvent(), SdlInputHandler::handleMouseWheelEvent() (+41 more)
 
 ### Community 44 - "unix.c"
-Cohesion: 0.07
-Nodes (41): errno, mmsystem, enet_uint16, enet_uint32, ENetAddress, ENetBuffer, ENetSocket, ENetSocketOption (+33 more)
+Cohesion: 0.10
+Nodes (35): listen, enet_uint16, enet_uint32, ENetAddress, ENetBuffer, ENetSocket, ENetSocketOption, ENetSocketSet (+27 more)
 
 ### Community 45 - "ComputerManager"
 Cohesion: 0.08
@@ -562,28 +583,28 @@ Cohesion: 0.07
 Nodes (41): ComputerManager, ComputerManager, Launcher, NvComputer, Q_DECLARE_PUBLIC, QObject, QString, QTimer (+33 more)
 
 ### Community 47 - "PlatformCrypto.c"
-Cohesion: 0.07
-Nodes (43): createBioFromByteArray(), EVP_RSA_gen(), getDigestForKey(), ASN1_BIT_STRING, BIO, EVP_MD, EVP_PKEY, X509 (+35 more)
+Cohesion: 0.08
+Nodes (39): createBioFromByteArray(), EVP_RSA_gen(), getDigestForKey(), ASN1_BIT_STRING, BIO, EVP_MD, EVP_PKEY, X509 (+31 more)
 
-### Community 48 - "startControlStream"
-Cohesion: 0.10
-Nodes (43): AudioDecoderThreadProc(), AudioPingThreadProc(), AudioReceiveThreadProc(), PLINKED_BLOCKING_QUEUE_ENTRY, decodeInputData(), destroyAudioStream(), freePacketList(), notifyAudioPortNegotiationComplete() (+35 more)
+### Community 48 - "AudioStream.c"
+Cohesion: 0.18
+Nodes (17): SdlAudioRenderer::submitAudio(), submitAudio, AudioDecoderThreadProc(), AudioPingThreadProc(), AudioReceiveThreadProc(), PLINKED_BLOCKING_QUEUE_ENTRY, PRTP_AUDIO_STATS, decodeInputData() (+9 more)
 
 ### Community 49 - "streamutils.cpp"
-Cohesion: 0.07
-Nodes (42): RichPresenceManager, m_DiscordActive, runCallbacks, SDL_Window, StreamMenu::startHiddenDecoder(), exec, flushWindowEvents, updateOptimalWindowDisplayMode (+34 more)
+Cohesion: 0.09
+Nodes (33): SDL_Window, StreamMenu::startHiddenDecoder(), exec, flushWindowEvents, updateOptimalWindowDisplayMode, SDL_Rect, Uint32, riscv_hwprobe (+25 more)
 
-### Community 50 - "LauncherPrivate"
-Cohesion: 0.07
-Nodes (39): ComputerManager, ComputerManager, Launcher, NvComputer, Q_DECLARE_PUBLIC, QObject, QString, QTimer (+31 more)
+### Community 50 - "session"
+Cohesion: 0.06
+Nodes (41): QVector, ComputerManager, ComputerManager, Launcher, NvComputer, Q_DECLARE_PUBLIC, QObject, QString (+33 more)
 
 ### Community 51 - "LauncherPrivate"
-Cohesion: 0.07
-Nodes (37): ComputerManager, Launcher, NvComputer, Q_DECLARE_PUBLIC, QObject, QString, QTimer, QVariant (+29 more)
+Cohesion: 0.06
+Nodes (47): ComputerManager, ComputerManager, Launcher, NvComputer, Q_DECLARE_PUBLIC, QObject, QString, QTimer (+39 more)
 
 ### Community 52 - "companionclient.cpp"
-Cohesion: 0.14
-Nodes (39): authedRequest, baseUrl, cacheMedia, cancelDownload, cancelLaunch, chooseArt, confirmPairing, connectLibrary (+31 more)
+Cohesion: 0.15
+Nodes (37): addAccount, authedRequest, baseUrl, cacheMedia, cancelDownload, chooseArt, confirmPairing, connectLibrary (+29 more)
 
 ### Community 53 - "WifiSetup"
 Cohesion: 0.05
@@ -591,11 +612,11 @@ Nodes (38): CompanionClient::games(), QVariantList, QList, QObject, QString, QTi
 
 ### Community 54 - "LauncherPrivate"
 Cohesion: 0.07
-Nodes (35): ComputerManager, ComputerManager, Launcher, NvComputer, Q_DECLARE_PUBLIC, QObject, QString, QVector (+27 more)
+Nodes (36): ComputerManager, ComputerManager, Launcher, NvComputer, Q_DECLARE_PUBLIC, QObject, QString, QVector (+28 more)
 
 ### Community 55 - "ffmpeg-renderers/renderer.h"
 Cohesion: 0.06
-Nodes (29): set, hdr_metadata_infoframe, display_primaries, eotf, max_cll, max_display_mastering_luminance, max_fall, metadata_type (+21 more)
+Nodes (29): hdr_metadata_infoframe, display_primaries, eotf, max_cll, max_display_mastering_luminance, max_fall, metadata_type, min_display_mastering_luminance (+21 more)
 
 ### Community 56 - "EglImageFactory"
 Cohesion: 0.07
@@ -606,36 +627,36 @@ Cohesion: 0.08
 Nodes (40): AppModel, AppModel::AppModel(), computerLost, createSessionForApp, data, getDirectLaunchAppIndex, getRunningAppId, getRunningAppName (+32 more)
 
 ### Community 58 - "VideoDepacketizer.c"
-Cohesion: 0.14
-Nodes (40): decoderThreadProc, connectionDetectedFrameLoss(), LiRequestIdrFrame(), PDECODE_UNIT, PLINKED_BLOCKING_QUEUE_ENTRY, PRTPV_QUEUE_ENTRY, canAppendVideoFrameFragment(), cleanupFrameState() (+32 more)
+Cohesion: 0.12
+Nodes (45): decoderThreadProc, connectionDetectedFrameLoss(), LiRequestIdrFrame(), queueFrameInvalidationTuple(), PLINKED_BLOCKING_QUEUE_ENTRY, LbqFlushQueueItems(), PDECODE_UNIT, PLINKED_BLOCKING_QUEUE_ENTRY (+37 more)
 
 ### Community 59 - "bs.h"
-Cohesion: 0.18
-Nodes (38): bs_byte_aligned(), bs_eof(), bs_free(), bs_init(), bs_new(), bs_overrun(), bs_pos(), bs_read_se() (+30 more)
+Cohesion: 0.13
+Nodes (46): writeBuffer, bs_byte_aligned(), bs_eof(), bs_free(), bs_init(), bs_new(), bs_overrun(), bs_pos() (+38 more)
 
 ### Community 60 - "PlatformSockets.c"
-Cohesion: 0.12
-Nodes (35): Q_OBJECT, clConnectionTerminated, clStageFailed, LiGetPortFlagsFromStage(), LiGetPortFlagsFromTerminationErrorCode(), LiGetPortFromPortFlagIndex(), LiGetProtocolFromPortFlagIndex(), LiStringifyPortFlags() (+27 more)
+Cohesion: 0.08
+Nodes (57): Q_OBJECT, clConnectionTerminated, clStageFailed, destroyAudioStream(), notifyAudioPortNegotiationComplete(), startAudioStream(), stopAudioStream(), ClInternalConnectionTerminated() (+49 more)
 
 ### Community 61 - "Historique de la refonte CocoOS (phases 0 à 9)"
 Cohesion: 0.05
 Nodes (38): Ce qui a été fait, Contradictions dans le pack (ordre du brief appliqué : PNG > dc-source > SPEC > tokens), Historique de la refonte CocoOS (phases 0 à 9), Plan fichier par fichier, Porte de la phase 0, Porte de la phase 2, Porte de la phase 3, Porte de la phase 4 (+30 more)
 
 ### Community 62 - "win32.c"
-Cohesion: 0.09
-Nodes (37): listen, enet_socket_listen(), enet_uint16, enet_uint32, ENetAddress, ENetBuffer, ENetSocket, ENetSocketOption (+29 more)
+Cohesion: 0.11
+Nodes (28): enet_uint16, ENetAddress, ENetBuffer, ENetSocket, ENetSocketOption, ENetSocketShutdown, ENetSocketType, socklen_t (+20 more)
 
 ### Community 63 - "PlVkRenderer"
 Cohesion: 0.05
 Nodes (40): AVBufferRef, AVHWDeviceType, SDL_SpinLock, VkPresentModeKHR, PlVkRenderer, m_Backend, m_HasPendingSwapchainFrame, m_HwDeviceCtx (+32 more)
 
 ### Community 64 - "CompanionSecurityTest"
-Cohesion: 0.08
-Nodes (23): connectToHost, disconnectEvents, fetchInfo, forgetHost, loadPersisted, onAddressResolved, onServiceAdded, onWsDisconnected (+15 more)
+Cohesion: 0.09
+Nodes (22): connectToHost, disconnectEvents, fetchInfo, forgetHost, loadPersisted, onAddressResolved, onServiceAdded, onWsDisconnected (+14 more)
 
 ### Community 65 - "Frame"
 Cohesion: 0.06
-Nodes (38): StreamMenu::onPointer(), drawPower(), Frame, backdrop, blurMix, closing, control, curtain (+30 more)
+Nodes (32): Frame, backdrop, blurMix, closing, curtain, doneLabel, hold, holdDone (+24 more)
 
 ### Community 66 - "wifisetup.cpp"
 Cohesion: 0.15
@@ -658,36 +679,36 @@ Cohesion: 0.07
 Nodes (35): _D3DKMT_CLOSEADAPTER, hAdapter, _D3DKMT_OPENADAPTERFROMHDC, AdapterLuid, hAdapter, hDc, VidPnSourceId, _D3DKMT_WAITFORVERTICALBLANKEVENT (+27 more)
 
 ### Community 71 - "ControlStream.c"
-Cohesion: 0.10
-Nodes (36): ENetEvent, ENetHost, ENetPacket, PLINKED_BLOCKING_QUEUE_ENTRY, confirmLongtermReferenceFrame(), connectionReceivedCompleteFrame(), decryptControlMessageToV1(), decryptJumboControlMessageToV1() (+28 more)
+Cohesion: 0.09
+Nodes (40): ENetEvent, ENetHost, ENetPacket, PLINKED_BLOCKING_QUEUE_ENTRY, confirmLongtermReferenceFrame(), connectionReceivedCompleteFrame(), decryptControlMessageToV1(), decryptJumboControlMessageToV1() (+32 more)
 
 ### Community 72 - "11. Notes de build durables"
 Cohesion: 0.07
 Nodes (33): Build CocoOS — référence, Comment compiler en mode `embedded` (UI maison), Dépendance de build `embedded` : QtWebSockets, Dépendances d'exécution de l'UI console, Ignorer les artefacts de build sans toucher au `.gitignore` upstream, Piège AppModel/ComputerModel : pas de propriété `count` en QML, Piège ComputerModel/AppModel : initialiser AVANT d'assigner aux vues, Piège MOC : les types d'arguments de slots/signaux doivent être COMPLETS (Qt6) (+25 more)
 
-### Community 73 - "utility.h"
-Cohesion: 0.08
-Nodes (27): QNetworkReply, QObject, Q_OBJECT, QNetworkAccessManager, QObject, MappingFetcher, handleMappingListFetched, m_Nam (+19 more)
+### Community 73 - "SdlGamepadMapping"
+Cohesion: 0.14
+Nodes (16): QString, QMap, QString, MappingManager, addMapping, applyMappings, m_Mappings, MappingManager::MappingManager() (+8 more)
 
 ### Community 74 - "MmalRenderer"
 Cohesion: 0.08
 Nodes (33): AVCodecContext, AVDictionary, MMAL_PORT_T, PDECODER_PARAMETERS, QString, MMAL_PORT_T, SDL_Renderer, MmalRenderer (+25 more)
 
 ### Community 75 - "message.cpp"
-Cohesion: 0.07
-Nodes (25): QMDNSENGINE_EXPORT, Query(), QHostAddress, QList, quint16, Message::addQuery(), Message::addRecord(), Message::address() (+17 more)
+Cohesion: 0.06
+Nodes (30): QMDNSENGINE_EXPORT, Query(), QHostAddress, QList, quint16, Message::addQuery(), Message::addRecord(), Message::address() (+22 more)
 
 ### Community 76 - ".get"
-Cohesion: 0.08
-Nodes (29): StreamMenu::isOpen(), signalHandlerThread(), prepareToRender, OverlayType, PDECODE_UNIT, PDECODER_PARAMETERS, QSize, PWINDOW_STATE_CHANGE_INFO (+21 more)
+Cohesion: 0.06
+Nodes (34): StreamMenu::isOpen(), signalHandlerThread(), OverlayType, notifyOverlayUpdated, prepareToRender, PVIDEO_STATS, Pacer::Pacer(), OverlayType (+26 more)
 
 ### Community 77 - "protocol.c"
 Cohesion: 0.23
 Nodes (34): ENetPeerState, ENetProtocolHeader, enet_uint32, enet_uint8, ENetEvent, ENetHost, ENetPeer, ENetProtocol (+26 more)
 
 ### Community 78 - "SdlRenderer"
-Cohesion: 0.08
-Nodes (32): AVCodecContext, AVDictionary, AVPixelFormat, OverlayType, PDECODER_PARAMETERS, PWINDOW_STATE_CHANGE_INFO, SDL_Rect, SDL_Renderer (+24 more)
+Cohesion: 0.07
+Nodes (33): AVCodecContext, AVDictionary, AVPixelFormat, OverlayType, PDECODER_PARAMETERS, PWINDOW_STATE_CHANGE_INFO, SDL_Rect, SDL_Renderer (+25 more)
 
 ### Community 79 - "ResolverPrivate"
 Cohesion: 0.08
@@ -695,83 +716,83 @@ Nodes (32): AbstractServer, Cache, QList, QObject, AbstractServer, Cache, Q_OBJE
 
 ### Community 80 - "SdlGamepadKeyNavigation"
 Cohesion: 0.09
-Nodes (32): StreamingPreferences, Type, Q_OBJECT, QList, QObject, QTimer, SDL_GameController, StreamingPreferences (+24 more)
+Nodes (30): StreamingPreferences, Type, Q_OBJECT, QList, QObject, QTimer, SDL_GameController, StreamingPreferences (+22 more)
 
-### Community 81 - "utils.h"
-Cohesion: 0.07
-Nodes (21): AVCodecContext, AVDictionary, AVHWDeviceType, PDECODER_PARAMETERS, GenericHwAccelRenderer, GenericHwAccelRenderer::GenericHwAccelRenderer(), getDecoderCapabilities, initialize (+13 more)
+### Community 81 - "GenericHwAccelRenderer"
+Cohesion: 0.15
+Nodes (15): AVCodecContext, AVDictionary, AVHWDeviceType, PDECODER_PARAMETERS, GenericHwAccelRenderer, GenericHwAccelRenderer::GenericHwAccelRenderer(), getDecoderCapabilities, initialize (+7 more)
 
 ### Community 82 - "CocoOS"
 Cohesion: 0.06
 Nodes (30): Spécifique à Claude Code, 1. Objectif, 2. Décisions et contraintes (non négociables), 3. Chiffres de référence (HYPOTHÈSES À VALIDER), 4. Profils, 6. Upscale FSR 1.0 — place dans la chaîne, 7. Phases (chacune se termine par un gate validé par Coco), 8. Hors périmètre (en attente d'une décision explicite de Coco) (+22 more)
 
 ### Community 83 - "mat_variantes.py"
-Cohesion: 0.11
-Nodes (27): loop(), pad(), demo(), g(), gch(), gl(), save(), att_env() (+19 more)
+Cohesion: 0.09
+Nodes (31): loop(), pad(), demo(), g(), gch(), gl(), save(), att_env() (+23 more)
 
 ### Community 84 - "rs16_afft.c"
-Cohesion: 0.15
-Nodes (30): afft_process_block(), oblas16_afft_fft(), oblas16_afft_get_impl(), oblas16_afft_ifft(), oblas16_get_impl(), fwht_mod(), log2_int(), next_power_of_2() (+22 more)
+Cohesion: 0.16
+Nodes (29): afft_process_block(), oblas16_afft_fft(), oblas16_afft_get_impl(), oblas16_afft_ifft(), oblas16_get_impl(), fwht_mod(), log2_int(), next_power_of_2() (+21 more)
 
 ### Community 85 - "app/main.cpp"
-Cohesion: 0.08
-Nodes (27): Logs Qt invisibles sur Fedora (journald), antihookingprotection, QRunnable, QString, va_list, ffmpegLogToDiskHandler(), LoggerTask, m_Msg (+19 more)
+Cohesion: 0.09
+Nodes (23): antihookingprotection, QRunnable, QString, va_list, ffmpegLogToDiskHandler(), LoggerTask, m_Msg, logToLoggerStream() (+15 more)
 
-### Community 86 - "nvhttp.h"
-Cohesion: 0.08
-Nodes (17): CopySafeReadWriteLock, QReadWriteLock, GfeHttpResponseException, m_StatusCode, m_StatusMessage, QString, NvComputer, NvDisplayMode (+9 more)
+### Community 86 - "QtNetworkReplyException"
+Cohesion: 0.13
+Nodes (9): GfeHttpResponseException, m_StatusCode, m_StatusMessage, QString, QtNetworkReplyException, m_Error, m_ErrorText, exception (+1 more)
 
-### Community 87 - "stdlib"
-Cohesion: 0.14
-Nodes (27): QString, StreamingPreferences, RichPresenceManager::RichPresenceManager(), time, gf16_inv(), invert_mat_gf16(), reed_solomon16_decode(), reed_solomon16_encode() (+19 more)
+### Community 87 - "stdio"
+Cohesion: 0.18
+Nodes (23): gf16_inv(), invert_mat_gf16(), reed_solomon16_decode(), reed_solomon16_encode(), reed_solomon16_init(), reed_solomon16_new(), reed_solomon16_release(), time_t (+15 more)
 
 ### Community 88 - "Spécification — Micro : passthrough, coupure, réglages"
-Cohesion: 0.08
-Nodes (25): 0. Ce qui a été retenu (et ce qui ne l'est pas), 1. Modèle d'état (backend), 2. Micro B — île de coupure / réactivation (en jeu), 3. Micro E — alertes du passthrough, 4. Micro F — témoins, 5. Centre de contrôle (menu en jeu) — Micro D + H, 6.4 Règles de M'écouter (non négociables), 6. Panneau du micro — Micro G (+17 more)
+Cohesion: 0.07
+Nodes (27): 0. Ce qui a été retenu (et ce qui ne l'est pas), 10. Correspondances maquette → Qt, 1. Modèle d'état (backend), 2. Micro B — île de coupure / réactivation (en jeu), 3. Micro E — alertes du passthrough, 4. Micro F — témoins, 5. Centre de contrôle (menu en jeu) — Micro D + H, 6.4 Règles de M'écouter (non négociables) (+19 more)
 
 ### Community 89 - "Stats"
-Cohesion: 0.07
-Nodes (32): Curve, color, name, v, value, curveMain(), drawDebugGraph(), drawMicBadge() (+24 more)
+Cohesion: 0.08
+Nodes (28): Curve, color, name, v, value, drawDebugGraph(), drawMicBadge(), drawStats() (+20 more)
 
 ### Community 90 - "TstSystem"
-Cohesion: 0.11
-Nodes (13): QString, drainPendingVolume, parseWpctlVolume, power, probeHost, queueVolumeWrite, readVolume, setMuted (+5 more)
+Cohesion: 0.12
+Nodes (21): ComputerManager, NvComputer, QObject, qreal, QVector, beginRemoval, bindPrimaryScreen, cancelProbeSocket (+13 more)
 
 ### Community 91 - "d3d11va.cpp"
 Cohesion: 0.10
 Nodes (30): ComPtr, ID3D11Buffer, ID3D11Device5, ID3D11Fence, InitFailureReason, OverlayType, PDECODER_PARAMETERS, PWINDOW_STATE_CHANGE_INFO (+22 more)
 
 ### Community 92 - "session.cpp"
-Cohesion: 0.07
-Nodes (30): PDECODE_UNIT, QQuickWindow, QString, clConnectionStatusUpdate, clRumble, clRumbleTriggers, clSetAdaptiveTriggers, clSetControllerLED (+22 more)
+Cohesion: 0.09
+Nodes (22): PDECODE_UNIT, clConnectionStatusUpdate, clRumble, clRumbleTriggers, clSetAdaptiveTriggers, clSetControllerLED, clSetMotionEventState, clStageStarting (+14 more)
 
 ### Community 94 - "sys"
 Cohesion: 0.10
 Nodes (13): Compare la boîte de chaque texte de la veille (ligne IDLE_LAYOUT du journal…, Convertit une maquette .dc.html (canevas de design) en page HTML autonome,…, Convertit une maquette .dc.html (canevas de design) en page HTML autonome,…, difflib, Convertit un artboard .dc.html (format du canvas de design) en page HTML…, Convertit une maquette .dc.html (canevas de design) en page HTML autonome,…, Convertit une maquette .dc.html (canevas de design) en page HTML autonome,…, Convertit un artboard .dc.html (canevas de design) en page HTML autonome et… (+5 more)
 
 ### Community 95 - "3. Valeurs exactes"
-Cohesion: 0.07
-Nodes (25): copy(), fresh(), remove(), swap(), 0. Règles du projet (non négociables), 1. Canevas et tokens, 2. Structure de l'écran (de l'arrière vers l'avant), 3. Valeurs exactes (+17 more)
+Cohesion: 0.17
+Nodes (12): 3. Valeurs exactes, Barre haute (x 72, y 26, hauteur 40, marges 72 de chaque côté), Bloc héros (ancré en **bas** : bord bas à y = 586, x = 72, largeur 660), Changement de jeu (textes), Entrée de l'écran (une seule fois), Entrées manette, Fond (`BackdropLayer`), Lancement d'un jeu (touche A) (+4 more)
 
 ### Community 96 - "masterhook.c"
 Cohesion: 0.11
 Nodes (23): drmModeAtomicReqPtr, close(), drmIsMaster(), drmModeAtomicCommit(), drmModePageFlip(), drmModeSetCrtc(), va_list, getSdlFdEntryIndex() (+15 more)
 
 ### Community 97 - "App"
-Cohesion: 0.07
-Nodes (28): App, active, activeKnown, game, id, muted, name, volume (+20 more)
+Cohesion: 0.12
+Nodes (16): App, active, activeKnown, game, id, muted, name, volume (+8 more)
 
 ### Community 98 - "MicFrameBuilder"
-Cohesion: 0.09
-Nodes (22): quint16, quint32, Level, peakDb, rawRmsDb, MicFrameBuilder, HEADER_BYTES, m_encoder (+14 more)
+Cohesion: 0.11
+Nodes (17): quint16, quint32, Level, peakDb, rawRmsDb, MicFrameBuilder, HEADER_BYTES, m_encoder (+9 more)
 
-### Community 99 - "Mic"
+### Community 99 - "Mixer"
 Cohesion: 0.07
-Nodes (29): Mic, action, barsPhase, behind, behindImage, chip, content, fill (+21 more)
+Nodes (27): QVariantMap, QRect, Mixer, aLabel, apps, area, barsPhase, blur (+19 more)
 
 ### Community 100 - "cuda.cpp"
-Cohesion: 0.09
-Nodes (26): AVCodecContext, AVDictionary, PDECODER_PARAMETERS, CUDAGLInteropHelper, copyCudaFrameToTextures, CUDAGLInteropHelper::CUDAGLInteropHelper(), m_Context, m_Funcs (+18 more)
+Cohesion: 0.10
+Nodes (24): AVCodecContext, AVDictionary, PDECODER_PARAMETERS, CUDAGLInteropHelper, copyCudaFrameToTextures, CUDAGLInteropHelper::CUDAGLInteropHelper(), m_Context, m_Funcs (+16 more)
 
 ### Community 101 - "oblas16_afft.c"
 Cohesion: 0.14
@@ -786,16 +807,16 @@ Cohesion: 0.07
 Nodes (8): PAUDIO_RENDERER_CALLBACKS, PCONNECTION_LISTENER_CALLBACKS, PDECODE_UNIT, PDECODER_RENDERER_CALLBACKS, POPUS_MULTISTREAM_CONFIGURATION, fakeArInit(), fakeDrSubmitDecodeUnit(), fixupMissingCallbacks()
 
 ### Community 104 - "free"
-Cohesion: 0.21
-Nodes (27): extendBuffer(), PltSafeStrcpy(), addOption(), POPTION_ITEM, POPUS_MULTISTREAM_CONFIGURATION, PRTSP_MESSAGE, PSERVER_INFORMATION, createOptionItem() (+19 more)
+Cohesion: 0.19
+Nodes (29): extendBuffer(), PltSafeStrcpy(), thread_deallocator(), addOption(), POPTION_ITEM, POPUS_MULTISTREAM_CONFIGURATION, PRTSP_MESSAGE, PSERVER_INFORMATION (+21 more)
 
 ### Community 105 - "ProberPrivate"
-Cohesion: 0.08
-Nodes (25): Prober, AbstractServer, QObject, AbstractServer, Q_OBJECT, QObject, QTimer, Message (+17 more)
+Cohesion: 0.06
+Nodes (30): Prober, Message, QMDNSENGINE_EXPORT, AbstractServer::AbstractServer(), QObject, AbstractServer, QObject, AbstractServer (+22 more)
 
 ### Community 106 - "tst_system.cpp"
-Cohesion: 0.10
-Nodes (24): QImage, QObject, QString, QVariantMap, kill(), StreamMenu::prepare(), StreamMenu::rumble(), StreamMenu::takeExit() (+16 more)
+Cohesion: 0.15
+Nodes (15): QImage, QObject, QString, QVariantMap, kill(), StreamMenu::prepare(), StreamMenu::rumble(), StreamMenu::takeExit() (+7 more)
 
 ### Community 107 - "peer.c"
 Cohesion: 0.19
@@ -806,28 +827,28 @@ Cohesion: 0.10
 Nodes (24): algorithm, QJsonArray, QString, QVector, forSound(), QString, QVector, parse() (+16 more)
 
 ### Community 109 - "AntiHookingProtection"
-Cohesion: 0.13
-Nodes (19): AntiHookingProtection, k_BlacklistedDlls, s_RealLoadLibraryA, s_RealLoadLibraryExA, s_RealLoadLibraryExW, s_RealLoadLibraryW, HMODULE, DllMain() (+11 more)
+Cohesion: 0.19
+Nodes (14): AntiHookingProtection, k_BlacklistedDlls, s_RealLoadLibraryA, s_RealLoadLibraryExA, s_RealLoadLibraryExW, s_RealLoadLibraryW, HMODULE, HANDLE (+6 more)
 
 ### Community 110 - "identitymanager.cpp"
 Cohesion: 0.12
 Nodes (26): EVP_PKEY, QSettings, QSslCertificate, QSslKey, QString, generatePrivateKey(), QString, IdentityManager (+18 more)
 
 ### Community 111 - "QrCode"
-Cohesion: 0.10
-Nodes (27): Ecc, Ecc, QrCode, addEccAndInterleave, ECC_CODEWORDS_PER_BLOCK, encodeText, errorCorrectionLevel, getErrorCorrectionLevel (+19 more)
+Cohesion: 0.11
+Nodes (26): array, Ecc, QrCode, ECC_CODEWORDS_PER_BLOCK, errorCorrectionLevel, finderPenaltyAddHistory, finderPenaltyCountPatterns, finderPenaltyTerminateAndCount (+18 more)
 
-### Community 112 - "StreamPainter::paintFrame"
-Cohesion: 0.16
+### Community 112 - "QPointF"
+Cohesion: 0.19
 Nodes (26): beginCanvas(), boxBlur(), canvasImage(), canvasWidth(), cellsOf(), QImage, QRect, QSize (+18 more)
 
 ### Community 113 - "Diagnostic performance et stabilité — CocoOS"
-Cohesion: 0.07
-Nodes (26): 10. Tâches humaines, 11. Questions ouvertes, 1. Résumé, 2. Cartographie du pipeline, 3. Audit de l'instrumentation, 4. Analyse de la latence, 5. Stabilité, 6. Débit adaptatif (+18 more)
+Cohesion: 0.13
+Nodes (14): 10. Tâches humaines, 11. Questions ouvertes, 1. Résumé, 2. Cartographie du pipeline, 5. Stabilité, 6. Débit adaptatif, 7. Contraintes upstream : écart à trancher, 8. Actions (+6 more)
 
-### Community 114 - "os"
-Cohesion: 0.12
-Nodes (18): ambiguous_python_import_a32b3c5848f1, Produit reference/ : HTML autonomes, PNG, vidéos MP4 d'un cycle et planches de…, hashlib, importlib_util, os, platform, pty, Tests cockpit : vrais tmux/Git, socket privé, faux CLI IA, aucun modèle. (+10 more)
+### Community 114 - "pathlib"
+Cohesion: 0.08
+Nodes (26): ambiguous_python_import_a32b3c5848f1, Régénère reference/html et reference/png à partir de reference/dc-source.…, Régénère reference/html et reference/png à partir de reference/dc-source. Les…, Capture les rendus de référence (PNG 1280x720) des pages HTML autonomes. Usage…, Extrait la géométrie et les styles calculés de chaque élément visible des pages…, Régénère reference/html et reference/png à partir de reference/dc-source.…, Régénère reference/html et reference/png à partir de reference/dc-source. Les…, Produit reference/ : HTML autonomes, PNG, vidéos MP4 d'un cycle et planches de… (+18 more)
 
 ### Community 115 - "BoxArtManager"
 Cohesion: 0.13
@@ -842,32 +863,32 @@ Cohesion: 0.10
 Nodes (22): DXUtil, AVCodecContext, AVDictionary, OverlayType, PDECODER_PARAMETERS, getDecoderCapabilities, getDecoderColorRange, getDecoderColorspace (+14 more)
 
 ### Community 118 - "RtpVideoQueue.c"
-Cohesion: 0.16
-Nodes (25): connectionSawFrame(), connectionSendFrameFecStatus(), LiGetMillis(), PltGetMillis(), PRTP_PACKET, PRTP_VIDEO_STATS, PRTPV_QUEUE_ENTRY, insertEntryIntoList() (+17 more)
+Cohesion: 0.19
+Nodes (21): connectionSendFrameFecStatus(), PRTP_PACKET, PRTP_VIDEO_STATS, PRTPV_QUEUE_ENTRY, insertEntryIntoList(), purgeListEntries(), queuePacket(), removeEntryFromList() (+13 more)
 
 ### Community 119 - "HostnamePrivate"
-Cohesion: 0.08
-Nodes (25): AbstractServer, QObject, Hostname::Hostname(), HostnamePrivate::HostnamePrivate(), AbstractServer, Q_OBJECT, QObject, QTimer (+17 more)
+Cohesion: 0.06
+Nodes (34): qhostinfo, AbstractServer, QHostAddress, QObject, quint16, Hostname::Hostname(), HostnamePrivate::generateRecord(), HostnamePrivate::HostnamePrivate() (+26 more)
 
 ### Community 120 - "app/backend/computermanager.h"
-Cohesion: 0.12
-Nodes (17): startPolling, startPollingComputer, ComputerPollingEntry, m_ActiveThread, m_InactiveList, DelayedFlushThread, m_ComputerManager, run (+9 more)
+Cohesion: 0.14
+Nodes (14): startPolling, startPollingComputer, ComputerPollingEntry, m_ActiveThread, m_InactiveList, DelayedFlushThread, m_ComputerManager, run (+6 more)
 
 ### Community 121 - "PendingAddTask"
-Cohesion: 0.09
-Nodes (21): ComputerManager, Q_OBJECT, QObject, QRunnable, DeferredHostDeletionTask, m_Computer, m_ComputerManager, PendingAddTask (+13 more)
+Cohesion: 0.12
+Nodes (17): Q_OBJECT, QObject, QRunnable, PendingAddTask, m_AboutToQuit, m_Address, m_Mdns, m_MdnsIpv6Address (+9 more)
 
-### Community 122 - "MicBallistics"
-Cohesion: 0.09
-Nodes (20): qint64, qint64, QVector, MicBallistics, feed, m_lastMs, m_level, m_peak (+12 more)
+### Community 122 - "State"
+Cohesion: 0.06
+Nodes (30): QMutex, State, bytesDone, bytesTotal, gameId, state, qint64, atomic (+22 more)
 
 ### Community 123 - "qrcodegen.cpp"
-Cohesion: 0.14
-Nodes (20): string, data_too_long::data_too_long(), applyMask, drawAlignmentPattern, drawCodewords, drawFinderPattern, drawFormatBits, drawFunctionPatterns (+12 more)
+Cohesion: 0.16
+Nodes (17): string, data_too_long::data_too_long(), applyMask, drawAlignmentPattern, drawCodewords, drawFinderPattern, drawFormatBits, drawFunctionPatterns (+9 more)
 
 ### Community 124 - "SLAudioRenderer"
-Cohesion: 0.10
-Nodes (22): SdlAudioRenderer::submitAudio(), AudioFormat, OPUS_MULTISTREAM_CONFIGURATION, POPUS_MULTISTREAM_CONFIGURATION, SLAudioRenderer, getAudioBuffer, getAudioBufferFormat, m_AudioBuffer (+14 more)
+Cohesion: 0.13
+Nodes (17): AudioFormat, OPUS_MULTISTREAM_CONFIGURATION, POPUS_MULTISTREAM_CONFIGURATION, SLAudioRenderer, getAudioBuffer, getAudioBufferFormat, m_AudioBuffer, m_AudioBufferSize (+9 more)
 
 ### Community 125 - "plvk.cpp"
 Cohesion: 0.11
@@ -882,8 +903,8 @@ Cohesion: 0.08
 Nodes (24): 0. Démarrage (une fois par clone ou worktree), 10. Conventions de travail, 11. Notes de build durables → skills, 12. Chantier : optimisation du flux (planifié), 1. Le but final, 2. État actuel du projet (résumé — détail : `docs/ai/HISTORY.md`), 3. Architecture logicielle, 4. Stratégie de suivi d'upstream — LA convention de code n°1 (+16 more)
 
 ### Community 128 - "gamepad.cpp"
-Cohesion: 0.10
-Nodes (18): Uint32, SdlInputHandler::handleControllerAxisEvent(), SdlInputHandler::handleControllerSensorEvent(), SdlInputHandler::handleControllerTouchpadEvent(), SdlInputHandler::handleJoystickArrivalEvent(), SdlInputHandler::handleJoystickBatteryEvent(), SdlInputHandler::mouseEmulationTimerCallback(), SdlInputHandler::sendGamepadState() (+10 more)
+Cohesion: 0.08
+Nodes (24): QString, Uint32, SdlInputHandler::getUnmappedGamepads(), SdlInputHandler::handleControllerAxisEvent(), SdlInputHandler::handleControllerSensorEvent(), SdlInputHandler::handleControllerTouchpadEvent(), SdlInputHandler::handleJoystickArrivalEvent(), SdlInputHandler::handleJoystickBatteryEvent() (+16 more)
 
 ### Community 129 - "LiStartConnection"
 Cohesion: 0.13
@@ -906,40 +927,40 @@ Cohesion: 0.17
 Nodes (18): CocoOS — instructions communes à toutes les IA, Contraintes non négociables, Reprendre une session (tout modèle / CLI), Synchronisation avec moonlight-qt officiel (AGENTS.md §4), Sources et commandes, doctor(), ensure(), hooks_ready() (+10 more)
 
 ### Community 134 - "tst_micstreamer.cpp"
-Cohesion: 0.13
-Nodes (18): QSslCertificate, QSslKey, QTemporaryDir, chmod(), cassert, companionclient, cstdio, MicStreamer (+10 more)
+Cohesion: 0.11
+Nodes (22): QSslCertificate, QSslKey, QTemporaryDir, chmod(), QObject, FakePactl, dir, log (+14 more)
 
 ### Community 135 - "2. État actuel du projet"
-Cohesion: 0.11
-Nodes (18): QVariantMap, networkQuality(), 2. État actuel du projet, Historique détaillé du projet (ex-§2 de AGENTS.md), 2. État actuel du projet, 1. Les quatre états et la règle de sélection, 2.1 Coin haut droit (heure + batterie), 2.2 Jaquette (format A4, 326 × 460, ratio 1:1,41) (+10 more)
+Cohesion: 0.24
+Nodes (8): QVariantMap, networkQuality(), 2. État actuel du projet, Historique détaillé du projet (ex-§2 de AGENTS.md), 2. État actuel du projet, 3. Écran 12 — Repos, Porte de la phase 5, Écran de veille — phase 5, intégration (2026-10-27)
 
 ### Community 136 - "BootTimeline.js"
-Cohesion: 0.18
-Nodes (22): brightOf(), clamp01(), completeAt(), draw(), exitPos(), exitStart(), lerp(), letter() (+14 more)
+Cohesion: 0.23
+Nodes (18): brightOf(), clamp01(), completeAt(), draw(), exitPos(), exitStart(), lerp(), letter() (+10 more)
 
 ### Community 137 - "CscParams"
 Cohesion: 0.14
 Nodes (22): CscParams, bitnessScaleFactor, chromaOffset, matrix, offsets, uint, ps_draw_biplanar(), ps_draw_rgb() (+14 more)
 
 ### Community 138 - "BandwidthTracker"
-Cohesion: 0.14
-Nodes (21): BandwidthTracker, AddBytes, bucketCount, bucketIntervalMs, buckets, GetAverageMbps, getBucketMbps, GetPeakMbps (+13 more)
+Cohesion: 0.12
+Nodes (24): BandwidthTracker, AddBytes, bucketCount, bucketIntervalMs, buckets, GetAverageMbps, getBucketMbps, GetPeakMbps (+16 more)
 
 ### Community 139 - "_VIDEO_STATS"
 Cohesion: 0.09
 Nodes (23): _VIDEO_STATS, decodedFps, decodedFrames, framesWithHostProcessingLatency, lastRtt, lastRttVariance, maxHostProcessingLatency, measurementStartUs (+15 more)
 
 ### Community 140 - "Service"
-Cohesion: 0.14
-Nodes (21): QModelIndex, QVariant, Q_OBJECT, QAbstractListModel, QList, ServiceModel, cache, data (+13 more)
-
-### Community 141 - "State"
 Cohesion: 0.12
-Nodes (18): Failure, code, details, QJsonObject, QString, QVariantMap, normalizedState(), parseFailure() (+10 more)
+Nodes (23): QList, QModelIndex, QVariant, Q_OBJECT, QAbstractListModel, QList, ServiceModel, cache (+15 more)
+
+### Community 141 - "downloadprotocol.h"
+Cohesion: 0.31
+Nodes (9): Failure, code, details, QJsonObject, QString, QVariantMap, normalizedState(), parseFailure() (+1 more)
 
 ### Community 142 - "QrSegment"
-Cohesion: 0.16
-Nodes (22): BitBuffer, appendBits, uint32_t, vector, encodeBinary, encodeSegments, getAlignmentPatternPositions, QrSegment (+14 more)
+Cohesion: 0.13
+Nodes (21): BitBuffer, appendBits, uint32_t, data_too_long, vector, QrSegment, ALPHANUMERIC_CHARSET, data (+13 more)
 
 ### Community 143 - "GamepadState"
 Cohesion: 0.09
@@ -947,27 +968,27 @@ Nodes (22): SDL_JoystickID, SdlInputHandler::findStateForGamepad(), SdlInputHand
 
 ### Community 144 - "ffmpeg.cpp"
 Cohesion: 0.10
-Nodes (20): AVCodecContext, PWINDOW_STATE_CHANGE_INFO, QSize, decoderThreadProcThunk, ffGetFormat, FFmpegVideoDecoder::FFmpegVideoDecoder(), getBackendRenderer, getDecoderCapabilities (+12 more)
+Nodes (20): AVCodecContext, AVPixelFormat, PWINDOW_STATE_CHANGE_INFO, QSize, decoderThreadProcThunk, ffGetFormat, getBackendRenderer, getDecoderCapabilities (+12 more)
 
 ### Community 145 - "RtspParser.c"
-Cohesion: 0.19
-Nodes (19): appendString(), POPTION_ITEM, PRTSP_MESSAGE, checkMessageEnded(), createRtspRequest(), createRtspResponse(), freeOptionList(), getMessageLength() (+11 more)
+Cohesion: 0.25
+Nodes (18): appendString(), POPTION_ITEM, PRTSP_MESSAGE, checkMessageEnded(), createRtspRequest(), createRtspResponse(), freeOptionList(), getMessageLength() (+10 more)
 
 ### Community 146 - "Platform.h"
-Cohesion: 0.11
-Nodes (13): 3ds, RichPresenceManager::discordReady(), crtdbg, DiscordUser, fastcondition, fastmutex, in, inet (+5 more)
+Cohesion: 0.10
+Nodes (18): 3ds, crtdbg, errno, fastcondition, fastmutex, in, inet, ioctl (+10 more)
 
 ### Community 147 - "Row"
 Cohesion: 0.10
 Nodes (21): Row, decode, decodedFps, droppedDisplay, droppedNet, encode, encodeMax, gapMax (+13 more)
 
 ### Community 148 - "Passation — console-ui : accueil, mixeur, sons, fiches dans la langue"
-Cohesion: 0.10
-Nodes (18): launchSettings(), networkDrop(), recommend(), resolutions(), Commits, Decisions, Dependances croisees, Fichiers (+10 more)
+Cohesion: 0.14
+Nodes (13): Commits, Decisions, Dependances croisees, Fichiers, Non resolu, Nuit du 14 au 15/12 — travail autonome (Coco absent), Objectif, Passation — console-ui : accueil, mixeur, sons, fiches dans la langue (+5 more)
 
-### Community 149 - "input.cpp"
-Cohesion: 0.12
-Nodes (20): StreamingPreferences, getAttachedGamepadMask, handleMouseMotionEvent, isSystemKeyCaptureActive, notifyFocusGained, notifyFocusLost, performSpecialKeyCombo, raiseAllKeys (+12 more)
+### Community 149 - "SDL_compat.h"
+Cohesion: 0.09
+Nodes (27): QRect, QSet, handleMouseMotionEvent, isCaptureActive, isMouseInVideoRegion, isSystemKeyCaptureActive, notifyFocusGained, notifyFocusLost (+19 more)
 
 ### Community 150 - "DualSenseOutputReport"
 Cohesion: 0.10
@@ -978,12 +999,12 @@ Cohesion: 0.20
 Nodes (17): compareNodeNames(), createElementNS(), createFragmentFromRange(), createFragmentFromTemplate(), createFragmentFromWrap(), morphAttrs(), morphdomFactory(), addKeyedRemoval() (+9 more)
 
 ### Community 152 - "Misc.c"
-Cohesion: 0.13
-Nodes (20): LiLogMessage, enet_uint32, ENetEvent, ENetHost, ENetPeer, PAUDIO_RENDERER_CALLBACKS, PCONNECTION_LISTENER_CALLBACKS, PDECODER_RENDERER_CALLBACKS (+12 more)
+Cohesion: 0.22
+Nodes (13): LiLogMessage, enet_uint32, ENetEvent, ENetHost, ENetPeer, PCONNECTION_LISTENER_CALLBACKS, PSERVER_INFORMATION, gracefullyDisconnectEnetPeer() (+5 more)
 
 ### Community 153 - "oblas_lite.c"
-Cohesion: 0.24
-Nodes (20): u8, gf2_8_mul(), obl_axiy_ref(), obl_axiy_rvv(), obl_axpy_ref(), obl_axpy_rvv(), obl_axpyb32_avx2(), obl_axpyb32_avx512() (+12 more)
+Cohesion: 0.23
+Nodes (21): u8, gf2_8_mul(), obl_axiy_ref(), obl_axiy_rvv(), obl_axpy_ref(), obl_axpy_rvv(), obl_axpyb32_avx2(), obl_axpyb32_avx512() (+13 more)
 
 ### Community 154 - "ByteBuffer.c"
 Cohesion: 0.25
@@ -998,20 +1019,20 @@ Cohesion: 0.10
 Nodes (18): 0. Fait la nuit du 14 au 15/12 (mesuré avec `scripts/dev/auto-launch.sh`), 1.1 Le flash Steam au lancement : la console lève le rideau toute seule, 1.2 À la fermeture : on attend Playnite au lieu de regarder la fenêtre, 1.3 Deux secondes perdues à chaque lancement, 1.4 Budget d'un lancement (A → jeu à l'écran : 7,4 à 8,8 s) **[M]**, 1.5 Acquis, 1. Ce qui se passe aujourd'hui, 2. La règle qui vaut pour tous les jeux (+10 more)
 
 ### Community 158 - "QTimer"
-Cohesion: 0.11
-Nodes (19): QTimer, ServiceModel::ServiceModel(), Q_OBJECT, QObject, QTimer, QHostAddress, Server, ServerPrivate (+11 more)
+Cohesion: 0.08
+Nodes (26): QTimer, cerrno, cstring, mdns, ServiceModel::ServiceModel(), QObject, Q_OBJECT, QObject (+18 more)
 
 ### Community 159 - "IVideoDecoder"
-Cohesion: 0.15
-Nodes (19): QSize, RendererSelection, VideoDecoderSelection, chooseDecoder, getDecoderAvailability, getDecoderInfo, populateDecoderProperties, IVideoDecoder (+11 more)
+Cohesion: 0.13
+Nodes (21): QSize, RendererSelection, VideoDecoderSelection, chooseDecoder, clSetHdrMode, getDecoderAvailability, getDecoderInfo, populateDecoderProperties (+13 more)
 
 ### Community 160 - "tryInitializeHwAccelDecoder"
-Cohesion: 0.21
-Nodes (20): AVCodecHWConfig, AVPixelFormat, PDECODER_PARAMETERS, QSet, TestMode, completeInitialization, createFrontendRenderer, createHwAccelRenderer (+12 more)
+Cohesion: 0.27
+Nodes (17): AVCodecHWConfig, PDECODER_PARAMETERS, QSet, TestMode, completeInitialization, createFrontendRenderer, createHwAccelRenderer, getAVCodecCapabilities (+9 more)
 
 ### Community 161 - "plvk.h"
 Cohesion: 0.11
-Nodes (17): av_stream_get_side_data(), MetalVulkanTextureFactory, m_TextureCache, m_Vulkan, mapVideoToolboxToPlacebo, unmapVideoToolboxFromPlacebo, AVStream, cvmetaltexture (+9 more)
+Nodes (16): av_stream_get_side_data(), MetalVulkanTextureFactory, m_TextureCache, m_Vulkan, mapVideoToolboxToPlacebo, unmapVideoToolboxFromPlacebo, AVStream, cvmetaltexture (+8 more)
 
 ### Community 162 - "boot-animation/ref-capture.py"
 Cohesion: 0.14
@@ -1022,40 +1043,40 @@ Cohesion: 0.14
 Nodes (8): PAUDIO_RENDERER_CALLBACKS, PDECODE_UNIT, PDECODER_RENDERER_CALLBACKS, POPUS_MULTISTREAM_CONFIGURATION, recArInit(), recDrSubmitDecodeUnit(), setRecorderCallbacks(), stdatomic
 
 ### Community 164 - "AutoUpdateChecker"
-Cohesion: 0.17
-Nodes (18): AutoUpdateChecker, AutoUpdateChecker::AutoUpdateChecker(), compareVersion, getPlatform, handleUpdateCheckRequestFinished, m_CurrentVersionQuad, m_Nam, onUpdateAvailable (+10 more)
+Cohesion: 0.18
+Nodes (17): AutoUpdateChecker, AutoUpdateChecker::AutoUpdateChecker(), compareVersion, getPlatform, handleUpdateCheckRequestFinished, m_CurrentVersionQuad, m_Nam, onUpdateAvailable (+9 more)
 
 ### Community 165 - "NvAddress"
-Cohesion: 0.13
-Nodes (14): QReadWriteLock, ComputerManager, public, Q_OBJECT, QObject, QReadWriteLock, QString, NvAddress (+6 more)
-
-### Community 166 - "TestCache.cpp"
-Cohesion: 0.17
-Nodes (15): phoneupload, Q_OBJECT, QObject, TestCache, createRecord, initTestCase, mCounter, testCacheFlush (+7 more)
-
-### Community 167 - "path.cpp"
-Cohesion: 0.20
-Nodes (17): QString, QString, Path, deleteCacheFile, getBoxArtCacheDir, getCacheFileInfo, getDataFilePath, getLogDir (+9 more)
-
-### Community 168 - "stdint"
 Cohesion: 0.19
-Nodes (8): hasFastAes, intrin, malloc, __builtin_cpu_supports(), obl_msvc_xstate_enabled(), oblas_common, stddef, stdint
+Nodes (9): QReadWriteLock, QString, NvAddress, m_addr, m_port, NvComputer, activeAddress, lock (+1 more)
+
+### Community 166 - "WaylandVsyncSource"
+Cohesion: 0.10
+Nodes (19): IVsyncSource, initialize, isAsync, WaylandVsyncSource, frameDone, initialize, isAsync, m_Callback (+11 more)
+
+### Community 167 - "QString"
+Cohesion: 0.19
+Nodes (18): QString, QString, QString, Path, deleteCacheFile, getBoxArtCacheDir, getCacheFileInfo, getDataFilePath (+10 more)
+
+### Community 168 - "Limelight.h"
+Cohesion: 0.13
+Nodes (11): hasFastAes, intrin, malloc, __builtin_cpu_supports(), __builtin_popcount(), obl_msvc_xstate_enabled(), oblas_common, stdbool (+3 more)
 
 ### Community 169 - "enet.h"
 Cohesion: 0.13
 Nodes (16): callbacks, ENetCallbacks, ENetVersion, list, enet_initialize_with_callbacks(), enet_linked_version(), enet_malloc(), enet_uint32 (+8 more)
 
 ### Community 170 - "RtpAudioQueue.c"
-Cohesion: 0.26
-Nodes (18): PRTP_AUDIO_STATS, LiGetRTPAudioStats(), PltGetMicroseconds(), allocateFecBlock(), PRTP_AUDIO_STATS, PRTP_PACKET, freeFecBlockHead(), getFecBlockForRtpPacket() (+10 more)
+Cohesion: 0.34
+Nodes (15): allocateFecBlock(), PRTP_AUDIO_STATS, PRTP_PACKET, freeFecBlockHead(), getFecBlockForRtpPacket(), handleMissingPackets(), queueHasPacketReady(), RtpaAddPacket() (+7 more)
 
 ### Community 171 - "SdpGenerator.c"
 Cohesion: 0.25
 Nodes (16): addrToUrlSafeString(), addAttributeBinary(), addAttributeString(), addGen3Options(), addGen4Options(), addGen5Options(), fillSdpHeader(), fillSdpTail() (+8 more)
 
 ### Community 172 - "QUrl"
-Cohesion: 0.12
-Nodes (14): get, QUrl, NvComputer, PairState, PHTTP_REQUEST_DATA, PPAIRING_CONTEXT, QSslCertificate, QString (+6 more)
+Cohesion: 0.10
+Nodes (16): get, QUrl, NvComputer, PairState, PHTTP_REQUEST_DATA, PPAIRING_CONTEXT, QSslCertificate, QString (+8 more)
 
 ### Community 173 - "NvApp"
 Cohesion: 0.13
@@ -1070,12 +1091,12 @@ Cohesion: 0.11
 Nodes (17): 1. Objectif, 2. Décisions et contraintes (non négociables), 3. Chiffres de référence (HYPOTHÈSES À VALIDER), 4. Profils, 6. Upscale FSR 1.0 — place dans la chaîne, 7. Phases (chacune se termine par un gate validé par Coco), 8. Hors périmètre (en attente d'une décision explicite de Coco), Critère de réouverture du no-fork (+9 more)
 
 ### Community 176 - "Format.js"
-Cohesion: 0.16
-Nodes (8): ageRating(), duration(), facts(), ficheDetails(), lastPlayed(), pad(), sourceName(), startOfDay()
+Cohesion: 0.12
+Nodes (13): Interface console CocoOS — référence, L'interface custom (direction artistique validée), Pièges QML rencontrés pendant la refonte, ageRating(), credits(), duration(), facts(), ficheDetails() (+5 more)
 
 ### Community 177 - "streamingpreferences.cpp"
-Cohesion: 0.15
-Nodes (15): Language, QQmlEngine, QString, StreamingPreferences, QQmlEngine, StreamingPreferences::get(), getDefaultBitrate, getSuffixFromLanguage (+7 more)
+Cohesion: 0.14
+Nodes (16): Language, QQmlEngine, QString, StreamingPreferences, QQmlEngine, StreamingPreferences::get(), getDefaultBitrate, getSuffixFromLanguage (+8 more)
 
 ### Community 178 - "Brief Claude Code — Écran de veille CocoOS en QML"
 Cohesion: 0.12
@@ -1086,8 +1107,8 @@ Cohesion: 0.12
 Nodes (16): 2. Sons, 3. Vibrations, 4. Commandes, 5.10 Finitions, 5.1 Accueil — carrousel 3D, 5.2 Fiche jeu — éditoriale, 5.3 Options (Y) — feuille groupée, 5.4 Réglages (+8 more)
 
 ### Community 180 - "computermodel.cpp"
-Cohesion: 0.16
-Nodes (15): ComputerModel::ComputerModel(), deleteComputer, generatePinString, pairComputer, renameComputer, roleNames, testConnectionForComputer, wakeComputer (+7 more)
+Cohesion: 0.14
+Nodes (18): ComputerModel::ComputerModel(), deleteComputer, generatePinString, handleComputerStateChanged, handlePairingCompleted, pairComputer, renameComputer, testConnectionForComputer (+10 more)
 
 ### Community 181 - "IdleFormat.js"
 Cohesion: 0.18
@@ -1102,24 +1123,24 @@ Cohesion: 0.23
 Nodes (13): QHostAddress, QString, QString, NvAddress, address, isNull, m_Address, m_Port (+5 more)
 
 ### Community 184 - "ComputerModel"
-Cohesion: 0.13
-Nodes (15): ComputerModel, connectionTestCompleted, createSessionForCurrentGame, initialize, m_ComputerManager, m_Computers, pairingCompleted, Roles (+7 more)
+Cohesion: 0.10
+Nodes (21): ComputerModel, connectionTestCompleted, createSessionForCurrentGame, data, initialize, m_ComputerManager, m_Computers, pairingCompleted (+13 more)
 
 ### Community 185 - "Sample"
 Cohesion: 0.13
 Nodes (15): Sample, decode, decodedFps, droppedNet, droppedPacer, encodeAvg, encodeMax, jitter (+7 more)
 
-### Community 186 - "pathlib"
-Cohesion: 0.21
-Nodes (9): Régénère reference/html et reference/png à partir de reference/dc-source.…, Régénère reference/html et reference/png à partir de reference/dc-source. Les…, Capture les rendus de référence (PNG 1280x720) des pages HTML autonomes. Usage…, Extrait la géométrie et les styles calculés de chaque élément visible des pages…, Régénère reference/html et reference/png à partir de reference/dc-source.…, Régénère reference/html et reference/png à partir de reference/dc-source. Les…, pathlib, playwright_sync_api (+1 more)
+### Community 186 - "AVFrame"
+Cohesion: 0.23
+Nodes (14): AVFrame, scaleSourceToDestinationSurface, bindColorConversion, AVDRMFrameDescriptor, addFbForFrame, getDrmColorEncodingValue, getDrmColorRangeValue, mapSoftwareFrame (+6 more)
 
 ### Community 187 - "4. Les étapes"
 Cohesion: 0.13
 Nodes (14): 1. Objectif, 2. Règles du projet à respecter (rappel de CLAUDE.md), 3. Jetons à ajouter dans `Theme.qml`, 4. Les étapes, 5. Vérification, Micro-interactions CocoOS — brief pour Claude Code, Étape 1 — Appui (press feedback), Étape 2 — Reflet sur la vignette active (+6 more)
 
 ### Community 189 - "connectEvents"
-Cohesion: 0.16
-Nodes (8): CompanionClient::CompanionClient(), connectEvents, mic, pinTofu, QObject, Q_OBJECT, QWebSocket, keepWebSocketAlive()
+Cohesion: 0.13
+Nodes (12): CompanionClient::CompanionClient(), connectEvents, mic, onSslErrors, pinTofu, CompanionNetworkManager, QList, QNetworkAccessManager (+4 more)
 
 ### Community 190 - "CompatFetcher"
 Cohesion: 0.18
@@ -1145,13 +1166,13 @@ Nodes (13): QHostAddress, QList, quint16, MessagePrivate, address, isResponse, i
 Cohesion: 0.26
 Nodes (7): QString, videoLatencyMs(), Writer, KEPT, m_file, main(), QFile
 
-### Community 196 - "_DECODER_PARAMETERS"
-Cohesion: 0.15
-Nodes (13): _DECODER_PARAMETERS, enableFramePacing, enableVsync, frameRate, height, renderer, testOnly, vds (+5 more)
+### Community 196 - "session.h"
+Cohesion: 0.08
+Nodes (19): QSize, QList, QQuickWindow, SupportedVideoFormatList, _DECODER_PARAMETERS, enableFramePacing, enableVsync, frameRate (+11 more)
 
 ### Community 197 - "fleet.py"
-Cohesion: 0.23
-Nodes (10): argparse, alive(), confirm(), git(), main(), Flotte locale sobre : un worktree et une session tmux par tâche (Fedora)., run(), main() (+2 more)
+Cohesion: 0.46
+Nodes (7): alive(), confirm(), git(), main(), Flotte locale sobre : un worktree et une session tmux par tâche (Fedora)., run(), shlex
 
 ### Community 198 - "Système de design CocoOS"
 Cohesion: 0.15
@@ -1165,13 +1186,13 @@ Nodes (12): default_agent, instructions, model, permissions, policies, $schema, 
 Cohesion: 0.15
 Nodes (13): commands, task-handoff, task-plan, task-verify, description, subagent, template, agent (+5 more)
 
-### Community 201 - "Event"
+### Community 201 - "inputstatus.cpp"
 Cohesion: 0.18
-Nodes (10): ComputerManager, Type, Event, computer, computerManager, errorMessage, type, NvComputer (+2 more)
+Nodes (18): QObject, QString, QVariantMap, batteryForPowerLevel, eventFilter, feedback, InputStatus::InputStatus(), layoutForType (+10 more)
 
 ### Community 202 - "TstDownloadProtocol"
-Cohesion: 0.20
-Nodes (4): QJsonObject, QObject, object(), TstDownloadProtocol
+Cohesion: 0.14
+Nodes (7): Q_OBJECT, QJsonObject, QObject, object(), TstDownloadProtocol, QWebSocket, keepWebSocketAlive()
 
 ### Community 203 - "SDL_GameControllerDB"
 Cohesion: 0.17
@@ -1193,9 +1214,9 @@ Nodes (11): ENetChannel, ENetIncomingCommand, ENetList, ENetListIterator, enet_l
 Cohesion: 0.20
 Nodes (11): ENetSymbol, enet_uint16, enet_uint8, ENetBuffer, ENetHost, enet_host_compress_with_range_coder(), enet_range_coder_compress(), enet_range_coder_create() (+3 more)
 
-### Community 208 - "qrcodegen.hpp"
-Cohesion: 0.20
-Nodes (9): data_too_long, vector, mutex, array, chrono, cstddef, cstdint, length_error (+1 more)
+### Community 208 - "backend/streammenu.h"
+Cohesion: 0.40
+Nodes (3): Session, _VIDEO_STATS, cstdint
 
 ### Community 209 - "Mode"
 Cohesion: 0.18
@@ -1206,8 +1227,8 @@ Cohesion: 0.25
 Nodes (5): collection(), collections(), isHidden(), isUtility(), pendingTiles()
 
 ### Community 211 - "IAudioRenderer"
-Cohesion: 0.20
-Nodes (8): POPUS_MULTISTREAM_CONFIGURATION, IAudioRenderer, getAudioBuffer, getAudioBufferFormat, prepareForPlayback, submitAudio, OPUS_MULTISTREAM_CONFIGURATION, SdlAudioRenderer::prepareForPlayback()
+Cohesion: 0.25
+Nodes (6): POPUS_MULTISTREAM_CONFIGURATION, IAudioRenderer, getAudioBuffer, getAudioBufferFormat, prepareForPlayback, submitAudio
 
 ### Community 212 - "SdlAudioRenderer"
 Cohesion: 0.18
@@ -1254,20 +1275,20 @@ Cohesion: 0.20
 Nodes (10): PlaneConfiguration, crtcH, crtcId, crtcW, crtcX, crtcY, srcH, srcW (+2 more)
 
 ### Community 223 - "overlaymanager.h"
-Cohesion: 0.20
-Nodes (5): IOverlayRenderer, notifyOverlayUpdated, setOverlayRenderer, sdl_ttf, slvideo
+Cohesion: 0.17
+Nodes (9): QReadWriteLock, ComputerManager, public, Q_OBJECT, QObject, IOverlayRenderer, notifyOverlayUpdated, setOverlayRenderer (+1 more)
 
 ### Community 224 - "Mélangeur de volume — spécification"
-Cohesion: 0.20
-Nodes (9): 0. Décisions (elles l'emportent sur tout le reste), 1. Tuile Volume du Centre de contrôle, 2. Disposition, 3. Contenu et navigation, 4. Transition « Plongée dans la tuile », 5. Sons, 6. Données du PC (HostCompanion), 7. À ne pas copier des planches (+1 more)
+Cohesion: 0.22
+Nodes (8): 0. Décisions (elles l'emportent sur tout le reste), 1. Tuile Volume du Centre de contrôle, 2. Disposition, 3. Contenu et navigation, 5. Sons, 6. Données du PC (HostCompanion), 7. À ne pas copier des planches, Mélangeur de volume — spécification
 
 ### Community 225 - "MicLayout"
 Cohesion: 0.22
 Nodes (9): MicLayout, badge, footer, group, header, meter, panel, rail (+1 more)
 
-### Community 226 - "writeBuffer"
-Cohesion: 0.31
-Nodes (8): writeBuffer, h264_stream_t, find_nal_unit(), h264_free(), h264_new(), nal_to_rbsp(), rbsp_to_nal(), PLENTRY
+### Community 226 - "Control"
+Cohesion: 0.11
+Nodes (19): StreamMenu::onPointer(), Control, activateLabel, battery, cover, focus, game, host (+11 more)
 
 ### Community 227 - "d3d11va.h"
 Cohesion: 0.22
@@ -1277,9 +1298,9 @@ Nodes (7): client, corewrappers, d3d11_4, d3d9, dxgi1_6, dxva2api, hwcontext_d3d
 Cohesion: 0.25
 Nodes (9): OverlayType, VdpOutputSurface, m_VdpBitmapSurfaceCreate, m_VdpBitmapSurfaceDestroy, m_VdpBitmapSurfacePutBitsNative, m_VdpGetErrorString, m_VdpOutputSurfaceRenderBitmapSurface, notifyOverlayUpdated (+1 more)
 
-### Community 229 - "launch-report.py"
-Cohesion: 0.28
-Nodes (7): datetime, companion_sessions(), console_launches(), main(), Rapport de friction : par lancement, combien de temps le PC a été visible à la…, Un dict par « A sur … » : les instants (s, epoch) des repères de la console., Un dict par session : lancement, jeu au premier plan, puis départ du jeu.
+### Community 229 - "memory.py"
+Cohesion: 0.16
+Nodes (16): argparse, datetime, companion_sessions(), console_launches(), main(), Rapport de friction : par lancement, combien de temps le PC a été visible à la…, Un dict par « A sur … » : les instants (s, epoch) des repères de la console., Un dict par session : lancement, jeu au premier plan, puis départ du jeu. (+8 more)
 
 ### Community 230 - "Qualité : preuves et limites"
 Cohesion: 0.22
@@ -1289,17 +1310,17 @@ Nodes (8): Build et smoke, Contrat des scripts, Hook et politique upstream, QML 
 Cohesion: 0.28
 Nodes (8): CFLAGS, CXXFLAGS, fail(), LDFLAGS, QMAKE, QML_SOURCES_PATHS, build-appimage.sh script, va_nodes()
 
-### Community 232 - "memory.py"
-Cohesion: 0.42
-Nodes (8): context(), current(), draft(), main(), meta(), Mémoire portable v1 : lecture seule, sauf création explicite d'un brouillon…, read_safe(), validate_handoff()
+### Community 232 - "Message"
+Cohesion: 0.23
+Nodes (17): Message(), QMap, QString, quint16, T, fromPacket(), parseInteger(), parseName() (+9 more)
 
-### Community 233 - "onSslErrors"
-Cohesion: 0.25
-Nodes (7): onSslErrors, CompanionNetworkManager, QList, QNetworkAccessManager, QNetworkReply, QSslError, Operation
+### Community 233 - "audio.cpp"
+Cohesion: 0.16
+Nodes (7): POPUS_MULTISTREAM_CONFIGURATION, Session::arInit(), Session::createAudioRenderer(), Session::initializeAudioRenderer(), Session::testAudio(), createAudioRenderer, slaudio
 
-### Community 234 - "LiGetMicroseconds"
-Cohesion: 0.36
-Nodes (8): PDECODE_UNIT, VIDEO_STATS, addVideoStats, logVideoStats, stringifyVideoStats, submitDecodeUnit, LiGetCurrentHostDisplayHdrMode(), LiGetMicroseconds()
+### Community 234 - "submitDecodeUnit"
+Cohesion: 0.24
+Nodes (10): PDECODE_UNIT, VIDEO_STATS, addVideoStats, FFmpegVideoDecoder::FFmpegVideoDecoder(), logVideoStats, reset, stringifyVideoStats, submitDecodeUnit (+2 more)
 
 ### Community 235 - "initialize"
 Cohesion: 0.25
@@ -1369,17 +1390,21 @@ Nodes (7): reviewer, description, mode, model, permissions, steps, system
 Cohesion: 0.29
 Nodes (7): verifier, description, mode, model, permissions, steps, system
 
-### Community 252 - "L'interface custom (direction artistique validée)"
-Cohesion: 0.33
-Nodes (5): Interface console CocoOS — référence, L'interface custom (direction artistique validée), Pièges QML rencontrés pendant la refonte, credits(), plainText()
+### Community 252 - "QHash"
+Cohesion: 0.20
+Nodes (11): QHash, cassert, cstdio, check(), QRect, QSize, focusBox(), main() (+3 more)
 
 ### Community 253 - "windows"
-Cohesion: 0.33
-Nodes (4): AH_EXPORT, AntiHookingDummyImport(), detours, windows
+Cohesion: 0.15
+Nodes (9): AH_EXPORT, AntiHookingDummyImport(), DllMain(), BOOL, detours, DWORD, HINSTANCE, LPVOID (+1 more)
 
-### Community 254 - "DeferredWakeHostTask"
-Cohesion: 0.40
-Nodes (5): handleComputerStateChanged, handlePairingCompleted, NvComputer, DeferredWakeHostTask, m_Computer
+### Community 254 - "vector"
+Cohesion: 0.23
+Nodes (15): Ecc, vector, addEccAndInterleave, encodeBinary, encodeSegments, encodeText, getAlignmentPatternPositions, getErrorCorrectionLevel (+7 more)
+
+### Community 255 - "StreamingPreferences"
+Cohesion: 0.15
+Nodes (10): StreamingPreferences, QString, StreamingPreferences, RichPresenceManager, RichPresenceManager::discordReady(), m_DiscordActive, RichPresenceManager::RichPresenceManager(), runCallbacks (+2 more)
 
 ### Community 256 - "_CSC_CONST_BUF"
 Cohesion: 0.33
@@ -1393,21 +1418,25 @@ Nodes (5): 5G (le « boss de fin », plus tard), 6. Matériel, BOM du prototype 
 Cohesion: 0.40
 Nodes (5): CFLAGS, CXXFLAGS, fail(), LDFLAGS, generate-dmg.sh script
 
-### Community 259 - "QVector"
-Cohesion: 0.60
-Nodes (3): QVector, ComputerManager, QAbstractListModel
+### Community 259 - "wm.cpp"
+Cohesion: 0.14
+Nodes (5): QString, WMUtils::getDrmCardOverride(), egl, wayland_client, xlib
 
 ### Community 260 - "Change"
 Cohesion: 0.40
 Nodes (5): Change, hasMuted, hasVolume, muted, volume
 
-### Community 261 - "getPenaltyScore"
-Cohesion: 0.80
-Nodes (5): array, finderPenaltyAddHistory, finderPenaltyCountPatterns, finderPenaltyTerminateAndCount, getPenaltyScore
+### Community 261 - "t"
+Cohesion: 0.14
+Nodes (13): Brief Claude Code — Micro (passthrough, coupure, réglages), Contenu du dossier, Contraintes non négociables, Mission, Phases et portes, Questions pour Marco (à poser en phase 0, ne pas deviner), 4. Transition « Plongée dans la tuile », t() (+5 more)
 
 ### Community 262 - "networkItem"
 Cohesion: 0.40
 Nodes (5): cellular(), networkItem(), wifiQuality(), wifiQualityKey(), Écran de veille — demandes de Marco (2026-10-27, après la phase 5)
+
+### Community 263 - "nvhttp.h"
+Cohesion: 0.17
+Nodes (8): CopySafeReadWriteLock, QReadWriteLock, NvComputer, NvDisplayMode, height, refreshRate, width, qnetworkreply
 
 ### Community 264 - "_VERTEX"
 Cohesion: 0.40
@@ -1445,13 +1474,13 @@ Nodes (3): Mémoire commune — reprise / passation, Passation, Reprise
 Cohesion: 0.50
 Nodes (3): SDL_ENABLE_STEAM_CONTROLLERS, SENSOR_REPORT_RATE_LIMIT_HZ, moonlight.sh script
 
-### Community 273 - "data"
-Cohesion: 0.50
-Nodes (4): data, rowCount, QModelIndex, QVariant
+### Community 273 - "Profiles.js"
+Cohesion: 0.22
+Nodes (8): checkPin(), copy(), fresh(), hasPin(), pinHash(), remove(), swap(), 15-16/12 — profils, comptes Steam, première configuration
 
-### Community 275 - "handleTouchFingerEvent"
-Cohesion: 0.50
-Nodes (4): SDL_TouchFingerEvent, handleAbsoluteFingerEvent, handleRelativeFingerEvent, handleTouchFingerEvent
+### Community 275 - "MappingFetcher"
+Cohesion: 0.18
+Nodes (12): QNetworkReply, QObject, Q_OBJECT, QNetworkAccessManager, QObject, MappingFetcher, handleMappingListFetched, m_Nam (+4 more)
 
 ### Community 276 - "Console DIY — cockpit quotidien"
 Cohesion: 0.50
@@ -1477,20 +1506,100 @@ Nodes (3): AVCodecContext, AVDictionary, prepareDecoderContext
 Cohesion: 0.67
 Nodes (3): AVHWDeviceType, fn_vkDestroySurfaceKHR, PlVkRenderer::PlVkRenderer()
 
+### Community 294 - "test.sh"
+Cohesion: 1.00
+Nodes (3): console_home_batches(), run_one(), test.sh script
+
+### Community 376 - "initialize"
+Cohesion: 0.15
+Nodes (13): QQuickWindow, QString, emitLaunchWarning, getAudioRendererCapabilities, initialize, testAudio, validateLaunch, PAUDIO_RENDERER_CALLBACKS (+5 more)
+
+### Community 377 - "Snapshot"
+Cohesion: 0.20
+Nodes (12): snapshot, quint64, QVector, Status, Snapshot, apps, revision, status (+4 more)
+
+### Community 378 - "Écran de veille CocoOS — spécification (version Premium, écrans 09 à 12)"
+Cohesion: 0.20
+Nodes (9): 1. Les quatre états et la règle de sélection, 2.1 Coin haut droit (heure + batterie), 2.2 Jaquette (format A4, 326 × 460, ratio 1:1,41), 2.4 Indication du bas, 2. Structure commune des écrans 09, 10, 11 (de l'arrière vers l'avant), 4. Animation d'entrée (le moment signature), 5. Formats de texte (français), 6. Correspondances CSS → QML recommandées (+1 more)
+
+### Community 379 - "CocoOS : écran d'accueil « Ambiant » (brief d'implémentation)"
+Cohesion: 0.20
+Nodes (9): 0. Règles du projet (non négociables), 1. Canevas et tokens, 2. Structure de l'écran (de l'arrière vers l'avant), 4. Traduction web → QML (pièges), 5. Données nécessaires (à brancher sur la couche Companion), 6. Décisions déjà prises dans le prototype (à confirmer ou changer), 7. Modifications demandées par rapport au prototype, 8. Critères d'acceptation (+1 more)
+
+### Community 380 - "companionclient.h"
+Cohesion: 0.22
+Nodes (8): QSharedPointer, MicStreamer, QNetworkAccessManager, QNetworkReply, QThread, QTimer, QWebSocket, qsslerror
+
+### Community 381 - "StreamMenu::prepare"
+Cohesion: 0.22
+Nodes (9): instance, QObject, QVariantMap, MixerItem, app, focus, pop, value (+1 more)
+
+### Community 382 - "Mélangeur de volume — spécification"
+Cohesion: 0.22
+Nodes (8): 0. Décisions (elles l'emportent sur tout le reste), 1. Tuile Volume du Centre de contrôle, 2. Disposition, 3. Contenu et navigation, 5. Sons, 6. Données du PC (HostCompanion), 7. À ne pas copier des planches, Mélangeur de volume — spécification
+
+### Community 383 - "onWsTextMessage"
+Cohesion: 0.39
+Nodes (6): cancelLaunch, finishQuit, launch, onWsTextMessage, quitGame, sendLaunchCancel
+
+### Community 384 - "QGuiApplication"
+Cohesion: 0.32
+Nodes (7): claim(), QString, name(), QGuiApplication, qlocalserver, qlocalsocket, qwindow
+
+### Community 385 - "4. Analyse de la latence"
+Cohesion: 0.25
+Nodes (8): 4. Analyse de la latence, Décodage (2,4 ms), Encodage PC (10,2 ms), Garder la 4K sur TV, La résolution « 2134p », Rendu (6,1 ms), Réception (0,7 ms) et file (0,1 ms), Réseau (25 ms de RTT)
+
+### Community 386 - "4. Timeline du démarrage à froid"
+Cohesion: 0.29
+Nodes (7): cubicBezier(), 4. Timeline du démarrage à froid, Constantes (ms, réf. 1280×720), Easings, Géométrie (à calculer une fois la police chargée), Phases, Ressort amorti
+
+### Community 387 - "StreamProfiles.js"
+Cohesion: 0.38
+Nodes (5): launchSettings(), networkDrop(), recommend(), resolutions(), Journée du 15/12 — avec Coco
+
+### Community 388 - "sdlaud.cpp"
+Cohesion: 0.29
+Nodes (4): AudioFormat, OPUS_MULTISTREAM_CONFIGURATION, SdlAudioRenderer::getAudioBufferFormat(), SdlAudioRenderer::prepareForPlayback()
+
+### Community 389 - "Brief Claude Code — Micro (passthrough, coupure, réglages)"
+Cohesion: 0.29
+Nodes (6): Brief Claude Code — Micro (passthrough, coupure, réglages), Contenu du dossier, Contraintes non négociables, Mission, Phases et portes, Questions pour Marco (à poser en phase 0, ne pas deviner)
+
+### Community 390 - "enet_uint32"
+Cohesion: 0.29
+Nodes (7): enet_uint32, ENetSocketSet, enet_host_random_seed(), enet_socket_wait(), enet_socketset_select(), enet_time_get(), enet_time_set()
+
+### Community 391 - "DeferredHostDeletionTask"
+Cohesion: 0.40
+Nodes (4): ComputerManager, DeferredHostDeletionTask, m_Computer, m_ComputerManager
+
+### Community 392 - "_WINDOW_STATE_CHANGE_INFO"
+Cohesion: 0.33
+Nodes (6): _WINDOW_STATE_CHANGE_INFO, displayIndex, height, stateChangeFlags, width, window
+
+### Community 394 - "wake"
+Cohesion: 0.50
+Nodes (4): wake(), 10. Outils de debug (variables d'environnement), Correspondance existant → cible, 5.8 Système
+
+### Community 396 - "DrmRenderer::exportEGLImages"
+Cohesion: 0.50
+Nodes (4): EGLDisplay, EGLImage, DrmRenderer::exportEGLImages(), DrmRenderer::initializeEGL()
+
 ## Knowledge Gaps
-- **2302 isolated node(s):** `qml-check.sh script`, `session-start.sh script`, `statusline.sh script`, `k_BlacklistedDlls`, `public` (+2297 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3695 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **101 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **2306 isolated node(s):** `qml-check.sh script`, `session-start.sh script`, `statusline.sh script`, `k_BlacklistedDlls`, `public` (+2301 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3703 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **100 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `QByteArray` connect `QByteArray` to `CompanionClient`, `OverlayManager`, `MicSystem`, `Message`, `Limelight.h`, `MicStreamer`, `Service`, `State`, `MainWindow`, `QObject`, `nvhttp.cpp`, `TstMicStreamer`, `AudioMixerClient`, `TestAudioMixerClient`, `QTimer`, `t`, `Record`, `NvComputer`, `FFmpegVideoDecoder`, `path.cpp`, `ProviderPrivate`, `PhoneUpload`, `QUrl`, `PlatformCrypto.c`, `computermodel.cpp`, `companionclient.cpp`, `WifiSetup`, `AppModel`, `wifisetup.cpp`, `QFile`, `BrowserPrivate`, `RecordPrivate`, `message.cpp`, `ResolverPrivate`, `nvhttp.h`, `TstSystem`, `d3d11va.cpp`, `overlaymanager.h`, `MicFrameBuilder`, `ProberPrivate`, `algorithm`, `identitymanager.cpp`, `HostnamePrivate`?**
-  _High betweenness centrality (0.189) - this node is a cross-community bridge._
-- **Why does `QStringList` connect `QStringList` to `CompanionClient`, `Mixer`, `MicSystem`, `SystemStatus`, `Limelight.h`, `MicStreamer`, `State`, `Session`, `SdlInputHandler`, `TstMicStreamer`, `streammenu.cpp`, `InputStatus`, `systemstatus.cpp`, `streamutils.cpp`, `ffmpeg-renderers/renderer.h`, `EglImageFactory`, `Frame`, `utility.h`, `MmalRenderer`, `Stats`, `TstSystem`, `tst_system.cpp`, `algorithm`, `qrcodegen.cpp`?**
-  _High betweenness centrality (0.065) - this node is a cross-community bridge._
-- **Why does `CompanionClient` connect `CompanionClient` to `CLAUDE.md — Console de streaming portable (projet DIY)`, `QStringList`, `2. État actuel du projet`, `SystemStatus`, `State`, `QByteArray`, `QTimer`, `t`, `Phases`, `companionclient.cpp`, `WifiSetup`, `Historique de la refonte CocoOS (phases 0 à 9)`, `connectEvents`, `CompanionSecurityTest`, `BrowserPrivate`, `11. Notes de build durables`, `ResolverPrivate`, `Mélangeur de volume — spécification`, `onSslErrors`, `algorithm`, `L'interface custom (direction artistique validée)`, `Référence détaillée — CocoOS (anciennes sections AGENTS.md)`?**
-  _High betweenness centrality (0.053) - this node is a cross-community bridge._
+- **Why does `QByteArray` connect `QByteArray` to `CompanionClient`, `OverlayManager`, `MicSystem`, `Record`, `MicStreamer`, `ffmpeg.h`, `downloadprotocol.h`, `Service`, `MainWindow`, `QObject`, `nvhttp.cpp`, `TstMicStreamer`, `AudioMixerClient`, `TestAudioMixerClient`, `QTimer`, `CocoOS — Animation de démarrage (« le O »)`, `NvComputer`, `FFmpegVideoDecoder`, `systemstatus.cpp`, `QString`, `ProviderPrivate`, `PhoneUpload`, `QUrl`, `PlatformCrypto.c`, `companionclient.cpp`, `WifiSetup`, `ComputerModel`, `AppModel`, `wifisetup.cpp`, `QFile`, `BrowserPrivate`, `RecordPrivate`, `message.cpp`, `ResolverPrivate`, `QtNetworkReplyException`, `d3d11va.cpp`, `overlaymanager.h`, `MicFrameBuilder`, `Message`, `ProberPrivate`, `algorithm`, `identitymanager.cpp`, `HostnamePrivate`, `companionclient.h`?**
+  _High betweenness centrality (0.160) - this node is a cross-community bridge._
+- **Why does `QStringList` connect `QStringList` to `CompanionClient`, `Mic`, `wm.cpp`, `MicSystem`, `SystemStatus`, `MicStreamer`, `downloadprotocol.h`, `Session`, `SdlInputHandler`, `SDL_compat.h`, `instance`, `InputStatus`, `systemstatus.cpp`, `streamutils.cpp`, `ffmpeg-renderers/renderer.h`, `EglImageFactory`, `Frame`, `inputstatus.cpp`, `SdlGamepadMapping`, `MmalRenderer`, `backend/streammenu.h`, `Stats`, `TstSystem`, `tst_system.cpp`, `algorithm`, `QrCode`, `StreamMenu::prepare`?**
+  _High betweenness centrality (0.066) - this node is a cross-community bridge._
+- **Why does `CompanionClient` connect `CompanionClient` to `CLAUDE.md — Console de streaming portable (projet DIY)`, `QStringList`, `2. État actuel du projet`, `onWsTextMessage`, `SystemStatus`, `QByteArray`, `QTimer`, `Phases`, `Format.js`, `companionclient.cpp`, `WifiSetup`, `Historique de la refonte CocoOS (phases 0 à 9)`, `connectEvents`, `CompanionSecurityTest`, `BrowserPrivate`, `11. Notes de build durables`, `ResolverPrivate`, `Mélangeur de volume — spécification`, `algorithm`, `State`, `companionclient.h`, `Mélangeur de volume — spécification`, `Référence détaillée — CocoOS (anciennes sections AGENTS.md)`?**
+  _High betweenness centrality (0.064) - this node is a cross-community bridge._
 - **Are the 17 inferred relationships involving `CompanionClient` (e.g. with `Dépendance de build `embedded` : QtWebSockets` and `Piège MOC : les types d'arguments de slots/signaux doivent être COMPLETS (Qt6)`) actually correct?**
   _`CompanionClient` has 17 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 11 inferred relationships involving `QByteArray` (e.g. with `pair` and `.setupLibrariesAndSpeedTest()`) actually correct?**
