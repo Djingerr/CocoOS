@@ -972,6 +972,8 @@ QtObject {
     readonly property int optContentTop: 24          // premier intitulé, sous les onglets
     readonly property int optPaneShift: 24           // l'onglet qui part glisse de 24 px…
     readonly property int optPaneFade: 260           // …en s'effaçant (260 ms) ; mouvement 420 ms curveMain
+    readonly property int optPaneFadeOut: 130        // (celui qui part s'efface en 130 ms, celui qui arrive
+    readonly property int optPaneFadeInDelay: 80     // attend 80 ms puis apparaît : pas de superposition)
     readonly property int optPaneMove: 420
     readonly property int optLegendGap: 22
     readonly property int optListBottom: 12          // entre la liste et la légende

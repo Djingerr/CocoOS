@@ -285,9 +285,18 @@ FocusScope {
                             }
                         }
                     }
+                    // Celle qui part s'efface vite ; l'autre attend un peu : elles ne se superposent pas.
+                    // (targetValue : posée avant le départ de l'animation, contrairement à `offset`)
                     Behavior on opacity {
+                        id: paneFade
                         enabled: root.opened
-                        NumberAnimation { duration: Theme.reducedMotion ? Theme.reducedSpring.duration : Theme.optPaneFade }
+                        SequentialAnimation {
+                            PauseAnimation { duration: paneFade.targetValue > 0 && !Theme.reducedMotion ? Theme.optPaneFadeInDelay : 0 }
+                            NumberAnimation {
+                                duration: Theme.reducedMotion ? Theme.reducedSpring.duration
+                                        : paneFade.targetValue > 0 ? Theme.optPaneFade - Theme.optPaneFadeInDelay : Theme.optPaneFadeOut
+                            }
+                        }
                     }
                     onChanged: function(key, value) { root.changed(key, value) }
                     onActionRequested: function(key) { root.actionRequested(key) }
