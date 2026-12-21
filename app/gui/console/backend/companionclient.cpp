@@ -1278,7 +1278,19 @@ void CompanionClient::respondUpdate(bool accept)
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     QJsonObject body{ { QStringLiteral("accept"), accept } };
     QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, reply, &QNetworkReply::deleteLater);
+    const QString sessionId = m_launchSessionId;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, sessionId]() {
+        reply->deleteLater();
+        const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QString code = QJsonDocument::fromJson(reply->readAll()).object().value(QStringLiteral("error"))
+                                 .toObject().value(QStringLiteral("code")).toString();
+        // 409 BAD_STATE : la session a déjà quitté la question (réponse en double) ; sa suite arrive en WS.
+        if ((http >= 200 && http < 300) || code == QLatin1String("BAD_STATE") || sessionId != m_launchSessionId) return;
+        qWarning() << "CompanionClient: réponse à la mise à jour refusée" << http << code;
+        sendLaunchCancel(sessionId);        // (sans effet si le PC l'a déjà oubliée)
+        m_launchSessionId.clear();
+        emit launchFailed(sessionId, code.isEmpty() ? QStringLiteral("UPDATE_UNANSWERED") : code, QString());
+    });
 }
 
 // Le flux d'une session ne démarre qu'une fois, qu'elle soit dite prête par READY ou par son état

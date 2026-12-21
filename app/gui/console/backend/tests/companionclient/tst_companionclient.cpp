@@ -439,6 +439,34 @@ private slots:
         QTest::qWait(1300);
         QCOMPARE(ready.size(), 2);
     }
+    // Réponse à la question de mise à jour refusée par le PC (session oubliée) ou perdue : le
+    // lancement finit avec un message ; 204, ou 409 BAD_STATE (déjà répondu), n'y changent rien.
+    void reponseALaMiseAJourRefusee() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        QByteArray update = http(204);
+        host.answer = [&](const QByteArray& r) {
+            return r.contains("/update ") ? update : r.contains("/cancel ") ? http(204) : QByteArray();
+        };
+        CompanionClient client;
+        host.pair(client);
+        const QString sid = QStringLiteral("aaaaaaaabbbbccccddddeeeeeeeeeeee");
+        QSignalSpy failed(&client, &CompanionClient::launchFailed);
+        client.m_launchSessionId = sid;
+        client.respondUpdate(true);
+        update = http(409, R"({"error":{"code":"BAD_STATE"}})");
+        client.respondUpdate(true);
+        QTRY_COMPARE_WITH_TIMEOUT(host.received.count("/update "), 2, 10000);
+        QTest::qWait(300);
+        QCOMPARE(failed.size(), 0);
+        update = http(404, R"({"error":{"code":"SESSION_NOT_FOUND"}})");
+        client.respondUpdate(true);
+        QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 1, 10000);
+        QCOMPARE(failed.first().at(0).toString(), sid);
+        QCOMPARE(failed.first().at(1).toString(), QStringLiteral("SESSION_NOT_FOUND"));
+        QVERIFY(client.m_launchSessionId.isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("POST /v1/launch/" + sid.toLatin1() + "/cancel"), 10000);
+    }
     // UPDATE_PROGRESS : `pct` est un réel de 0 à 1 (protocol.md §3), pas un entier.
     void progressionEnFraction() {
         CompanionClient client;
