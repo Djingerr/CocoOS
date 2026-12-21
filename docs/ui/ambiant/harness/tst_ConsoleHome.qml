@@ -414,11 +414,12 @@ Item {
 
         // Coupure en pleine partie : pas de dialogue, l'écran de lancement relance le même jeu.
         function test_5c4_lostStreamReconnects() {
-            var before = stackView.pushes
+            var before = stackView.pushes, resyncs = CompanionClient.resyncs
             ignoreWarning(/.*/)
             keyClick(Qt.Key_Return)
             tryCompare(stackView, "pushes", before + 1, 3000)
             loseStream()
+            compare(CompanionClient.resyncs, resyncs + 1)   // la liaison avec le Companion est rouverte avant la relance
             verify(launchScreen.covering)
             verify(!launchScreen.failed)
             verify(launchScreen.activeFocus)
@@ -836,6 +837,23 @@ Item {
             verify(!screen.launching)
         }
 
+        // Notre session finie sur le PC avant le flux (question de mise à jour sans réponse 5 min) :
+        // l'échec est dit tout de suite, pas d'attente sans fin ; ERROR attend la raison (LAUNCH_ERROR).
+        function test_8a_companionSessionEndedBeforeTheStream() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            keyClick(Qt.Key_Return)
+            tryCompare(launchScreen, "active", true, 1000)
+            CompanionClient.launchStateChanged("s", "game-0", "CHECKING")
+            CompanionClient.launchStateChanged("s", "game-0", "ERROR")
+            compare(launchScreen.error, "")
+            CompanionClient.launchStateChanged("s", "game-0", "ABORTED")
+            compare(launchScreen.errorTitle, "Le lancement a échoué")
+            compare(launchScreen.error, "Le lancement a été interrompu sur Djinger.")
+            keyClick(Qt.Key_Escape)
+            verify(!screen.launching)
+        }
+
         // Un autre jeu tient la session du PC : son nom est dit.
         function test_8b_companionLaunchOtherGameRunning() {
             CompanionClient.paired = true
@@ -844,6 +862,25 @@ Item {
             tryCompare(launchScreen, "active", true, 1000)
             CompanionClient.launchFailed("", "SESSION_ACTIVE", "Garry's Mod")
             compare(launchScreen.error, "Garry's Mod est encore ouvert sur Djinger. Fermez-le, puis réessayez.")
+            keyClick(Qt.Key_Escape)
+            verify(!screen.launching)
+        }
+
+        // Session fantôme : le PC dit SESSION_ACTIVE alors qu'aucun jeu n'y tourne. Elle est annulée
+        // et le jeu relancé, une seule fois ; un second refus est dit.
+        function test_8c_companionPhantomSessionIsCancelledOnce() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            var calls = CompanionClient.phantomCancels.length
+            keyClick(Qt.Key_Return)
+            tryCompare(launchScreen, "active", true, 1000)
+            CompanionClient.launchFailed("aaaaaaaabbbbccccddddeeeeeeeeeeee", "SESSION_ACTIVE", "Minecraft")
+            compare(CompanionClient.phantomCancels.length, calls + 1)
+            compare(CompanionClient.phantomCancels[calls], "aaaaaaaabbbbccccddddeeeeeeeeeeee:game-0")
+            compare(launchScreen.error, "")                  // la relance est en cours
+            CompanionClient.launchFailed("aaaaaaaabbbbccccddddeeeeeeeeeeee", "SESSION_ACTIVE", "Minecraft")
+            compare(CompanionClient.phantomCancels.length, calls + 1)
+            compare(launchScreen.error, "Minecraft est encore ouvert sur Djinger. Fermez-le, puis réessayez.")
             keyClick(Qt.Key_Escape)
             verify(!screen.launching)
         }
@@ -2761,6 +2798,31 @@ Item {
             CompanionClient.certFingerprint = ""
             CompanionClient.hostAddress = ""
             home.preferredHost = preference
+        }
+
+        // « Désappairer » sur le PC (401) : la saisie du code revient, même remise à plus tard par B,
+        // et ne repart pas d'elle-même une fois refermée.
+        function test_9y_q1RevokedTokenAsksForPairingOnce() {
+            var preference = home.preferredHost, starts = CompanionClient.pairingStarts
+            CompanionClient.paired = true
+            home.companionPairingDismissed = "q1r1"          // remise à plus tard, autrefois
+            home.preferredHost = home.activeHostName
+            CompanionClient.hostAddress = SystemStatus.hostAddress(ComputerManager, home.activeHostName)
+            CompanionClient.certFingerprint = "q1r1"
+            verify(!screen.staged)
+            CompanionClient.paired = false                   // le vrai client oublie son jeton…
+            CompanionClient.pairingRevoked()                 // …puis le dit
+            verify(screen.staged)
+            compare(CompanionClient.pairingStarts, starts + 1)
+            keyClick(Qt.Key_Escape)                          // B : plus tard
+            verify(!screen.staged)
+            wait(200)
+            verify(!screen.staged)
+            compare(CompanionClient.pairingStarts, starts + 1)
+            CompanionClient.certFingerprint = ""
+            CompanionClient.hostAddress = ""
+            home.preferredHost = preference
+            home.companionPairingDismissed = ""
         }
 
         // SEC-A-8 : un Companion d'un autre PC (ni l'adresse ni le nom du PC actif) n'ouvre

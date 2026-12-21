@@ -320,6 +320,22 @@ private slots:
         QCOMPARE(m_pc->count("GET /v1/session"), after);
     }
 
+    // PC muet (liaison coupée) : après 2 s sans réponse, son dernier état n'est plus « connu » ;
+    // le rideau se lève alors au délai de secours et le flux reste ouvert (StreamMenu).
+    void sessionMuetteDevientInconnue()
+    {
+        m_pc->answer("GET /v1/session", reply(200, R"({"state":"READY","gameVisible":false})"));
+        configure(m_fingerprint);
+        m_client->watchLaunch(true);
+        QVERIFY(waitFor([&] { return m_client->launch().known; }));
+        m_pc->answer("GET /v1/session", QByteArray());          // plus de réponse : requêtes retenues
+        QThread::msleep(1000);
+        QVERIFY(m_client->launch().known);                      // un relevé lent n'est pas encore une coupure
+        QVERIFY(waitFor([&] { return !m_client->launch().known; }, 3000));
+        QCOMPARE(m_client->launch().state, QStringLiteral("READY"));
+        m_client->watchLaunch(false);
+    }
+
     void steamPassagerPuisPersistant()
     {
         const QByteArray steam = reply(200, R"({"state":"READY","gameVisible":false,"steamPrompt":true})");
@@ -363,6 +379,16 @@ private slots:
         QCOMPARE(AudioMixerClient::curtainStep(true, true, seen), C::Lift);    // il revient
         QCOMPARE(AudioMixerClient::curtainStep(false, false, seen), C::Drop);
         QCOMPARE(AudioMixerClient::curtainStep(false, false, seen), C::Keep);  // levé à la demande : il reste
+    }
+
+    // Seuls les états de fin ferment le flux ; un état inconnu ou une session recréée (Companion
+    // relancé : nouveau sessionId, STREAMING) le gardent.
+    void finDeSessionExplicite()
+    {
+        for (const char* state : { "IDLE", "TEARDOWN", "ABORTED", "ERROR" })
+            QVERIFY2(AudioMixerClient::sessionEnded(QLatin1String(state)), state);
+        for (const char* state : { "READY", "STREAMING", "CHECKING", "UPDATING", "PAUSED_BY_HOST", "" })
+            QVERIFY2(!AudioMixerClient::sessionEnded(QLatin1String(state)), state);
     }
 
     // Companion d'avant /v1/session (404) : jamais « connu », le rideau se lèvera seul.

@@ -139,6 +139,9 @@ public:
     Q_INVOKABLE void respondUpdate(bool accept);
     // POST /v1/launch/{id}/cancel — abandon avant le stream (bouton B).
     Q_INVOKABLE void cancelLaunch();
+    // 409 SESSION_ACTIVE d'une session fantôme (launchFailed porte son sessionId) : POST …/cancel,
+    // puis launch(gameId) une fois la réponse reçue, sauf si B a annulé entre-temps.
+    Q_INVOKABLE void cancelAndLaunch(const QString& sessionId, const QString& gameId);
     // Un flux Moonlight tourne (jeu du Companion ou non : Discord sur le bureau…) : le micro part
     // vers le PC pendant tout le flux, comme en READY / STREAMING.
     Q_INVOKABLE void setStreamActive(bool active);
@@ -195,6 +198,7 @@ signals:
     void discovered(const QString& hostName, const QString& address);
     void pairingStarted(int expiresInSec);
     void pairingSucceeded();                  // confirm réussi (≠ propriété `paired`)
+    void pairingRevoked();                    // 401 : le PC ne connaît plus notre jeton (oublié ici)
     void moonlightPinFailed(const QString& pin);
     // PAIR_CODE_INVALID | PAIR_EXPIRED | PAIR_RATE_LIMITED (retryAfterSec : délai du host, 429)
     void pairingFailed(const QString& code, int retryAfterSec = 0);
@@ -219,9 +223,10 @@ signals:
     void launchStateChanged(const QString& sessionId, const QString& gameId, const QString& state);
     void updateRequired(const QString& sessionId, const QString& gameId, double sizeBytes);
     // `retryInSec` : Steam a raté un essai et réessaie dans tant de secondes ; -1 : il télécharge.
-    void updateProgress(const QString& sessionId, int pct, double bytesDone, double bytesTotal, int retryInSec);
+    void updateProgress(const QString& sessionId, double pct, double bytesDone, double bytesTotal, int retryInSec);
     void launchStarted(const QString& sessionId);   // POST /v1/launch accepté
     void launchReady(const QString& sessionId, const QString& apolloAppId);
+    // SESSION_ACTIVE : `sessionId` est celui de la session qui tient le PC (vide si le PC ne le dit pas).
     void launchFailed(const QString& sessionId, const QString& code, const QString& message);
     void gameStarted(const QString& gameId);
     void gameStopped(const QString& gameId, int playtimeSessionSec);
@@ -259,6 +264,8 @@ private:
     void loadPersisted();
     void persist();
     void sendLaunchCancel(const QString& sessionId);
+    void revokePairing();
+    void emitReady(const QString& sessionId, const QString& apolloAppId);   // une fois par session
     void cacheMedia();                        // indexe le cache, télécharge ce qui manque
     bool storeImage(const QByteArray& bytes, const QString& file); // image valide, cache sous 256 Mo
     void downloadRequest(const QString& gameId, bool cancel, const QString& suffix); // /v1/downloads/…
@@ -314,6 +321,7 @@ private:
     int m_cancelledSerial = 0;                 // B avant la réponse 200 : annulés jusqu'à ce numéro
     bool m_launchInFlight = false;             // le dernier POST /v1/launch attend sa réponse
     QStringList m_earlyLaunchEvents;           // WS arrivé avant la réponse du POST courant
+    QString m_readySessionId;                  // launchReady déjà émis pour cette session
 
     // Bibliothèque (snapshot + etag), gardée sur disque pour être là dès le démarrage
     QJsonArray m_libraryGames;

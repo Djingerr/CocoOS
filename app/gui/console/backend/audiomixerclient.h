@@ -11,6 +11,7 @@
 // Il suit aussi la session de lancement (GET /v1/session, 4 fois par seconde) : le rideau du
 // flux attend que le jeu soit à l'écran (StreamMenu). Même fil, même PC, même épinglage.
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QMutex>
 #include <QObject>
@@ -51,7 +52,7 @@ public:
     };
     // GET /v1/session (HostCompanion docs/protocol.md §2).
     struct Launch {
-        bool known = false;        // une réponse du PC est arrivée depuis watchLaunch(true)
+        bool known = false;        // une réponse du PC est arrivée il y a moins de 2 s (launch())
         QString state;             // "READY", "STREAMING", "ERROR", "IDLE"…
         bool gameVisible = false;  // la fenêtre du jeu a été à l'écran (ne repasse pas à faux)
         bool gameOnScreen = false; // elle y est en ce moment (Companion plus ancien : gameVisible)
@@ -76,6 +77,13 @@ public:
         if (waiting || !seen) return Curtain::Keep;
         seen = false;
         return Curtain::Drop;
+    }
+
+    // La session est finie sur le PC (états de fin de protocol.md §3) : le flux se ferme. Tout autre
+    // état, même inconnu (ajouté plus tard), garde la partie ouverte.
+    static bool sessionEnded(const QString& state) {
+        return state == QLatin1String("IDLE") || state == QLatin1String("TEARDOWN")
+            || state == QLatin1String("ABORTED") || state == QLatin1String("ERROR");
     }
 
     // Le client partagé, sur son fil (créé au premier appel : depuis le fil principal).
@@ -121,6 +129,7 @@ private:
     QHash<QString, Change> m_pending;   // réglages pas encore envoyés
     QSet<QString> m_inFlight;           // POST en cours, par appli
     Launch m_launch;
+    QElapsedTimer m_launchAt;           // la dernière réponse de /v1/session
     bool m_watchLaunch = false;
     quint64 m_launchGeneration = 0;
 

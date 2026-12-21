@@ -194,6 +194,10 @@ FocusScope {
             markClosing(8000)
         }
         var reconnect = streamLost && exit === ""
+        // Flux perdu : la liaison avec le Companion a pu mourir sans le dire (pendant le flux,
+        // l'interface ne tourne pas) ; on la rouvre avant de relancer, comme au réveil.
+        if (streamLost) CompanionClient.resync()
+        else if (fromGame) CompanionClient.refreshLibrary()   // on a pu installer ou retirer un jeu sur le PC
         streamLost = false
         if (exit !== "") reconnectTries = 0
         // Un échec dit (ou une nouvelle tentative) pendant que la page de flux était au-dessus
@@ -201,7 +205,6 @@ FocusScope {
         var keptScreen = reconnect || reconnectTries > 0 || launchScreen.covering && launchScreen.failed
         if (!keptScreen) endLaunch()
         if (reconnect) reconnectLater()
-        if (fromGame) CompanionClient.refreshLibrary()   // on a pu installer ou retirer un jeu sur le PC
         refreshOptions()   // (la résolution « native » n'est connue qu'une fois à l'écran)
         if (keptScreen) launchScreen.forceActiveFocus()    // A Réessayer, B Annuler
         else homeScreen.forceActiveFocus()
@@ -1567,6 +1570,8 @@ FocusScope {
         return !!info && info.updateRequired === true && info.isInstalled !== false && !(app && app.running)
     }
     property bool launchUpdateKnown: false
+    property string launchGameId: ""                // gameId du Companion du lancement en cours (vide : direct)
+    property bool launchPhantomCancelled: false     // session fantôme du PC déjà annulée pour ce lancement
 
     // Codes LAUNCH_ERROR (protocol.md §3) : le message du PC n'est qu'une note de débogage en
     // français, gardée dans le journal.
@@ -1857,6 +1862,8 @@ FocusScope {
         launchCompanion = gameId !== ""
         launchReady = gameId === ""
         launchUpdateKnown = gameId !== "" && !launchResume && updatePending(companionGames[item.name.toLowerCase()], null)
+        launchGameId = gameId
+        launchPhantomCancelled = false
         if (!afterWake && !kept) {
             launchOpened = false
             launchScreen.image = homeScreen.backdrop
@@ -4702,6 +4709,13 @@ FocusScope {
                            : qsTr("Le téléchargement de %1 a échoué").arg(name))
         }
 
+        // Le PC a oublié notre jeton (« Désappairer ») : le client l'a oublié aussi. La saisie du code
+        // revient, même remise à plus tard, une fois (plus de jeton : plus de refus).
+        function onPairingRevoked() {
+            home.launchLog("jeton refusé par le PC : nouvel appairage du Companion")
+            home.companionPairingDismissed = ""
+        }
+
         function onPairingSucceeded() {
             companionPairing.errorText = ""
             // Si un appairage Moonlight est en cours, soumettre son PIN maintenant.
@@ -4719,6 +4733,11 @@ FocusScope {
             } else if (state === "UP_TO_DATE" || state === "ARMING") {
                 launchScreen.progress = -1
                 launchScreen.step = launchScreen.steps.length - 2   // « Lancement de … »
+            } else if (state === "IDLE" || state === "ABORTED" || state === "TEARDOWN") {
+                // Notre session finie sur le PC avant le flux (question de mise à jour restée sans
+                // réponse 5 min, /v1/quit ailleurs) : l'échec tout de suite, pas l'attente sans fin.
+                // (ERROR : LAUNCH_ERROR suit, avec la raison.)
+                home.launchFailed(qsTr("Le lancement a été interrompu sur %1.").arg(home.launchHost || home.activeHostName))
             }
         }
         function onUpdateRequired(sessionId, gameId, sizeBytes) {
@@ -4758,6 +4777,16 @@ FocusScope {
         }
         function onLaunchFailed(sessionId, code, message) {
             if (home.launchIndex < 0) return
+            // Le PC garde une session alors qu'aucun jeu n'y tourne (console coupée devant la question de
+            // mise à jour, Companion relancé) : on l'annule et on relance, une fois. Un jeu ouvert garde
+            // le message (et, depuis l'accueil, « Fermer et jouer »).
+            if (code === "SESSION_ACTIVE" && sessionId !== "" && home.launchGameId !== ""
+                    && !home.launchPhantomCancelled && home.runningId() === 0) {
+                home.launchPhantomCancelled = true
+                home.launchLog("session " + sessionId + " sans jeu sur le PC : annulée, puis relance")
+                CompanionClient.cancelAndLaunch(sessionId, home.launchGameId)
+                return
+            }
             home.launchLog("échec du PC : " + code + (message ? " (" + message + ")" : ""))
             home.launchFailed(home.launchErrorText(code, message))
             if (code === "UPDATE_FAILED") launchScreen.errorTitle = qsTr("La mise à jour a échoué")

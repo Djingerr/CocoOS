@@ -6,8 +6,11 @@
 //     unshare -rn sh -c 'ip link set lo up && ./tst_companionclient'
 // (serveur TLS local sur 127.0.0.1 seulement ; openssl requis pour les certificats de test)
 #include <QtTest>
+#include <functional>
 #include <memory>
+#include <QBuffer>
 #include <QHostAddress>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSettings>
@@ -47,6 +50,58 @@ extern "C" int chmod(const char* path, mode_t mode) noexcept
 #define private public
 #include "companionclient.h"
 #undef private
+
+// Faux Companion TLS local (127.0.0.1, certificat auto-signé) : `answer` reçoit chaque morceau
+// de requête lu et rend la réponse HTTP à écrire, ou rien pour la retenir.
+struct FakeHost
+{
+    QTemporaryDir dir;
+    QSslCertificate cert;
+    QSslServer server;
+    QByteArray received;
+    std::function<QByteArray(const QByteArray&)> answer;
+
+    bool start()
+    {
+        QProcess openssl;
+        openssl.setWorkingDirectory(dir.path());
+        openssl.start(QStringLiteral("openssl"), { "req", "-x509", "-subj", "/CN=pc", "-newkey", "ec", "-pkeyopt",
+                      "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1", "-keyout", "k.pem", "-out", "c.pem" });
+        if (!openssl.waitForFinished(15000) || openssl.exitCode() != 0) return false;
+        QFile certFile(dir.filePath(QStringLiteral("c.pem"))), keyFile(dir.filePath(QStringLiteral("k.pem")));
+        if (!certFile.open(QIODevice::ReadOnly) || !keyFile.open(QIODevice::ReadOnly)) return false;
+        cert = QSslCertificate(&certFile);
+        QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
+        ssl.setLocalCertificate(cert);
+        ssl.setPrivateKey(QSslKey(&keyFile, QSsl::Ec));
+        ssl.setPeerVerifyMode(QSslSocket::VerifyNone);
+        server.setSslConfiguration(ssl);
+        QObject::connect(&server, &QSslServer::pendingConnectionAvailable, &server, [this] {
+            while (QTcpSocket* s = server.nextPendingConnection())
+                QObject::connect(s, &QIODevice::readyRead, s, [this, s] {
+                    const QByteArray chunk = s->readAll();
+                    received += chunk;
+                    const QByteArray response = answer ? answer(chunk) : QByteArray();
+                    if (!response.isEmpty()) s->write(response);
+                });
+        });
+        return server.listen(QHostAddress::LocalHost);
+    }
+    // Le client, appairé à ce faux PC.
+    void pair(CompanionClient& client)
+    {
+        client.m_hostAddress = QHostAddress(QHostAddress::LocalHost);
+        client.m_port = server.serverPort();
+        client.m_token = QStringLiteral("jeton");
+        client.m_pinnedFingerprint = client.m_certFingerprint
+            = QString::fromLatin1(cert.digest(QCryptographicHash::Sha256).toHex());
+    }
+};
+static QByteArray http(int code, const QByteArray& body = QByteArray())
+{
+    return "HTTP/1.1 " + QByteArray::number(code) + " X\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+        + QByteArray::number(body.size()) + "\r\n\r\n" + body;
+}
 
 class CompanionSecurityTest : public QObject
 {
@@ -347,6 +402,193 @@ private slots:
         QCOMPARE(ready.first().first().toString(), second);
         client.onWsTextMessage(readyMessage.arg(first));
         QCOMPARE(ready.size(), 1);
+    }
+    // READY perdu (WebSocket coupé à ce moment-là, le Companion déployé ne rejoue que le dernier
+    // LAUNCH_STATE) : l'état READY de notre session ouvre le flux, une seule fois, même si le
+    // message READY arrive ensuite. Les deux à la suite : un seul départ, avec apolloAppId.
+    void readyParLEtatDeLaSession() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        const QString sid = QStringLiteral("aaaaaaaabbbbccccddddeeeeeeeeeeee");
+        host.answer = [&](const QByteArray& r) {
+            return r.contains("POST /v1/launch ") ? http(200, "{\"sessionId\":\"" + sid.toLatin1() + "\"}") : QByteArray();
+        };
+        CompanionClient client;
+        host.pair(client);
+        QSignalSpy started(&client, &CompanionClient::launchStarted);
+        QSignalSpy ready(&client, &CompanionClient::launchReady);
+        const QString state = QStringLiteral("{\"type\":\"LAUNCH_STATE\",\"payload\":{\"sessionId\":\"%1\",\"state\":\"%2\"}}");
+        const QString readyMessage = QStringLiteral("{\"type\":\"READY\",\"payload\":{\"sessionId\":\"%1\",\"apolloAppId\":\"Jeu\"}}");
+        client.launch(QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c"));
+        QTRY_COMPARE_WITH_TIMEOUT(started.size(), 1, 10000);
+        client.onWsTextMessage(state.arg(QStringLiteral("11111111222233334444555555555555"), QStringLiteral("READY")));
+        client.onWsTextMessage(state.arg(sid, QStringLiteral("STREAMING")));   // reconnexion : READY manqué
+        QTRY_COMPARE_WITH_TIMEOUT(ready.size(), 1, 3000);
+        QCOMPARE(ready.first().at(0).toString(), sid);
+        QVERIFY(ready.first().at(1).toString().isEmpty());
+        client.onWsTextMessage(readyMessage.arg(sid));          // READY rejoué ensuite : pas de second flux
+        client.onWsTextMessage(state.arg(sid, QStringLiteral("STREAMING")));
+        QTest::qWait(1300);
+        QCOMPARE(ready.size(), 1);
+
+        // Reprise du même jeu (même sessionId) : l'état puis READY, un seul départ, avec l'app.
+        client.launch(QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c"));
+        QTRY_COMPARE_WITH_TIMEOUT(started.size(), 2, 10000);
+        client.onWsTextMessage(state.arg(sid, QStringLiteral("READY")));
+        client.onWsTextMessage(readyMessage.arg(sid));
+        QCOMPARE(ready.size(), 2);
+        QCOMPARE(ready.last().at(1).toString(), QStringLiteral("Jeu"));
+        QTest::qWait(1300);
+        QCOMPARE(ready.size(), 2);
+    }
+    // Réponse à la question de mise à jour refusée par le PC (session oubliée) ou perdue : le
+    // lancement finit avec un message ; 204, ou 409 BAD_STATE (déjà répondu), n'y changent rien.
+    void reponseALaMiseAJourRefusee() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        QByteArray update = http(204);
+        host.answer = [&](const QByteArray& r) {
+            return r.contains("/update ") ? update : r.contains("/cancel ") ? http(204) : QByteArray();
+        };
+        CompanionClient client;
+        host.pair(client);
+        const QString sid = QStringLiteral("aaaaaaaabbbbccccddddeeeeeeeeeeee");
+        QSignalSpy failed(&client, &CompanionClient::launchFailed);
+        client.m_launchSessionId = sid;
+        client.respondUpdate(true);
+        update = http(409, R"({"error":{"code":"BAD_STATE"}})");
+        client.respondUpdate(true);
+        QTRY_COMPARE_WITH_TIMEOUT(host.received.count("/update "), 2, 10000);
+        QTest::qWait(300);
+        QCOMPARE(failed.size(), 0);
+        update = http(404, R"({"error":{"code":"SESSION_NOT_FOUND"}})");
+        client.respondUpdate(true);
+        QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 1, 10000);
+        QCOMPARE(failed.first().at(0).toString(), sid);
+        QCOMPARE(failed.first().at(1).toString(), QStringLiteral("SESSION_NOT_FOUND"));
+        QVERIFY(client.m_launchSessionId.isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("POST /v1/launch/" + sid.toLatin1() + "/cancel"), 10000);
+    }
+    // 409 SESSION_ACTIVE : le sessionId de la session qui tient le PC est remis (à la racine pour le
+    // Companion déployé, dans `error` pour le suivant) ; cancelAndLaunch l'annule puis relance une
+    // fois la réponse reçue, jamais après B.
+    void sessionFantomeAnnuleePuisRelancee() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        const QByteArray sid = "aaaaaaaabbbbccccddddeeeeeeeeeeee";
+        QByteArray conflict = http(409, "{\"error\":{\"code\":\"SESSION_ACTIVE\",\"gameName\":\"Hades\"},\"sessionId\":\"" + sid + "\"}");
+        host.answer = [&](const QByteArray& r) {
+            if (r.contains("POST /v1/launch ")) return conflict;
+            return QByteArray();                                  // /cancel : retenu
+        };
+        CompanionClient client;
+        host.pair(client);
+        QSignalSpy failed(&client, &CompanionClient::launchFailed);
+        const QString game = QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c");
+        client.launch(game);
+        QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 1, 10000);
+        QCOMPARE(failed.last().at(0).toString(), QString::fromLatin1(sid));
+        QCOMPARE(failed.last().at(1).toString(), QStringLiteral("SESSION_ACTIVE"));
+        QCOMPARE(failed.last().at(2).toString(), QStringLiteral("Hades"));
+        conflict = http(409, "{\"error\":{\"code\":\"SESSION_ACTIVE\",\"sessionId\":\"" + sid + "\"}}");
+        client.launch(game);
+        QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 2, 10000);
+        QCOMPARE(failed.last().at(0).toString(), QString::fromLatin1(sid));
+
+        // Annulation puis relance, après la réponse à /cancel seulement.
+        host.received.clear();
+        client.cancelAndLaunch(QString::fromLatin1(sid), game);
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("POST /v1/launch/" + sid + "/cancel"), 10000);
+        QTest::qWait(200);
+        QVERIFY(!host.received.contains("POST /v1/launch "));
+        host.answer = [&](const QByteArray& r) { return r.contains("/cancel ") ? http(204) : conflict; };
+        host.received.clear();
+        client.cancelAndLaunch(QString::fromLatin1(sid), game);
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("POST /v1/launch "), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 3, 10000);
+        // B pendant l'annulation (avant sa réponse 204) : pas de relance.
+        host.received.clear();
+        client.cancelAndLaunch(QString::fromLatin1(sid), game);
+        client.cancelLaunch();
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("/cancel"), 10000);
+        QTest::qWait(500);
+        QVERIFY(!host.received.contains("POST /v1/launch "));
+    }
+    // « Désappairer » sur le PC : le premier 401 fait oublier le jeton (disque compris), une fois ;
+    // le PC et son certificat restent connus pour l'appairer de nouveau, rien ne repart en boucle.
+    void jetonRevoqueOublieUneFois() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        host.answer = [&](const QByteArray& r) {
+            return r.contains("GET /v1/") ? http(401, R"({"error":{"code":"UNAUTHORIZED"}})") : QByteArray();
+        };
+        CompanionClient client;
+        host.pair(client);
+        client.persist();
+        QSignalSpy revoked(&client, &CompanionClient::pairingRevoked);
+        client.refreshLibrary();
+        client.refreshStorage();
+        QTRY_COMPARE_WITH_TIMEOUT(revoked.size(), 1, 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(host.received.count("Bearer jeton"), 2, 10000);
+        QTest::qWait(300);
+        QCOMPARE(revoked.size(), 1);                     // deux refus, un seul signal
+        QVERIFY(!client.paired());
+        QCOMPARE(client.state(), CompanionClient::Found);
+        QVERIFY(!client.certFingerprint().isEmpty());
+        QVERIFY(!client.m_wantEvents);
+        QVERIFY(QSettings().value(QStringLiteral("ConsoleUi/companion/token")).toString().isEmpty());
+        host.received.clear();
+        client.refreshLibrary();
+        client.connectEvents();
+        QTest::qWait(300);
+        QVERIFY(host.received.isEmpty());                // plus aucune requête authentifiée
+    }
+    // Cache d'images plein (256 Mo) : les plus anciennes des images que la bibliothèque ne montre
+    // plus partent jusqu'à 80 % du plafond ; une image montrée reste ; rien à retirer : refus.
+    void cachePleinFaitDeLaPlace() {
+        QTemporaryDir dir;
+        CompanionClient client;
+        client.m_cacheDir = dir.path();
+        auto sparse = [&](const QString& name, qint64 size, int ageSec) {
+            QFile f(dir.filePath(name));
+            QVERIFY(f.open(QIODevice::WriteOnly) && f.resize(size));      // creux : rien d'écrit sur le disque
+            QVERIFY(f.setFileTime(QDateTime::currentDateTime().addSecs(-ageSec), QFileDevice::FileModificationTime));
+        };
+        const qint64 mb = 1024 * 1024;
+        sparse(QStringLiteral("bg-ancien"), 120 * mb, 3000);
+        sparse(QStringLiteral("bg-moins-ancien"), 60 * mb, 2000);
+        sparse(QStringLiteral("bg-montre"), 70 * mb, 4000);          // la plus ancienne, mais montrée
+        sparse(QStringLiteral("library.json"), 1 * mb, 5000);
+        client.m_media.insert(QStringLiteral("bg:x"), QUrl::fromLocalFile(dir.filePath(QStringLiteral("bg-montre"))).toString());
+        QByteArray png;
+        QBuffer buffer(&png);
+        QVERIFY(buffer.open(QIODevice::WriteOnly) && QImage(8, 8, QImage::Format_RGB32).save(&buffer, "PNG"));
+        sparse(QStringLiteral("bg-recent"), 10 * mb, 10);               // 261 Mo : plein
+        QVERIFY(client.storeImage(png, dir.filePath(QStringLiteral("bg-nouveau"))));
+        QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("bg-ancien"))));       // la plus ancienne non montrée
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("bg-moins-ancien"))));  // 141 Mo < 80 % : assez
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("bg-montre"))));
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("library.json"))));
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("bg-nouveau"))));
+        // Plein d'images montrées : refus, rien retiré.
+        sparse(QStringLiteral("bg-montre2"), 200 * mb, 100);
+        client.m_media.insert(QStringLiteral("bg:y"), QUrl::fromLocalFile(dir.filePath(QStringLiteral("bg-montre2"))).toString());
+        client.m_media.insert(QStringLiteral("bg:z"), QUrl::fromLocalFile(dir.filePath(QStringLiteral("bg-moins-ancien"))).toString());
+        client.m_media.insert(QStringLiteral("bg:w"), QUrl::fromLocalFile(dir.filePath(QStringLiteral("bg-recent"))).toString());
+        client.m_media.insert(QStringLiteral("bg:v"), QUrl::fromLocalFile(dir.filePath(QStringLiteral("bg-nouveau"))).toString());
+        QVERIFY(!client.storeImage(png, dir.filePath(QStringLiteral("bg-refuse"))));
+        QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("bg-refuse"))));
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("library.json"))));
+    }
+    // UPDATE_PROGRESS : `pct` est un réel de 0 à 1 (protocol.md §3), pas un entier.
+    void progressionEnFraction() {
+        CompanionClient client;
+        client.m_launchSessionId = QStringLiteral("aaaaaaaabbbbccccddddeeeeeeeeeeee");
+        QSignalSpy progress(&client, &CompanionClient::updateProgress);
+        client.onWsTextMessage(QStringLiteral("{\"type\":\"UPDATE_PROGRESS\",\"payload\":{\"sessionId\":\"%1\",\"pct\":0.42,"
+                                              "\"bytesDone\":42,\"bytesTotal\":100}}").arg(client.m_launchSessionId));
+        QCOMPARE(progress.size(), 1);
+        QCOMPARE(progress.first().at(1).toDouble(), 0.42);
     }
     // /v1/quit : fini au retour au repos du PC (IDLE, d'une session qu'elle n'a pas lancée
     // comprise), une seule fois ; un refus (409 NO_ACTIVE_GAME) finit aussitôt, sans fermeture.

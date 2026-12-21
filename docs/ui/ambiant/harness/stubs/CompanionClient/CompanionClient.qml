@@ -89,10 +89,11 @@ QtObject {
     signal libraryChanged()
     signal pairingFailed(string code, int retryAfterSec)
     signal pairingSucceeded()
+    signal pairingRevoked()             // 401 : le vrai oublie son jeton (paired faux) avant de l'émettre
     signal moonlightPinFailed(string pin)
     signal launchStateChanged(string sessionId, string gameId, string state)
     signal updateRequired(string sessionId, string gameId, double sizeBytes)
-    signal updateProgress(string sessionId, int pct, double bytesDone, double bytesTotal, int retryInSec)
+    signal updateProgress(string sessionId, double pct, double bytesDone, double bytesTotal, int retryInSec)
     signal launchReady(string sessionId, string apolloAppId)
     signal launchFailed(string sessionId, string code, string message)
     signal downloadStateChanged(string gameId, string state, double bytesDone, double bytesTotal)
@@ -130,11 +131,14 @@ QtObject {
     function launch(gameId) { launched = gameId }
     function respondUpdate(accept) { updateAnswers = updateAnswers.concat([accept]) }
     function cancelLaunch() { cancels++ }
+    property var phantomCancels: []     // « <sessionId>:<gameId> » de chaque cancelAndLaunch
+    function cancelAndLaunch(sessionId, gameId) { phantomCancels = phantomCancels.concat([sessionId + ":" + gameId]); launched = gameId }
     function quitGame() { companionQuits++ }
     property bool streamActive: false
     function setStreamActive(active) { streamActive = active }
     function refreshLibrary() { libraryRefreshes++ }
-    function resync() { libraryRefreshes++ }
+    property int resyncs: 0            // resync() : liaisons rouvertes (réveil, flux perdu)
+    function resync() { resyncs++; libraryRefreshes++ }
     function download(gameId) { downloadCalls = downloadCalls.concat(["download:" + gameId]) }
     function pauseDownload(gameId) { downloadCalls = downloadCalls.concat(["pause:" + gameId]) }
     function cancelDownload(gameId) { downloadCalls = downloadCalls.concat(["cancel:" + gameId]) }

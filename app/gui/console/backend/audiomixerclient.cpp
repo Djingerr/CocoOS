@@ -102,7 +102,10 @@ void AudioMixerClient::setMuted(const QString& id, bool muted)
 AudioMixerClient::Launch AudioMixerClient::launch() const
 {
     QMutexLocker locker(&m_lock);
-    return m_launch;
+    Launch launch = m_launch;
+    // PC muet depuis 2 s (liaison coupée, Companion qui redémarre) : son dernier état ne vaut plus.
+    if (launch.known && m_launchAt.hasExpired(2000)) launch.known = false;
+    return launch;
 }
 
 void AudioMixerClient::watchLaunch(bool on)
@@ -236,6 +239,7 @@ void AudioMixerClient::requestLaunch()
             return;
         }
         m_launch.known = true;
+        m_launchAt.start();
         m_launch.state = o.value(QStringLiteral("state")).toString();
         m_launch.gameVisible = o.value(QStringLiteral("gameVisible")).toBool();
         m_launch.gameOnScreen = o.value(QStringLiteral("gameOnScreen")).toBool(m_launch.gameVisible);

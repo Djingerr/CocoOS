@@ -94,6 +94,15 @@ CompanionClient::CompanionClient(QObject* parent)
         else m_peerCertificate = cert;
     });
 
+    // 401 à une requête portant notre jeton : il a été révoqué (« Désappairer » sur le PC). Un seul
+    // passage : le jeton oublié, plus aucune requête authentifiée ne part, donc plus de 401.
+    connect(m_nam, &QNetworkAccessManager::finished, this, [this](QNetworkReply* reply) {
+        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 401 && !m_token.isEmpty()
+                && reply->request().rawHeader("Authorization") == QByteArray("Bearer ") + m_token.toUtf8()) {
+            revokePairing();
+        }
+    });
+
     // Filet de sécurité : LIBRARY_UPDATED perdu (WebSocket coupé, GET échoué pendant que le PC est
     // occupé) laissait la console sur une bibliothèque périmée, par exemple un jeu fini de
     // télécharger encore « non installé ». Le GET est conditionnel (If-None-Match) : 304 s'il n'a rien changé.
@@ -515,6 +524,21 @@ void CompanionClient::forgetHost()
     setState(Idle);
 }
 
+// Jeton refusé par le PC : il est oublié (disque compris), le PC et son certificat épinglé restent
+// connus. ConsoleHome montre alors l'appairage du Companion, une fois.
+void CompanionClient::revokePairing()
+{
+    qWarning() << "CompanionClient: jeton refusé par le PC (401) : appairage à refaire";
+    disconnectEvents();
+    m_token.clear();
+    m_launchSessionId.clear();
+    updateMic();                // (le micro suit paired())
+    persist();
+    setState(Found);
+    emit stateChanged();        // paired() a changé, même si l'état était déjà Found
+    emit pairingRevoked();
+}
+
 // ---------------------------------------------------------------------------
 // TLS / TOFU
 // ---------------------------------------------------------------------------
@@ -696,8 +720,9 @@ QVariantList CompanionClient::games() const
 // jeux installés ou téléchargeables (ceux de l'étagère) qui manquent. Le chemin
 // de l'image côté PC entre dans le nom du fichier : quand Playnite la change, elle est
 // retéléchargée.
-// ponytail: le cache ne fait que grandir (une image par jeu et par version) ;
-// purger les fichiers inconnus de la bibliothèque s'il pèse trop sur l'eMMC.
+// Plafond de 256 Mo (storeImage) : les images que plus rien ne montre partent d'abord.
+// ponytail: au-delà, les images montrées elles-mêmes (environ 130 jeux) restent refusées ;
+// réduire leur taille côté PC ou relever le plafond si la bibliothèque grandit encore.
 void CompanionClient::cacheMedia()
 {
     // Média → champ de GameInfo qui dit s'il existe sur le PC (et où).
@@ -750,7 +775,7 @@ void CompanionClient::cacheMedia()
 }
 
 // Une image reçue du PC, vérifiée (lisible, pas démesurée), écrite dans le cache s'il reste
-// sous 256 Mo.
+// sous 256 Mo, au besoin après en avoir retiré les images que plus rien ne montre.
 bool CompanionClient::storeImage(const QByteArray& bytes, const QString& file)
 {
     QBuffer buffer;
@@ -761,10 +786,25 @@ bool CompanionClient::storeImage(const QByteArray& bytes, const QString& file)
     if (!reader.canRead() || !size.isValid() || size.width() > 8192 || size.height() > 8192
             || qint64(size.width()) * size.height() > 32000000) return false;
     QDir().mkpath(m_cacheDir);
+    const qint64 cap = 256 * 1024 * 1024;
     qint64 used = 0;
-    const auto files = QDir(m_cacheDir).entryInfoList(QDir::Files);
+    const auto files = QDir(m_cacheDir).entryInfoList(QDir::Files, QDir::Time | QDir::Reversed);   // les plus anciens d'abord
     for (const auto& entry : files) used += entry.size();
-    if (used + bytes.size() > 256 * 1024 * 1024) return false;
+    if (used + bytes.size() > cap) {
+        // Place faite jusqu'à 80 % du plafond, en retirant les plus anciennes des images que la
+        // bibliothèque ne montre plus (version remplacée, aperçu non choisi, jeu retiré). Une image
+        // montrée n'est jamais retirée : cacheMedia la retéléchargerait aussitôt, sans fin.
+        QSet<QString> shown;
+        for (const QString& url : std::as_const(m_media)) shown.insert(QUrl(url).toLocalFile());
+        for (const auto& entry : files) {
+            if (used + bytes.size() <= cap * 4 / 5) break;
+            const QString path = entry.absoluteFilePath();
+            if (shown.contains(path) || path == QFileInfo(file).absoluteFilePath()
+                    || entry.fileName() == QLatin1String("library.json")) continue;
+            if (QFile::remove(path)) used -= entry.size();
+        }
+        if (used + bytes.size() > cap) return false;
+    }
     QSaveFile out(file);
     if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit()) {
         qWarning() << "CompanionClient: cannot write" << file;
@@ -1165,21 +1205,28 @@ void CompanionClient::onWsTextMessage(const QString& message)
         // Dès READY : pendant le flux, ce fil ne verra plus passer STREAMING (Session::exec).
         m_micSession = st == QLatin1String("READY") || st == QLatin1String("STREAMING");
         updateMic();
+        // Le message READY suit cet état de quelques millisecondes et porte apolloAppId. Perdu (WebSocket
+        // coupé à ce moment-là : le Companion déployé ne rejoue que ce LAUNCH_STATE), l'état suffit.
+        const QString sid = p.value("sessionId").toString();
+        if (m_micSession && sid != m_readySessionId) {
+            QTimer::singleShot(1000, this, [this, sid]() {
+                if (sid == m_launchSessionId) emitReady(sid, QString());
+            });
+        }
     } else if (type == QLatin1String("UPDATE_REQUIRED")) {
         emit updateRequired(p.value("sessionId").toString(),
                             p.value("gameId").toString(),
                             p.value("sizeBytes").toDouble());
     } else if (type == QLatin1String("UPDATE_PROGRESS")) {
         emit updateProgress(p.value("sessionId").toString(),
-                            p.value("pct").toInt(),
+                            p.value("pct").toDouble(),   // 0..1 (protocol.md §3)
                             p.value("bytesDone").toDouble(),
                             p.value("bytesTotal").toDouble(),
                             p.value("retryInSec").toInt(-1));
     } else if (type == QLatin1String("READY")) {
         m_micSession = true;
         updateMic();
-        emit launchReady(p.value("sessionId").toString(),
-                         p.value("apolloAppId").toString());
+        emitReady(p.value("sessionId").toString(), p.value("apolloAppId").toString());
     } else if (type == QLatin1String("LAUNCH_ERROR")) {
         emit launchFailed(p.value("sessionId").toString(),
                           p.value("code").toString(),
@@ -1224,6 +1271,7 @@ void CompanionClient::launch(const QString& gameId)
     const int serial = ++m_launchSerial;
     m_launchInFlight = true;
     m_launchSessionId.clear();
+    m_readySessionId.clear();       // reprise du même jeu : même sessionId, READY de nouveau attendu
     m_earlyLaunchEvents.clear();
     QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
     connect(reply, &QNetworkReply::finished, this, [this, reply, serial]() {
@@ -1255,8 +1303,11 @@ void CompanionClient::launch(const QString& gameId)
         m_earlyLaunchEvents.clear();
         const QJsonObject error = obj.value(QStringLiteral("error")).toObject();
         const QString code = error.value(QStringLiteral("code")).toString(QStringLiteral("LAUNCH_REJECTED"));
-        // SESSION_ACTIVE : le jeu en cours sur le PC (HostCompanion ≥ 2026-12-13), pour le message.
-        emit launchFailed(QString(), code, error.value(QStringLiteral("gameName")).toString());
+        // SESSION_ACTIVE : le jeu en cours sur le PC (HostCompanion ≥ 2026-12-13), pour le message, et
+        // la session qui tient le PC (à la racine ; aussi dans `error` depuis le 2026-12-21).
+        QString active = error.value(QStringLiteral("sessionId")).toString(obj.value(QStringLiteral("sessionId")).toString());
+        if (!validId(active)) active.clear();
+        emit launchFailed(active, code, error.value(QStringLiteral("gameName")).toString());
     });
 }
 
@@ -1270,21 +1321,59 @@ void CompanionClient::respondUpdate(bool accept)
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     QJsonObject body{ { QStringLiteral("accept"), accept } };
     QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, reply, &QNetworkReply::deleteLater);
+    const QString sessionId = m_launchSessionId;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, sessionId]() {
+        reply->deleteLater();
+        const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QString code = QJsonDocument::fromJson(reply->readAll()).object().value(QStringLiteral("error"))
+                                 .toObject().value(QStringLiteral("code")).toString();
+        // 409 BAD_STATE : la session a déjà quitté la question (réponse en double) ; sa suite arrive en WS.
+        if ((http >= 200 && http < 300) || code == QLatin1String("BAD_STATE") || sessionId != m_launchSessionId) return;
+        qWarning() << "CompanionClient: réponse à la mise à jour refusée" << http << code;
+        sendLaunchCancel(sessionId);        // (sans effet si le PC l'a déjà oubliée)
+        m_launchSessionId.clear();
+        emit launchFailed(sessionId, code.isEmpty() ? QStringLiteral("UPDATE_UNANSWERED") : code, QString());
+    });
+}
+
+// Le flux d'une session ne démarre qu'une fois, qu'elle soit dite prête par READY ou par son état
+// (READY rejoué à la reconnexion par le Companion récent, après le LAUNCH_STATE).
+void CompanionClient::emitReady(const QString& sessionId, const QString& apolloAppId)
+{
+    if (sessionId == m_readySessionId) return;
+    m_readySessionId = sessionId;
+    emit launchReady(sessionId, apolloAppId);
 }
 
 void CompanionClient::cancelLaunch()
 {
     if (m_launchSessionId.isEmpty()) {
-        // B avant la réponse 200 (LOG-03) : envoyée dès que le sessionId arrive (launch()).
-        if (m_launchInFlight) {
-            m_cancelledSerial = m_launchSerial;
-            m_earlyLaunchEvents.clear();
-        }
+        // B avant la réponse 200 (LOG-03) : envoyée dès que le sessionId arrive (launch()). Aussi
+        // pendant cancelAndLaunch, qui ne relance pas un lancement annulé.
+        m_cancelledSerial = m_launchSerial;
+        m_earlyLaunchEvents.clear();
         return;
     }
     sendLaunchCancel(m_launchSessionId);
     m_launchSessionId.clear();
+}
+
+// Session fantôme (409 SESSION_ACTIVE alors qu'aucun jeu ne tourne) : l'annuler, puis relancer, quelle
+// que soit la réponse (un nouveau 409 dira le jeu en cours). /cancel refuse une session en STREAMING :
+// un jeu peut tourner hors du flux, la console ne le ferme pas d'elle-même (/v1/quit).
+void CompanionClient::cancelAndLaunch(const QString& sessionId, const QString& gameId)
+{
+    if (!validId(sessionId) || m_token.isEmpty()) {
+        launch(gameId);
+        return;
+    }
+    const int serial = m_launchSerial;
+    QNetworkReply* reply = m_nam->post(authedRequest(QStringLiteral("/v1/launch/") + sessionId + QStringLiteral("/cancel")),
+                                       QByteArray());
+    connect(reply, &QNetworkReply::finished, this, [this, reply, serial, gameId]() {
+        reply->deleteLater();
+        if (serial == m_launchSerial && serial > m_cancelledSerial) launch(gameId);   // pas après B
+    });
 }
 
 void CompanionClient::sendLaunchCancel(const QString& sessionId)
