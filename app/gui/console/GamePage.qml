@@ -49,6 +49,8 @@ FocusScope {
     property real scrollY: 0
     readonly property real lineHeight: Theme.ficheTextSize * Theme.ficheTextLineHeight
     readonly property bool hasButton: manageable || uninstalling
+    // Canevas plus large que 1280 (16:9) : la composition est centrée, comme la jaquette (CoverFlow).
+    readonly property real ficheShift: Math.max(0, (width - Theme.canvasWidth) / 2)
     readonly property real maxScroll: Math.max(0, body.contentHeight - textBox.height)
 
     onHasButtonChanged: if (!hasButton) onButton = false
@@ -234,7 +236,7 @@ FocusScope {
             GradientStop { position: Math.min(1, scrimFrom.value + Theme.ficheScrimRamp / Math.max(1, root.width)); color: Theme.ficheScrim }
             GradientStop { position: 1; color: Theme.ficheScrim }
         }
-        QtObject { id: scrimFrom; readonly property real value: (Theme.ficheCover.x + Theme.ficheCover.width) / Math.max(1, root.width) }
+        QtObject { id: scrimFrom; readonly property real value: (Theme.ficheCover.x + root.ficheShift + Theme.ficheCover.width) / Math.max(1, root.width) }
     }
 
     // --- « ↑ Bibliothèque », à la place du logo ---
@@ -272,7 +274,7 @@ FocusScope {
     // --- La colonne de droite ---
     Column {
         id: column
-        x: Theme.ficheText.x; y: Theme.ficheText.y
+        x: Theme.ficheText.x + root.ficheShift; y: Theme.ficheText.y
         width: Theme.ficheTextWidth
         // Opacité d'ensemble : celle du premier bloc (sert au bouton du haut et à `visible`).
         opacity: labelBlock.opacity > 0 ? 1 : 0

@@ -66,6 +66,8 @@ FocusScope {
     // 0 → 1 : elle glisse en Theme.ficheCover et s'incline, les autres s'écartent et s'effacent.
     property bool detailOpen: false
     property real detail: detailOpen ? 1 : 0
+    // Canevas plus large que 1280 (16:9) : la fiche, pensée pour 1280, est centrée (GamePage aussi).
+    readonly property real ficheShift: Math.max(0, (width - Theme.canvasWidth) / 2)
     Behavior on detail {
         NumberAnimation {
             duration: Theme.reducedMotion ? Theme.reducedSpring.duration : root.detailOpen ? Theme.ficheOpen : Theme.ficheClose
@@ -411,7 +413,7 @@ FocusScope {
                 visible: Math.abs(o) < 4 && (central || root.detail < 1) && faded < 1
                 x: root.mix(root.width / 2 + Math.sign(o) * (place.dx + Theme.ficheSpread * root.detail) + launchShift
                             + root.bump - place.w / 2,
-                            Theme.ficheCover.x, fiche)
+                            Theme.ficheCover.x + root.ficheShift, fiche)
                 y: root.mix(Theme.coverFloor - place.h, Theme.ficheCover.y, fiche)
                 width: root.mix(place.w, Theme.ficheCover.width, fiche)
                 height: root.mix(place.h, Theme.ficheCover.height, fiche)
