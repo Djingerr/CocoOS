@@ -14,6 +14,8 @@ FocusScope {
 
     property string mode: "moonlight"
     property string hostName: ""
+    // Nom pas encore connu (PC ajouté par son adresse) : « votre PC », sans trou dans la phrase.
+    readonly property string pcName: hostName !== "" ? hostName : qsTr("votre PC")
     property string code: ""             // moonlight : les chiffres à recopier
     property bool done: false
     property bool busy: false            // companion : vérification en cours
@@ -173,13 +175,13 @@ FocusScope {
         on: !root.done
         // (sorti vers le haut, entré par le bas)
         title: qsTr("Associez votre PC")
-        text: root.mode === "companion" ? qsTr("Saisissez le code à 6 chiffres affiché sur %1 :").arg(root.hostName)
-                                        : qsTr("Dans Apollo, sur %1, saisissez ce code :").arg(root.hostName)
+        text: root.mode === "companion" ? qsTr("Saisissez le code à 6 chiffres affiché sur %1 :").arg(root.pcName)
+                                        : qsTr("Dans Apollo, sur %1, saisissez ce code :").arg(root.pcName)
     }
     Swap {
         id: doneTitle
         on: root.done
-        title: qsTr("%1 est associé").arg(root.hostName)
+        title: root.hostName !== "" ? qsTr("%1 est associé").arg(root.hostName) : qsTr("Votre PC est associé")
         text: qsTr("Tout est prêt. Votre bibliothèque arrive.")
     }
 
@@ -332,7 +334,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             text: root.errorText !== "" ? root.errorText
                 : root.mode === "companion" ? qsTr("Vérification…")
-                : qsTr("En attente de %1…").arg(root.hostName)
+                : qsTr("En attente de %1…").arg(root.pcName)
             color: root.errorText !== "" ? Theme.poor : Theme.ink2
             font.family: Theme.fontUi; font.pixelSize: Theme.pairWaitSize; font.weight: Font.Medium
         }
