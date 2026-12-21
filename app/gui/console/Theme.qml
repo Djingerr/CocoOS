@@ -1241,7 +1241,7 @@ QtObject {
     // Liste plus haute que le panneau : elle défile (sheetFocusMove, easeOut) pour garder la
     // ligne en focus visible, à sheetScrollMargin près, et s'arrête sheetListBottom au-dessus
     // de la légende ; la zone déborde de sheetViewportBleed (secousse, rebond).
-    readonly property int sheetScrollMargin: 8
+    readonly property int sheetScrollMargin: sheetEdgeFade   // (la ligne en focus ne s'arrête jamais dans le fondu)
     readonly property int sheetListBottom: 20
     readonly property int sheetViewportBleed: 12
     readonly property int sheetEdgeFade: 28          // fondu au bord de la liste, s'il reste à voir
