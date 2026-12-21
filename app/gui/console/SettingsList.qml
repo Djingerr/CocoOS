@@ -556,7 +556,9 @@ FocusScope {
             return list
         }
         readonly property real cellWidth: cell > 0 ? cell : (width - 6) / Math.max(1, shown.length)
-        function cellX(i) { return 3 + Math.max(0, shown.indexOf(i)) * cellWidth }
+        // (une case repliée se range, sans largeur, après la case montrée qui la précède : elle
+        // se déplie de là au lieu de traverser la piste)
+        function cellX(i) { return 3 + shown.filter(function(j) { return j < i }).length * cellWidth }
         implicitWidth: cell * shown.length + 6
         height: cellHeight + 6
         Rectangle { anchors.fill: parent; radius: seg.cellRadius + 3; color: seg.track }
@@ -565,20 +567,8 @@ FocusScope {
             width: seg.cellWidth; height: seg.cellHeight
             radius: seg.cellRadius
             color: Theme.ink
-            Behavior on x {
-                enabled: seg.animated
-                NumberAnimation {
-                    duration: Theme.segmentMove.duration
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.segmentMove.curve
-                }
-            }
-            Behavior on width {
-                enabled: seg.animated
-                NumberAnimation {
-                    duration: Theme.segmentMove.duration
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.segmentMove.curve
-                }
-            }
+            Behavior on x { enabled: seg.animated; SegmentMove {} }
+            Behavior on width { enabled: seg.animated; SegmentMove {} }
         }
         Repeater {
             model: seg.options.length
@@ -587,7 +577,11 @@ FocusScope {
                 readonly property bool gone: seg.hiddenOptions.indexOf(index) >= 0
                 x: seg.cellX(index); y: 3
                 width: gone ? 0 : seg.cellWidth; height: seg.cellHeight
-                visible: !gone
+                // Les libellés glissent avec la pastille ; une case qui se replie s'efface avec sa largeur.
+                Behavior on x { enabled: seg.animated; SegmentMove {} }
+                Behavior on width { enabled: seg.animated; SegmentMove {} }
+                opacity: seg.cellWidth > 0 ? Math.min(1, width / seg.cellWidth) : 1
+                visible: width > 0
                 Text {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.segmentCellPad; anchors.rightMargin: Theme.segmentCellPad
@@ -606,6 +600,11 @@ FocusScope {
                 }
             }
         }
+    }
+
+    component SegmentMove: NumberAnimation {
+        duration: Theme.segmentMove.duration
+        easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.segmentMove.curve
     }
 
     component Icon: Image {
