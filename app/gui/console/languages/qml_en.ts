@@ -2513,7 +2513,7 @@ or wake it remotely.</translation>
     <message>
         <location filename="../ConsoleHome.qml" line="2371"/>
         <source>Équilibre</source>
-        <translation>Balance</translation>
+        <translation>Balanced</translation>
     </message>
     <message>
         <location filename="../ConsoleHome.qml" line="2371"/>
