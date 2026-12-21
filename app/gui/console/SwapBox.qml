@@ -23,6 +23,10 @@ Item {
     property var enterCurve: null
     property var exitCurve: null
     property int exitDuration: 0
+    // Sortie puis entrée (avec `enterCurve`) : l'entrant attend que le sortant soit effacé, puis
+    // glisse et apparaît sur le reste de `duration` (durée totale inchangée). Les deux textes ne
+    // se superposent jamais ; un exemplaire repris en pleine sortie repart de 0.
+    property bool sequential: false
     // Flou (px) de l'exemplaire qui entre ou sort, plein quand il est invisible, nul une fois
     // posé (le flou du swapText) ; 0 : pas de flou. Le calque n'existe que pendant la
     // transition : posé, le texte est rendu net, en direct. Rendu GPU seulement (le rendu logiciel, celui des tests, n'a pas de calques).
@@ -95,6 +99,9 @@ Item {
         var outgoing = items[front]
         front = 1 - front
         var incoming = items[front]
+        var swift = enterCurve !== null
+        var after = swift && sequential
+        if (after) incoming.opacity = 0     // (avant le texte : le nouveau ne paraît pas à mi-opacité)
         incoming.value = value
         // Seul l'axe de cette transition s'anime : l'autre, laissé à mi-course par une
         // transition interrompue (défilement vertical, puis changement de catégorie
@@ -108,15 +115,16 @@ Item {
         enterFade.from = incoming.opacity
         exitMove.target = exitFade.target = outgoing
         var size = axis === "x" ? "width" : "height"
-        var swift = enterCurve !== null
         enterMove.property = exitMove.property = axis
         // (Réduire les animations : la course automatique s'annule aussi, il reste le fondu)
         var auto = distance < 0
         enterMove.from = direction * (auto ? incoming[size] * Theme.swapTravel * Theme.move : distance)
         exitMove.to = -direction * (auto ? outgoing[size] * Theme.swapTravel * Theme.move : distance)
                       * (swift ? 1 : Theme.swapExitTravel)
-        enterMove.duration = duration
-        enterFade.duration = swift ? duration : duration * Theme.swapEnterFade
+        enterWait.duration = after ? Math.min(exitDuration, duration) : 0
+        incoming[axis] = enterMove.from     // (immobile et invisible pendant l'attente)
+        enterMove.duration = duration - enterWait.duration
+        enterFade.duration = swift ? enterMove.duration : duration * Theme.swapEnterFade
         exitMove.duration = swift ? exitDuration : duration * Theme.swapExitDuration
         exitFade.duration = swift ? exitDuration : duration * Theme.swapExitFade
         ease(enterMove, swift ? enterCurve : null, Theme.easeQuint)
@@ -137,8 +145,13 @@ Item {
 
     ParallelAnimation {
         id: motion
-        NumberAnimation { id: enterMove; to: 0 }
-        NumberAnimation { id: enterFade; property: "opacity"; to: 1 }
+        SequentialAnimation {
+            PauseAnimation { id: enterWait; duration: 0 }
+            ParallelAnimation {
+                NumberAnimation { id: enterMove; to: 0 }
+                NumberAnimation { id: enterFade; property: "opacity"; to: 1 }
+            }
+        }
         NumberAnimation { id: exitMove }
         NumberAnimation { id: exitFade; property: "opacity"; to: 0 }
     }

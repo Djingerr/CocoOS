@@ -132,6 +132,7 @@ Item {
             home.forceActiveFocus()
             tryCompare(screen, "count", 10)
             tryCompare(launchScreen, "active", false, 2000)
+            tryCompare(screen, "settled", true, 3000)   // accueil revenu (bibliothèque vidée par un test d'avant) : les bulles attendent son entrée
             screen.currentIndex = 0
         }
 
@@ -2260,7 +2261,7 @@ Item {
                 ["DOWNLOAD_BUSY", "Un autre téléchargement de ce magasin est en cours."],
                 ["EPIC_UNAVAILABLE", "Le PC ne sait pas encore télécharger ce jeu."],
                 ["GOG_UNAVAILABLE", "Le PC ne sait pas encore télécharger ce jeu."],
-                ["STEAM_UNAVAILABLE", "Steam est introuvable sur Djinger"],
+                ["STEAM_UNAVAILABLE", "Steam est introuvable sur Djinger."],
                 ["EPIC_NOT_LOGGED_IN", "Connectez votre compte Epic sur le PC pour télécharger Celeste."],
                 ["NOT_ENOUGH_SPACE", "Pas assez de place sur le PC pour Celeste."],
                 ["SESSION_ACTIVE", "Quittez le jeu en cours avant de télécharger Celeste."],
@@ -2312,8 +2313,8 @@ Item {
                 ["NOT_UNINSTALLABLE", "Elden Ring ne peut pas être désinstallé depuis la console (fermez le lanceur Epic sur le PC, ou le jeu est protégé)."],
                 ["DOWNLOAD_BUSY", "Attendez la fin du téléchargement en cours."],
                 ["SESSION_ACTIVE", "Quittez Elden Ring avant de le désinstaller."],
-                ["STEAM_UNAVAILABLE", "Steam est introuvable sur Djinger"],
-                ["UNINSTALL_REJECTED", "La désinstallation de Elden Ring a échoué"]
+                ["STEAM_UNAVAILABLE", "Steam est introuvable sur Djinger."],
+                ["UNINSTALL_REJECTED", "La désinstallation de Elden Ring a échoué."]
             ]
             for (var i = 0; i < refusals.length; i++) {
                 home.setUninstall("game-1", "UNINSTALLING")
@@ -2369,8 +2370,12 @@ Item {
 
             keyClick(Qt.Key_Down)
             tryCompare(page, "shown", true)
+            wait(1800)                                      // (la fiche est entrée : le titre de l'accueil est effacé)
             keyClick(Qt.Key_Up)                             // déjà en haut : on referme
             tryCompare(page, "shown", false)
+            wait(150)                                       // le titre de l'accueil attend que la fiche soit partie
+            compare(screen.hero.opacity, 0)
+            tryCompare(screen.hero, "opacity", 1, 2000)
 
             keyClick(Qt.Key_Down)
             tryCompare(page, "shown", true)

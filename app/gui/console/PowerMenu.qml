@@ -3,7 +3,7 @@ import QtQuick.Effects
 
 // Menu d'alimentation (MenuAlimentation, MotionAlimentation) : carte centrée de verre, batterie
 // et autonomie en tête, « Mise en veille », « Redémarrer », « Éteindre » en grandes pastilles,
-// « Le stream en cours sera fermé proprement avant l'arrêt. » ; ◀ ▶ choisit, A confirme (Q7 :
+// « Le stream en cours sera fermé proprement avant l'arrêt. » (jeu en cours) ; ← → choisit, A confirme (Q7 :
 // A suffit), B annule. La pastille « Maintenir le bouton » (en haut à droite) suit l'appui long
 // sur la touche power : pleine, le menu s'ouvre. Sur le canevas ; présentation pure.
 FocusScope {
@@ -11,6 +11,7 @@ FocusScope {
 
     property var actions: []             // "suspend", "reboot", "poweroff" (SystemStatus.powerActions)
     property string header: ""           // « Batterie 82 % · environ 3 h 10 » ; vide : masqué
+    property bool streaming: false       // un jeu tourne sur le PC : la note sur le stream s'affiche
     property bool opened: false
     property int current: 0
     property bool aDown: false
@@ -117,12 +118,15 @@ FocusScope {
     MouseArea { anchors.fill: parent; enabled: root.opened; onClicked: root.close(false) }
 
     readonly property int headerShift: root.header !== "" ? 0 : Theme.powerItemsTop - Theme.powerPadTop
+    // Sans note (aucun jeu en cours), la carte s'arrête à powerPadTop sous les pastilles.
+    readonly property int noteShift: root.streaming ? 0
+        : Theme.powerHeight - Theme.powerItemsTop - (Theme.powerDisc + Theme.powerLabelGap + 20) - Theme.powerPadTop
 
     Rectangle {
         id: card
         x: (parent.width - width) / 2
-        y: Theme.powerTop + Math.round(root.headerShift / 2)
-        width: Theme.powerWidth; height: Theme.powerHeight - root.headerShift
+        y: Theme.powerTop + Math.round((root.headerShift + root.noteShift) / 2)
+        width: Theme.powerWidth; height: Theme.powerHeight - root.headerShift - root.noteShift
         radius: Theme.powerRadius
         color: Theme.glassDialog
         border.color: Theme.hairline
@@ -208,6 +212,7 @@ FocusScope {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.powerPadBottom
+            visible: root.streaming
             text: qsTr("Le stream en cours sera fermé proprement avant l'arrêt.")
             color: Theme.powerNoteInk
             font.family: Theme.fontUi; font.pixelSize: Theme.powerNoteSize; font.weight: Font.Medium
@@ -224,7 +229,7 @@ FocusScope {
         textSize: Theme.legendSizeCoco
         glyphGap: Theme.legendGlyphGapCoco
         pressing: root.aDown
-        hints: [ { glyph: "◀▶", label: qsTr("Choisir") }, { glyph: "A", label: qsTr("Confirmer") },
+        hints: [ { glyph: "←→", label: qsTr("Choisir") }, { glyph: "A", label: qsTr("Confirmer") },
                  { glyph: "B", label: qsTr("Annuler") } ]
         onTriggered: function(glyph) {
             if (glyph === "A") root.confirm(root.current)

@@ -2682,7 +2682,8 @@ FocusScope {
         companionMissing: CompanionClient.paired && !CompanionClient.eventsConnected
         hostState: home.hostState
         hostOffline: home.hostOffline
-        menuShown: hostPicker.opened || powerMenu.opened
+        // (« Qui joue ? » et le code ont leur légende en bas : l'aide de l'accueil s'efface aussi)
+        menuShown: hostPicker.opened || powerMenu.opened || whoPlays.opened || pinPad.opened
         waking: home.waking && !launchScreen.active
         // Batterie et Wi-Fi de la console (-1 : pas de donnée, indicateur masqué), et
         // réseau vers le PC, sondé tant que l'accueil est à l'écran.
@@ -4441,6 +4442,7 @@ FocusScope {
             anchors.fill: parent
             actions: ["suspend", "reboot", "poweroff"].filter(function(k) { return SystemStatus.powerActions.indexOf(k) >= 0 })
             header: home.powerHeader
+            streaming: home.runningGame !== ""     // (sinon sa note sur le stream est fausse)
             onChosen: function(key) { home.powerAction(key) }
             onClosed: home.refocus()
         }
@@ -4751,7 +4753,7 @@ FocusScope {
                 homeScreen.toast(qsTr("%1 a été désinstallé").arg(home.gameName(gameId)))
                 if (gamePage.info && gamePage.info.id === gameId) gamePage.close()
             } else if (state === "FAILED") {
-                homeScreen.toast(qsTr("La désinstallation de %1 a échoué").arg(home.gameName(gameId)))
+                homeScreen.toast(qsTr("La désinstallation de %1 a échoué.").arg(home.gameName(gameId)))
             }
         }
         function onUninstallFailed(gameId, code) {

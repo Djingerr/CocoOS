@@ -314,6 +314,7 @@ QtObject {
     readonly property real coverReflectAlpha: light ? 0.12 : 0.24   // …24 % contre elle…
     readonly property real coverReflectSpan: 0.18    // …et effacé sur 18 % de sa hauteur
     readonly property int coverShadowPad: 150        // débord de shadows/cover.png (jaquette de 240)
+    readonly property real coverShadow: light ? 0.35 : 1   // ombres des jaquettes : un halo sale sur fond clair
     readonly property int coverSideShadowPad: 70     // …et de shadows/coverSide.png (jaquette de 190)
     readonly property int coverTitleSize: 12         // titre des latérales, Sora 600, deux lignes
     readonly property int coverTitleInset: 10
@@ -384,6 +385,7 @@ QtObject {
     readonly property int homeTitleTravel: 12        // le nouveau titre monte (ou descend) de 12 px…
     readonly property int homeTitleMove: 520         // …en 520 ms (curveMain), en fondu…
     readonly property int homeTitleFast: 200         // …ou 200 ms, flèche maintenue
+    readonly property int homeTitleExit: 180         // l'ancien titre part d'abord (curveExit), dans ces 520 ms
     // Flou du titre en transition (6 px dans la maquette) : retiré à la demande de Coco (2026-11-04),
     // le texte reste net pendant qu'il glisse.
     readonly property real homeTitleBlur: 0
@@ -424,13 +426,15 @@ QtObject {
     readonly property color helpInk: inkA(0.55)
     readonly property int helpNudge: 3               // ↓ oscille de 3 px (cocoNudge)…
     readonly property int helpNudgePeriod: 1800      // …en 1,8 s
+    readonly property int helpOut: 150               // l'aide de l'accueil s'efface (fiche, menu, bannière)
 
     // --- État « Aucun favori » (EmptyFavorites ; EtatFavorisVide) ---
     readonly property color emptyTop: light ? "#DCD2EC" : "#3A2A50"      // fond : dégradé sourd…
     readonly property color emptyBottom: light ? "#F2F2F7" : "#0A0810"
-    // Emplacements vides : [bord gauche depuis le centre, haut, rotateY, opacité du trait].
-    readonly property var emptySlots: [[-550, 178, 60, 0.08], [-320, 164, 30, 0.12],
-                                       [140, 164, -30, 0.12], [370, 178, -60, 0.08]]
+    // Emplacements vides : [bord gauche depuis le centre, haut, rotateY, opacité du trait]. Écartés
+    // de 80 / 50 px (étaient -550, -320, 140, 370) : les pointillés coupaient le titre et le texte.
+    readonly property var emptySlots: [[-600, 178, 60, 0.08], [-400, 164, 30, 0.12],
+                                       [220, 164, -30, 0.12], [420, 178, -60, 0.08]]
     readonly property size emptySlotSize: Qt.size(180, 255)
     readonly property real emptySlotStroke: 1.5
     readonly property var emptySlotDash: [3, 3]      // en largeurs de trait
@@ -466,6 +470,7 @@ QtObject {
     readonly property real ficheReflectSpan: 0.28
     readonly property int ficheOpen: 780             // la jaquette va en place (curveMain)…
     readonly property int ficheClose: 520            // …et revient, plus vite
+    readonly property real ficheLogoGap: 3           // logo de la barre haute : seulement au dernier tiers du retour
     // Texte : colonne à droite, en cascade (cocoIn : 18 px plus bas, flou de 8, 1 s curveMain).
     readonly property point ficheText: Qt.point(476, 140)
     readonly property int ficheTextWidth: 720
@@ -666,6 +671,7 @@ QtObject {
     readonly property real glyphBorder: 1.5
     readonly property real glyphFontSize: 10.5       // 500
     readonly property real glyphSymbolScale: 0.42    // symboles PlayStation, part du diamètre
+    readonly property real glyphArrowScale: 0.5      // flèches et ≡ tracés (Sora ne les a pas), part du diamètre
     readonly property real glyphPillScale: 1.5       // gâchettes (LB, L1…) : largeur / hauteur…
     readonly property int glyphPillPad: 7            // …au moins ; « LB RB » : le texte et cette marge
     // Glyphes à dessiner : "xbox", "playstation" ou "nintendo" (posé par ConsoleHome
@@ -675,6 +681,7 @@ QtObject {
     // --- Bloc héros (HeroBlock), ancré par le bas : il grandit vers le haut ---
     readonly property int heroBottom: 532            // au-dessus de l'anneau de la vignette active
     readonly property int heroWidth: 660
+    readonly property int heroTitleWidth: 820        // titre d'un écran de message (64 px : 660 laissait « jeux » seul)
     // Méta : source | dernière session
     readonly property color heroMetaColor: wash(0.78)
     readonly property int heroMetaSize: 14           // Sora 500

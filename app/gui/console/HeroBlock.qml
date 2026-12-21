@@ -231,11 +231,11 @@ Item {
         }
     }
 
-    // Le téléchargement à distance, dans l'espace entre la méta et les boutons : rien ne bouge quand
-    // il apparaît. L'état est ici et non dans la note : la note s'anime à chaque changement, et ces
+    // Le téléchargement à distance, dans l'espace entre la méta et les boutons, élargi pour lui
+    // (sinon serré à 6 px des boutons). L'état est ici et non dans la note : la note s'anime à chaque changement, et ces
     // chiffres changent chaque seconde.
     DownloadBar {
-        y: titleBox.height + (Theme.homeActionsTop - height) / 2
+        y: titleBox.height + (column.spacing - height) / 2
         anchors.horizontalCenter: parent.horizontalCenter
         fraction: root.downloadFraction
         busy: root.downloadBusy
@@ -255,12 +255,21 @@ Item {
     Column {
         id: column
         width: parent.width
-        spacing: Theme.homeActionsTop
+        spacing: Theme.homeActionsTop + (root.downloadFraction >= 0 ? Theme.homeDownloadSize + Theme.space3 : 0)
+        Behavior on spacing {
+            enabled: root.animated
+            NumberAnimation { duration: Theme.homeTitleMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
+        }
 
         SwapBox {
             id: titleBox
             width: parent.width
             height: currentItem ? currentItem.height : 0
+            // Méta présente ou absente (Minecraft → Elden Ring) : les boutons glissent au lieu de sauter.
+            Behavior on height {
+                enabled: root.animated
+                NumberAnimation { duration: Theme.homeTitleMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
+            }
             key: root.title + "\n" + root.meta.join("·") + root.pegi + root.updateNote
             value: ({ title: root.title, meta: root.updateNote !== "" ? [root.updateNote] : root.meta, pegi: root.pegi })
             direction: root.direction
@@ -268,8 +277,10 @@ Item {
             animated: root.animated
             distance: (root.axis === "x" ? Theme.categorySlide : Theme.homeTitleTravel) * Theme.move
             duration: root.fast ? Theme.homeTitleFast : Theme.homeTitleMove
-            exitDuration: root.fast ? Theme.homeTitleFast : Theme.homeTitleMove
-            enterCurve: Theme.curveMain; exitCurve: Theme.curveMain
+            // L'ancien titre part vite, le nouveau entre ensuite : jamais l'un sur l'autre.
+            exitDuration: root.fast ? Theme.homeTitleFast / 2 : Theme.homeTitleExit
+            sequential: true
+            enterCurve: Theme.curveMain; exitCurve: Theme.curveExit
             blur: Theme.homeTitleBlur
             bleed: Theme.homeTitleBleed
 

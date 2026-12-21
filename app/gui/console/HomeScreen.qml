@@ -197,8 +197,18 @@ FocusScope {
     }
     Timer { id: categoryEnd; interval: Theme.categoryEnterMove; onTriggered: root.categoryDirection = 0 }
 
-    // Message bref au-dessus de l'étagère.
-    function toast(message) { toastItem.show(message) }
+    // Message bref au-dessus de l'étagère. Pendant l'entrée de l'accueil (démarrage, réveil), il
+    // attend qu'elle soit finie, barre haute comprise ; fiche du jeu ouverte, il attend qu'elle se
+    // referme (à sa place, il couvrait l'éditeur) ; la fiche qui s'ouvre retire celui affiché.
+    // ponytail: seul le dernier message en attente est gardé ; une file si plusieurs se perdent.
+    property string pendingToast: ""
+    readonly property bool toastAllowed: settled && !detailOpen
+    function toast(message) {
+        if (toastAllowed) toastItem.show(message)
+        else pendingToast = message
+    }
+    onToastAllowedChanged: if (toastAllowed && pendingToast !== "") { toastItem.show(pendingToast); pendingToast = "" }
+    onDetailOpenChanged: if (detailOpen) toastItem.shown = false
     // Jouer est impossible : le bouton Jouer se secoue.
     function refusePlay() { hero.refusePlay() }
 
@@ -341,7 +351,11 @@ FocusScope {
                 anchors.fill: parent
                 visible: opacity > 0
                 opacity: root.favoritesEmpty && root.entered && !root.staged ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.entryTextFade } }
+                // (il part avant que le carrousel ne revienne, categoryEnterDelay plus tard)
+                Behavior on opacity {
+                    id: emptyFade
+                    NumberAnimation { duration: emptyFade.targetValue > 0 ? Theme.entryTextFade : Theme.categoryEnterDelay }
+                }
                 onRecentRequested: root.recentRequested()
             }
 
@@ -378,7 +392,8 @@ FocusScope {
                     notificationsAllowed: root.notificationsAllowed && (root.settled || !root.ready && root.entryAllowed)
                                           && root.statusLogoShown
                                           && !sheet.opened && !root.panelOpen && !root.launching && !root.detailOpen
-                    logoFade: 1 - root.detail
+                    // (le logo ne revient qu'une fois « ↑ Bibliothèque » partie, à la même place)
+                    logoFade: Math.max(0, 1 - Theme.ficheLogoGap * root.detail)
                 }
 
                 // Catégories, au centre de la barre haute.
@@ -471,17 +486,22 @@ FocusScope {
                         opacity: root.detailOpen || root.hostOffline || root.menuShown ? 0 : 1
                         property real lift: root.detailOpen ? -Theme.homeLeaveTravel : 0
                         transform: Translate { y: hero.lift }
+                        // Minutages lus sur `targetValue` (le sens du changement), pas sur `detailOpen` :
+                        // l'opacité était réévaluée avant eux, l'animation partait avec ceux de
+                        // l'ouverture (sans pause, en 220 ms) et le titre revenait sous la fiche.
                         Behavior on opacity {
+                            id: heroFade
                             SequentialAnimation {
-                                PauseAnimation { duration: root.detailOpen ? 0 : Theme.homeReturnDelay }
-                                NumberAnimation { duration: root.detailOpen ? Theme.ficheOut : Theme.homeReturn }
+                                PauseAnimation { duration: heroFade.targetValue > 0 ? Theme.homeReturnDelay : 0 }
+                                NumberAnimation { duration: heroFade.targetValue > 0 ? Theme.homeReturn : Theme.ficheOut }
                             }
                         }
                         Behavior on lift {
+                            id: heroLift
                             SequentialAnimation {
-                                PauseAnimation { duration: root.detailOpen ? 0 : Theme.homeReturnDelay }
+                                PauseAnimation { duration: heroLift.targetValue < 0 ? 0 : Theme.homeReturnDelay }
                                 NumberAnimation {
-                                    duration: root.detailOpen ? Theme.ficheOut + 100 : Theme.homeReturnMove
+                                    duration: heroLift.targetValue < 0 ? Theme.ficheOut + 100 : Theme.homeReturnMove
                                     easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain
                                 }
                             }
@@ -529,7 +549,15 @@ FocusScope {
                     opacity: root.entered && !root.staged && !root.favoritesEmpty && !root.detailOpen
                              && !favBanner.shown && !root.hostOffline && !root.menuShown ? 1 : 0
                     visible: opacity > 0     // effacée : ni cliquable (« Rechercher »), ni animée
-                    Behavior on opacity { NumberAnimation { duration: Theme.entryTextFade } }
+                    // Elle part vite et, une fois l'accueil posé, ne revient qu'après la légende qui
+                    // la remplaçait (fiche, menus, bannière) : jamais deux aides l'une sur l'autre.
+                    Behavior on opacity {
+                        id: helpFade
+                        SequentialAnimation {
+                            PauseAnimation { duration: helpFade.targetValue > 0 && root.settled ? Theme.homeReturnDelay : 0 }
+                            NumberAnimation { duration: helpFade.targetValue > 0 ? Theme.entryTextFade : Theme.helpOut }
+                        }
+                    }
                 }
             }
 

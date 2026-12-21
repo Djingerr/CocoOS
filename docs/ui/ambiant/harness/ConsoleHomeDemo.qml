@@ -15,13 +15,16 @@ import "../../../../app/gui/console"
 //   do     actions jouées à `at` ms, séparées par des virgules et espacées de
 //          150 ms : left, right, down, up, a, hold / release (A tenu / lâché), pin (bouton X), home (bouton Home), sleep,
 //          wifi (liste des réseaux), net:<réseau> (le choisir), hosts (« Jouer depuis »), launch (bouton A),
-//          details (bas sur l'étagère : la fiche du jeu ; Elden Ring en a une de démo)
+//          details (bas sur l'étagère : la fiche du jeu ; Elden Ring en a une de démo),
+//          rb / lb (catégorie suivante / précédente : Favoris, Récents, Apps…),
+//          manage (sur la fiche : le menu « Gérer le jeu »),
+//          art:cover / art:bg (sur la fiche : le choix de la jaquette ou du fond)
 //   at     instant de `do`, en ms (300 par défaut)
 //   profiles=1  trois profils (Marco, Léa avec photo, Sam), pour le bouton de profil et « Qui joue ? »
 //   noart  noms de jeux (séparés par des virgules) privés de jaquette
 //   offline=1  le PC est hors ligne (la console tente de le réveiller)
 //   nogames=1  aucun jeu : l'écran de recherche
-//   running    nom du jeu en cours sur le PC
+//   running    nom du jeu en cours sur le PC (sa vignette porte aussi le rôle `running` : Reprendre / Quitter)
 //   logos=1    un logo pour Elden Ring (art/logo-elden.png), comme le Companion en sert
 //   setup=1    premier démarrage (bienvenue)
 //   light=1    thème clair (réglage « Apparence »)
@@ -104,6 +107,9 @@ Item {
                 home.appModel.clear()
             if (home.appModel && demo.args.running)
                 home.appModel.runningName = demo.args.running
+            if (home.appModel && demo.args.running)
+                for (var j = 0; j < home.appModel.count; j++)
+                    if (home.appModel.get(j).name === demo.args.running) home.appModel.setProperty(j, "running", true)
         }
         function onComputerModelChanged() {
             if (demo.args.offline === "1")
@@ -135,6 +141,10 @@ Item {
             else if (action === "sleep") demo.find(home.Window.window.contentItem, "asleep").sleep()
             else if (action === "launch") screen.launchRequested(screen.currentIndex)
             else if (action === "details") screen.detailsRequested()
+            else if (action === "rb") home.switchCollection(1)
+            else if (action === "lb") home.switchCollection(-1)
+            else if (action === "manage") demo.find(home, "manageable").manageRequested()
+            else if (action.indexOf("art:") === 0) { var gp = demo.find(home, "manageable"); home.openArtPicker(gp.info, action.slice(4)) }
             else if (action === "wifi") home.openWifi()
             else if (action === "hosts") home.openHostPicker()
             else if (action === "who") home.openWhoPlays()

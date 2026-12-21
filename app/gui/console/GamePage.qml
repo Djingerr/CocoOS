@@ -49,6 +49,8 @@ FocusScope {
     property real scrollY: 0
     readonly property real lineHeight: Theme.ficheTextSize * Theme.ficheTextLineHeight
     readonly property bool hasButton: manageable || uninstalling
+    // Canevas plus large que 1280 (16:9) : la composition est centrée, comme la jaquette (CoverFlow).
+    readonly property real ficheShift: Math.max(0, (width - Theme.canvasWidth) / 2)
     readonly property real maxScroll: Math.max(0, body.contentHeight - textBox.height)
 
     onHasButtonChanged: if (!hasButton) onButton = false
@@ -177,6 +179,7 @@ FocusScope {
         property bool primary: false
         property bool focused: false
         property bool held: false
+        property bool glyphShown: true   // faux : le glyphe s'efface (sa place reste : rien ne bouge)
         down: held || pillMouse.pressed
         width: Theme.playPadLeft + pillRow.width + (primary ? Theme.playPadRight : Theme.optionsPadRight)
         height: Theme.playHeight
@@ -196,6 +199,9 @@ FocusScope {
             spacing: Theme.playGap
             ButtonGlyph {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: pill.glyph !== ""
+                opacity: pill.glyphShown ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.durFocus } }
                 label: pill.glyph
                 size: pill.primary ? Theme.playGlyphSize : Theme.optionsGlyphSize
                 color: pill.primary ? Theme.inkOnLight : "transparent"
@@ -230,29 +236,30 @@ FocusScope {
             GradientStop { position: Math.min(1, scrimFrom.value + Theme.ficheScrimRamp / Math.max(1, root.width)); color: Theme.ficheScrim }
             GradientStop { position: 1; color: Theme.ficheScrim }
         }
-        QtObject { id: scrimFrom; readonly property real value: (Theme.ficheCover.x + Theme.ficheCover.width) / Math.max(1, root.width) }
+        QtObject { id: scrimFrom; readonly property real value: (Theme.ficheCover.x + root.ficheShift + Theme.ficheCover.width) / Math.max(1, root.width) }
     }
 
     // --- « ↑ Bibliothèque », à la place du logo ---
     Rectangle {
         id: back
-        x: Theme.marginScreen - Theme.backPillShift * (1 - column.opacity); y: Theme.tabsTop
+        // (suit le fondu du premier bloc : `column.opacity` ne vaut que 0 ou 1)
+        x: Theme.marginScreen - Theme.backPillShift * (1 - labelBlock.opacity); y: Theme.tabsTop
         width: Theme.backPillPadLeft + backRow.width + Theme.backPillPadRight
         height: Theme.backPillHeight
         radius: height / 2
         color: Theme.backPillFill
         border.color: Theme.hairlineStrong
-        opacity: column.opacity
+        opacity: labelBlock.opacity
         Row {
             id: backRow
             x: Theme.backPillPadLeft
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space2
-            Text {
+            ButtonGlyph {                    // (une flèche tracée, sans cercle : Sora n'a pas « ↑ »)
                 anchors.verticalCenter: parent.verticalCenter
-                text: "↑"
-                color: Theme.ink
-                font.family: Theme.fontUi; font.pixelSize: Theme.textCaption.size + 1; font.weight: Font.DemiBold
+                label: "↑"
+                size: Theme.helpGlyphSize
+                width: size * Theme.glyphArrowScale; border.width: 0
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
@@ -267,7 +274,7 @@ FocusScope {
     // --- La colonne de droite ---
     Column {
         id: column
-        x: Theme.ficheText.x; y: Theme.ficheText.y
+        x: Theme.ficheText.x + root.ficheShift; y: Theme.ficheText.y
         width: Theme.ficheTextWidth
         // Opacité d'ensemble : celle du premier bloc (sert au bouton du haut et à `visible`).
         opacity: labelBlock.opacity > 0 ? 1 : 0
@@ -458,7 +465,9 @@ FocusScope {
             Row {
                 spacing: Theme.homeButtonsGap
                 PillButton {
-                    primary: true; glyph: "A"; text: root.playLabel !== "" ? root.playLabel : qsTr("Jouer")
+                    // A n'est montré que sur le bouton qu'il déclenche (Jouer, ou Gérer le jeu en focus).
+                    primary: true; glyph: "A"; glyphShown: !root.onButton
+                    text: root.playLabel !== "" ? root.playLabel : qsTr("Jouer")
                     held: root.pressing && !root.onButton
                     onClicked: root.playRequested()
                 }
@@ -473,7 +482,7 @@ FocusScope {
                 // (Absent de la maquette : jaquette, fond, masquer, désinstaller — demandes de Coco.)
                 PillButton {
                     visible: root.hasButton
-                    glyph: "A"
+                    glyph: root.onButton ? "A" : ""   // (dernier de la rangée : il peut s'élargir)
                     text: root.uninstalling ? qsTr("Désinstallation…") : qsTr("Gérer le jeu")
                     focused: root.onButton && root.activeFocus
                     held: root.pressing && root.onButton
@@ -488,8 +497,10 @@ FocusScope {
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - Theme.ficheHelpBottom - height
         spacing: Theme.space2
-        opacity: column.opacity * (banner.shown ? 0 : 1)
-        Behavior on opacity { NumberAnimation { duration: Theme.durFocus } }
+        // Suit le fondu de la fiche (et part avec elle) ; la bannière des favoris la masque.
+        opacity: labelBlock.opacity * bannerFree
+        property real bannerFree: banner.shown ? 0 : 1
+        Behavior on bannerFree { NumberAnimation { duration: Theme.durFocus } }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: qsTr("Appuyez sur")
@@ -507,11 +518,9 @@ FocusScope {
             color: Theme.ink3
             font.family: Theme.fontUi; font.pixelSize: Theme.helpSize; font.weight: Font.Medium
         }
-        Rectangle {
+        ButtonGlyph {
             anchors.verticalCenter: parent.verticalCenter
-            width: Theme.helpGlyphSize; height: width; radius: width / 2
-            color: "transparent"; border.color: Theme.helpGlyphStroke
-            Text { anchors.centerIn: parent; text: "↑"; color: Theme.ink; font.family: Theme.fontUi; font.pixelSize: 11; font.weight: Font.DemiBold }
+            label: "↑"; size: Theme.helpGlyphSize; ink: Theme.helpGlyphStroke
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
