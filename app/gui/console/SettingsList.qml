@@ -33,7 +33,7 @@ import QtQuick.Effects
 // ligne à deux étages), `lock` (cadenas), `bars` (0 à 4 : signal d'un réseau), `badge`
 // (pastille rouge), `valueAccent` (valeur en orange), `battery` (0 à 100, après la valeur),
 // `auto` (valeur grisée : choisie ailleurs), `chevron: false` (pas de › après la valeur),
-// `check` (coche orange à droite : la langue choisie), `pill: { text, accent }` (pastille
+// `check` (coche à l'accent, à droite : la langue choisie), `pill: { text, accent }` (pastille
 // d'état : « Prêt » en orange, « Sans jaquettes » en gris), `swatches: [couleurs]` (réglage
 // dont les options sont des couleurs : des pastilles, la choisie cerclée), `height` (hauteur
 // de la ligne, à la place de celle du gabarit), `tile.size` (taille de l'icône de la tuile).
@@ -1033,6 +1033,9 @@ FocusScope {
                         visible: line.row.check === true
                         name: "check"
                         size: Theme.listCheck
+                        // (coche blanche teinte à l'accent choisi, en sombre comme en clair)
+                        layer.enabled: visible
+                        layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.accent }
                     }
                     SwapBox {
                         anchors.verticalCenter: parent.verticalCenter
