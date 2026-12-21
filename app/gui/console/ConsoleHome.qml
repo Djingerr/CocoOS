@@ -3818,7 +3818,7 @@ FocusScope {
                      sub: active ? qsTr("Profil actuel · A : options") : qsTr("A : options"),
                      section: i === 0 ? qsTr("Qui utilise la console") : undefined }
         }).concat([ { key: "profile:add", label: qsTr("Ajouter un profil"), action: true, group: "profileAdd" } ])
-        pages.push({ key: "profiles", label: qsTr("Profils"), tile: { color: Theme.setTileSleep, icon: "console" },
+        pages.push({ key: "profiles", label: qsTr("Profils"), tile: { color: Theme.setTileProfiles, icon: "person" },
                      value: activeProfileInfo ? activeProfileInfo.name : "", group: "system", rows: profileRows })
         pages.push({ key: "general", label: qsTr("Général"), tile: { color: Theme.setTileGeneral, icon: "general" },
                      group: "system",

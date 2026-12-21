@@ -1217,6 +1217,7 @@ QtObject {
     readonly property color setMicRowFill: light ? "#E4E4E9" : "#151516"
     readonly property color setTileBattery: "#30D158"
     readonly property color setTileSleep: "#5856D6"
+    readonly property color setTileProfiles: "#FF375F"   // (pas le violet de la veille)
     readonly property color setTileGeneral: "#8E8E93"
     readonly property color setBadge: "#FF453A"
 
