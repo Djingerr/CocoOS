@@ -320,6 +320,22 @@ private slots:
         QCOMPARE(m_pc->count("GET /v1/session"), after);
     }
 
+    // PC muet (liaison coupée) : après 2 s sans réponse, son dernier état n'est plus « connu » ;
+    // le rideau se lève alors au délai de secours et le flux reste ouvert (StreamMenu).
+    void sessionMuetteDevientInconnue()
+    {
+        m_pc->answer("GET /v1/session", reply(200, R"({"state":"READY","gameVisible":false})"));
+        configure(m_fingerprint);
+        m_client->watchLaunch(true);
+        QVERIFY(waitFor([&] { return m_client->launch().known; }));
+        m_pc->answer("GET /v1/session", QByteArray());          // plus de réponse : requêtes retenues
+        QThread::msleep(1000);
+        QVERIFY(m_client->launch().known);                      // un relevé lent n'est pas encore une coupure
+        QVERIFY(waitFor([&] { return !m_client->launch().known; }, 3000));
+        QCOMPARE(m_client->launch().state, QStringLiteral("READY"));
+        m_client->watchLaunch(false);
+    }
+
     void steamPassagerPuisPersistant()
     {
         const QByteArray steam = reply(200, R"({"state":"READY","gameVisible":false,"steamPrompt":true})");
