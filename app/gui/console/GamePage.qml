@@ -177,6 +177,7 @@ FocusScope {
         property bool primary: false
         property bool focused: false
         property bool held: false
+        property bool glyphShown: true   // faux : le glyphe s'efface (sa place reste : rien ne bouge)
         down: held || pillMouse.pressed
         width: Theme.playPadLeft + pillRow.width + (primary ? Theme.playPadRight : Theme.optionsPadRight)
         height: Theme.playHeight
@@ -196,6 +197,9 @@ FocusScope {
             spacing: Theme.playGap
             ButtonGlyph {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: pill.glyph !== ""
+                opacity: pill.glyphShown ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.durFocus } }
                 label: pill.glyph
                 size: pill.primary ? Theme.playGlyphSize : Theme.optionsGlyphSize
                 color: pill.primary ? Theme.inkOnLight : "transparent"
@@ -458,7 +462,9 @@ FocusScope {
             Row {
                 spacing: Theme.homeButtonsGap
                 PillButton {
-                    primary: true; glyph: "A"; text: root.playLabel !== "" ? root.playLabel : qsTr("Jouer")
+                    // A n'est montré que sur le bouton qu'il déclenche (Jouer, ou Gérer le jeu en focus).
+                    primary: true; glyph: "A"; glyphShown: !root.onButton
+                    text: root.playLabel !== "" ? root.playLabel : qsTr("Jouer")
                     held: root.pressing && !root.onButton
                     onClicked: root.playRequested()
                 }
@@ -473,7 +479,7 @@ FocusScope {
                 // (Absent de la maquette : jaquette, fond, masquer, désinstaller — demandes de Coco.)
                 PillButton {
                     visible: root.hasButton
-                    glyph: "A"
+                    glyph: root.onButton ? "A" : ""   // (dernier de la rangée : il peut s'élargir)
                     text: root.uninstalling ? qsTr("Désinstallation…") : qsTr("Gérer le jeu")
                     focused: root.onButton && root.activeFocus
                     held: root.pressing && root.onButton
