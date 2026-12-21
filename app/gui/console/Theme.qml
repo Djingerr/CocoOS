@@ -1764,7 +1764,7 @@ QtObject {
     // Niveau commun des sons de l'interface (celui du SoundBank de référence) : les
     // fichiers sont déjà mastérisés, de −27 à −6 dBFS en crête.
     readonly property real soundVolume: 0.8
-    readonly property int navFastInterval: 90        // nav_move_fast : 11 par seconde au plus
+    readonly property int navFastInterval: 90        // un même son : 11 départs par seconde au plus
     readonly property int ambianceFadeIn: 1800       // fondu croisé des ambiances
     readonly property int ambianceFadeOut: 900
 

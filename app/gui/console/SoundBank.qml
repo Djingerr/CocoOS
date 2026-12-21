@@ -51,25 +51,29 @@ Item {
     readonly property var oneShots: preloaded.filter(function(n) { return loops.indexOf(n) < 0 })
     function file(name) { return "sounds/" + (files[name] || name) + ".wav" }
 
-    property double lastFast: 0
-
     property var effects: ({})
+    // Dernier départ de chaque FICHIER (nav_move et focus_tick jouent le même).
+    property var lastStart: ({})
 
+    // Un même fichier ne repart pas plus de 11 fois par seconde, comme la flèche maintenue.
+    // La molette, le pavé tactile ou le survol à la souris font des dizaines de pas par seconde :
+    // relancé à chaque pas, le son (~0,27 s) était coupé net en boucle (grésillement) et ses
+    // deux lecteurs s'additionnaient (saturation). Rend false quand le son est sauté.
     function play(name) {
-        if (name === "nav_move_fast") {
-            var now = Date.now()
-            if (now - lastFast < Theme.navFastInterval)
-                return
-            lastFast = now
-        }
         var effect = effects[name]
         if (!effect) {
             console.warn("SoundBank : son inconnu", name)
-            return
+            return false
         }
+        var f = files[name] || name
+        var now = Date.now()
+        if (now - (lastStart[f] || 0) < Theme.navFastInterval)
+            return false
+        lastStart[f] = now
         if (effect.playing)
             effect.stop()
         effect.play()
+        return true
     }
     function stop(name) {
         var effect = effects[name]

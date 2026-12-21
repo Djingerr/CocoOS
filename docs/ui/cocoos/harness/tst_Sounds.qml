@@ -67,6 +67,21 @@ TestCase {
         bank.destroy()
     }
 
+    // Molette ou survol rapides : un même fichier ne repart pas à chaque pas (grésillement,
+    // saturation), même sous deux noms (nav_move et focus_tick jouent nav_deplacement).
+    function test_rapidStepsDoNotRestartTheSameFile() {
+        var bank = Qt.createComponent(consoleDir + "SoundBank.qml").createObject(null)
+        verify(bank)
+        var started = 0
+        for (var i = 0; i < 30; i++)
+            if (bank.play(i % 2 ? "focus_tick" : "nav_move")) started++
+        compare(started, 1)
+        verify(bank.play("nav_edge"), "un autre fichier n'attend pas")
+        wait(Theme.navFastInterval + 20)
+        verify(bank.play("nav_move"), "le pas suivant, à cadence normale, sonne")
+        bank.destroy()
+    }
+
     function test_playedEmitsThePackName() {
         var heard = []
         var record = function(name) { heard.push(name) }
