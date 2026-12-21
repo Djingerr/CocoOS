@@ -261,6 +261,11 @@ Item {
             id: titleBox
             width: parent.width
             height: currentItem ? currentItem.height : 0
+            // Méta présente ou absente (Minecraft → Elden Ring) : les boutons glissent au lieu de sauter.
+            Behavior on height {
+                enabled: root.animated
+                NumberAnimation { duration: Theme.homeTitleMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }
+            }
             key: root.title + "\n" + root.meta.join("·") + root.pegi + root.updateNote
             value: ({ title: root.title, meta: root.updateNote !== "" ? [root.updateNote] : root.meta, pegi: root.pegi })
             direction: root.direction
