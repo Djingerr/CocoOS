@@ -818,7 +818,9 @@ FocusScope {
                     topRightRadius: line.place.first ? line.m.radius : 0
                     bottomLeftRadius: line.place.last ? line.m.radius : 0
                     bottomRightRadius: line.place.last ? line.m.radius : 0
-                    opacity: line.lit ? 1 : 0
+                    // (sans la manette, la ligne gardée en focus s'atténue : le menu des Réglages
+                    // quand la page a la main ; on voit qui a la main)
+                    opacity: line.lit ? (root.activeFocus ? 1 : Theme.listIdleFocus) : 0
                     Behavior on opacity { NumberAnimation { duration: Theme.listFocusFade } }
                 }
                 // Anneau de focus (`focusRing` des métriques), en plus ou à la place du fond.

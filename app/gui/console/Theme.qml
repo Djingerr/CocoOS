@@ -893,6 +893,7 @@ QtObject {
     readonly property int listNoteSize: 12
     readonly property real listNoteLineHeight: 1.4
     readonly property int listFocusFade: 220         // fond de la ligne en focus, couleur de la valeur
+    readonly property real listIdleFocus: 0.45       // fond de la ligne en focus d'une liste sans la manette
     readonly property int listSubSize: 12            // sous-titre d'une ligne à deux étages (ink 0,55)
     readonly property int listSubGap: 3
     readonly property int listChevronGap: 8          // valeur ›
