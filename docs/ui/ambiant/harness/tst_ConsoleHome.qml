@@ -2193,6 +2193,27 @@ Item {
             }
         }
 
+        // Le PC ne confirme jamais (Companion redémarré, connexion coupée) : au bout du délai, la console
+        // cesse d'attendre et le dit ; une confirmation à temps ne dit rien de tel.
+        function test_9q9_uninstallNeverConfirmedTimesOut() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            compare(home.uninstallTimeoutMs, 20 * 60000)
+            home.uninstallTimeoutMs = 300
+            home.setUninstall("game-1", "UNINSTALLING")
+            clearToast()
+            verify(home.uninstalls["game-1"])
+            tryVerify(function() { return !home.uninstalls["game-1"] }, 3000)
+            compare(toastSaid(), "Le PC n'a pas confirmé la désinstallation de Elden Ring.")
+
+            home.setUninstall("game-1", "UNINSTALLING")
+            CompanionClient.uninstallStateChanged("game-1", "FAILED")
+            clearToast()
+            wait(900)
+            compare(toastSaid(), "")                        // déjà réglé : le minuteur n'a plus rien à dire
+            home.uninstallTimeoutMs = 20 * 60000
+        }
+
         // Bas sur un jeu : sa fiche sur le même fond (la jaquette glisse à gauche) ; B, ou haut
         // une fois en haut, la referme. Tout en bas, « Gérer le jeu » → « Désinstaller du PC » →
         // confirmation → le PC.

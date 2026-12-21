@@ -863,11 +863,34 @@ FocusScope {
     // Par gameId : "UNINSTALLING" tant que le PC y travaille (UNINSTALL_STATE).
     property var uninstalls: ({})
 
+    // Le PC doit confirmer (UNINSTALL_STATE DONE ou FAILED) dans ce délai, sinon la console cesse
+    // d'attendre : un Companion redémarré ou une connexion coupée ne laissent pas « en cours » à vie.
+    property int uninstallTimeoutMs: 20 * 60000
+    property var uninstallStarts: ({})      // gameId → Date.now() de l'ordre
+
     function setUninstall(gameId, state) {
         var all = Object.assign({}, uninstalls)
-        if (state === "") delete all[gameId]
-        else all[gameId] = state
+        var starts = Object.assign({}, uninstallStarts)
+        if (state === "") { delete all[gameId]; delete starts[gameId] }
+        else {
+            if (!all[gameId]) starts[gameId] = Date.now()     // un UNINSTALLING répété ne relance pas le délai
+            all[gameId] = state
+        }
         uninstalls = all
+        uninstallStarts = starts
+    }
+
+    Timer {
+        interval: Math.min(60000, home.uninstallTimeoutMs)
+        repeat: true
+        running: Object.keys(home.uninstalls).length > 0
+        onTriggered: {
+            for (var id in home.uninstallStarts) {
+                if (Date.now() - home.uninstallStarts[id] < home.uninstallTimeoutMs) continue
+                home.setUninstall(id, "")
+                homeScreen.toast(qsTr("Le PC n'a pas confirmé la désinstallation de %1.").arg(home.gameName(id)))
+            }
+        }
     }
 
     function gameName(gameId) {
