@@ -4719,6 +4719,11 @@ FocusScope {
             } else if (state === "UP_TO_DATE" || state === "ARMING") {
                 launchScreen.progress = -1
                 launchScreen.step = launchScreen.steps.length - 2   // « Lancement de … »
+            } else if (state === "IDLE" || state === "ABORTED" || state === "TEARDOWN") {
+                // Notre session finie sur le PC avant le flux (question de mise à jour restée sans
+                // réponse 5 min, /v1/quit ailleurs) : l'échec tout de suite, pas l'attente sans fin.
+                // (ERROR : LAUNCH_ERROR suit, avec la raison.)
+                home.launchFailed(qsTr("Le lancement a été interrompu sur %1.").arg(home.launchHost || home.activeHostName))
             }
         }
         function onUpdateRequired(sessionId, gameId, sizeBytes) {

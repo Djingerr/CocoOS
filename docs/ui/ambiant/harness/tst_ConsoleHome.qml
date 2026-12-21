@@ -836,6 +836,23 @@ Item {
             verify(!screen.launching)
         }
 
+        // Notre session finie sur le PC avant le flux (question de mise à jour sans réponse 5 min) :
+        // l'échec est dit tout de suite, pas d'attente sans fin ; ERROR attend la raison (LAUNCH_ERROR).
+        function test_8a_companionSessionEndedBeforeTheStream() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            keyClick(Qt.Key_Return)
+            tryCompare(launchScreen, "active", true, 1000)
+            CompanionClient.launchStateChanged("s", "game-0", "CHECKING")
+            CompanionClient.launchStateChanged("s", "game-0", "ERROR")
+            compare(launchScreen.error, "")
+            CompanionClient.launchStateChanged("s", "game-0", "ABORTED")
+            compare(launchScreen.errorTitle, "Le lancement a échoué")
+            compare(launchScreen.error, "Le lancement a été interrompu sur Djinger.")
+            keyClick(Qt.Key_Escape)
+            verify(!screen.launching)
+        }
+
         // Un autre jeu tient la session du PC : son nom est dit.
         function test_8b_companionLaunchOtherGameRunning() {
             CompanionClient.paired = true
