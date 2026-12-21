@@ -348,7 +348,11 @@ FocusScope {
                 anchors.fill: parent
                 visible: opacity > 0
                 opacity: root.favoritesEmpty && root.entered && !root.staged ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.entryTextFade } }
+                // (il part avant que le carrousel ne revienne, categoryEnterDelay plus tard)
+                Behavior on opacity {
+                    id: emptyFade
+                    NumberAnimation { duration: emptyFade.targetValue > 0 ? Theme.entryTextFade : Theme.categoryEnterDelay }
+                }
                 onRecentRequested: root.recentRequested()
             }
 
