@@ -94,6 +94,15 @@ CompanionClient::CompanionClient(QObject* parent)
         else m_peerCertificate = cert;
     });
 
+    // 401 à une requête portant notre jeton : il a été révoqué (« Désappairer » sur le PC). Un seul
+    // passage : le jeton oublié, plus aucune requête authentifiée ne part, donc plus de 401.
+    connect(m_nam, &QNetworkAccessManager::finished, this, [this](QNetworkReply* reply) {
+        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 401 && !m_token.isEmpty()
+                && reply->request().rawHeader("Authorization") == QByteArray("Bearer ") + m_token.toUtf8()) {
+            revokePairing();
+        }
+    });
+
     // Filet de sécurité : LIBRARY_UPDATED perdu (WebSocket coupé, GET échoué pendant que le PC est
     // occupé) laissait la console sur une bibliothèque périmée, par exemple un jeu fini de
     // télécharger encore « non installé ». Le GET est conditionnel (If-None-Match) : 304 s'il n'a rien changé.
@@ -513,6 +522,21 @@ void CompanionClient::forgetHost()
     emit libraryChanged();
     persist();
     setState(Idle);
+}
+
+// Jeton refusé par le PC : il est oublié (disque compris), le PC et son certificat épinglé restent
+// connus. ConsoleHome montre alors l'appairage du Companion, une fois.
+void CompanionClient::revokePairing()
+{
+    qWarning() << "CompanionClient: jeton refusé par le PC (401) : appairage à refaire";
+    disconnectEvents();
+    m_token.clear();
+    m_launchSessionId.clear();
+    updateMic();                // (le micro suit paired())
+    persist();
+    setState(Found);
+    emit stateChanged();        // paired() a changé, même si l'état était déjà Found
+    emit pairingRevoked();
 }
 
 // ---------------------------------------------------------------------------

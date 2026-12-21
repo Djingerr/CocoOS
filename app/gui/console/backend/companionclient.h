@@ -198,6 +198,7 @@ signals:
     void discovered(const QString& hostName, const QString& address);
     void pairingStarted(int expiresInSec);
     void pairingSucceeded();                  // confirm réussi (≠ propriété `paired`)
+    void pairingRevoked();                    // 401 : le PC ne connaît plus notre jeton (oublié ici)
     void moonlightPinFailed(const QString& pin);
     // PAIR_CODE_INVALID | PAIR_EXPIRED | PAIR_RATE_LIMITED (retryAfterSec : délai du host, 429)
     void pairingFailed(const QString& code, int retryAfterSec = 0);
@@ -263,6 +264,7 @@ private:
     void loadPersisted();
     void persist();
     void sendLaunchCancel(const QString& sessionId);
+    void revokePairing();
     void emitReady(const QString& sessionId, const QString& apolloAppId);   // une fois par session
     void cacheMedia();                        // indexe le cache, télécharge ce qui manque
     bool storeImage(const QByteArray& bytes, const QString& file); // image valide, cache sous 256 Mo

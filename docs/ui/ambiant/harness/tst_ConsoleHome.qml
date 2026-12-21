@@ -2800,6 +2800,31 @@ Item {
             home.preferredHost = preference
         }
 
+        // « Désappairer » sur le PC (401) : la saisie du code revient, même remise à plus tard par B,
+        // et ne repart pas d'elle-même une fois refermée.
+        function test_9y_q1RevokedTokenAsksForPairingOnce() {
+            var preference = home.preferredHost, starts = CompanionClient.pairingStarts
+            CompanionClient.paired = true
+            home.companionPairingDismissed = "q1r1"          // remise à plus tard, autrefois
+            home.preferredHost = home.activeHostName
+            CompanionClient.hostAddress = SystemStatus.hostAddress(ComputerManager, home.activeHostName)
+            CompanionClient.certFingerprint = "q1r1"
+            verify(!screen.staged)
+            CompanionClient.paired = false                   // le vrai client oublie son jeton…
+            CompanionClient.pairingRevoked()                 // …puis le dit
+            verify(screen.staged)
+            compare(CompanionClient.pairingStarts, starts + 1)
+            keyClick(Qt.Key_Escape)                          // B : plus tard
+            verify(!screen.staged)
+            wait(200)
+            verify(!screen.staged)
+            compare(CompanionClient.pairingStarts, starts + 1)
+            CompanionClient.certFingerprint = ""
+            CompanionClient.hostAddress = ""
+            home.preferredHost = preference
+            home.companionPairingDismissed = ""
+        }
+
         // SEC-A-8 : un Companion d'un autre PC (ni l'adresse ni le nom du PC actif) n'ouvre
         // aucun écran de liaison et ne reçoit aucune demande de code.
         function test_9y_q1ForeignCompanionOpensNothing() {

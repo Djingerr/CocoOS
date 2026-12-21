@@ -512,6 +512,35 @@ private slots:
         QTest::qWait(500);
         QVERIFY(!host.received.contains("POST /v1/launch "));
     }
+    // « Désappairer » sur le PC : le premier 401 fait oublier le jeton (disque compris), une fois ;
+    // le PC et son certificat restent connus pour l'appairer de nouveau, rien ne repart en boucle.
+    void jetonRevoqueOublieUneFois() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        host.answer = [&](const QByteArray& r) {
+            return r.contains("GET /v1/") ? http(401, R"({"error":{"code":"UNAUTHORIZED"}})") : QByteArray();
+        };
+        CompanionClient client;
+        host.pair(client);
+        client.persist();
+        QSignalSpy revoked(&client, &CompanionClient::pairingRevoked);
+        client.refreshLibrary();
+        client.refreshStorage();
+        QTRY_COMPARE_WITH_TIMEOUT(revoked.size(), 1, 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(host.received.count("Bearer jeton"), 2, 10000);
+        QTest::qWait(300);
+        QCOMPARE(revoked.size(), 1);                     // deux refus, un seul signal
+        QVERIFY(!client.paired());
+        QCOMPARE(client.state(), CompanionClient::Found);
+        QVERIFY(!client.certFingerprint().isEmpty());
+        QVERIFY(!client.m_wantEvents);
+        QVERIFY(QSettings().value(QStringLiteral("ConsoleUi/companion/token")).toString().isEmpty());
+        host.received.clear();
+        client.refreshLibrary();
+        client.connectEvents();
+        QTest::qWait(300);
+        QVERIFY(host.received.isEmpty());                // plus aucune requête authentifiée
+    }
     // UPDATE_PROGRESS : `pct` est un réel de 0 à 1 (protocol.md §3), pas un entier.
     void progressionEnFraction() {
         CompanionClient client;

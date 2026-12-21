@@ -4709,6 +4709,13 @@ FocusScope {
                            : qsTr("Le téléchargement de %1 a échoué").arg(name))
         }
 
+        // Le PC a oublié notre jeton (« Désappairer ») : le client l'a oublié aussi. La saisie du code
+        // revient, même remise à plus tard, une fois (plus de jeton : plus de refus).
+        function onPairingRevoked() {
+            home.launchLog("jeton refusé par le PC : nouvel appairage du Companion")
+            home.companionPairingDismissed = ""
+        }
+
         function onPairingSucceeded() {
             companionPairing.errorText = ""
             // Si un appairage Moonlight est en cours, soumettre son PIN maintenant.
