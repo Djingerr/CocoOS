@@ -192,7 +192,7 @@ FocusScope {
                 x: Theme.sheetPadSide
                 y: title.y + title.height + Theme.dialogMessageTop
                 width: title.width
-                height: text !== "" ? implicitHeight : 0    // vide, un Text garde une ligne de haut
+                visible: root.message !== ""    // (vide, un Text garde une ligne de haut : cf. choices.y)
                 text: root.message
                 color: Theme.ink2
                 wrapMode: Text.WordWrap
@@ -203,7 +203,9 @@ FocusScope {
             Item {
                 id: choices
                 x: Theme.sheetPadSide
-                y: message.y + message.height + Theme.dialogChoicesTop
+                // (implicitHeight et non height : poser la hauteur d'un Text qui passe à la ligne
+                // la refait calculer, Qt y voyait une boucle de liaison)
+                y: message.y + (root.message !== "" ? message.implicitHeight : 0) + Theme.dialogChoicesTop
                 width: title.width
 
                 Pressable {
