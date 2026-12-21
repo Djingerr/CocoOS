@@ -1165,6 +1165,14 @@ void CompanionClient::onWsTextMessage(const QString& message)
         // Dès READY : pendant le flux, ce fil ne verra plus passer STREAMING (Session::exec).
         m_micSession = st == QLatin1String("READY") || st == QLatin1String("STREAMING");
         updateMic();
+        // Le message READY suit cet état de quelques millisecondes et porte apolloAppId. Perdu (WebSocket
+        // coupé à ce moment-là : le Companion déployé ne rejoue que ce LAUNCH_STATE), l'état suffit.
+        const QString sid = p.value("sessionId").toString();
+        if (m_micSession && sid != m_readySessionId) {
+            QTimer::singleShot(1000, this, [this, sid]() {
+                if (sid == m_launchSessionId) emitReady(sid, QString());
+            });
+        }
     } else if (type == QLatin1String("UPDATE_REQUIRED")) {
         emit updateRequired(p.value("sessionId").toString(),
                             p.value("gameId").toString(),
@@ -1178,8 +1186,7 @@ void CompanionClient::onWsTextMessage(const QString& message)
     } else if (type == QLatin1String("READY")) {
         m_micSession = true;
         updateMic();
-        emit launchReady(p.value("sessionId").toString(),
-                         p.value("apolloAppId").toString());
+        emitReady(p.value("sessionId").toString(), p.value("apolloAppId").toString());
     } else if (type == QLatin1String("LAUNCH_ERROR")) {
         emit launchFailed(p.value("sessionId").toString(),
                           p.value("code").toString(),
@@ -1224,6 +1231,7 @@ void CompanionClient::launch(const QString& gameId)
     const int serial = ++m_launchSerial;
     m_launchInFlight = true;
     m_launchSessionId.clear();
+    m_readySessionId.clear();       // reprise du même jeu : même sessionId, READY de nouveau attendu
     m_earlyLaunchEvents.clear();
     QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
     connect(reply, &QNetworkReply::finished, this, [this, reply, serial]() {
@@ -1271,6 +1279,15 @@ void CompanionClient::respondUpdate(bool accept)
     QJsonObject body{ { QStringLiteral("accept"), accept } };
     QNetworkReply* reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
     connect(reply, &QNetworkReply::finished, reply, &QNetworkReply::deleteLater);
+}
+
+// Le flux d'une session ne démarre qu'une fois, qu'elle soit dite prête par READY ou par son état
+// (READY rejoué à la reconnexion par le Companion récent, après le LAUNCH_STATE).
+void CompanionClient::emitReady(const QString& sessionId, const QString& apolloAppId)
+{
+    if (sessionId == m_readySessionId) return;
+    m_readySessionId = sessionId;
+    emit launchReady(sessionId, apolloAppId);
 }
 
 void CompanionClient::cancelLaunch()

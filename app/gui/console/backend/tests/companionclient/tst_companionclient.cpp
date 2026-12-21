@@ -6,6 +6,7 @@
 //     unshare -rn sh -c 'ip link set lo up && ./tst_companionclient'
 // (serveur TLS local sur 127.0.0.1 seulement ; openssl requis pour les certificats de test)
 #include <QtTest>
+#include <functional>
 #include <memory>
 #include <QHostAddress>
 #include <QJsonArray>
@@ -47,6 +48,58 @@ extern "C" int chmod(const char* path, mode_t mode) noexcept
 #define private public
 #include "companionclient.h"
 #undef private
+
+// Faux Companion TLS local (127.0.0.1, certificat auto-signé) : `answer` reçoit chaque morceau
+// de requête lu et rend la réponse HTTP à écrire, ou rien pour la retenir.
+struct FakeHost
+{
+    QTemporaryDir dir;
+    QSslCertificate cert;
+    QSslServer server;
+    QByteArray received;
+    std::function<QByteArray(const QByteArray&)> answer;
+
+    bool start()
+    {
+        QProcess openssl;
+        openssl.setWorkingDirectory(dir.path());
+        openssl.start(QStringLiteral("openssl"), { "req", "-x509", "-subj", "/CN=pc", "-newkey", "ec", "-pkeyopt",
+                      "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1", "-keyout", "k.pem", "-out", "c.pem" });
+        if (!openssl.waitForFinished(15000) || openssl.exitCode() != 0) return false;
+        QFile certFile(dir.filePath(QStringLiteral("c.pem"))), keyFile(dir.filePath(QStringLiteral("k.pem")));
+        if (!certFile.open(QIODevice::ReadOnly) || !keyFile.open(QIODevice::ReadOnly)) return false;
+        cert = QSslCertificate(&certFile);
+        QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
+        ssl.setLocalCertificate(cert);
+        ssl.setPrivateKey(QSslKey(&keyFile, QSsl::Ec));
+        ssl.setPeerVerifyMode(QSslSocket::VerifyNone);
+        server.setSslConfiguration(ssl);
+        QObject::connect(&server, &QSslServer::pendingConnectionAvailable, &server, [this] {
+            while (QTcpSocket* s = server.nextPendingConnection())
+                QObject::connect(s, &QIODevice::readyRead, s, [this, s] {
+                    const QByteArray chunk = s->readAll();
+                    received += chunk;
+                    const QByteArray response = answer ? answer(chunk) : QByteArray();
+                    if (!response.isEmpty()) s->write(response);
+                });
+        });
+        return server.listen(QHostAddress::LocalHost);
+    }
+    // Le client, appairé à ce faux PC.
+    void pair(CompanionClient& client)
+    {
+        client.m_hostAddress = QHostAddress(QHostAddress::LocalHost);
+        client.m_port = server.serverPort();
+        client.m_token = QStringLiteral("jeton");
+        client.m_pinnedFingerprint = client.m_certFingerprint
+            = QString::fromLatin1(cert.digest(QCryptographicHash::Sha256).toHex());
+    }
+};
+static QByteArray http(int code, const QByteArray& body = QByteArray())
+{
+    return "HTTP/1.1 " + QByteArray::number(code) + " X\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+        + QByteArray::number(body.size()) + "\r\n\r\n" + body;
+}
 
 class CompanionSecurityTest : public QObject
 {
@@ -347,6 +400,44 @@ private slots:
         QCOMPARE(ready.first().first().toString(), second);
         client.onWsTextMessage(readyMessage.arg(first));
         QCOMPARE(ready.size(), 1);
+    }
+    // READY perdu (WebSocket coupé à ce moment-là, le Companion déployé ne rejoue que le dernier
+    // LAUNCH_STATE) : l'état READY de notre session ouvre le flux, une seule fois, même si le
+    // message READY arrive ensuite. Les deux à la suite : un seul départ, avec apolloAppId.
+    void readyParLEtatDeLaSession() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        const QString sid = QStringLiteral("aaaaaaaabbbbccccddddeeeeeeeeeeee");
+        host.answer = [&](const QByteArray& r) {
+            return r.contains("POST /v1/launch ") ? http(200, "{\"sessionId\":\"" + sid.toLatin1() + "\"}") : QByteArray();
+        };
+        CompanionClient client;
+        host.pair(client);
+        QSignalSpy started(&client, &CompanionClient::launchStarted);
+        QSignalSpy ready(&client, &CompanionClient::launchReady);
+        const QString state = QStringLiteral("{\"type\":\"LAUNCH_STATE\",\"payload\":{\"sessionId\":\"%1\",\"state\":\"%2\"}}");
+        const QString readyMessage = QStringLiteral("{\"type\":\"READY\",\"payload\":{\"sessionId\":\"%1\",\"apolloAppId\":\"Jeu\"}}");
+        client.launch(QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c"));
+        QTRY_COMPARE_WITH_TIMEOUT(started.size(), 1, 10000);
+        client.onWsTextMessage(state.arg(QStringLiteral("11111111222233334444555555555555"), QStringLiteral("READY")));
+        client.onWsTextMessage(state.arg(sid, QStringLiteral("STREAMING")));   // reconnexion : READY manqué
+        QTRY_COMPARE_WITH_TIMEOUT(ready.size(), 1, 3000);
+        QCOMPARE(ready.first().at(0).toString(), sid);
+        QVERIFY(ready.first().at(1).toString().isEmpty());
+        client.onWsTextMessage(readyMessage.arg(sid));          // READY rejoué ensuite : pas de second flux
+        client.onWsTextMessage(state.arg(sid, QStringLiteral("STREAMING")));
+        QTest::qWait(1300);
+        QCOMPARE(ready.size(), 1);
+
+        // Reprise du même jeu (même sessionId) : l'état puis READY, un seul départ, avec l'app.
+        client.launch(QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c"));
+        QTRY_COMPARE_WITH_TIMEOUT(started.size(), 2, 10000);
+        client.onWsTextMessage(state.arg(sid, QStringLiteral("READY")));
+        client.onWsTextMessage(readyMessage.arg(sid));
+        QCOMPARE(ready.size(), 2);
+        QCOMPARE(ready.last().at(1).toString(), QStringLiteral("Jeu"));
+        QTest::qWait(1300);
+        QCOMPARE(ready.size(), 2);
     }
     // UPDATE_PROGRESS : `pct` est un réel de 0 à 1 (protocol.md §3), pas un entier.
     void progressionEnFraction() {
