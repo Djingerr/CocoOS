@@ -28,13 +28,15 @@ FocusScope {
     readonly property real naturalGridWidth: Theme.libColumns * Theme.libTile.width + (Theme.libColumns - 1) * Theme.libTileGapX
     readonly property real naturalWidth: Theme.libPrefsLeft + Theme.libPrefsWidth + Theme.libGridLeft
     readonly property real overflow: Math.max(0, naturalWidth - width)
-    readonly property real sideMargin: overflow > 0 ? Math.max(Theme.marginStatus, Theme.libGridLeft - overflow * 0.2) : Theme.libGridLeft
+    // Plus large (16:9) : la même mise en page, centrée.
+    readonly property real centering: Math.max(0, (width - naturalWidth) / 2)
+    readonly property real sideMargin: overflow > 0 ? Math.max(Theme.marginStatus, Theme.libGridLeft - overflow * 0.2) : Theme.libGridLeft + centering
     readonly property real naturalGap: Theme.libPrefsLeft - (Theme.libGridLeft + naturalGridWidth)
     readonly property real columnGap: overflow > 0 ? Math.max(Theme.libStartGap, naturalGap - overflow * 0.15) : naturalGap
     readonly property real available: Math.max(Theme.libPrefsWidth, width - 2 * sideMargin - columnGap)
     readonly property real tileScale: overflow > 0 ? Math.min(1, Math.round(available * naturalGridWidth / (naturalGridWidth + Theme.libPrefsWidth)) / naturalGridWidth) : 1
     readonly property real gridWidth: naturalGridWidth * tileScale
-    readonly property real prefsX: overflow > 0 ? sideMargin + gridWidth + columnGap : Theme.libPrefsLeft
+    readonly property real prefsX: overflow > 0 ? sideMargin + gridWidth + columnGap : Theme.libPrefsLeft + centering
     readonly property real prefsWidth: overflow > 0 ? Math.max(1, available - gridWidth) : Theme.libPrefsWidth
 
     // Les jaquettes.
