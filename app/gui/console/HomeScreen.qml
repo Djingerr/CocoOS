@@ -198,14 +198,16 @@ FocusScope {
     Timer { id: categoryEnd; interval: Theme.categoryEnterMove; onTriggered: root.categoryDirection = 0 }
 
     // Message bref au-dessus de l'étagère. Pendant l'entrée de l'accueil (démarrage, réveil), il
-    // attend qu'elle soit finie, barre haute comprise ; la fiche du jeu qui s'ouvre le retire (il
-    // couvrait son éditeur).
+    // attend qu'elle soit finie, barre haute comprise ; fiche du jeu ouverte, il attend qu'elle se
+    // referme (à sa place, il couvrait l'éditeur) ; la fiche qui s'ouvre retire celui affiché.
+    // ponytail: seul le dernier message en attente est gardé ; une file si plusieurs se perdent.
     property string pendingToast: ""
+    readonly property bool toastAllowed: settled && !detailOpen
     function toast(message) {
-        if (settled) toastItem.show(message)
+        if (toastAllowed) toastItem.show(message)
         else pendingToast = message
     }
-    onSettledChanged: if (settled && pendingToast !== "") { toastItem.show(pendingToast); pendingToast = "" }
+    onToastAllowedChanged: if (toastAllowed && pendingToast !== "") { toastItem.show(pendingToast); pendingToast = "" }
     onDetailOpenChanged: if (detailOpen) toastItem.shown = false
     // Jouer est impossible : le bouton Jouer se secoue.
     function refusePlay() { hero.refusePlay() }
