@@ -251,7 +251,7 @@ FocusScope {
                             width: Theme.pickerPlus; height: width
                             source: "icons/plus.svg"
                             sourceSize: Qt.size(width * Math.max(1, Theme.scale) * 2, height * Math.max(1, Theme.scale) * 2)
-                            layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
+                            layer.enabled: Theme.light && visible; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter

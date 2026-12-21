@@ -611,7 +611,7 @@ FocusScope {
         property string name
         property real size: 16
         property bool tinted: true        // blanche sur une tuile de couleur ; en thème clair, encre ailleurs
-        layer.enabled: Theme.light && tinted
+        layer.enabled: Theme.light && tinted && visible
         layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
         source: name !== "" ? "icons/" + name + ".svg" : ""
         sourceSize: Qt.size(size * Theme.scale * 2, size * Theme.scale * 2)

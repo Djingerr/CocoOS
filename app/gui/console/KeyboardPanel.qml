@@ -371,7 +371,7 @@ FocusScope {
                                 width: 15; height: 15
                                 sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
                                 opacity: key.focused ? 0 : 0.5
-                                layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
+                                layer.enabled: Theme.light && visible; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
                             }
                         }
                         Row {
@@ -385,7 +385,7 @@ FocusScope {
                                 source: key.k.icon ? "icons/" + key.k.icon + (key.focused ? "-dark" : "") + ".svg" : ""
                                 width: 24; height: 20
                                 sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
-                                layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: key.focused || key.ok ? Theme.inkOnLight : Theme.ink }
+                                layer.enabled: Theme.light && visible; layer.effect: MultiEffect { colorization: 1; colorizationColor: key.focused || key.ok ? Theme.inkOnLight : Theme.ink }
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
