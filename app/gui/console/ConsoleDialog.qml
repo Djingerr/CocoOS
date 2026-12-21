@@ -165,14 +165,16 @@ FocusScope {
         Rectangle {
             id: panel
             visible: !root.centered
-            // Fermé, il attend juste au-delà du bord droit.
+            // Fermé, il attend juste au-delà du bord droit ; ouvert, il flotte à optMargin des bords,
+            // arrondi, comme la feuille Options (DESIGN_SYSTEM : feuilles à 16 px du bord).
             // (Réduire les animations : en place, en fondu)
-            x: parent.width - width * (Theme.reducedMotion ? 1 : root.reveal) + width * 0.04 * (1 - root.reveal) * Theme.move
+            x: parent.width - (width + Theme.optMargin) * (Theme.reducedMotion ? 1 : root.reveal) + width * 0.04 * (1 - root.reveal) * Theme.move
+            y: Theme.optMargin
             opacity: Theme.reducedMotion ? root.reveal : 1
-            width: Theme.sheetWidth; height: parent.height
+            width: Theme.sheetWidth; height: parent.height - 2 * Theme.optMargin
+            radius: Theme.radiusSheet
             color: Theme.sheetFill
-
-            Rectangle { x: -1; width: 1; height: parent.height; color: Theme.sheetEdge }
+            border.width: 1; border.color: Theme.sheetEdge
             MouseArea { anchors.fill: parent }   // un clic dans le panneau ne le referme pas
 
             Text {
