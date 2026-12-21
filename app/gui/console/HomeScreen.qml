@@ -465,6 +465,7 @@ FocusScope {
                     HeroBlock {
                         id: hero
                         width: parent.width
+                        lively: idle.running
                         // Fiche ouverte : le bloc titre part vers le haut en fondu (220 ms), et revient
                         // après 300 ms quand elle se referme (MotionFiche).
                         opacity: root.detailOpen || root.hostOffline || root.menuShown ? 0 : 1
@@ -637,6 +638,7 @@ FocusScope {
             anchors.fill: parent
             backdrop: homeLayer
             connected: status.connected
+            lively: idle.running
             onChanged: function(key, index) { root.optionChanged(key, index) }
             onActionRequested: function(key) { root.optionAction(key) }
             onHoldCompleted: function(key) { if (key === "forget") root.forgetRequested() }

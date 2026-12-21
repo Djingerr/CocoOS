@@ -872,7 +872,7 @@ Item {
                         sourceSize: Qt.size(Theme.islandHostDot * 4 * Theme.scale, Theme.islandHostDot * 4 * Theme.scale)
                         width: Theme.islandIconSize / 2; height: width
                         smooth: true
-                        layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
+                        layer.enabled: Theme.light && visible; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
                     }
                     BatteryShape {
                         anchors.centerIn: parent
@@ -1073,7 +1073,7 @@ Item {
                     anchors.fill: parent
                     source: "icons/settings.svg"
                     sourceSize: Qt.size(width * Theme.scale, height * Theme.scale)
-                    layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
+                    layer.enabled: Theme.light && visible; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
                 }
             }
         }
@@ -1127,7 +1127,7 @@ Item {
             width: Theme.settingsIconSize; height: width
             source: "icons/settings.svg"
             sourceSize: Qt.size(width * Theme.scale, height * Theme.scale)
-            layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
+            layer.enabled: Theme.light && visible; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
         }
     }
 

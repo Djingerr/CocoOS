@@ -611,7 +611,7 @@ FocusScope {
         property string name
         property real size: 16
         property bool tinted: true        // blanche sur une tuile de couleur ; en thème clair, encre ailleurs
-        layer.enabled: Theme.light && tinted
+        layer.enabled: Theme.light && tinted && visible
         layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
         source: name !== "" ? "icons/" + name + ".svg" : ""
         sourceSize: Qt.size(size * Theme.scale * 2, size * Theme.scale * 2)
@@ -697,12 +697,14 @@ FocusScope {
                 SectionText { anchors.verticalCenter: parent.verticalCenter; text: parent.section.text }
                 // Une recherche en cours (réseaux) : une roue.
                 Item {
+                    id: spinner
                     anchors.verticalCenter: parent.verticalCenter
                     visible: parent.section.busy === true
                     width: Theme.listSpinner; height: width
                     RotationAnimator on rotation {
                         from: 0; to: 360; duration: Theme.listSpinTurn
-                        loops: Animation.Infinite; running: parent.visible
+                        // (`parent` serait ici celui de la ligne : la roue tournait cachée, liste ouverte)
+                        loops: Animation.Infinite; running: spinner.visible
                     }
                     Rectangle {
                         anchors.fill: parent

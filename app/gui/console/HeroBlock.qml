@@ -27,6 +27,7 @@ Item {
     property real downloadFraction: -1
     property bool downloadBusy: false
     property string downloadText: ""      // l'état en toutes lettres, à côté de la barre
+    property bool lively: true           // faux au repos (HomeScreen) : la barre ne s'anime plus
     property bool running: false     // le jeu tourne déjà : « Reprendre »
     property string playLabel: ""    // autre libellé du bouton A (jeu à télécharger) ; vide = Jouer
     property bool waking: false      // le PC se réveille : roue et « Réveil du PC… » (MotionReveilPC)
@@ -239,6 +240,7 @@ Item {
         fraction: root.downloadFraction
         busy: root.downloadBusy
         text: root.downloadText
+        lively: root.lively
     }
 
     component PlayText: Text {

@@ -89,6 +89,14 @@ Item {
             home.renameProfile(keep, "Joueur 1")
             home.addingProfile = false
         }
+        // Un choix du menu d'un profil, comme à la manette : le menu se referme d'abord (sinon il
+        // resterait ouvert sous les tests suivants, et la manette y reviendrait).
+        function profileMenuChoose(key) {
+            var menu = findItem(function(c) { return c.actions !== undefined && c.opened && c.actions.some(function(a) { return a.key === key }) })
+            if (!menu) { home.profileMenuChosen(key); return }
+            menu.focusedButton = menu.actions.findIndex(function(a) { return a.key === key })
+            menu.activate()
+        }
         function dialog(title) {
             var found = null
             var walk = function(from) {
@@ -1231,6 +1239,71 @@ Item {
             keyClick(Qt.Key_Escape)                       // (elle a bien la manette)
             verify(!power.opened)
             apps.runningName = ""
+        }
+
+        // Le menu Home s'ouvre par-dessus une couche (Réglages, recherche, choix du PC, choix d'image,
+        // fiche) ; B le referme et la manette revient à cette couche, pas au carrousel caché. Qui joue ?
+        // se referme comme par B (le menu le propose). Pendant une saisie (clavier, code), Home attend.
+        function test_9i_homeGivesTheFocusBackToTheLayerBelow() {
+            var top = home.Window.window.contentItem
+            var power = find(home, "holdDone")
+            var inside = function(layer) {
+                for (var i = home.Window.activeFocusItem; i; i = i.parent) if (i === layer) return true
+                return false
+            }
+            var page = findItem(function(c) { return c.manageable !== undefined && c.uninstalling !== undefined })
+            var layers = [
+                { name: "Réglages", item: find(home, "contentFocused"), open: function() { home.openSettings("general") } },
+                { name: "recherche", item: findItem(function(c) { return c.qwerty !== undefined && c.recent !== undefined && c.games !== undefined }),
+                  open: function() { home.openSearch() } },
+                { name: "choix du PC", item: find(top, "hosts"), open: function() { home.openHostPicker() } },
+                { name: "choix d'image", item: findItem(function(c) { return c.uploadQr !== undefined }),
+                  open: function() { home.openArtPicker({ id: "game-1", name: "Elden Ring", coverChoices: [], backgroundChoices: [] }, "cover") } },
+                { name: "fiche", item: page, open: function() { page.open() } }
+            ]
+            var apps = home.appModel
+            for (var game = 0; game < 2; game++) {          // sans partie : le menu d'alimentation ; avec : le menu Home
+                apps.runningName = game ? "Hades II" : ""
+                for (var k = 0; k < layers.length; k++) {
+                    var l = layers[k]
+                    verify(l.item, l.name)
+                    l.open()
+                    tryVerify(function() { return inside(l.item) }, 2000, l.name + " : ouvert")
+                    InputStatus.homePressed()
+                    var menu = game ? dialog("Menu") : power
+                    verify(menu && menu.opened && menu.activeFocus, l.name + " : menu")
+                    keyClick(Qt.Key_Escape)                  // B
+                    verify(!menu.opened)
+                    verify(inside(l.item), l.name + " : la manette revient à la couche, pas à " + home.Window.activeFocusItem)
+                    if (l.item === page) page.close(); else l.item.close()
+                    tryVerify(function() { return inside(screen) }, 2000, l.name + " : fermé")
+                }
+            }
+            apps.runningName = ""
+            // Qui joue ? (deux profils : le menu Home, avec « Changer de profil ») se referme.
+            profileReset()
+            home.addProfile("Ami")
+            home.openWhoPlays()
+            var who = findItem(function(c) { return c.activeId !== undefined && c.opened })
+            verify(who && inside(who))
+            InputStatus.homePressed()
+            verify(!who.opened)
+            var homeMenu = dialog("Menu")
+            verify(homeMenu && homeMenu.activeFocus)
+            keyClick(Qt.Key_Escape)
+            tryVerify(function() { return inside(screen) })
+            profileReset()
+            // Une saisie en cours : Home ne fait rien, la manette y reste.
+            var keyboard = find(home, "masked")
+            home.openKeyboard("ssid", "Nom du réseau")
+            verify(keyboard.opened)
+            InputStatus.homePressed()
+            verify(!power.opened && inside(keyboard))
+            keyboard.cancel()
+            var settings = find(home, "contentFocused")
+            tryVerify(function() { return settings.opened })   // (annuler le nom du réseau rouvre le Wi-Fi)
+            settings.close()
+            tryVerify(function() { return inside(screen) })
         }
 
         // Touche power : appui court, la veille ; long (1,2 s), la pastille se remplit, puis le menu.
@@ -2959,7 +3032,7 @@ Item {
             home.addProfile("Zoé", "4321")                      // (passe sur Zoé)
             var zoe = home.activeProfileInfo.id
             home.openProfileMenu(me)                            // « Joueur 1 » : sans code
-            home.profileMenuChosen("delete")
+            profileMenuChoose("delete")
             var confirm = findItem(function(c) { return c.holdToConfirm !== undefined && c.opened && c.title === "Supprimer Joueur 1 ?" })
             verify(confirm)
             verify(!confirm.holdToConfirm)                      // un appui suffit
@@ -3010,6 +3083,7 @@ Item {
             compare(PhoneUpload.url, "")                        // la page du téléphone est refermée
             compare(home.keyboardFor, "keySteam")
             var kb = findItem(function(c) { return c.minLength !== undefined && c.masked !== undefined })
+            kb.close()                                          // (comme submit() : fermé, puis accepté)
             kb.accepted(" abcdef0123456789abcdef0123456789 ")
             compare(CompanionClient.steamKeys[keys], "abcdef0123456789abcdef0123456789")
             home.openProfilePhoto(home.activeProfileInfo.id)    // une photo : pas de saisie possible
@@ -3061,7 +3135,7 @@ Item {
             var me = home.activeProfileInfo.id
             var switches = CompanionClient.accountSwitches.length
             home.openProfileMenu(me)
-            home.profileMenuChosen("steam")
+            profileMenuChoose("steam")
             var menu = null
             tryVerify(function() { menu = dialog("Compte Steam de " + home.activeProfileInfo.name); return menu !== null }, 2000)
             compare(menu.actions.map(function(a) { return a.key }), ["steam:765611980001", "steam:765611980002", "steamkey", "add", "none"])
@@ -3075,7 +3149,7 @@ Item {
             compare(PhoneUpload.url, "")                        // le code s'en va
             compare(home.phoneTextFor, "")
             home.openProfileMenu(me)
-            home.profileMenuChosen("steam")
+            profileMenuChoose("steam")
             tryVerify(function() { menu = dialog("Compte Steam de " + home.activeProfileInfo.name); return menu !== null }, 2000)
             menu.focusedButton = 1
             menu.activate()                                     // Léa : le profil actif, donc tout de suite
@@ -3099,6 +3173,121 @@ Item {
             compare(home.accountSwitching, null)
         }
 
+        // Profil A, puis B, puis A pendant la bascule vers B : à sa fin, le PC repasse au compte de A.
+        function test_9ld5b_accountSwitchFollowsTheActiveProfile() {
+            profileReset()
+            var me = home.activeProfileInfo.id
+            home.setProfileSteam(me, "765611980001", "Marco")
+            home.addProfile("Léa")
+            var lea = home.activeProfileInfo.id
+            home.setProfileSteam(lea, "765611980002", "Léa")
+            home.applyProfileAccount()
+            CompanionClient.accountSwitch("steam", "765611980002", "DONE", "")
+            compare(home.accountSwitching, null)
+            var switches = CompanionClient.accountSwitches.length
+            home.switchProfile(me)                              // A : bascule vers 0001
+            home.switchProfile(lea)                             // B, avant la fin : rien de plus pour l'instant
+            home.switchProfile(me)                              // A
+            compare(CompanionClient.accountSwitches.length, switches + 1)
+            CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
+            compare(home.accountSwitching, null)                // A, comme le PC : rien à rejouer
+            home.switchProfile(lea)                             // B : bascule vers 0002…
+            home.switchProfile(me)                              // …et A avant sa fin
+            compare(CompanionClient.accountSwitches[CompanionClient.accountSwitches.length - 1], "765611980002")
+            CompanionClient.accountSwitch("steam", "765611980002", "DONE", "")
+            compare(CompanionClient.accountSwitches[CompanionClient.accountSwitches.length - 1], "765611980001")   // rejouée
+            verify(home.accountSwitching !== null && home.accountSwitching.id === "765611980001")
+            CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
+            compare(home.accountSwitching, null)
+            compare(CompanionClient.accountSwitches.length, switches + 3)
+            // Erreurs du PC : une seule tentative de plus, jamais en boucle.
+            home.switchProfile(lea)                             // vers 0002…
+            home.switchProfile(me)                              // …A pendant ce temps
+            CompanionClient.accountSwitch("steam", "765611980002", "ERROR", "DOWNLOAD_IN_PROGRESS")
+            compare(CompanionClient.accountSwitches.length, switches + 5)   // rejouée vers 0001
+            home.switchProfile(lea)                             // B pendant la bascule rejouée
+            CompanionClient.accountSwitch("steam", "765611980001", "ERROR", "DOWNLOAD_IN_PROGRESS")
+            compare(home.accountSwitching, null)                // pas de nouvelle tentative
+            compare(CompanionClient.accountSwitches.length, switches + 5)
+            compare(home.accountError("DOWNLOAD_IN_PROGRESS"), "Un téléchargement Steam est en cours ou en pause : terminez-le ou annulez-le avant de changer de compte.")
+            compare(home.accountError("STEAM_LOGIN"), "Steam n'a pas pu se connecter à ce compte : reconnectez-le (Ajouter un compte). Le compte précédent est revenu.")
+            home.switchProfile(me)
+            CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
+            compare(home.accountSwitching, null)
+            profileReset()
+        }
+
+        // Prendre le compte Steam d'un autre profil : son code d'abord.
+        function test_9ld8_anotherProfilesSteamAccountNeedsItsCode() {
+            profileReset()
+            var me = home.activeProfileInfo.id
+            home.setProfileSteam(me, "765611980001", "Marco")
+            home.setProfilePin(me, "1234")
+            home.addProfile("Léa")
+            var lea = home.activeProfileInfo.id
+            var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
+            var take = function() {
+                home.chooseSteamAccount(lea, "765611980001", "Marco", true)
+                var confirm = findItem(function(c) { return c.holdToConfirm !== undefined && c.opened && c.title === "Marco est déjà le compte de Joueur 1" })
+                verify(confirm)
+                confirm.focusedButton = 1
+                confirm.activate()
+                verify(pad.opened)
+            }
+            take()
+            keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_Return)
+            verify(pad.opened)                                  // mauvais code : rien ne change
+            verify(!home.activeProfileInfo.steam)
+            keyClick(Qt.Key_Escape)
+            verify(!pad.opened)
+            verify(!home.activeProfileInfo.steam)
+            take()
+            keyClick(Qt.Key_1); keyClick(Qt.Key_2); keyClick(Qt.Key_3); keyClick(Qt.Key_4); keyClick(Qt.Key_Return)
+            verify(!pad.opened)
+            compare(home.activeProfileInfo.steam, "765611980001")
+            CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
+            home.switchProfile(me)
+            CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
+            compare(home.accountSwitching, null)
+            profileReset()
+        }
+
+        // Le code d'un profil : après 5 erreurs, une attente (30 s, puis le double, 5 min au plus),
+        // pendant laquelle même le bon code ne passe pas.
+        function test_9ld9_profileCodeWaitsAfterFiveErrors() {
+            profileReset()
+            var me = home.activeProfileInfo.id
+            home.addProfile("Léa", "1234")
+            var lea = home.activeProfileInfo.id
+            home.switchProfile(me)
+            var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
+            var wrong = function() { keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_Return) }
+            var right = function() { keyClick(Qt.Key_1); keyClick(Qt.Key_2); keyClick(Qt.Key_3); keyClick(Qt.Key_4); keyClick(Qt.Key_Return) }
+            home.requestProfile(lea)
+            verify(pad.opened)
+            for (var k = 0; k < 4; k++) wrong()
+            compare(pad.waitSeconds, 0)
+            wrong()                                             // 5e : 30 s
+            verify(pad.opened)
+            compare(pad.waitSeconds, 30)
+            right()                                             // pendant l'attente : refusé
+            compare(home.activeProfileInfo.id, me)
+            verify(pad.opened)
+            home.pinLockedUntil = Date.now() - 1                // l'attente est passée
+            compare(pad.waitSeconds, 0)
+            wrong()                                             // 6e : le double
+            compare(pad.waitSeconds, 60)
+            home.pinLockedUntil = 0
+            home.pinFailures = 9
+            wrong()                                             // 10e : 5 min au plus
+            compare(pad.waitSeconds, 300)
+            home.pinLockedUntil = 0
+            right()
+            compare(home.activeProfileInfo.id, lea)
+            compare(home.pinFailures, 0)                        // le bon code remet le compte à zéro
+            profileReset()
+        }
+
         function test_9lc2_profileNameAndPhoto() {
             var id = home.activeProfileInfo.id
             home.profileAction("name")
@@ -3112,10 +3301,10 @@ Item {
             compare(home.photoFor, "")
             PhoneUpload.stop()
             home.openProfileMenu(id)                         // et depuis Réglages › Profils (le sien : sans code)
-            home.profileMenuChosen("rename")
+            profileMenuChoose("rename")
             compare(home.keyboardFor, "profileRename")
             compare(home.renameFor, id)
-            home.profileMenuChosen("photo")
+            profileMenuChoose("photo")
             compare(home.photoFor, id)
             PhoneUpload.stop()
             home.photoFor = ""

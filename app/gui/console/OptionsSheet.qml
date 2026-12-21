@@ -19,6 +19,7 @@ FocusScope {
     // Sous le titre, un point (accent si `connected`) et ce texte (« PC-Salon · connecté · 4 ms »).
     property string subtitle
     property bool connected: false
+    property bool lively: true           // faux au repos (HomeScreen) : le point ne respire plus
 
     signal changed(string key, int index)
     signal actionRequested(string key)
@@ -176,9 +177,9 @@ FocusScope {
                 color: root.connected ? Theme.accent : Theme.ink3
                 // Connecté, il respire comme celui de la barre haute (cocoLive, 35 % à 100 %).
                 property real breath: 1
-                opacity: root.connected ? breath : 1
+                opacity: root.connected && root.lively ? breath : 1
                 SequentialAnimation on breath {
-                    running: root.opened && root.connected && !Theme.reducedMotion
+                    running: root.opened && root.connected && root.lively && !Theme.reducedMotion
                     loops: Animation.Infinite
                     NumberAnimation { to: Theme.hostDotBreathMin; duration: Theme.hostDotBreath / 2; easing.type: Easing.InOutSine }
                     NumberAnimation { to: 1; duration: Theme.hostDotBreath / 2; easing.type: Easing.InOutSine }

@@ -194,7 +194,7 @@ FocusScope {
             source: root.signalStrength >= 3 ? "../icons/wifi.svg" : "../icons/wifi-weak.svg"
             width: 17; height: 12
             sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
-            layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
+            layer.enabled: Theme.light && visible; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
         }
         Item {
             anchors.verticalCenter: parent.verticalCenter

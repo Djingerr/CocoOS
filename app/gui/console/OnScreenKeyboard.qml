@@ -162,7 +162,7 @@ FocusScope {
                 width: 13; height: 16
                 sourceSize: Qt.size(width * Theme.scale * 2, height * Theme.scale * 2)
                 opacity: 0.55
-                layer.enabled: Theme.light; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
+                layer.enabled: Theme.light && visible; layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.ink }
             }
             Item {                                  // la fenêtre du texte : il défile pour garder le curseur visible
                 id: charsView

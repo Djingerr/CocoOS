@@ -11,6 +11,13 @@ FocusScope {
     property bool opened: false
     property var digits: [0, 0, 0, 0]
     property int active: 0
+    // Trop de mauvais codes : aucun n'est accepté avant cette date (ms) ; le temps restant s'affiche.
+    property double lockedUntil: 0
+    property int waitSeconds: 0
+    function tick() { waitSeconds = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000)) }
+    onLockedUntilChanged: tick()
+    onOpenedChanged: tick()
+    Timer { interval: 1000; repeat: true; running: root.opened && root.waitSeconds > 0; onTriggered: root.tick() }
 
     signal entered(string code)
     signal cancelled()
@@ -46,6 +53,7 @@ FocusScope {
     Keys.onPressed: function(event) {
         event.accepted = true
         if (!opened || event.isAutoRepeat && event.key !== Qt.Key_Up && event.key !== Qt.Key_Down) return
+        if (waitSeconds > 0 && event.key !== Qt.Key_Escape) { Sounds.play("deny"); return }
         if (event.key === Qt.Key_Up) setDigit(digits[active] + 1)
         else if (event.key === Qt.Key_Down) setDigit(digits[active] - 1)
         else if (event.key === Qt.Key_Left) { if (active > 0) { active--; Sounds.play("move") } else Sounds.play("edge") }
@@ -79,7 +87,9 @@ FocusScope {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: text !== ""
             textFormat: Text.PlainText
-            text: root.subtitle
+            text: root.waitSeconds > 0
+                  ? qsTr("Trop d’essais : réessayez dans %1").arg(Math.floor(root.waitSeconds / 60) + ":" + ("0" + root.waitSeconds % 60).slice(-2))
+                  : root.subtitle
             color: Theme.ink2
             font.family: Theme.fontUi; font.pixelSize: Theme.setupTextSize; font.weight: Font.Medium
         }
