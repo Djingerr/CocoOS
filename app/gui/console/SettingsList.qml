@@ -590,6 +590,7 @@ FocusScope {
                 visible: !gone
                 Text {
                     anchors.fill: parent
+                    anchors.leftMargin: Theme.segmentCellPad; anchors.rightMargin: Theme.segmentCellPad
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                     text: seg.options[index] || ""
                     color: parent.chosen ? Theme.inkOnLight : Theme.segmentInk

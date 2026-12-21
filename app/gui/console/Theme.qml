@@ -1302,6 +1302,7 @@ QtObject {
     // Contrôle segmenté : un libellé trop long se réduit jusque-là. Chiffres du profil de
     // flux : remplacés en cascade (statsStagger d'écart, comme le swapText du prototype).
     readonly property int segmentsLabelMin: 10
+    readonly property int segmentCellPad: 6          // marge d'un libellé dans sa case (il ne touche pas la voisine)
     readonly property int statsValueHeight: 20
     readonly property int statsStagger: 45
     readonly property int profileTextSize: 13        // description du profil (sans les réglages avancés), ink2
