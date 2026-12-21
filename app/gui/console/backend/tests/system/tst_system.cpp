@@ -425,6 +425,30 @@ private slots:
         QCOMPARE(c.feed({ stuck }), QList<int> {});
     }
 
+    // Navigation upstream : sa minuterie (QTimer enfant) passe de 50 à 10 ms quand elle tourne,
+    // et y revient après chaque redémarrage à 50 ms ; arrêtée ou déjà plus rapide, intacte.
+    void navigationPollSpeedsUp()
+    {
+        QObject navigation;
+        QVERIFY(!InputStatus::speedUpNavigation(nullptr));
+        QVERIFY(!InputStatus::speedUpNavigation(&navigation));      // pas de minuterie : journal
+        QTimer* timer = new QTimer(&navigation);
+        timer->setInterval(50);
+        QVERIFY(InputStatus::speedUpNavigation(&navigation));
+        QCOMPARE(timer->interval(), 50);                            // arrêtée (flux en cours)
+        timer->start(50);
+        InputStatus::speedUpNavigation(&navigation);
+        QCOMPARE(timer->interval(), 10);
+        QVERIFY(timer->isActive());
+        timer->stop();
+        timer->start(50);                                           // focus repris
+        InputStatus::speedUpNavigation(&navigation);
+        QCOMPARE(timer->interval(), 10);
+        timer->start(5);
+        InputStatus::speedUpNavigation(&navigation);
+        QCOMPARE(timer->interval(), 5);
+    }
+
     void inputActivityThrottleMonotonic()
     {
         InputStatus input;

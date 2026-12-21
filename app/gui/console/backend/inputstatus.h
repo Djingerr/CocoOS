@@ -19,6 +19,7 @@
 #include <QHash>
 #include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QSet>
 #include <QString>
 #include <QStringList>
@@ -95,6 +96,9 @@ public:
     // Correspondances SDL → UI (statiques pour être vérifiables seules).
     static QString layoutForType(int sdlControllerType);
     static int batteryForPowerLevel(int sdlPowerLevel);
+    // Navigation upstream (SdlGamepadKeyNavigation) : sa minuterie de lecture des manettes,
+    // son seul QTimer enfant, passe de 50 à 10 ms quand elle tourne. Rend false sans minuterie.
+    static bool speedUpNavigation(QObject* navigation);
 
 signals:
     void activity();            // l'utilisateur a agi (au plus une fois toutes les 500 ms)
@@ -131,6 +135,8 @@ private:
     bool m_rightTriggerDown = false;
     StickWheel m_wheel;
     StuckSticks m_stuck;
+    QPointer<QObject> m_navigation;       // SdlGamepadKeyNavigation (speedUpNavigation)
+    bool m_navigationMissing = false;
     QString m_layout;
     int m_controllerBattery = -1;
     int m_controllerCount = 0;

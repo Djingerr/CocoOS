@@ -10,6 +10,7 @@
 
 #include <QCoreApplication>
 #include <QEvent>
+#include <QQmlEngine>
 
 #include <cmath>
 
@@ -17,6 +18,7 @@ namespace {
 
 const int HOME_POLL_MS = 50;              // le rythme de SdlGamepadKeyNavigation
 const int CONTROLLERS_POLL_MS = 2000;
+const int NAVIGATION_POLL_MS = 10;        // lecture des manettes par la navigation upstream (50 d'origine)
 const qint64 ACTIVITY_THROTTLE_MS = 500;
 const int TRIGGER_PRESS = 16000;          // gâchette (0 à 32767) : enfoncée au-delà de la moitié
 const double WHEEL_ENGAGE = 24000;        // roulette : stick poussé aux trois quarts pour qu'elle suive
@@ -261,8 +263,39 @@ QList<StuckSticks::Pad> InputStatus::readPads()
     return pads;
 }
 
+// La navigation upstream ne lit les manettes que toutes les 50 ms : chaque appui attendait
+// 25 ms en moyenne avant d'agir (le clavier, lui, est immédiat ; ressenti par Marco). Sa
+// minuterie repart à 50 ms à chaque reprise du focus (updateTimerState) : rappelé à chaque
+// relevé. Le fichier upstream n'est pas touché ; le build vanilla n'a pas InputStatus.
+bool InputStatus::speedUpNavigation(QObject* navigation)
+{
+    QTimer* timer = navigation ? navigation->findChild<QTimer*>(QString(), Qt::FindDirectChildrenOnly) : nullptr;
+    if (timer == nullptr) {
+        return false;
+    }
+    if (timer->isActive() && timer->interval() > NAVIGATION_POLL_MS) {
+        timer->setInterval(NAVIGATION_POLL_MS);
+    }
+    return true;
+}
+
 void InputStatus::pollButtons()
 {
+    if (m_navigation == nullptr && !m_navigationMissing) {
+        if (QQmlEngine* engine = qmlEngine(this)) {   // (pas encore là au premier relevé : on réessaie)
+            const int type = qmlTypeId("SdlGamepadKeyNavigation", 1, 0, "SdlGamepadKeyNavigation");
+            m_navigation = type >= 0 ? engine->singletonInstance<QObject*>(type) : nullptr;
+            m_navigationMissing = !speedUpNavigation(m_navigation);
+            if (m_navigationMissing) {
+                qWarning("InputStatus: minuterie de la navigation upstream introuvable, manettes lues toutes les 50 ms");
+            } else {
+                qInfo("InputStatus: navigation des manettes lue toutes les %d ms", NAVIGATION_POLL_MS);
+            }
+        }
+    }
+    else if (m_navigation != nullptr) {
+        speedUpNavigation(m_navigation);
+    }
     readPads();                     // manettes au stick bloqué (StuckSticks)
     bool home = false, left = false, right = false, leftTrigger = false, rightTrigger = false;
     bool leftStick = false, rightStick = false;
