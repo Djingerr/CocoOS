@@ -13,8 +13,11 @@ here="$(cd "$(dirname "$0")" && pwd)"
 out="$1"; shift
 sock="cocoos-harness-$$"
 
-# Moniteur virtuel plus grand que la fenêtre, pour qu'elle ne soit pas réduite.
-mutter --headless --wayland --no-x11 --virtual-monitor 1600x1000 \
+# Moniteur virtuel plus grand que la fenêtre, pour qu'elle ne soit pas réduite
+# (size=1920x1080, l'écran de la console, demande un moniteur plus grand).
+mon=1600x1000
+for a in "$@"; do case "$a" in size=*) s="${a#size=}"; mon="$(( ${s%x*} + 320 ))x$(( ${s#*x} + 200 ))";; esac; done
+mutter --headless --wayland --no-x11 --virtual-monitor "$mon" \
        --wayland-display "$sock" >/dev/null 2>&1 &
 mutter_pid=$!
 trap 'kill "$mutter_pid" 2>/dev/null || true' EXIT
