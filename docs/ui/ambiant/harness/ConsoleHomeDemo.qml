@@ -27,6 +27,8 @@ import "../../../../app/gui/console"
 //   light=1    thème clair (réglage « Apparence »)
 //   nowifi=1   aucun réseau Wi-Fi listé (Réglages › Wi-Fi : « Aucun réseau trouvé »)
 //   nonet=1    la console n'est pas en ligne (premier démarrage : le choix du réseau)
+//   do=dlerror:<CODE>  (avec download=1) Celeste : CANCELLED avec cette erreur (le toast) ;
+//          do=uninstallfail:<CODE> : refus d'une désinstallation d'Elden Ring
 //   download=1 deux jeux du PC pas encore installés en fin d'étagère, l'un en téléchargement (42 %)
 Item {
     id: demo
@@ -71,7 +73,7 @@ Item {
                       cover: Qt.resolvedUrl("art/sot.jpg").toString() }
                 ]
                 CompanionClient.libraryChanged()
-                CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 3.1e9, 7.4e9)
+                CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 3.1e9, 7.4e9, "")
             }
         }
     }
@@ -139,6 +141,8 @@ Item {
             else if (action.indexOf("setupgo:") === 0) demo.find(home, "firstStep").go(action.slice(8))   // configuration : aller à une étape (setup=1)
             else if (action === "pairdone") demo.find(home, "firstStep").pair.done = true   // l'écran du code : « … est associé »
             else if (action === "micon") { CompanionClient.mic.supported = true; CompanionClient.mic.sending = true }
+            else if (action.indexOf("dlerror:") === 0) CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, action.slice(8))
+            else if (action.indexOf("uninstallfail:") === 0) CompanionClient.uninstallFailed("game-1", action.slice(14))
             else if (action === "options") screen.options.open()
             else if (action === "tab") screen.options.switchTab(1)
             else if (action.indexOf("settings:") === 0) home.openSettings(action.slice(9))   // Réglages, sur cette rubrique

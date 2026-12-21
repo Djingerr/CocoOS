@@ -797,6 +797,10 @@ FocusScope {
                                                     .arg(humanSize(d.bytesTotal)) : ""
     }
 
+    // Qui fait attendre un téléchargement en file : Steam pour un jeu Steam (ou de source inconnue),
+    // sinon le PC (legendary, gogdl).
+    function steamGame(info) { return !info || !info.source || info.source === "steam" }
+
     // Note du héros pour un jeu pas encore installé. Elle ne change qu'avec l'état (elle
     // s'anime à chaque changement) : le pourcentage vit dans la barre de la vignette.
     function pendingNote(gameId, info) {
@@ -805,7 +809,8 @@ FocusScope {
         if (!d) return info && info.installSizeBytes > 0 ? qsTr("Non installé · %1").arg(humanSize(info.installSizeBytes))
                                                          : qsTr("Non installé")
         return d.state === "PAUSED" ? qsTr("Téléchargement en pause")
-             : d.state === "QUEUED" ? qsTr("En attente — Steam termine d'autres téléchargements")
+             : d.state === "QUEUED" ? (steamGame(info) ? qsTr("En attente — Steam termine d'autres téléchargements")
+                                                       : qsTr("En attente — le PC termine d'autres téléchargements"))
              : qsTr("Téléchargement en cours")
     }
 
@@ -832,7 +837,8 @@ FocusScope {
         downloadMenu.title = name
         downloadMenu.message = paused
             ? (amount !== "" ? qsTr("En pause à %1.").arg(amount) : qsTr("En pause."))
-            : queued ? qsTr("En attente : Steam termine d'autres téléchargements sur le PC.")
+            : queued ? (steamGame(info) ? qsTr("En attente : Steam termine d'autres téléchargements sur le PC.")
+                                        : qsTr("En attente : le PC termine d'autres téléchargements."))
             : (amount !== "" ? qsTr("Téléchargement : %1.").arg(amount) : qsTr("Le PC prépare le téléchargement."))
         downloadMenu.actions = [
             paused ? { label: qsTr("Reprendre"), key: "resume" } : { label: qsTr("Mettre en pause"), key: "pause" },
@@ -860,11 +866,34 @@ FocusScope {
     // Par gameId : "UNINSTALLING" tant que le PC y travaille (UNINSTALL_STATE).
     property var uninstalls: ({})
 
+    // Le PC doit confirmer (UNINSTALL_STATE DONE ou FAILED) dans ce délai, sinon la console cesse
+    // d'attendre : un Companion redémarré ou une connexion coupée ne laissent pas « en cours » à vie.
+    property int uninstallTimeoutMs: 20 * 60000
+    property var uninstallStarts: ({})      // gameId → Date.now() de l'ordre
+
     function setUninstall(gameId, state) {
         var all = Object.assign({}, uninstalls)
-        if (state === "") delete all[gameId]
-        else all[gameId] = state
+        var starts = Object.assign({}, uninstallStarts)
+        if (state === "") { delete all[gameId]; delete starts[gameId] }
+        else {
+            if (!all[gameId]) starts[gameId] = Date.now()     // un UNINSTALLING répété ne relance pas le délai
+            all[gameId] = state
+        }
         uninstalls = all
+        uninstallStarts = starts
+    }
+
+    Timer {
+        interval: Math.min(60000, home.uninstallTimeoutMs)
+        repeat: true
+        running: Object.keys(home.uninstalls).length > 0
+        onTriggered: {
+            for (var id in home.uninstallStarts) {
+                if (Date.now() - home.uninstallStarts[id] < home.uninstallTimeoutMs) continue
+                home.setUninstall(id, "")
+                homeScreen.toast(qsTr("Le PC n'a pas confirmé la désinstallation de %1.").arg(home.gameName(id)))
+            }
+        }
     }
 
     function gameName(gameId) {
@@ -4713,13 +4742,15 @@ FocusScope {
         }
         function onUninstallFailed(gameId, code) {
             home.setUninstall(gameId, "")
-            homeScreen.toast(code === "SESSION_ACTIVE" ? qsTr("Impossible pendant le lancement d'un jeu")
-                           : code === "STEAM_UNAVAILABLE" ? qsTr("Steam est introuvable sur %1").arg(home.activeHostName)
-                           : qsTr("La désinstallation de %1 a échoué").arg(home.gameName(gameId)))
+            homeScreen.toast(Format.uninstallError(code, home.gameName(gameId), home.activeHostName))
         }
 
-        function onDownloadStateChanged(gameId, state, bytesDone, bytesTotal) {
+        // CANCELLED avec `error` : le PC a échoué (compte non connecté, disque plein…), on le dit ;
+        // sans `error`, c'est l'annulation voulue par le joueur : silence.
+        function onDownloadStateChanged(gameId, state, bytesDone, bytesTotal, error) {
             home.setDownload(gameId, state === "CANCELLED" ? "" : state, bytesDone, bytesTotal)
+            if (state === "CANCELLED" && error)
+                homeScreen.toast(Format.downloadError(error, home.gameName(gameId), home.activeHostName))
         }
         function onDownloadFailed(gameId, code, details) {
             var name = home.gameName(gameId)
@@ -4733,9 +4764,7 @@ FocusScope {
                 accountDialog.open()
                 return
             }
-            homeScreen.toast(code === "SESSION_ACTIVE" ? qsTr("Impossible pendant le lancement d'un jeu")
-                           : code === "STEAM_UNAVAILABLE" ? qsTr("Steam est introuvable sur %1").arg(home.activeHostName)
-                           : qsTr("Le téléchargement de %1 a échoué").arg(name))
+            homeScreen.toast(Format.downloadError(code, name, home.activeHostName))
         }
 
         // Le PC a oublié notre jeton (« Désappairer ») : le client l'a oublié aussi. La saisie du code

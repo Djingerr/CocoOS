@@ -2005,7 +2005,7 @@ Item {
             compare(screen.downloadText, "Préparation…")
             compare(screen.downloadFraction, 0)             // demandé : la barre est là, le PC prépare
             verify(screen.downloadBusy)
-            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 1, 4)
+            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 1, 4, "")
             tryCompare(screen, "updateNote", "Téléchargement en cours")
             compare(home.downloadFraction("dl-1"), 0.25)
             compare(screen.downloadFraction, 0.25)         // la barre suit l'avancement
@@ -2025,7 +2025,7 @@ Item {
             verify(dialog("Celeste"))
             keyClick(Qt.Key_Return)                         // « Mettre en pause »
             compare(lastCall(), "pause:dl-1")
-            CompanionClient.downloadStateChanged("dl-1", "PAUSED", 1, 4)
+            CompanionClient.downloadStateChanged("dl-1", "PAUSED", 1, 4, "")
             tryCompare(screen, "updateNote", "Téléchargement en pause")
             compare(screen.downloadFraction, 0.25)         // en pause : la barre reste où elle est
             verify(screen.downloadText.indexOf("En pause · 25 %") === 0)
@@ -2038,15 +2038,15 @@ Item {
             verify(dialog("Annuler le téléchargement ?"))   // les fichiers seront supprimés : on confirme
             keyClick(Qt.Key_Right); holdA()
             compare(lastCall(), "cancel:dl-1")
-            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
             tryCompare(screen, "playLabel", "Télécharger")
 
             // Fini sur le PC, avant que sa bibliothèque ne le sache : plus « Téléchargement ».
-            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4)
+            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4, "")
             compare(screen.downloadFraction, -1)           // plus de barre
             tryCompare(screen, "updateNote", "Installé — prêt dans un instant")
             compare(screen.playLabel, "")
-            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
 
             // Installé : la vignette reste le temps que l'app arrive dans la liste du PC.
             CompanionClient.extraGames = [{ id: "dl-1", name: "Celeste", isInstalled: true, downloadable: false, cover: "" }]
@@ -2072,7 +2072,7 @@ Item {
 
             keyClick(Qt.Key_Return)
             compare(lastCall(), "download:dl-1")
-            CompanionClient.downloadStateChanged("dl-1", "QUEUED", 0, 0)
+            CompanionClient.downloadStateChanged("dl-1", "QUEUED", 0, 0, "")
             tryCompare(screen, "updateNote", "En attente — Steam termine d'autres téléchargements")
             compare(screen.playLabel, "Pause / Annuler")
             compare(screen.downloadText, "En attente")
@@ -2088,17 +2088,17 @@ Item {
             keyClick(Qt.Key_Escape)
 
             // Commencé, taille connue mais rien de reçu : 0 %, pas NaN ; taille inconnue : pas de pourcentage.
-            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 0, 4)
+            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 0, 4, "")
             tryCompare(screen, "updateNote", "Téléchargement en cours")
             compare(home.downloadFraction("dl-1"), 0)
             verify(screen.downloadBusy)                    // Steam a commencé mais rien de reçu : trait mobile
             verify(screen.downloadText.indexOf("0 % · ") === 0)     // la taille totale est déjà connue
-            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 0, 0)
+            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 0, 0, "")
             compare(home.downloadFraction("dl-1"), 0)
             verify(screen.downloadBusy)
             compare(screen.downloadText, "Préparation…")
             compare(home.downloadPercent(home.downloads["dl-1"]), "")
-            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
             tryCompare(screen, "playLabel", "Télécharger")
 
             // Mauvais compte Steam : le PC refuse avant de toucher à Steam ; le jeu reste téléchargeable.
@@ -2117,7 +2117,7 @@ Item {
             keyClick(Qt.Key_Return)
             CompanionClient.downloadFailed("dl-1", "SESSION_ACTIVE", {})
             verify(!dialog("Autre compte Steam sur le PC"))
-            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
             CompanionClient.extraGames = []
             CompanionClient.libraryChanged()
             tryCompare(screen, "count", 10)
@@ -2170,7 +2170,7 @@ Item {
             tryCompare(screen, "count", 11)
             screen.currentIndex = 10
             compare(screen.title, "Celeste")
-            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4)
+            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4, "")
             celeste(true)
             tryCompare(screen, "updateNote", "Installé — prêt dans un instant")
 
@@ -2178,13 +2178,150 @@ Item {
             tryCompare(screen, "playLabel", "Télécharger")
             compare(screen.updateNote, "Non installé")
 
-            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4)
+            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4, "")
             CompanionClient.uninstallStateChanged("dl-1", "DONE")   // retiré d'ici
             tryCompare(screen, "playLabel", "Télécharger")
 
             CompanionClient.extraGames = []
             CompanionClient.libraryChanged()
             tryCompare(screen, "count", 10)
+        }
+
+        // Le toast de l'accueil (Toast.qml : show, shown, text), cherché une fois.
+        property var toastItem: null
+        function toast() {
+            if (!toastItem) toastItem = findItem(function(c) { return c.show !== undefined && c.shown !== undefined && c.text !== undefined })
+            return toastItem
+        }
+        // Le texte du toast depuis `clear()`, ou "" s'il n'a rien dit.
+        function clearToast() { toast().shown = false; toast().text = "" }
+        function toastSaid() { return toast().shown ? toast().text : "" }
+
+        // Un téléchargement qui échoue le dit en clair : CANCELLED avec `error` (WS) ou refus REST,
+        // un message par code ; une annulation voulue (sans `error`) reste silencieuse.
+        function test_9q6_downloadFailureSaysWhy() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            CompanionClient.extraGames = [{ id: "dl-1", name: "Celeste", isInstalled: false, downloadable: true, cover: "" }]
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 11)
+            var failures = [
+                ["EPIC_NOT_LOGGED_IN", "Connectez votre compte Epic sur le PC pour télécharger Celeste."],
+                ["GOG_NOT_LOGGED_IN", "Connectez votre compte GOG sur le PC pour télécharger Celeste."],
+                ["NOT_ENOUGH_SPACE", "Pas assez de place sur le PC pour Celeste."],
+                ["EPIC_GAME_NOT_FOUND", "Celeste n'est pas disponible sur ce compte."],
+                ["GOG_GAME_NOT_AVAILABLE", "Celeste n'est pas disponible sur ce compte."],
+                ["EPIC_THIRD_PARTY_STORE", "Celeste s'installe par un autre lanceur que celui d'Epic."],
+                ["STEAM_BUSY", "Steam ne s'est pas fermé sur le PC."],
+                ["STEAM_INSTALL_FAILED", "Le téléchargement de Celeste n'a pas pu démarrer."],
+                ["SESSION_ACTIVE", "Quittez le jeu en cours avant de télécharger Celeste."],
+                ["EPIC_INSTALL_FAILED", "Le téléchargement de Celeste a échoué. Réessayez avec A."],
+                ["UN_CODE_INCONNU", "Le téléchargement de Celeste a échoué. Réessayez avec A."]
+            ]
+            for (var i = 0; i < failures.length; i++) {
+                CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 1, 4, "")
+                clearToast()
+                CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, failures[i][0])
+                compare(toastSaid(), failures[i][1], failures[i][0])
+                verify(!home.downloads["dl-1"])             // la vignette redevient « Télécharger »
+            }
+
+            // Annulation voulue : pas un mot.
+            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 1, 4, "")
+            clearToast()
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
+            compare(toastSaid(), "")
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
+            compare(toastSaid(), "")
+
+            // Refus REST (le PC n'a rien commencé) : mêmes codes, et ceux du refus seulement.
+            var refusals = [
+                ["DOWNLOAD_BUSY", "Un autre téléchargement de ce magasin est en cours."],
+                ["EPIC_UNAVAILABLE", "Le PC ne sait pas encore télécharger ce jeu."],
+                ["GOG_UNAVAILABLE", "Le PC ne sait pas encore télécharger ce jeu."],
+                ["STEAM_UNAVAILABLE", "Steam est introuvable sur Djinger"],
+                ["EPIC_NOT_LOGGED_IN", "Connectez votre compte Epic sur le PC pour télécharger Celeste."],
+                ["NOT_ENOUGH_SPACE", "Pas assez de place sur le PC pour Celeste."],
+                ["SESSION_ACTIVE", "Quittez le jeu en cours avant de télécharger Celeste."],
+                ["DOWNLOAD_REJECTED", "Le téléchargement de Celeste a échoué. Réessayez avec A."]
+            ]
+            for (var j = 0; j < refusals.length; j++) {
+                clearToast()
+                CompanionClient.downloadFailed("dl-1", refusals[j][0], {})
+                compare(toastSaid(), refusals[j][1], refusals[j][0])
+            }
+            CompanionClient.extraGames = []
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 10)
+        }
+
+        // En file chez Epic ou GOG : ce n'est pas Steam qui fait attendre, mais le PC.
+        function test_9q7_queuedOnAnotherStoreNamesThePc() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            CompanionClient.extraGames = [{ id: "dl-1", name: "Celeste", source: "epic", isInstalled: false, downloadable: true, cover: "" }]
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 11)
+            screen.currentIndex = 10
+            compare(screen.title, "Celeste")
+            keyClick(Qt.Key_Return)
+            CompanionClient.downloadStateChanged("dl-1", "QUEUED", 0, 0, "")
+            tryCompare(screen, "updateNote", "En attente — le PC termine d'autres téléchargements")
+            keyClick(Qt.Key_Return)
+            var menu = dialog("Celeste")
+            verify(menu)
+            compare(menu.message, "En attente : le PC termine d'autres téléchargements.")
+            keyClick(Qt.Key_Escape)
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
+            CompanionClient.extraGames = [{ id: "dl-1", name: "Celeste", source: "steam", isInstalled: false, downloadable: true, cover: "" }]
+            CompanionClient.libraryChanged()
+            CompanionClient.downloadStateChanged("dl-1", "QUEUED", 0, 0, "")
+            tryCompare(screen, "updateNote", "En attente — Steam termine d'autres téléchargements")
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
+            CompanionClient.extraGames = []
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 10)
+        }
+
+        // Une désinstallation refusée dit pourquoi (par code).
+        function test_9q8_uninstallRefusalSaysWhy() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            var refusals = [
+                ["NOT_UNINSTALLABLE", "Elden Ring ne peut pas être désinstallé depuis la console (fermez le lanceur Epic sur le PC, ou le jeu est protégé)."],
+                ["DOWNLOAD_BUSY", "Attendez la fin du téléchargement en cours."],
+                ["SESSION_ACTIVE", "Quittez Elden Ring avant de le désinstaller."],
+                ["STEAM_UNAVAILABLE", "Steam est introuvable sur Djinger"],
+                ["UNINSTALL_REJECTED", "La désinstallation de Elden Ring a échoué"]
+            ]
+            for (var i = 0; i < refusals.length; i++) {
+                home.setUninstall("game-1", "UNINSTALLING")
+                clearToast()
+                CompanionClient.uninstallFailed("game-1", refusals[i][0])
+                compare(toastSaid(), refusals[i][1], refusals[i][0])
+                verify(!home.uninstalls["game-1"])          // plus « en cours »
+            }
+        }
+
+        // Le PC ne confirme jamais (Companion redémarré, connexion coupée) : au bout du délai, la console
+        // cesse d'attendre et le dit ; une confirmation à temps ne dit rien de tel.
+        function test_9q9_uninstallNeverConfirmedTimesOut() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            compare(home.uninstallTimeoutMs, 20 * 60000)
+            home.uninstallTimeoutMs = 300
+            home.setUninstall("game-1", "UNINSTALLING")
+            clearToast()
+            verify(home.uninstalls["game-1"])
+            tryVerify(function() { return !home.uninstalls["game-1"] }, 3000)
+            compare(toastSaid(), "Le PC n'a pas confirmé la désinstallation de Elden Ring.")
+
+            home.setUninstall("game-1", "UNINSTALLING")
+            CompanionClient.uninstallStateChanged("game-1", "FAILED")
+            clearToast()
+            wait(900)
+            compare(toastSaid(), "")                        // déjà réglé : le minuteur n'a plus rien à dire
+            home.uninstallTimeoutMs = 20 * 60000
         }
 
         // Bas sur un jeu : sa fiche sur le même fond (la jaquette glisse à gauche) ; B, ou haut

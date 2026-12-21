@@ -26,6 +26,7 @@ struct State {
     QString state;
     double bytesDone = 0;
     double bytesTotal = 0;     // 0 : taille inconnue (QUEUED, ou Steam n'a pas encore commencé)
+    QString error;             // CANCELLED seulement : code d'un échec côté PC (vide : annulation voulue)
 };
 
 inline State parseState(const QJsonObject& payload)
@@ -35,6 +36,7 @@ inline State parseState(const QJsonObject& payload)
     parsed.state = normalizedState(payload.value(QStringLiteral("state")).toString());
     parsed.bytesDone = payload.value(QStringLiteral("bytesDone")).toDouble();
     parsed.bytesTotal = payload.value(QStringLiteral("bytesTotal")).toDouble();
+    parsed.error = payload.value(QStringLiteral("error")).toString();   // null ou absent : vide
     return parsed;
 }
 

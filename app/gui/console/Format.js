@@ -192,3 +192,36 @@ function steamAccountMismatch(details) {
         return qsTr("Steam est connecté avec un autre compte sur le PC. Connectez-vous avec le compte « %1 » pour télécharger ce jeu.").arg(library)
     return qsTr("Steam est connecté avec un autre compte sur le PC. Connectez-vous avec le compte de votre bibliothèque pour télécharger ce jeu.")
 }
+
+// Pourquoi un téléchargement a échoué (HostCompanion protocol.md §2 « /v1/downloads » et §3
+// DOWNLOAD_STATE `error`) : un refus REST (`downloadFailed`) ou un CANCELLED avec erreur (WS).
+// `name` : le jeu ; `host` : le PC (STEAM_UNAVAILABLE seulement). Code inconnu : message général.
+function downloadError(code, name, host) {
+    var table = {
+        EPIC_NOT_LOGGED_IN: qsTr("Connectez votre compte Epic sur le PC pour télécharger %1.").arg(name),
+        GOG_NOT_LOGGED_IN: qsTr("Connectez votre compte GOG sur le PC pour télécharger %1.").arg(name),
+        NOT_ENOUGH_SPACE: qsTr("Pas assez de place sur le PC pour %1.").arg(name),
+        EPIC_GAME_NOT_FOUND: qsTr("%1 n'est pas disponible sur ce compte.").arg(name),
+        GOG_GAME_NOT_AVAILABLE: qsTr("%1 n'est pas disponible sur ce compte.").arg(name),
+        EPIC_THIRD_PARTY_STORE: qsTr("%1 s'installe par un autre lanceur que celui d'Epic.").arg(name),
+        STEAM_BUSY: qsTr("Steam ne s'est pas fermé sur le PC."),
+        STEAM_INSTALL_FAILED: qsTr("Le téléchargement de %1 n'a pas pu démarrer.").arg(name),
+        SESSION_ACTIVE: qsTr("Quittez le jeu en cours avant de télécharger %1.").arg(name),
+        STEAM_UNAVAILABLE: qsTr("Steam est introuvable sur %1").arg(host),
+        DOWNLOAD_BUSY: qsTr("Un autre téléchargement de ce magasin est en cours."),
+        EPIC_UNAVAILABLE: qsTr("Le PC ne sait pas encore télécharger ce jeu."),
+        GOG_UNAVAILABLE: qsTr("Le PC ne sait pas encore télécharger ce jeu.")
+    }
+    return table.hasOwnProperty(code) ? table[code] : qsTr("Le téléchargement de %1 a échoué. Réessayez avec A.").arg(name)
+}
+
+// Pourquoi une désinstallation a été refusée (POST /v1/games/{id}/uninstall) ; sinon message général.
+function uninstallError(code, name, host) {
+    var table = {
+        NOT_UNINSTALLABLE: qsTr("%1 ne peut pas être désinstallé depuis la console (fermez le lanceur Epic sur le PC, ou le jeu est protégé).").arg(name),
+        DOWNLOAD_BUSY: qsTr("Attendez la fin du téléchargement en cours."),
+        SESSION_ACTIVE: qsTr("Quittez %1 avant de le désinstaller.").arg(name),
+        STEAM_UNAVAILABLE: qsTr("Steam est introuvable sur %1").arg(host)
+    }
+    return table.hasOwnProperty(code) ? table[code] : qsTr("La désinstallation de %1 a échoué").arg(name)
+}

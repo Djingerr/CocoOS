@@ -651,6 +651,22 @@ private slots:
         QCOMPARE(quits, 2);
     }
 
+    // DOWNLOAD_STATE : `error` d'un CANCELLED est transmis à la console ; sans lui (annulation voulue,
+    // ou état en cours), la chaîne est vide.
+    void erreurDeTelechargementTransmise() {
+        CompanionClient client;
+        QSignalSpy state(&client, &CompanionClient::downloadStateChanged);
+        client.onWsTextMessage(QStringLiteral(R"({"type":"DOWNLOAD_STATE","payload":{"gameId":"g1","state":"CANCELLED","bytesDone":0,"bytesTotal":0,"error":"GOG_NOT_LOGGED_IN"}})"));
+        client.onWsTextMessage(QStringLiteral(R"({"type":"DOWNLOAD_STATE","payload":{"gameId":"g1","state":"CANCELLED","bytesDone":0,"bytesTotal":0,"error":null}})"));
+        client.onWsTextMessage(QStringLiteral(R"({"type":"DOWNLOAD_STATE","payload":{"gameId":"g1","state":"DOWNLOADING","bytesDone":1,"bytesTotal":4}})"));
+        QCOMPARE(state.size(), 3);
+        QCOMPARE(state.at(0).at(1).toString(), QStringLiteral("CANCELLED"));
+        QCOMPARE(state.at(0).at(4).toString(), QStringLiteral("GOG_NOT_LOGGED_IN"));
+        QCOMPARE(state.at(1).at(4).toString(), QString());
+        QCOMPARE(state.at(2).at(2).toDouble(), 1.0);
+        QCOMPARE(state.at(2).at(4).toString(), QString());
+    }
+
     // Première configuration : comptes de jeux, connexion d'un compte, débit trop court pour valoir.
     void setupLibrariesAndSpeedTest()
     {
