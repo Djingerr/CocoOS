@@ -240,13 +240,14 @@ FocusScope {
     // --- « ↑ Bibliothèque », à la place du logo ---
     Rectangle {
         id: back
-        x: Theme.marginScreen - Theme.backPillShift * (1 - column.opacity); y: Theme.tabsTop
+        // (suit le fondu du premier bloc : `column.opacity` ne vaut que 0 ou 1)
+        x: Theme.marginScreen - Theme.backPillShift * (1 - labelBlock.opacity); y: Theme.tabsTop
         width: Theme.backPillPadLeft + backRow.width + Theme.backPillPadRight
         height: Theme.backPillHeight
         radius: height / 2
         color: Theme.backPillFill
         border.color: Theme.hairlineStrong
-        opacity: column.opacity
+        opacity: labelBlock.opacity
         Row {
             id: backRow
             x: Theme.backPillPadLeft
@@ -494,8 +495,10 @@ FocusScope {
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - Theme.ficheHelpBottom - height
         spacing: Theme.space2
-        opacity: column.opacity * (banner.shown ? 0 : 1)
-        Behavior on opacity { NumberAnimation { duration: Theme.durFocus } }
+        // Suit le fondu de la fiche (et part avec elle) ; la bannière des favoris la masque.
+        opacity: labelBlock.opacity * bannerFree
+        property real bannerFree: banner.shown ? 0 : 1
+        Behavior on bannerFree { NumberAnimation { duration: Theme.durFocus } }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: qsTr("Appuyez sur")

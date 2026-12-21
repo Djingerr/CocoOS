@@ -2348,8 +2348,12 @@ Item {
 
             keyClick(Qt.Key_Down)
             tryCompare(page, "shown", true)
+            wait(1800)                                      // (la fiche est entrée : le titre de l'accueil est effacé)
             keyClick(Qt.Key_Up)                             // déjà en haut : on referme
             tryCompare(page, "shown", false)
+            wait(150)                                       // le titre de l'accueil attend que la fiche soit partie
+            compare(screen.hero.opacity, 0)
+            tryCompare(screen.hero, "opacity", 1, 2000)
 
             keyClick(Qt.Key_Down)
             tryCompare(page, "shown", true)

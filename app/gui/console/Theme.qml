@@ -424,6 +424,7 @@ QtObject {
     readonly property color helpInk: inkA(0.55)
     readonly property int helpNudge: 3               // ↓ oscille de 3 px (cocoNudge)…
     readonly property int helpNudgePeriod: 1800      // …en 1,8 s
+    readonly property int helpOut: 150               // l'aide de l'accueil s'efface (fiche, menu, bannière)
 
     // --- État « Aucun favori » (EmptyFavorites ; EtatFavorisVide) ---
     readonly property color emptyTop: light ? "#DCD2EC" : "#3A2A50"      // fond : dégradé sourd…
@@ -466,6 +467,7 @@ QtObject {
     readonly property real ficheReflectSpan: 0.28
     readonly property int ficheOpen: 780             // la jaquette va en place (curveMain)…
     readonly property int ficheClose: 520            // …et revient, plus vite
+    readonly property real ficheLogoGap: 3           // logo de la barre haute : seulement au dernier tiers du retour
     // Texte : colonne à droite, en cascade (cocoIn : 18 px plus bas, flou de 8, 1 s curveMain).
     readonly property point ficheText: Qt.point(476, 140)
     readonly property int ficheTextWidth: 720
