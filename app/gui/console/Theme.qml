@@ -899,7 +899,6 @@ QtObject {
     readonly property int listSubGap: 3
     readonly property int listChevronGap: 8          // valeur ›
     readonly property size listChevron: Qt.size(8, 13)
-    readonly property color listTileDark: "#3A3A3C"  // tuile d'une manette
     readonly property int listIconGap: 10            // cadenas, signal d'un réseau
     readonly property color listSubInk: inkA(0.55)
     readonly property size listValueBox: Qt.size(240, 20)

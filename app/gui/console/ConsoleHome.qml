@@ -3719,7 +3719,7 @@ FocusScope {
 
         var pads = InputStatus.controllers.map(function(pad, i) {
             return { key: "pad:" + i, label: pad.name || qsTr("Manette"), sub: qsTr("Joueur %1").arg(i + 1),
-                     tile: { color: Theme.listTileDark, icon: "gamepad" }, group: "pads", section: qsTr("Connectées"),
+                     tile: { color: Theme.setTilePads, icon: "gamepad" }, group: "pads", section: qsTr("Connectées"),
                      battery: pad.battery >= 0 ? Math.round(pad.battery / 3 * 100) : undefined }
         })
         pages.push({ key: "pads", label: qsTr("Bluetooth et manettes"), tile: { color: Theme.setTilePads, icon: "gamepad" },
