@@ -1,10 +1,44 @@
 # Passation — console-ui : accueil, mixeur, sons, fiches dans la langue
 
-Updated: 2026-12-15 (soir)
+Updated: 2026-12-21
 Project: CocoOS
 Branch: console-ui
 Base: a9e276f3160c0b4c10509e12b13a5300563681b3
 
+
+## 21/12 — revue de fiabilité (branche `revue/integration-console`, pas encore dans `console-ui`)
+
+- **Branches réunies :** `revue/harnais`, `revue/client`, `revue/accueil` et `revue/telechargements-console`, sans conflit. S'y ajoutent le test `system` réparé (`qml` dans le `.pro`) et la traduction des 23 chaînes nouvelles.
+- **Vérifié le 21/12 :**
+  - build embedded OK ;
+  - `scripts/dev/test.sh` : 48/48 (dont `tst_ConsoleHome` en 7 lots, environ 2 min 30) ;
+  - tests C++ : companionclient 23, audiomixerclient 17, downloadprotocol 12, system 19, micstreamer 54, phoneupload 3 (+3 SKIP sans réseau) ;
+  - `i18n.sh --check` OK.
+  - Rien n'est vérifié à la manette, sur l'Orange Pi, ni dans un vrai flux.
+- **Harnais (`9ecd3edd`) :** les écrans sont cherchés une fois dans `initTestCase`, plus par des liaisons `find()`. C'est ce qui faisait monter la mémoire à plus de 5 Go. `test_9ld` et `test_9o` sont réactivés.
+  - Le fichier entier en un seul processus prend 0,43 Go, mais 9 échecs viennent d'un état qui fuit d'un test à l'autre (profils, focus après les Réglages). Garder les lots.
+- **Client (`revue/client`) :**
+  - `launchReady` part aussi de `LAUNCH_STATE` READY/STREAMING de notre session, une fois par lancement. Un READY d'une autre session est ignoré.
+  - Les états de fin avant le flux comptent comme un échec.
+  - `resync()` est appelé au retour d'un flux perdu.
+  - `known = false` après 2 s sans `/v1/session`. Le flux n'est fermé que sur IDLE, TEARDOWN, ABORTED ou ERROR (`AudioMixerClient::sessionEnded`).
+  - Sur un 409 avec `sessionId` et `runningId() == 0` : annulation, puis une seule relance.
+  - Un 401 fait oublier le jeton (`pairingRevoked`, écran d'appairage une fois).
+  - Le cache d'images purge les images que la bibliothèque ne montre plus.
+- **Accueil (`revue/accueil`) :**
+  - `refocus()` rend la manette à la couche la plus haute. Home et la touche power partagent `homeBlocked`.
+  - La bascule Steam perdue est rejouée une fois ; délai porté à 200 s.
+  - Code exigé pour prendre le compte d'un autre profil ; attente après 5 mauvais codes.
+  - Plus de rendu au repos dans les Réglages, les options et les téléchargements.
+  - `layer.enabled: Theme.light && visible`.
+- **Téléchargements (`revue/telechargements-console`) :** `error` de DOWNLOAD_STATE transmis à l'accueil, messages par code (`Format.downloadError` / `uninstallError`), toast sur 2 lignes, délai de 20 min pour une désinstallation.
+- **Côté PC :** HostCompanion `revue/integration` (`4380574`) est déployé sur DJINGER le 21/12 à 20:02 (bundle git, branche à part sur DJINGER, `main` intact). Désinstallation Epic et GOG, relance du Companion chaque minute, reprise de session, porte Steam. Notes dans HostCompanion `CLAUDE.md` §13.
+- **À faire en vrai :**
+  - désinstaller Delores, puis la retélécharger ;
+  - couper le Companion et vérifier qu'il revient ;
+  - faire une bascule Steam ;
+  - « Désappairer », puis réappairer ;
+  - couper le Wi-Fi pendant un lancement.
 
 ## 15-16/12 — profils, comptes Steam, première configuration
 
