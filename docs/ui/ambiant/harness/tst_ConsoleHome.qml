@@ -3155,6 +3155,77 @@ Item {
             profileReset()
         }
 
+        // Prendre le compte Steam d'un autre profil : son code d'abord.
+        function test_9ld8_anotherProfilesSteamAccountNeedsItsCode() {
+            profileReset()
+            var me = home.activeProfileInfo.id
+            home.setProfileSteam(me, "765611980001", "Marco")
+            home.setProfilePin(me, "1234")
+            home.addProfile("Léa")
+            var lea = home.activeProfileInfo.id
+            var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
+            var take = function() {
+                home.chooseSteamAccount(lea, "765611980001", "Marco", true)
+                var confirm = findItem(function(c) { return c.holdToConfirm !== undefined && c.opened && c.title === "Marco est déjà le compte de Joueur 1" })
+                verify(confirm)
+                confirm.focusedButton = 1
+                confirm.activate()
+                verify(pad.opened)
+            }
+            take()
+            keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_Return)
+            verify(pad.opened)                                  // mauvais code : rien ne change
+            verify(!home.activeProfileInfo.steam)
+            keyClick(Qt.Key_Escape)
+            verify(!pad.opened)
+            verify(!home.activeProfileInfo.steam)
+            take()
+            keyClick(Qt.Key_1); keyClick(Qt.Key_2); keyClick(Qt.Key_3); keyClick(Qt.Key_4); keyClick(Qt.Key_Return)
+            verify(!pad.opened)
+            compare(home.activeProfileInfo.steam, "765611980001")
+            CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
+            home.switchProfile(me)
+            CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
+            compare(home.accountSwitching, null)
+            profileReset()
+        }
+
+        // Le code d'un profil : après 5 erreurs, une attente (30 s, puis le double, 5 min au plus),
+        // pendant laquelle même le bon code ne passe pas.
+        function test_9ld9_profileCodeWaitsAfterFiveErrors() {
+            profileReset()
+            var me = home.activeProfileInfo.id
+            home.addProfile("Léa", "1234")
+            var lea = home.activeProfileInfo.id
+            home.switchProfile(me)
+            var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
+            var wrong = function() { keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_Return) }
+            var right = function() { keyClick(Qt.Key_1); keyClick(Qt.Key_2); keyClick(Qt.Key_3); keyClick(Qt.Key_4); keyClick(Qt.Key_Return) }
+            home.requestProfile(lea)
+            verify(pad.opened)
+            for (var k = 0; k < 4; k++) wrong()
+            compare(pad.waitSeconds, 0)
+            wrong()                                             // 5e : 30 s
+            verify(pad.opened)
+            compare(pad.waitSeconds, 30)
+            right()                                             // pendant l'attente : refusé
+            compare(home.activeProfileInfo.id, me)
+            verify(pad.opened)
+            home.pinLockedUntil = Date.now() - 1                // l'attente est passée
+            compare(pad.waitSeconds, 0)
+            wrong()                                             // 6e : le double
+            compare(pad.waitSeconds, 60)
+            home.pinLockedUntil = 0
+            home.pinFailures = 9
+            wrong()                                             // 10e : 5 min au plus
+            compare(pad.waitSeconds, 300)
+            home.pinLockedUntil = 0
+            right()
+            compare(home.activeProfileInfo.id, lea)
+            compare(home.pinFailures, 0)                        // le bon code remet le compte à zéro
+            profileReset()
+        }
+
         function test_9lc2_profileNameAndPhoto() {
             var id = home.activeProfileInfo.id
             home.profileAction("name")

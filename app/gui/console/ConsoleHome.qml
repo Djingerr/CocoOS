@@ -3040,9 +3040,10 @@ FocusScope {
             if (now && id === consoleConfig.activeProfile) applyProfileAccount()
         }
         if (!owner) { apply(); return }
+        // Prendre le compte d'un autre profil : son code d'abord, s'il en a un.
         confirmDialog.ask(qsTr("%1 est déjà le compte de %2").arg(name).arg(owner.name),
                           qsTr("Les deux profils verront les mêmes jeux Steam, et joueront avec ce compte."),
-                          qsTr("Utiliser aussi"), apply, "", false)
+                          qsTr("Utiliser aussi"), function() { home.unlockProfile(owner.id, apply) }, "", false)
     }
     function setProfileSteam(id, steamId, name) {
         consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, id, { steam: steamId, steamName: name }))
@@ -3238,22 +3239,30 @@ FocusScope {
     function profileById(id) { return profileList.filter(function(p) { return p.id === id })[0] || null }
 
     // --- Code à 4 chiffres des profils (PinPad) ---
-    // `pinStep` : { check(code) → bool (null : tout code va), then(code) }. Un mauvais code fait
+    // `pinStep` : { check(code) → bool (null : tout code va), then(code), guarded }. Un mauvais code fait
     // trembler les cases et laisse réessayer ; B abandonne.
     property var pinStep: null
-    function askPin(title, subtitle, check, then) {
-        pinStep = { check: check, then: then }
+    // Le code d'un profil (`guarded`) : après 5 erreurs de suite, une attente avant le suivant (30 s,
+    // puis le double à chaque erreur, 5 min au plus), affichée sur le pavé.
+    // ponytail: compteur en mémoire, remis à zéro au redémarrage ; l'écrire dans consoleConfig s'il le faut.
+    property int pinFailures: 0
+    property double pinLockedUntil: 0
+    function askPin(title, subtitle, check, then, guarded) {
+        pinStep = { check: check, then: then, guarded: guarded === true }
         pinPad.open(title, subtitle)
     }
     function pinEntered(code) {
         var step = pinStep
         if (!step) return
         if (step.check && !step.check(code)) {
+            if (step.guarded && ++pinFailures >= 5)
+                pinLockedUntil = Date.now() + Math.min(300000, 30000 * Math.pow(2, pinFailures - 5))
             pinPad.opened = true
             pinPad.forceActiveFocus()
             pinPad.refuse()
             return
         }
+        if (step.guarded) pinFailures = 0
         pinStep = null
         step.then(code)
         refocus()
@@ -3276,7 +3285,7 @@ FocusScope {
         if (!p) return
         if (!Profiles.hasPin(p)) { then(); return }
         askPin(qsTr("Code de %1").arg(p.name), "", function(code) { return Profiles.checkPin(p, code) },
-               function() { then() })
+               function() { then() }, true)
     }
     function requestProfile(id) {
         if (id === consoleConfig.activeProfile) return
@@ -4285,6 +4294,7 @@ FocusScope {
     PinPad {
         id: pinPad
         anchors.fill: parent
+        lockedUntil: home.pinStep && home.pinStep.guarded ? home.pinLockedUntil : 0
         onEntered: function(code) { home.pinEntered(code) }
         onCancelled: { home.pinStep = null; home.pendingDelete = ""; home.refocus() }
     }
