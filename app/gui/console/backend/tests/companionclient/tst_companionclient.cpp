@@ -8,7 +8,9 @@
 #include <QtTest>
 #include <functional>
 #include <memory>
+#include <QBuffer>
 #include <QHostAddress>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSettings>
@@ -540,6 +542,43 @@ private slots:
         client.connectEvents();
         QTest::qWait(300);
         QVERIFY(host.received.isEmpty());                // plus aucune requête authentifiée
+    }
+    // Cache d'images plein (256 Mo) : les plus anciennes des images que la bibliothèque ne montre
+    // plus partent jusqu'à 80 % du plafond ; une image montrée reste ; rien à retirer : refus.
+    void cachePleinFaitDeLaPlace() {
+        QTemporaryDir dir;
+        CompanionClient client;
+        client.m_cacheDir = dir.path();
+        auto sparse = [&](const QString& name, qint64 size, int ageSec) {
+            QFile f(dir.filePath(name));
+            QVERIFY(f.open(QIODevice::WriteOnly) && f.resize(size));      // creux : rien d'écrit sur le disque
+            QVERIFY(f.setFileTime(QDateTime::currentDateTime().addSecs(-ageSec), QFileDevice::FileModificationTime));
+        };
+        const qint64 mb = 1024 * 1024;
+        sparse(QStringLiteral("bg-ancien"), 120 * mb, 3000);
+        sparse(QStringLiteral("bg-moins-ancien"), 60 * mb, 2000);
+        sparse(QStringLiteral("bg-montre"), 70 * mb, 4000);          // la plus ancienne, mais montrée
+        sparse(QStringLiteral("library.json"), 1 * mb, 5000);
+        client.m_media.insert(QStringLiteral("bg:x"), QUrl::fromLocalFile(dir.filePath(QStringLiteral("bg-montre"))).toString());
+        QByteArray png;
+        QBuffer buffer(&png);
+        QVERIFY(buffer.open(QIODevice::WriteOnly) && QImage(8, 8, QImage::Format_RGB32).save(&buffer, "PNG"));
+        sparse(QStringLiteral("bg-recent"), 10 * mb, 10);               // 261 Mo : plein
+        QVERIFY(client.storeImage(png, dir.filePath(QStringLiteral("bg-nouveau"))));
+        QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("bg-ancien"))));       // la plus ancienne non montrée
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("bg-moins-ancien"))));  // 141 Mo < 80 % : assez
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("bg-montre"))));
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("library.json"))));
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("bg-nouveau"))));
+        // Plein d'images montrées : refus, rien retiré.
+        sparse(QStringLiteral("bg-montre2"), 200 * mb, 100);
+        client.m_media.insert(QStringLiteral("bg:y"), QUrl::fromLocalFile(dir.filePath(QStringLiteral("bg-montre2"))).toString());
+        client.m_media.insert(QStringLiteral("bg:z"), QUrl::fromLocalFile(dir.filePath(QStringLiteral("bg-moins-ancien"))).toString());
+        client.m_media.insert(QStringLiteral("bg:w"), QUrl::fromLocalFile(dir.filePath(QStringLiteral("bg-recent"))).toString());
+        client.m_media.insert(QStringLiteral("bg:v"), QUrl::fromLocalFile(dir.filePath(QStringLiteral("bg-nouveau"))).toString());
+        QVERIFY(!client.storeImage(png, dir.filePath(QStringLiteral("bg-refuse"))));
+        QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("bg-refuse"))));
+        QVERIFY(QFile::exists(dir.filePath(QStringLiteral("library.json"))));
     }
     // UPDATE_PROGRESS : `pct` est un réel de 0 à 1 (protocol.md §3), pas un entier.
     void progressionEnFraction() {

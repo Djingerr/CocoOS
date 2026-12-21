@@ -720,8 +720,9 @@ QVariantList CompanionClient::games() const
 // jeux installés ou téléchargeables (ceux de l'étagère) qui manquent. Le chemin
 // de l'image côté PC entre dans le nom du fichier : quand Playnite la change, elle est
 // retéléchargée.
-// ponytail: le cache ne fait que grandir (une image par jeu et par version) ;
-// purger les fichiers inconnus de la bibliothèque s'il pèse trop sur l'eMMC.
+// Plafond de 256 Mo (storeImage) : les images que plus rien ne montre partent d'abord.
+// ponytail: au-delà, les images montrées elles-mêmes (environ 130 jeux) restent refusées ;
+// réduire leur taille côté PC ou relever le plafond si la bibliothèque grandit encore.
 void CompanionClient::cacheMedia()
 {
     // Média → champ de GameInfo qui dit s'il existe sur le PC (et où).
@@ -774,7 +775,7 @@ void CompanionClient::cacheMedia()
 }
 
 // Une image reçue du PC, vérifiée (lisible, pas démesurée), écrite dans le cache s'il reste
-// sous 256 Mo.
+// sous 256 Mo, au besoin après en avoir retiré les images que plus rien ne montre.
 bool CompanionClient::storeImage(const QByteArray& bytes, const QString& file)
 {
     QBuffer buffer;
@@ -785,10 +786,25 @@ bool CompanionClient::storeImage(const QByteArray& bytes, const QString& file)
     if (!reader.canRead() || !size.isValid() || size.width() > 8192 || size.height() > 8192
             || qint64(size.width()) * size.height() > 32000000) return false;
     QDir().mkpath(m_cacheDir);
+    const qint64 cap = 256 * 1024 * 1024;
     qint64 used = 0;
-    const auto files = QDir(m_cacheDir).entryInfoList(QDir::Files);
+    const auto files = QDir(m_cacheDir).entryInfoList(QDir::Files, QDir::Time | QDir::Reversed);   // les plus anciens d'abord
     for (const auto& entry : files) used += entry.size();
-    if (used + bytes.size() > 256 * 1024 * 1024) return false;
+    if (used + bytes.size() > cap) {
+        // Place faite jusqu'à 80 % du plafond, en retirant les plus anciennes des images que la
+        // bibliothèque ne montre plus (version remplacée, aperçu non choisi, jeu retiré). Une image
+        // montrée n'est jamais retirée : cacheMedia la retéléchargerait aussitôt, sans fin.
+        QSet<QString> shown;
+        for (const QString& url : std::as_const(m_media)) shown.insert(QUrl(url).toLocalFile());
+        for (const auto& entry : files) {
+            if (used + bytes.size() <= cap * 4 / 5) break;
+            const QString path = entry.absoluteFilePath();
+            if (shown.contains(path) || path == QFileInfo(file).absoluteFilePath()
+                    || entry.fileName() == QLatin1String("library.json")) continue;
+            if (QFile::remove(path)) used -= entry.size();
+        }
+        if (used + bytes.size() > cap) return false;
+    }
     QSaveFile out(file);
     if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit()) {
         qWarning() << "CompanionClient: cannot write" << file;
