@@ -207,7 +207,7 @@ function downloadError(code, name, host) {
         STEAM_BUSY: qsTr("Steam ne s'est pas fermé sur le PC."),
         STEAM_INSTALL_FAILED: qsTr("Le téléchargement de %1 n'a pas pu démarrer.").arg(name),
         SESSION_ACTIVE: qsTr("Quittez le jeu en cours avant de télécharger %1.").arg(name),
-        STEAM_UNAVAILABLE: qsTr("Steam est introuvable sur %1").arg(host),
+        STEAM_UNAVAILABLE: qsTr("Steam est introuvable sur %1.").arg(host),
         DOWNLOAD_BUSY: qsTr("Un autre téléchargement de ce magasin est en cours."),
         EPIC_UNAVAILABLE: qsTr("Le PC ne sait pas encore télécharger ce jeu."),
         GOG_UNAVAILABLE: qsTr("Le PC ne sait pas encore télécharger ce jeu.")
@@ -221,7 +221,7 @@ function uninstallError(code, name, host) {
         NOT_UNINSTALLABLE: qsTr("%1 ne peut pas être désinstallé depuis la console (fermez le lanceur Epic sur le PC, ou le jeu est protégé).").arg(name),
         DOWNLOAD_BUSY: qsTr("Attendez la fin du téléchargement en cours."),
         SESSION_ACTIVE: qsTr("Quittez %1 avant de le désinstaller.").arg(name),
-        STEAM_UNAVAILABLE: qsTr("Steam est introuvable sur %1").arg(host)
+        STEAM_UNAVAILABLE: qsTr("Steam est introuvable sur %1.").arg(host)
     }
-    return table.hasOwnProperty(code) ? table[code] : qsTr("La désinstallation de %1 a échoué").arg(name)
+    return table.hasOwnProperty(code) ? table[code] : qsTr("La désinstallation de %1 a échoué.").arg(name)
 }

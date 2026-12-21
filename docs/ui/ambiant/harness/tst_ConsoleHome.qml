@@ -2239,7 +2239,7 @@ Item {
                 ["DOWNLOAD_BUSY", "Un autre téléchargement de ce magasin est en cours."],
                 ["EPIC_UNAVAILABLE", "Le PC ne sait pas encore télécharger ce jeu."],
                 ["GOG_UNAVAILABLE", "Le PC ne sait pas encore télécharger ce jeu."],
-                ["STEAM_UNAVAILABLE", "Steam est introuvable sur Djinger"],
+                ["STEAM_UNAVAILABLE", "Steam est introuvable sur Djinger."],
                 ["EPIC_NOT_LOGGED_IN", "Connectez votre compte Epic sur le PC pour télécharger Celeste."],
                 ["NOT_ENOUGH_SPACE", "Pas assez de place sur le PC pour Celeste."],
                 ["SESSION_ACTIVE", "Quittez le jeu en cours avant de télécharger Celeste."],
@@ -2291,8 +2291,8 @@ Item {
                 ["NOT_UNINSTALLABLE", "Elden Ring ne peut pas être désinstallé depuis la console (fermez le lanceur Epic sur le PC, ou le jeu est protégé)."],
                 ["DOWNLOAD_BUSY", "Attendez la fin du téléchargement en cours."],
                 ["SESSION_ACTIVE", "Quittez Elden Ring avant de le désinstaller."],
-                ["STEAM_UNAVAILABLE", "Steam est introuvable sur Djinger"],
-                ["UNINSTALL_REJECTED", "La désinstallation de Elden Ring a échoué"]
+                ["STEAM_UNAVAILABLE", "Steam est introuvable sur Djinger."],
+                ["UNINSTALL_REJECTED", "La désinstallation de Elden Ring a échoué."]
             ]
             for (var i = 0; i < refusals.length; i++) {
                 home.setUninstall("game-1", "UNINSTALLING")

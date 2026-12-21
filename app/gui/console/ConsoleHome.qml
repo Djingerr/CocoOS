@@ -4739,7 +4739,7 @@ FocusScope {
                 homeScreen.toast(qsTr("%1 a été désinstallé").arg(home.gameName(gameId)))
                 if (gamePage.info && gamePage.info.id === gameId) gamePage.close()
             } else if (state === "FAILED") {
-                homeScreen.toast(qsTr("La désinstallation de %1 a échoué").arg(home.gameName(gameId)))
+                homeScreen.toast(qsTr("La désinstallation de %1 a échoué.").arg(home.gameName(gameId)))
             }
         }
         function onUninstallFailed(gameId, code) {
