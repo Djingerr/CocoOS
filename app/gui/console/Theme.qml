@@ -313,6 +313,7 @@ QtObject {
     readonly property real coverReflectAlpha: light ? 0.12 : 0.24   // …24 % contre elle…
     readonly property real coverReflectSpan: 0.18    // …et effacé sur 18 % de sa hauteur
     readonly property int coverShadowPad: 150        // débord de shadows/cover.png (jaquette de 240)
+    readonly property real coverShadow: light ? 0.35 : 1   // ombres des jaquettes : un halo sale sur fond clair
     readonly property int coverSideShadowPad: 70     // …et de shadows/coverSide.png (jaquette de 190)
     readonly property int coverTitleSize: 12         // titre des latérales, Sora 600, deux lignes
     readonly property int coverTitleInset: 10

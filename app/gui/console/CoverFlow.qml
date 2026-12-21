@@ -432,7 +432,7 @@ FocusScope {
                     width: slot.width + 2 * Theme.coverShadowPad * f
                     height: slot.height + 2 * Theme.coverShadowPad * f
                     source: "shadows/cover.png"
-                    opacity: 1 - slot.side
+                    opacity: (1 - slot.side) * Theme.coverShadow
                     visible: opacity > 0
                 }
                 Image {
@@ -441,7 +441,7 @@ FocusScope {
                     width: slot.width + 2 * Theme.coverSideShadowPad * f
                     height: slot.height + 2 * Theme.coverSideShadowPad * f
                     source: "shadows/coverSide.png"
-                    opacity: slot.side
+                    opacity: slot.side * Theme.coverShadow
                     visible: opacity > 0
                 }
 
