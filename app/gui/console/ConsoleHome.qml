@@ -4107,7 +4107,6 @@ FocusScope {
             }
             library.covers: home.setupLibraryTiles.map(function(t) { return t.cover || t.boxart || "" })
             library.dimmed: home.setupLibraryTiles.map(function(t) { return t.pending === true })
-                                         .filter(function(u) { return u !== "" })
             library.done: home.setupLibrary.done
             library.total: home.setupLibrary.total
             library.rows: [
