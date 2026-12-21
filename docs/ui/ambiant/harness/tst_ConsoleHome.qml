@@ -2145,6 +2145,34 @@ Item {
             tryCompare(screen, "count", 10)
         }
 
+        // En file chez Epic ou GOG : ce n'est pas Steam qui fait attendre, mais le PC.
+        function test_9q7_queuedOnAnotherStoreNamesThePc() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            CompanionClient.extraGames = [{ id: "dl-1", name: "Celeste", source: "epic", isInstalled: false, downloadable: true, cover: "" }]
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 11)
+            screen.currentIndex = 10
+            compare(screen.title, "Celeste")
+            keyClick(Qt.Key_Return)
+            CompanionClient.downloadStateChanged("dl-1", "QUEUED", 0, 0, "")
+            tryCompare(screen, "updateNote", "En attente — le PC termine d'autres téléchargements")
+            keyClick(Qt.Key_Return)
+            var menu = dialog("Celeste")
+            verify(menu)
+            compare(menu.message, "En attente : le PC termine d'autres téléchargements.")
+            keyClick(Qt.Key_Escape)
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
+            CompanionClient.extraGames = [{ id: "dl-1", name: "Celeste", source: "steam", isInstalled: false, downloadable: true, cover: "" }]
+            CompanionClient.libraryChanged()
+            CompanionClient.downloadStateChanged("dl-1", "QUEUED", 0, 0, "")
+            tryCompare(screen, "updateNote", "En attente — Steam termine d'autres téléchargements")
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
+            CompanionClient.extraGames = []
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 10)
+        }
+
         // Une désinstallation refusée dit pourquoi (par code).
         function test_9q8_uninstallRefusalSaysWhy() {
             CompanionClient.paired = true

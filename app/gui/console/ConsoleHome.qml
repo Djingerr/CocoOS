@@ -794,6 +794,10 @@ FocusScope {
                                                     .arg(humanSize(d.bytesTotal)) : ""
     }
 
+    // Qui fait attendre un téléchargement en file : Steam pour un jeu Steam (ou de source inconnue),
+    // sinon le PC (legendary, gogdl).
+    function steamGame(info) { return !info || !info.source || info.source === "steam" }
+
     // Note du héros pour un jeu pas encore installé. Elle ne change qu'avec l'état (elle
     // s'anime à chaque changement) : le pourcentage vit dans la barre de la vignette.
     function pendingNote(gameId, info) {
@@ -802,7 +806,8 @@ FocusScope {
         if (!d) return info && info.installSizeBytes > 0 ? qsTr("Non installé · %1").arg(humanSize(info.installSizeBytes))
                                                          : qsTr("Non installé")
         return d.state === "PAUSED" ? qsTr("Téléchargement en pause")
-             : d.state === "QUEUED" ? qsTr("En attente — Steam termine d'autres téléchargements")
+             : d.state === "QUEUED" ? (steamGame(info) ? qsTr("En attente — Steam termine d'autres téléchargements")
+                                                       : qsTr("En attente — le PC termine d'autres téléchargements"))
              : qsTr("Téléchargement en cours")
     }
 
@@ -829,7 +834,8 @@ FocusScope {
         downloadMenu.title = name
         downloadMenu.message = paused
             ? (amount !== "" ? qsTr("En pause à %1.").arg(amount) : qsTr("En pause."))
-            : queued ? qsTr("En attente : Steam termine d'autres téléchargements sur le PC.")
+            : queued ? (steamGame(info) ? qsTr("En attente : Steam termine d'autres téléchargements sur le PC.")
+                                        : qsTr("En attente : le PC termine d'autres téléchargements."))
             : (amount !== "" ? qsTr("Téléchargement : %1.").arg(amount) : qsTr("Le PC prépare le téléchargement."))
         downloadMenu.actions = [
             paused ? { label: qsTr("Reprendre"), key: "resume" } : { label: qsTr("Mettre en pause"), key: "pause" },
