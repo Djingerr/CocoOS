@@ -3111,6 +3111,50 @@ Item {
             compare(home.accountSwitching, null)
         }
 
+        // Profil A, puis B, puis A pendant la bascule vers B : à sa fin, le PC repasse au compte de A.
+        function test_9ld5b_accountSwitchFollowsTheActiveProfile() {
+            profileReset()
+            var me = home.activeProfileInfo.id
+            home.setProfileSteam(me, "765611980001", "Marco")
+            home.addProfile("Léa")
+            var lea = home.activeProfileInfo.id
+            home.setProfileSteam(lea, "765611980002", "Léa")
+            home.applyProfileAccount()
+            CompanionClient.accountSwitch("steam", "765611980002", "DONE", "")
+            compare(home.accountSwitching, null)
+            var switches = CompanionClient.accountSwitches.length
+            home.switchProfile(me)                              // A : bascule vers 0001
+            home.switchProfile(lea)                             // B, avant la fin : rien de plus pour l'instant
+            home.switchProfile(me)                              // A
+            compare(CompanionClient.accountSwitches.length, switches + 1)
+            CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
+            compare(home.accountSwitching, null)                // A, comme le PC : rien à rejouer
+            home.switchProfile(lea)                             // B : bascule vers 0002…
+            home.switchProfile(me)                              // …et A avant sa fin
+            compare(CompanionClient.accountSwitches[CompanionClient.accountSwitches.length - 1], "765611980002")
+            CompanionClient.accountSwitch("steam", "765611980002", "DONE", "")
+            compare(CompanionClient.accountSwitches[CompanionClient.accountSwitches.length - 1], "765611980001")   // rejouée
+            verify(home.accountSwitching !== null && home.accountSwitching.id === "765611980001")
+            CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
+            compare(home.accountSwitching, null)
+            compare(CompanionClient.accountSwitches.length, switches + 3)
+            // Erreurs du PC : une seule tentative de plus, jamais en boucle.
+            home.switchProfile(lea)                             // vers 0002…
+            home.switchProfile(me)                              // …A pendant ce temps
+            CompanionClient.accountSwitch("steam", "765611980002", "ERROR", "DOWNLOAD_IN_PROGRESS")
+            compare(CompanionClient.accountSwitches.length, switches + 5)   // rejouée vers 0001
+            home.switchProfile(lea)                             // B pendant la bascule rejouée
+            CompanionClient.accountSwitch("steam", "765611980001", "ERROR", "DOWNLOAD_IN_PROGRESS")
+            compare(home.accountSwitching, null)                // pas de nouvelle tentative
+            compare(CompanionClient.accountSwitches.length, switches + 5)
+            compare(home.accountError("DOWNLOAD_IN_PROGRESS"), "Un téléchargement Steam est en cours ou en pause : terminez-le ou annulez-le avant de changer de compte.")
+            compare(home.accountError("STEAM_LOGIN"), "Steam n'a pas pu se connecter à ce compte : reconnectez-le (Ajouter un compte). Le compte précédent est revenu.")
+            home.switchProfile(me)
+            CompanionClient.accountSwitch("steam", "765611980001", "DONE", "")
+            compare(home.accountSwitching, null)
+            profileReset()
+        }
+
         function test_9lc2_profileNameAndPhoto() {
             var id = home.activeProfileInfo.id
             home.profileAction("name")

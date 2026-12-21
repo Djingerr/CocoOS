@@ -2993,22 +2993,28 @@ FocusScope {
         setupPhone.url = PhoneUpload.url
         setupPhone.forceActiveFocus()
     }
-    function applyProfileAccount() {
+    function applyProfileAccount(replayed) {
         var p = activeProfileInfo
         if (!p || !p.steam || accountSwitching) return
-        accountSwitching = { id: p.steam, name: p.name }
+        accountSwitching = { id: p.steam, name: p.name, replayed: replayed === true }
         accountSwitchTimeout.restart()
         CompanionClient.switchAccount("steam", p.steam)
     }
     function accountSwitchEnded(message) {
+        var ended = accountSwitching
         accountSwitching = null
         accountSwitchTimeout.stop()
+        // Le profil a changé pendant la bascule (A, B, puis A) : le PC passe au compte du profil actif,
+        // une fois (une bascule rejouée ne se rejoue pas : pas de boucle sur une erreur du PC).
+        var p = activeProfileInfo
+        if (ended && !ended.replayed && p && p.steam && p.steam !== ended.id) { applyProfileAccount(true); return }
         refocus()
         if (message !== "" && !setupFlow.shown) homeScreen.toast(message)
     }
     function accountError(code) {
         return code === "GAME_RUNNING" ? qsTr("Fermez d'abord le jeu en cours sur le PC : Steam garde l'ancien compte.")
-             : code === "STEAM_LOGIN" ? qsTr("Steam demande le mot de passe de ce compte sur le PC.")
+             : code === "DOWNLOAD_IN_PROGRESS" ? qsTr("Un téléchargement Steam est en cours ou en pause : terminez-le ou annulez-le avant de changer de compte.")
+             : code === "STEAM_LOGIN" ? qsTr("Steam n'a pas pu se connecter à ce compte : reconnectez-le (Ajouter un compte). Le compte précédent est revenu.")
              : code === "STEAM_BUSY" ? qsTr("Steam ne s'est pas fermé sur le PC : le compte n'a pas changé.")
              : code === "UNKNOWN_ACCOUNT" ? qsTr("Ce compte Steam n'est plus mémorisé sur le PC.")
              : code === "SWITCH_IN_PROGRESS" ? qsTr("Un changement de compte est déjà en cours sur le PC.")
@@ -3142,7 +3148,7 @@ FocusScope {
     }
     Timer {
         id: accountSwitchTimeout
-        interval: 120000                        // Steam et Playnite redémarrent : ~30-60 s
+        interval: 200000                        // Steam et Playnite redémarrent : ~180 s au pire (fermeture 30, connexion 60, Playnite 90)
         onTriggered: home.accountSwitchEnded(qsTr("Le PC n'a pas confirmé le changement de compte Steam."))
     }
     Connections {
