@@ -883,7 +883,8 @@ FocusScope {
                     color: line.row.tile ? line.row.tile.color : "transparent"
                     Icon {
                         anchors.centerIn: parent
-                        tinted: false
+                        // (blanche sur sa tuile de couleur ; sans tuile, en clair, elle prend l'encre)
+                        tinted: !!line.row.tile && Qt.colorEqual(line.row.tile.color, "transparent")
                         name: line.row.tile ? line.row.tile.icon : ""
                         size: line.row.tile && line.row.tile.size ? line.row.tile.size : tile.big ? 22 : 16
                     }
