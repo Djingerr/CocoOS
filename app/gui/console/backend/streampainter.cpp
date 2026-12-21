@@ -1589,14 +1589,20 @@ void drawTile(QPainter& p, const StreamPainter::Tile& tile, int index, const Str
         else {
             const QFont font = sora(11, QFont::Medium);
             const QRectF textBox(x, 0, box.right() - x - 14, 1000);
-            const QRectF sub = QFontMetricsF(font, p.device()).boundingRect(textBox, Qt::TextWordWrap, tile.sub);
+            const QFontMetricsF metrics(font, p.device());
+            // Trop long pour une ligne : un choix par ligne, sans le « · » orphelin en fin de ligne.
+            QString subText = tile.sub;
+            if (metrics.horizontalAdvance(subText) > textBox.width()) {
+                subText.replace(QStringLiteral(" · "), QStringLiteral("\n"));
+            }
+            const QRectF sub = metrics.boundingRect(textBox, Qt::TextWordWrap, subText);
             const qreal height = 18 + 1 + sub.height();
             const qreal top = box.center().y() - height / 2;
             drawText(p, QRectF(x, top, textBox.width(), 18), Qt::AlignLeft | Qt::AlignVCenter, tile.label,
                      sora(14, QFont::DemiBold), INK);
             p.setFont(font);
             p.setPen(QColor(245, 245, 247, qRound(0.6 * 255)));
-            p.drawText(QRectF(x, top + 19, textBox.width(), sub.height() + 1), Qt::AlignLeft | Qt::TextWordWrap, tile.sub);
+            p.drawText(QRectF(x, top + 19, textBox.width(), sub.height() + 1), Qt::AlignLeft | Qt::TextWordWrap, subText);
         }
         if (index == frame.control.focus && frame.hold > 0) {
             drawHold(p, box, iconName, tile.label, frame);
