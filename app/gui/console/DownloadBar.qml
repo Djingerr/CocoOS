@@ -10,6 +10,7 @@ Row {
     property real fraction: -1
     property bool busy: false
     property string text: ""
+    property bool lively: true           // faux au repos (HomeScreen) : le trait s'arrête au milieu
     readonly property bool shown: fraction >= 0
 
     height: Theme.homeDownloadSize + 2
@@ -35,9 +36,9 @@ Row {
             id: sweep
             visible: root.busy
             width: parent.width * 0.3; height: parent.height; radius: height / 2; color: Theme.ink
-            x: Theme.reducedMotion ? (parent.width - width) / 2 : 0
+            x: Theme.reducedMotion || !root.lively ? (parent.width - width) / 2 : 0
             SequentialAnimation on x {
-                running: sweep.visible && root.visible && !Theme.reducedMotion
+                running: sweep.visible && root.visible && root.lively && !Theme.reducedMotion
                 loops: Animation.Infinite
                 NumberAnimation { to: track.width - sweep.width; duration: 900; easing.type: Easing.InOutSine }
                 NumberAnimation { to: 0; duration: 900; easing.type: Easing.InOutSine }

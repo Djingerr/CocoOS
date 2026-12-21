@@ -32,6 +32,7 @@ FocusScope {
     property real downloadFraction: -1   // téléchargement à distance (DownloadBar) ; -1 : aucun
     property bool downloadBusy: false
     property string downloadText: ""
+    property bool lively: true           // faux au repos (HomeScreen) : la barre ne s'anime plus
     // (Ambiant : faits et studios en une ligne ; gardés pour les tests et l'appelant.)
     property string facts
     property string credits
@@ -449,6 +450,7 @@ FocusScope {
             fraction: root.downloadFraction
             busy: root.downloadBusy
             text: root.downloadText
+            lively: root.lively
         }
         Item { width: 1; height: Theme.ficheButtonsTop; visible: root.downloadFraction >= 0 }
         Cascade {

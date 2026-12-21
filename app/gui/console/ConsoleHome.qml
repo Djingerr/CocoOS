@@ -4588,6 +4588,7 @@ FocusScope {
         playLabel: homeScreen.playLabel                 // « Télécharger », « Pause / Annuler »… comme l'accueil
         downloadFraction: homeScreen.downloadFraction
         downloadBusy: homeScreen.downloadBusy
+        lively: homeScreen.lively
         downloadText: homeScreen.downloadText
         banner: homeScreen.favoriteBanner
         onManageRequested: home.openGameMenu(info)

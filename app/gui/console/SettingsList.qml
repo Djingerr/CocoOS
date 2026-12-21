@@ -697,12 +697,14 @@ FocusScope {
                 SectionText { anchors.verticalCenter: parent.verticalCenter; text: parent.section.text }
                 // Une recherche en cours (réseaux) : une roue.
                 Item {
+                    id: spinner
                     anchors.verticalCenter: parent.verticalCenter
                     visible: parent.section.busy === true
                     width: Theme.listSpinner; height: width
                     RotationAnimator on rotation {
                         from: 0; to: 360; duration: Theme.listSpinTurn
-                        loops: Animation.Infinite; running: parent.visible
+                        // (`parent` serait ici celui de la ligne : la roue tournait cachée, liste ouverte)
+                        loops: Animation.Infinite; running: spinner.visible
                     }
                     Rectangle {
                         anchors.fill: parent
