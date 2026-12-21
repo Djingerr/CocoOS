@@ -100,16 +100,7 @@ FocusScope {
     // Le code Moonlight arrive après l'entrée dans l'étape : les chiffres entrent alors.
     onCodeChanged: if (mode === "moonlight" && code !== "" && !done) boxesIn.restart()
 
-    // En-tête et titre : « Associez votre PC », puis « … est associé ».
-    Text {
-        width: parent.width
-        y: Theme.pairStepTop
-        horizontalAlignment: Text.AlignHCenter
-        text: qsTr("ÉTAPE %1 SUR %2 · %3").arg(2).arg(4).arg(qsTr("PC"))
-        color: Theme.ink3
-        font.family: Theme.fontUi; font.pixelSize: Theme.setupStepSize; font.weight: Font.DemiBold
-        font.letterSpacing: 0.08 * Theme.setupStepSize
-    }
+    // Titre : « Associez votre PC », puis « … est associé » (l'en-tête et ses points : SetupFlow).
     component Swap: Column {
         id: swap
         property bool on: false

@@ -227,7 +227,7 @@ FocusScope {
         layer.effect: MultiEffect { blurEnabled: true; blurMax: 16; blur: content.blurPx / 16 }
 
         // En-tête : trois points (l'étape en cours étirée, les faites plus claires) et le libellé.
-        readonly property int stepNumber: ({ wifi: 1, pc: 2, install: 2, speed: 2, profile: 3, steam: 3, accounts: 3, library: 4 })[root.step] || 0
+        readonly property int stepNumber: ({ wifi: 1, pc: 2, install: 2, pair: 2, speed: 2, profile: 3, steam: 3, accounts: 3, library: 4 })[root.step] || 0
         readonly property var stepNames: [qsTr("RÉSEAU"), qsTr("PC"), qsTr("VOUS"), qsTr("CONSOLE")]
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
