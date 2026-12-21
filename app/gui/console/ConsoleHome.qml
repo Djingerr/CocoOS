@@ -4492,6 +4492,8 @@ FocusScope {
                 homeScreen.leaveStyle = "spread"
                 home.bootHidden = false
             }
+            // (le conseil Steam attend que l'accueil soit net : sous le noir qui se lève, il se perdait)
+            onFinished: Qt.callLater(home.maybeSteamHint)
             // La manette est à l'accueil dès la fin de BootSplash : s'il bouge pendant le dépliage,
             // ou si un écran s'ouvre par-dessus (lancement, Réglages, recherche), la copie figée
             // de la jaquette s'efface tout de suite (release) au lieu de rester devant ~2 s.
@@ -4560,7 +4562,7 @@ FocusScope {
                              + ", image la plus longue " + longestFrame.toFixed(1) + " ms")
                 if (mode === "cold") {
                     home.refocus()
-                    Qt.callLater(home.maybeSteamHint)
+                    if (!bootUnfold.active) Qt.callLater(home.maybeSteamHint)   // (sinon : bootUnfold.onFinished)
                 }
                 // Plusieurs profils : qui joue ? (un seul : personne ne le voit jamais)
                 // Leurs premiers relevés (D-Bus, synchrones) attendaient la fin de la
