@@ -1174,7 +1174,7 @@ FocusScope {
             return
         }
         if (micPreview.opened) { micPreview.close(); return }
-        if (!onTop || launchScreen.active || updateDialog.opened || micIntro.opened) return
+        if (homeBlocked || micIntro.opened) return
         if (homeMenu.opened) {
             homeMenu.close()
             return
@@ -1183,10 +1183,18 @@ FocusScope {
             powerMenu.close(false)
             return
         }
-        homeScreen.options.close()
-        confirmDialog.close()
+        // Les questions et les choix en cours (Qui joue ? compris, que le menu propose) se referment
+        // comme par B ; un écran (Réglages, recherche, fiche…) reste dessous et reprend la manette à
+        // la fermeture du menu (refocus).
+        [homeScreen.options, confirmDialog, gameMenu, profileMenu, accountMenu, micSourceMenu,
+         downloadMenu, accountDialog, powerGameDialog, whoPlays].forEach(function(d) { d.close() })
         openHomeMenu()
     }
+    // Ni menu Home ni menu d'alimentation : pendant la première configuration, un lancement, le
+    // démarrage, l'extinction, ou une saisie (clavier, code : B d'abord).
+    readonly property bool homeBlocked: !onTop || streamCurtain.covering || launchScreen.active || updateDialog.opened
+                                        || shutdownScreen.active || !bootSplash.done || setupFlow.shown
+                                        || keyboard.opened || pinPad.opened
 
     function openHomeMenu() {
         var running = runningName()
@@ -1215,8 +1223,7 @@ FocusScope {
         function onPowerKey(pressed) {
             // LOG-04 : ni menu ni veille sous une couche supérieure (la veille rendrait le focus à l'accueil).
             // (pas sous la recherche du PC : c'est là qu'on éteint la console quand le PC ne répond pas)
-            var blocked = !home.onTop || streamCurtain.covering || launchScreen.active || updateDialog.opened
-                          || shutdownScreen.active || !bootSplash.done || setupFlow.shown || settingsScreen.opened
+            var blocked = home.homeBlocked || settingsScreen.opened
             if (pressed) {
                 if (homeScreen.napping) home.wakeConsole()
                 else if (sleepScreen.asleep) sleepScreen.wake()
@@ -1267,7 +1274,7 @@ FocusScope {
         homeScreen.returnStyle = "wake"
         homeScreen.leaveStyle = "spread"
         shutdownScreen.active = false
-        homeScreen.forceActiveFocus()
+        refocus()
     }
 
     // --- Fermeture du jeu après inactivité ---
@@ -1312,7 +1319,7 @@ FocusScope {
         var item = home.focusBeforeSleep
         home.focusBeforeSleep = null
         if (item && item.visible) item.forceActiveFocus()
-        else homeScreen.forceActiveFocus()
+        else refocus()
         rearmSleep()
     }
     Timer { id: sleepHide; interval: Theme.sleepFade; onTriggered: home.sleeping = true }
@@ -2996,7 +3003,7 @@ FocusScope {
     function accountSwitchEnded(message) {
         accountSwitching = null
         accountSwitchTimeout.stop()
-        refocusAfterPin()
+        refocus()
         if (message !== "" && !setupFlow.shown) homeScreen.toast(message)
     }
     function accountError(code) {
@@ -3243,13 +3250,7 @@ FocusScope {
         }
         pinStep = null
         step.then(code)
-        refocusAfterPin()
-    }
-    function refocusAfterPin() {
-        if (pinPad.opened || keyboard.opened || profileMenu.opened || accountMenu.opened || confirmDialog.opened || setupPhone.opened) return
-        if (setupFlow.shown) setupFlow.focusStep()
-        else if (settingsScreen.opened) settingsScreen.forceActiveFocus()
-        else homeScreen.forceActiveFocus()
+        refocus()
     }
     // Choisir un code : deux fois les mêmes 4 chiffres.
     function choosePin(name, then) {
@@ -3513,9 +3514,7 @@ FocusScope {
         PhoneUpload.stop()
         setupPhone.url = ""
         setupPhone.busy = false
-        if (setupFlow.shown) setupFlow.forceActiveFocus()
-        else if (settingsScreen.opened) settingsScreen.forceActiveFocus()
-        else homeScreen.forceActiveFocus()
+        refocus()
     }
     function sleepLabel(seconds) {
         return seconds === 0 ? qsTr("Jamais")
@@ -3962,8 +3961,14 @@ FocusScope {
         openKeyboard("password", qsTr("Mot de passe de « %1 »").arg(ssid))
         keyboard.minLength = 0
     }
+    // La manette revient à la couche ouverte la plus haute (fermeture d'un menu, d'un écran, du
+    // menu Home…) ; aucune : la première configuration, ou l'accueil.
     function refocus() {
-        if (setupFlow.shown) setupFlow.focusStep()
+        var top = [micPreview, confirmDialog, accountDialog, downloadMenu, micSourceMenu, micIntro, powerGameDialog,
+                   homeMenu, powerMenu, gameMenu, accountMenu, profileMenu, pinPad, keyboard, whoPlays,
+                   hostPicker, artPicker, findScreen, setupPhone, settingsScreen].find(function(l) { return l.opened })
+        if (top) top.forceActiveFocus()
+        else if (setupFlow.shown) setupFlow.focusStep()
         else homeScreen.forceActiveFocus()
     }
 
@@ -3992,6 +3997,7 @@ FocusScope {
     ConsoleDialog {
         id: confirmDialog
         anchors.fill: parent
+        z: 1                            // au-dessus des écrans (Réglages, configuration) qui la demandent
         holdToConfirm: true
         property var pending: null
         // Pose la question ; `action` est appelée si l'on confirme (A maintenu), `doneLabel`
@@ -4007,7 +4013,7 @@ FocusScope {
             open()
         }
         onConfirmed: if (pending) pending()
-        onClosed: home.refocusAfterPin()
+        onClosed: home.refocus()
     }
 
     // Réglages plein écran : sur le canevas, comme le panneau d'options.
@@ -4127,8 +4133,8 @@ FocusScope {
             }
             onCloseRequested: { home.addingHost = false; home.addingProfile = false; home.cancelSetupPairing() }
             onHomeReturn: home.endSetup()
-            onFinished: homeScreen.forceActiveFocus()
-            onShownChanged: shown ? Qt.callLater(focusStep) : homeScreen.forceActiveFocus()
+            onFinished: home.refocus()
+            onShownChanged: shown ? Qt.callLater(focusStep) : home.refocus()
         }
         // Code QR de la configuration (clé SteamGridDB), par-dessus elle.
         PhonePrompt {
@@ -4157,7 +4163,7 @@ FocusScope {
             onChanged: function(key, value) { home.applySetting(key, value) }
             onActionRequested: function(key) { home.settingAction(key) }
             onHoldCompleted: function(key) { home.applySetting(key, 0) }
-            onClosed: if (!keyboard.opened) homeScreen.forceActiveFocus()
+            onClosed: home.refocus()
         }
         SearchScreen {
             id: findScreen
@@ -4174,7 +4180,7 @@ FocusScope {
             qwerty: home.english
             startDown: function() { return InputStatus.startHeld() }
             onChosen: function(index, query) { home.searchChosen(index, query) }
-            onClosed: homeScreen.forceActiveFocus()
+            onClosed: home.refocus()
         }
         ArtPicker {
             id: artPicker
@@ -4211,16 +4217,7 @@ FocusScope {
             }
             onRemoveRequested: function(index) { CompanionClient.removeArt(gameId, kind, index) }
             onPhoneCancelled: PhoneUpload.stop()
-            onClosed: homeScreen.forceActiveFocus()
-        }
-        PowerMenu {
-            id: powerMenu
-            anchors.fill: parent
-            z: 9
-            actions: ["suspend", "reboot", "poweroff"].filter(function(k) { return SystemStatus.powerActions.indexOf(k) >= 0 })
-            header: home.powerHeader
-            onChosen: function(key) { home.powerAction(key) }
-            onClosed: homeScreen.forceActiveFocus()
+            onClosed: home.refocus()
         }
         VolumeHud {
             id: volumeHud
@@ -4236,7 +4233,7 @@ FocusScope {
             onAddRequested: { close(); home.openAddHost() }
             onClosed: {
                 homeScreen.statusBar.hostRing = false
-                homeScreen.forceActiveFocus()
+                home.refocus()
             }
         }
         // Tant que la page Wi-Fi est ouverte, la liste se met à jour.
@@ -4264,10 +4261,9 @@ FocusScope {
             else if (home.keyboardFor === "address") home.addHostAt(text)
             else home.connectWifi(text)
         }
-        onCancelled: settingsScreen.opened ? settingsScreen.forceActiveFocus()
-                   : setupFlow.shown ? setupFlow.focusStep()
-                   : home.keyboardFor.indexOf("profile") === 0 || home.keyboardFor.indexOf("key") === 0
-                     ? homeScreen.forceActiveFocus() : home.openWifi()
+        onCancelled: settingsScreen.opened || setupFlow.shown
+                     || home.keyboardFor.indexOf("profile") === 0 || home.keyboardFor.indexOf("key") === 0
+                     ? home.refocus() : home.openWifi()
     }
 
     // --- Qui joue ? (démarrage, menu Home) ---
@@ -4277,27 +4273,27 @@ FocusScope {
         onChosen: function(id) { home.requestProfile(id) }
         onAddRequested: home.startAddProfile()
         onDismissed: home.pendingDelete = ""            // B : la suppression du profil actuel est abandonnée
-        onClosed: home.refocusAfterPin()
+        onClosed: home.refocus()
     }
     // --- Code d'un profil, et son menu (Réglages › Profils) ---
     PinPad {
         id: pinPad
         anchors.fill: parent
         onEntered: function(code) { home.pinEntered(code) }
-        onCancelled: { home.pinStep = null; home.pendingDelete = ""; home.refocusAfterPin() }
+        onCancelled: { home.pinStep = null; home.pendingDelete = ""; home.refocus() }
     }
     ConsoleDialog {
         id: profileMenu
         anchors.fill: parent
         onChosen: function(key) { home.profileMenuChosen(key) }
-        onClosed: home.refocusAfterPin()
+        onClosed: home.refocus()
     }
     ConsoleDialog {
         id: accountMenu
         property var names: ({})                // id → nom affiché, du dernier relevé
         anchors.fill: parent
         onChosen: function(key) { home.accountMenuChosen(key) }
-        onClosed: { home.accountPickFor = ""; home.refocusAfterPin() }
+        onClosed: { home.accountPickFor = ""; home.refocus() }
     }
 
     // --- « Gérer le jeu » : le menu de la fiche ---
@@ -4306,7 +4302,7 @@ FocusScope {
         property var info: null
         anchors.fill: parent
         onChosen: function(key) { home.gameMenuChosen(key) }
-        onClosed: if (!confirmDialog.opened) homeScreen.forceActiveFocus()
+        onClosed: home.refocus()
     }
 
     // --- Menu Home : reprendre ou quitter le jeu en cours, veille, redémarrage, extinction ---
@@ -4315,7 +4311,7 @@ FocusScope {
         anchors.fill: parent
         title: qsTr("Menu")
         onChosen: function(key) { home.homeMenuChosen(key) }
-        onClosed: if (!confirmDialog.opened) homeScreen.forceActiveFocus()
+        onClosed: home.refocus()
     }
 
     MicUiPreview {
@@ -4340,7 +4336,7 @@ FocusScope {
             var power = powerKey
             Qt.callLater(function() { home.shutDown(power) })
         }
-        onClosed: if (!shutdownScreen.active) homeScreen.forceActiveFocus()
+        onClosed: if (!shutdownScreen.active) home.refocus()
     }
     ConsoleDialog {
         id: micIntro
@@ -4351,7 +4347,7 @@ FocusScope {
         onChosen: function(key) { home.micIntroChosen(key) }
         onClosed: {
             home.micIntroIndex = -1
-            if (!settingsScreen.opened && !launchScreen.active) homeScreen.forceActiveFocus()
+            if (!launchScreen.active) home.refocus()
         }
     }
 
@@ -4361,7 +4357,7 @@ FocusScope {
         anchors.fill: parent
         title: qsTr("Source")
         onChosen: function(key) { home.applySetting("mic:source", key) }
-        onClosed: if (settingsScreen.opened) settingsScreen.forceActiveFocus()
+        onClosed: home.refocus()
     }
 
     // --- Téléchargement d'un jeu pas encore installé : pause / reprise, annulation ---
@@ -4370,7 +4366,7 @@ FocusScope {
         anchors.fill: parent
         property string gameId: ""
         onChosen: function(key) { home.downloadMenuChosen(key) }
-        onClosed: if (!confirmDialog.opened) homeScreen.forceActiveFocus()
+        onClosed: home.refocus()
     }
 
     // --- Téléchargement refusé : Steam du PC connecté à un autre compte (STEAM_ACCOUNT_MISMATCH) ---
@@ -4379,7 +4375,23 @@ FocusScope {
         anchors.fill: parent
         title: qsTr("Autre compte Steam sur le PC")
         actions: [{ label: qsTr("OK"), key: "ok" }]
-        onClosed: if (!confirmDialog.opened) homeScreen.forceActiveFocus()
+        onClosed: home.refocus()
+    }
+
+    // Menu d'alimentation : par-dessus toutes les couches (Qui joue ?, clavier…), sur le canevas.
+    Item {
+        width: home.width / Theme.scale
+        height: Theme.canvasHeight
+        scale: Theme.scale
+        transformOrigin: Item.TopLeft
+        PowerMenu {
+            id: powerMenu
+            anchors.fill: parent
+            actions: ["suspend", "reboot", "poweroff"].filter(function(k) { return SystemStatus.powerActions.indexOf(k) >= 0 })
+            header: home.powerHeader
+            onChosen: function(key) { home.powerAction(key) }
+            onClosed: home.refocus()
+        }
     }
 
     // --- Au-dessus de la pile d'écrans de Moonlight ---
@@ -4514,7 +4526,7 @@ FocusScope {
                 var item = home.focusBeforeSleep
                 home.focusBeforeSleep = null
                 if (item) item.forceActiveFocus()
-                else homeScreen.forceActiveFocus()
+                else home.refocus()
                 home.rearmSleep()
                 if (home.closedWhileAsleep !== "" && home.runningGame !== home.closedWhileAsleep)
                     homeScreen.toast(qsTr("%1 a été fermé pendant la veille").arg(home.closedWhileAsleep))

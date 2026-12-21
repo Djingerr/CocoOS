@@ -89,6 +89,14 @@ Item {
             home.renameProfile(keep, "Joueur 1")
             home.addingProfile = false
         }
+        // Un choix du menu d'un profil, comme à la manette : le menu se referme d'abord (sinon il
+        // resterait ouvert sous les tests suivants, et la manette y reviendrait).
+        function profileMenuChoose(key) {
+            var menu = findItem(function(c) { return c.actions !== undefined && c.opened && c.actions.some(function(a) { return a.key === key }) })
+            if (!menu) { home.profileMenuChosen(key); return }
+            menu.focusedButton = menu.actions.findIndex(function(a) { return a.key === key })
+            menu.activate()
+        }
         function dialog(title) {
             var found = null
             var walk = function(from) {
@@ -1194,6 +1202,71 @@ Item {
             keyClick(Qt.Key_Escape)                       // (elle a bien la manette)
             verify(!power.opened)
             apps.runningName = ""
+        }
+
+        // Le menu Home s'ouvre par-dessus une couche (Réglages, recherche, choix du PC, choix d'image,
+        // fiche) ; B le referme et la manette revient à cette couche, pas au carrousel caché. Qui joue ?
+        // se referme comme par B (le menu le propose). Pendant une saisie (clavier, code), Home attend.
+        function test_9i_homeGivesTheFocusBackToTheLayerBelow() {
+            var top = home.Window.window.contentItem
+            var power = find(home, "holdDone")
+            var inside = function(layer) {
+                for (var i = home.Window.activeFocusItem; i; i = i.parent) if (i === layer) return true
+                return false
+            }
+            var page = findItem(function(c) { return c.manageable !== undefined && c.uninstalling !== undefined })
+            var layers = [
+                { name: "Réglages", item: find(home, "contentFocused"), open: function() { home.openSettings("general") } },
+                { name: "recherche", item: findItem(function(c) { return c.qwerty !== undefined && c.recent !== undefined && c.games !== undefined }),
+                  open: function() { home.openSearch() } },
+                { name: "choix du PC", item: find(top, "hosts"), open: function() { home.openHostPicker() } },
+                { name: "choix d'image", item: findItem(function(c) { return c.uploadQr !== undefined }),
+                  open: function() { home.openArtPicker({ id: "game-1", name: "Elden Ring", coverChoices: [], backgroundChoices: [] }, "cover") } },
+                { name: "fiche", item: page, open: function() { page.open() } }
+            ]
+            var apps = home.appModel
+            for (var game = 0; game < 2; game++) {          // sans partie : le menu d'alimentation ; avec : le menu Home
+                apps.runningName = game ? "Hades II" : ""
+                for (var k = 0; k < layers.length; k++) {
+                    var l = layers[k]
+                    verify(l.item, l.name)
+                    l.open()
+                    tryVerify(function() { return inside(l.item) }, 2000, l.name + " : ouvert")
+                    InputStatus.homePressed()
+                    var menu = game ? dialog("Menu") : power
+                    verify(menu && menu.opened && menu.activeFocus, l.name + " : menu")
+                    keyClick(Qt.Key_Escape)                  // B
+                    verify(!menu.opened)
+                    verify(inside(l.item), l.name + " : la manette revient à la couche, pas à " + home.Window.activeFocusItem)
+                    if (l.item === page) page.close(); else l.item.close()
+                    tryVerify(function() { return inside(screen) }, 2000, l.name + " : fermé")
+                }
+            }
+            apps.runningName = ""
+            // Qui joue ? (deux profils : le menu Home, avec « Changer de profil ») se referme.
+            profileReset()
+            home.addProfile("Ami")
+            home.openWhoPlays()
+            var who = findItem(function(c) { return c.activeId !== undefined && c.opened })
+            verify(who && inside(who))
+            InputStatus.homePressed()
+            verify(!who.opened)
+            var homeMenu = dialog("Menu")
+            verify(homeMenu && homeMenu.activeFocus)
+            keyClick(Qt.Key_Escape)
+            tryVerify(function() { return inside(screen) })
+            profileReset()
+            // Une saisie en cours : Home ne fait rien, la manette y reste.
+            var keyboard = find(home, "masked")
+            home.openKeyboard("ssid", "Nom du réseau")
+            verify(keyboard.opened)
+            InputStatus.homePressed()
+            verify(!power.opened && inside(keyboard))
+            keyboard.cancel()
+            var settings = find(home, "contentFocused")
+            tryVerify(function() { return settings.opened })   // (annuler le nom du réseau rouvre le Wi-Fi)
+            settings.close()
+            tryVerify(function() { return inside(screen) })
         }
 
         // Touche power : appui court, la veille ; long (1,2 s), la pastille se remplit, puis le menu.
@@ -2897,7 +2970,7 @@ Item {
             home.addProfile("Zoé", "4321")                      // (passe sur Zoé)
             var zoe = home.activeProfileInfo.id
             home.openProfileMenu(me)                            // « Joueur 1 » : sans code
-            home.profileMenuChosen("delete")
+            profileMenuChoose("delete")
             var confirm = findItem(function(c) { return c.holdToConfirm !== undefined && c.opened && c.title === "Supprimer Joueur 1 ?" })
             verify(confirm)
             verify(!confirm.holdToConfirm)                      // un appui suffit
@@ -2948,6 +3021,7 @@ Item {
             compare(PhoneUpload.url, "")                        // la page du téléphone est refermée
             compare(home.keyboardFor, "keySteam")
             var kb = findItem(function(c) { return c.minLength !== undefined && c.masked !== undefined })
+            kb.close()                                          // (comme submit() : fermé, puis accepté)
             kb.accepted(" abcdef0123456789abcdef0123456789 ")
             compare(CompanionClient.steamKeys[keys], "abcdef0123456789abcdef0123456789")
             home.openProfilePhoto(home.activeProfileInfo.id)    // une photo : pas de saisie possible
@@ -2999,7 +3073,7 @@ Item {
             var me = home.activeProfileInfo.id
             var switches = CompanionClient.accountSwitches.length
             home.openProfileMenu(me)
-            home.profileMenuChosen("steam")
+            profileMenuChoose("steam")
             var menu = null
             tryVerify(function() { menu = dialog("Compte Steam de " + home.activeProfileInfo.name); return menu !== null }, 2000)
             compare(menu.actions.map(function(a) { return a.key }), ["steam:765611980001", "steam:765611980002", "steamkey", "add", "none"])
@@ -3013,7 +3087,7 @@ Item {
             compare(PhoneUpload.url, "")                        // le code s'en va
             compare(home.phoneTextFor, "")
             home.openProfileMenu(me)
-            home.profileMenuChosen("steam")
+            profileMenuChoose("steam")
             tryVerify(function() { menu = dialog("Compte Steam de " + home.activeProfileInfo.name); return menu !== null }, 2000)
             menu.focusedButton = 1
             menu.activate()                                     // Léa : le profil actif, donc tout de suite
@@ -3050,10 +3124,10 @@ Item {
             compare(home.photoFor, "")
             PhoneUpload.stop()
             home.openProfileMenu(id)                         // et depuis Réglages › Profils (le sien : sans code)
-            home.profileMenuChosen("rename")
+            profileMenuChoose("rename")
             compare(home.keyboardFor, "profileRename")
             compare(home.renameFor, id)
-            home.profileMenuChosen("photo")
+            profileMenuChoose("photo")
             compare(home.photoFor, id)
             PhoneUpload.stop()
             home.photoFor = ""
