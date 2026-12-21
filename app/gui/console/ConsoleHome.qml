@@ -1038,6 +1038,7 @@ FocusScope {
 
     // L'animation de démarrage (tests : la finir d'office).
     readonly property alias splash: bootSplash
+    readonly property alias unfold: bootUnfold      // (tests : défilement pendant le dépliage)
 
     // Sortie de veille (écran, ou suspension du système) : l'accueil rentre, le logo
     // de la barre haute respire (BOOT_ANIMATION.md §7).
@@ -4491,6 +4492,18 @@ FocusScope {
                 homeScreen.leaveStyle = "spread"
                 home.bootHidden = false
             }
+            // La manette est à l'accueil dès la fin de BootSplash : s'il bouge pendant le dépliage,
+            // ou si un écran s'ouvre par-dessus (lancement, Réglages, recherche), la copie figée
+            // de la jaquette s'efface tout de suite (release) au lieu de rester devant ~2 s.
+            readonly property bool covered: home.homeBlocked || settingsScreen.opened || findScreen.opened
+            onCoveredChanged: if (covered && active) release()
+        }
+        Connections {
+            target: homeScreen
+            enabled: bootUnfold.active
+            function onCurrentIndexChanged() { bootUnfold.release() }
+            function onDetailOpenChanged() { bootUnfold.release() }
+            function onPanelOpenChanged() { bootUnfold.release() }
         }
 
         // Extinction et redémarrage : par-dessus l'accueil.

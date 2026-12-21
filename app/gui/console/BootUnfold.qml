@@ -34,11 +34,30 @@ Item {
         art.opacity = 0
         word.opacity = 1
         black.opacity = 1
+        unfolded = false
+        releasing.stop()
         active = true
         sequence.restart()
     }
 
     visible: active
+    property bool unfolded: false
+    // L'accueil bouge pendant le dépliage (étagère, fiche, options, écran par-dessus) : la
+    // jaquette du carrousel reprend la main tout de suite, au lieu d'une copie figée par-dessus.
+    // Le noir se lève deux fois moins vite que la copie s'efface.
+    function release() {
+        if (!active || releasing.running) return
+        sequence.stop()
+        if (!unfolded) { unfolded = true; unfolding() }
+        releasing.start()
+    }
+    ParallelAnimation {
+        id: releasing
+        NumberAnimation { target: hero; property: "opacity"; to: 0; duration: Theme.bootHandover }
+        NumberAnimation { target: word; property: "opacity"; to: 0; duration: Theme.bootHandover }
+        NumberAnimation { target: black; property: "opacity"; to: 0; duration: 2 * Theme.bootHandover }
+        onFinished: { root.active = false; root.finished() }
+    }
 
     Item {
         id: content
@@ -110,7 +129,7 @@ Item {
             Go { property: "radius"; to: Theme.ringSize / 2 }
             Go { property: "border.width"; to: Theme.ringStroke }
         }
-        ScriptAction { script: root.unfolding() }
+        ScriptAction { script: { root.unfolded = true; root.unfolding() } }
         // Il se déplie en jaquette ; le noir se lève.
         ParallelAnimation {
             Go { property: "x"; to: root.hasCover ? root.origin.x : root.cx }
