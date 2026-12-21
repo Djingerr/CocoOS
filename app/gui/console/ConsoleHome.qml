@@ -4677,13 +4677,15 @@ FocusScope {
         }
         function onUninstallFailed(gameId, code) {
             home.setUninstall(gameId, "")
-            homeScreen.toast(code === "SESSION_ACTIVE" ? qsTr("Impossible pendant le lancement d'un jeu")
-                           : code === "STEAM_UNAVAILABLE" ? qsTr("Steam est introuvable sur %1").arg(home.activeHostName)
-                           : qsTr("La désinstallation de %1 a échoué").arg(home.gameName(gameId)))
+            homeScreen.toast(Format.uninstallError(code, home.gameName(gameId), home.activeHostName))
         }
 
-        function onDownloadStateChanged(gameId, state, bytesDone, bytesTotal) {
+        // CANCELLED avec `error` : le PC a échoué (compte non connecté, disque plein…), on le dit ;
+        // sans `error`, c'est l'annulation voulue par le joueur : silence.
+        function onDownloadStateChanged(gameId, state, bytesDone, bytesTotal, error) {
             home.setDownload(gameId, state === "CANCELLED" ? "" : state, bytesDone, bytesTotal)
+            if (state === "CANCELLED" && error)
+                homeScreen.toast(Format.downloadError(error, home.gameName(gameId), home.activeHostName))
         }
         function onDownloadFailed(gameId, code, details) {
             var name = home.gameName(gameId)
@@ -4697,9 +4699,7 @@ FocusScope {
                 accountDialog.open()
                 return
             }
-            homeScreen.toast(code === "SESSION_ACTIVE" ? qsTr("Impossible pendant le lancement d'un jeu")
-                           : code === "STEAM_UNAVAILABLE" ? qsTr("Steam est introuvable sur %1").arg(home.activeHostName)
-                           : qsTr("Le téléchargement de %1 a échoué").arg(name))
+            homeScreen.toast(Format.downloadError(code, name, home.activeHostName))
         }
 
         function onPairingSucceeded() {

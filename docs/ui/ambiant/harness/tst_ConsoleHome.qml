@@ -2077,6 +2077,94 @@ Item {
             tryCompare(screen, "count", 10)
         }
 
+        // Le toast de l'accueil (Toast.qml : show, shown, text), cherché une fois.
+        property var toastItem: null
+        function toast() {
+            if (!toastItem) toastItem = findItem(function(c) { return c.show !== undefined && c.shown !== undefined && c.text !== undefined })
+            return toastItem
+        }
+        // Le texte du toast depuis `clear()`, ou "" s'il n'a rien dit.
+        function clearToast() { toast().shown = false; toast().text = "" }
+        function toastSaid() { return toast().shown ? toast().text : "" }
+
+        // Un téléchargement qui échoue le dit en clair : CANCELLED avec `error` (WS) ou refus REST,
+        // un message par code ; une annulation voulue (sans `error`) reste silencieuse.
+        function test_9q6_downloadFailureSaysWhy() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            CompanionClient.extraGames = [{ id: "dl-1", name: "Celeste", isInstalled: false, downloadable: true, cover: "" }]
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 11)
+            var failures = [
+                ["EPIC_NOT_LOGGED_IN", "Connectez votre compte Epic sur le PC pour télécharger Celeste."],
+                ["GOG_NOT_LOGGED_IN", "Connectez votre compte GOG sur le PC pour télécharger Celeste."],
+                ["NOT_ENOUGH_SPACE", "Pas assez de place sur le PC pour Celeste."],
+                ["EPIC_GAME_NOT_FOUND", "Celeste n'est pas disponible sur ce compte."],
+                ["GOG_GAME_NOT_AVAILABLE", "Celeste n'est pas disponible sur ce compte."],
+                ["EPIC_THIRD_PARTY_STORE", "Celeste s'installe par un autre lanceur que celui d'Epic."],
+                ["STEAM_BUSY", "Steam ne s'est pas fermé sur le PC."],
+                ["STEAM_INSTALL_FAILED", "Le téléchargement de Celeste n'a pas pu démarrer."],
+                ["SESSION_ACTIVE", "Quittez le jeu en cours avant de télécharger Celeste."],
+                ["EPIC_INSTALL_FAILED", "Le téléchargement de Celeste a échoué. Réessayez avec A."],
+                ["UN_CODE_INCONNU", "Le téléchargement de Celeste a échoué. Réessayez avec A."]
+            ]
+            for (var i = 0; i < failures.length; i++) {
+                CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 1, 4, "")
+                clearToast()
+                CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, failures[i][0])
+                compare(toastSaid(), failures[i][1], failures[i][0])
+                verify(!home.downloads["dl-1"])             // la vignette redevient « Télécharger »
+            }
+
+            // Annulation voulue : pas un mot.
+            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 1, 4, "")
+            clearToast()
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
+            compare(toastSaid(), "")
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
+            compare(toastSaid(), "")
+
+            // Refus REST (le PC n'a rien commencé) : mêmes codes, et ceux du refus seulement.
+            var refusals = [
+                ["DOWNLOAD_BUSY", "Un autre téléchargement de ce magasin est en cours."],
+                ["EPIC_UNAVAILABLE", "Le PC ne sait pas encore télécharger ce jeu."],
+                ["GOG_UNAVAILABLE", "Le PC ne sait pas encore télécharger ce jeu."],
+                ["STEAM_UNAVAILABLE", "Steam est introuvable sur Djinger"],
+                ["EPIC_NOT_LOGGED_IN", "Connectez votre compte Epic sur le PC pour télécharger Celeste."],
+                ["NOT_ENOUGH_SPACE", "Pas assez de place sur le PC pour Celeste."],
+                ["SESSION_ACTIVE", "Quittez le jeu en cours avant de télécharger Celeste."],
+                ["DOWNLOAD_REJECTED", "Le téléchargement de Celeste a échoué. Réessayez avec A."]
+            ]
+            for (var j = 0; j < refusals.length; j++) {
+                clearToast()
+                CompanionClient.downloadFailed("dl-1", refusals[j][0], {})
+                compare(toastSaid(), refusals[j][1], refusals[j][0])
+            }
+            CompanionClient.extraGames = []
+            CompanionClient.libraryChanged()
+            tryCompare(screen, "count", 10)
+        }
+
+        // Une désinstallation refusée dit pourquoi (par code).
+        function test_9q8_uninstallRefusalSaysWhy() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            var refusals = [
+                ["NOT_UNINSTALLABLE", "Elden Ring ne peut pas être désinstallé depuis la console (fermez le lanceur Epic sur le PC, ou le jeu est protégé)."],
+                ["DOWNLOAD_BUSY", "Attendez la fin du téléchargement en cours."],
+                ["SESSION_ACTIVE", "Quittez Elden Ring avant de le désinstaller."],
+                ["STEAM_UNAVAILABLE", "Steam est introuvable sur Djinger"],
+                ["UNINSTALL_REJECTED", "La désinstallation de Elden Ring a échoué"]
+            ]
+            for (var i = 0; i < refusals.length; i++) {
+                home.setUninstall("game-1", "UNINSTALLING")
+                clearToast()
+                CompanionClient.uninstallFailed("game-1", refusals[i][0])
+                compare(toastSaid(), refusals[i][1], refusals[i][0])
+                verify(!home.uninstalls["game-1"])          // plus « en cours »
+            }
+        }
+
         // Bas sur un jeu : sa fiche sur le même fond (la jaquette glisse à gauche) ; B, ou haut
         // une fois en haut, la referme. Tout en bas, « Gérer le jeu » → « Désinstaller du PC » →
         // confirmation → le PC.
