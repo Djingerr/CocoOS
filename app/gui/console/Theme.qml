@@ -1177,7 +1177,6 @@ QtObject {
     readonly property int micScaleDb: 60
     readonly property int micFloorDb: -90
     readonly property int micSegments: 48
-    readonly property real micSegmentWidth: 11.8
     readonly property int micSegmentGap: 3
     readonly property int micSegmentHeight: 24
     readonly property int micSegmentRadius: 3

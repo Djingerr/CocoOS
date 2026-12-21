@@ -3,7 +3,7 @@ import QtTest
 import "../../../../app/gui/console"
 
 // Pièces des Options et Réglages : feuille d'options (un clic sur l'onglet actif ne remet rien à
-// zéro), vu-mètre du micro (borné par sa carte), indicateur de volume (la butée n'interrompt pas
+// zéro), vu-mètre du micro (la largeur de sa carte), indicateur de volume (la butée n'interrompt pas
 // l'ouverture de la capsule).
 //
 //   QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen qmltestrunner-qt6 -import ../../ambiant/harness/stubs -input tst_SettingsParts.qml
@@ -41,12 +41,14 @@ Item {
             sheet.close()
         }
 
-        // La barre garde sa largeur nominale quand la carte la contient, sinon elle rétrécit avec.
+        // La barre prend toute la largeur de sa carte (jusqu'au bord de la valeur et du curseur du
+        // volume, en 16:9 aussi) : ses segments s'élargissent ou rétrécissent avec elle.
         function test_meterFitsItsCard() {
-            compare(meterFull.scaleWidth, Theme.micSegments * (Theme.micSegmentWidth + Theme.micSegmentGap) - Theme.micSegmentGap)
-            compare(meterFull.segmentWidth, Theme.micSegmentWidth)
+            compare(meterFull.scaleWidth, 800 - 2 * Theme.setMicPadH)
             compare(meterNarrow.scaleWidth, 400 - 2 * Theme.setMicPadH)
-            verify(meterNarrow.segmentWidth > 0 && meterNarrow.segmentWidth < Theme.micSegmentWidth)
+            verify(meterNarrow.segmentWidth > 0 && meterNarrow.segmentWidth < meterFull.segmentWidth)
+            fuzzyCompare(Theme.micSegments * meterFull.segmentWidth + (Theme.micSegments - 1) * Theme.micSegmentGap,
+                         meterFull.scaleWidth, 0.01)
         }
 
         // Appui en butée, capsule encore fine : elle s'ouvre en s'animant (pas d'un coup à 48).
