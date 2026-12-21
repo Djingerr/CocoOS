@@ -69,8 +69,9 @@ QtObject {
     readonly property color ink3: inkA(0.5)   // ink-tertiary : libellés, aides (12 px au moins)
     readonly property color inkOnLight: light ? "#FFFFFF" : "#000000"    // texte posé sur ink (pastille Jouer, ligne au focus)
     readonly property color inkDark: light ? "#FFFFFF" : "#1C1C1E"   // icônes sur le remplissage d'encre (curseurs remplis)
-    readonly property color ok: "#69D08E"            // réseau bon (statistiques en jeu seulement, SPEC §1)
-    readonly property color fair: "#E8C547"          // réseau moyen (latence ou gigue)
+    // (en clair, assombris : au moins 4,5:1 sur la carte du micro #E4E4E9 ; 1,5:1 sinon)
+    readonly property color ok: light ? "#17743C" : "#69D08E"     // réseau bon (statistiques en jeu seulement, SPEC §1)
+    readonly property color fair: light ? "#7D6000" : "#E8C547"   // réseau moyen (latence ou gigue)
     readonly property color poor: "#FF453A"          // réseau mauvais
     readonly property color danger: poor             // hors ligne, batterie critique : toujours avec un mot
     readonly property color background: light ? "#F2F2F7" : "#000000"    // noir pur (OLED) ; gris très clair en clair
