@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Shapes
 
 // État « Aucun favori » de l'accueil CocoOS (EtatFavorisVide) : à la place du carrousel,
-// quatre emplacements en pointillés en perspective, une étoile dans un disque de verre,
+// quatre emplacements en pointillés en perspective, un cœur dans un disque de verre,
 // le message et « RB Voir les jeux récents », l'aide en bas. Le fond est un dégradé sourd
 // sous le vignettage, comme quand aucun jeu n'est là. Présentation pure : RB, LB et Y
 // arrivent par les mêmes chemins que sur le carrousel (InputStatus, ConsoleHome).
@@ -70,24 +70,17 @@ Item {
         }
     }
 
-    // Étoile dans un disque de verre.
+    // Cœur au trait dans un disque de verre (le cœur des favoris : badge, bannière).
     Rectangle {
         x: (root.width - width) / 2; y: Theme.emptyStarTop
         width: Theme.emptyStarDisk; height: width; radius: width / 2
         color: Theme.glassDialog
         border.color: Theme.hairlineStrong
-        Shape {
+        Heart {
             anchors.centerIn: parent
-            width: 24; height: 24
-            scale: Theme.emptyStarSize / 24
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeColor: Theme.ink
-                strokeWidth: 1.5
-                fillColor: "transparent"
-                joinStyle: ShapePath.RoundJoin
-                PathSvg { path: "M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.6l-5.2 2.7 1-5.8L3.5 9.4l5.9-.8z" }
-            }
+            size: Theme.emptyStarSize
+            filled: false
+            stroke: Theme.ink
         }
     }
 
