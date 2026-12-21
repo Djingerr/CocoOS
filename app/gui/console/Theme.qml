@@ -977,7 +977,7 @@ QtObject {
     readonly property int optPaneFadeInDelay: 80     // attend 80 ms puis apparaît : pas de superposition)
     readonly property int optPaneMove: 420
     readonly property int optLegendGap: 22
-    readonly property int optListBottom: 12          // entre la liste et la légende
+    readonly property int optListBottom: 20          // entre la liste et la légende
     readonly property real optClosedOpacity: 0.6     // fermée, elle s'efface jusque-là en glissant
     readonly property int optFadeIn: 200
     readonly property int optFadeOut: 300
