@@ -1,6 +1,6 @@
 TEMPLATE = app
 TARGET = tst_system
-QT = core gui network dbus testlib
+QT = core gui network dbus qml testlib
 CONFIG += console testcase link_pkgconfig c++17
 CONFIG -= app_bundle
 PKGCONFIG += sdl2
