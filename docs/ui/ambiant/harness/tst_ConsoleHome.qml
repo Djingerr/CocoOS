@@ -132,6 +132,7 @@ Item {
             home.forceActiveFocus()
             tryCompare(screen, "count", 10)
             tryCompare(launchScreen, "active", false, 2000)
+            tryCompare(screen, "settled", true, 3000)   // accueil revenu (bibliothèque vidée par un test d'avant) : les bulles attendent son entrée
             screen.currentIndex = 0
         }
 
