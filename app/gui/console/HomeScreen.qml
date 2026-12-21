@@ -197,13 +197,15 @@ FocusScope {
     }
     Timer { id: categoryEnd; interval: Theme.categoryEnterMove; onTriggered: root.categoryDirection = 0 }
 
-    // Message bref au-dessus de l'étagère. Avant l'entrée de l'accueil (animation de démarrage),
-    // il attend qu'elle soit faite ; la fiche du jeu qui s'ouvre le retire (il couvrait son éditeur).
+    // Message bref au-dessus de l'étagère. Pendant l'entrée de l'accueil (démarrage, réveil), il
+    // attend qu'elle soit finie, barre haute comprise ; la fiche du jeu qui s'ouvre le retire (il
+    // couvrait son éditeur).
     property string pendingToast: ""
     function toast(message) {
-        if (entered) toastItem.show(message)
+        if (settled) toastItem.show(message)
         else pendingToast = message
     }
+    onSettledChanged: if (settled && pendingToast !== "") { toastItem.show(pendingToast); pendingToast = "" }
     onDetailOpenChanged: if (detailOpen) toastItem.shown = false
     // Jouer est impossible : le bouton Jouer se secoue.
     function refusePlay() { hero.refusePlay() }
@@ -221,7 +223,6 @@ FocusScope {
 
     onEnteredChanged: {
         if (!entered) settled = false
-        else if (pendingToast !== "") { toastItem.show(pendingToast); pendingToast = "" }
         idle.restart()
     }
     onCurrentIndexChanged: {
