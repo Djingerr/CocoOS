@@ -57,12 +57,15 @@ Item {
             }
             return null
         }
-        readonly property var screen: find(home, "ready")
+        // Cherchés une fois (initTestCase), jamais par liaison : une liaison sur find() lit `children`
+        // dans tout l'arbre, donc se réévaluait à chaque élément créé ou détruit (calques du thème
+        // clair, délégués, deuxième ConsoleHome) : des milliers de parcours, et 5 à 7 Go de mémoire.
+        property var screen
         // L'écran de lancement vit dans la fenêtre, au-dessus de ConsoleHome.
-        readonly property var launchScreen: find(home.Window.window.contentItem, "errorTitle")
-        readonly property var updateDialog: find(home.Window.window.contentItem, "answered")
-        readonly property var sleepScreen: find(home.Window.window.contentItem, "asleep")
-        readonly property var curtain: find(home.Window.window.contentItem, "revealedAt")
+        property var launchScreen
+        property var updateDialog
+        property var sleepScreen
+        property var curtain
         // Les panneaux latéraux de ConsoleHome (confirmation, menu Home), par leur titre.
         function findItem(match) {
             var found = null
@@ -100,9 +103,15 @@ Item {
         }
 
         function initTestCase() {
-            find(home.Window.window.contentItem, "systemReady").finishNow()   // pas d'animation de démarrage
+            var top = home.Window.window.contentItem
+            find(top, "systemReady").finishNow()   // pas d'animation de démarrage
             Sounds.enabled = false
-            verify(screen && launchScreen && updateDialog && curtain)
+            screen = find(home, "ready")
+            launchScreen = find(top, "errorTitle")
+            updateDialog = find(top, "answered")
+            sleepScreen = find(top, "asleep")
+            curtain = find(top, "revealedAt")
+            verify(screen && launchScreen && updateDialog && sleepScreen && curtain)
         }
         function init() {
             CompanionClient.paired = false
@@ -1434,11 +1443,6 @@ Item {
         // BootUnfold prend le relais (le O se déplie en jaquette), puis l'accueil revient en
         // éventail (returnStyle « boot »).
         function test_9o_bootUnfoldsIntoTheCover() {
-            // Un deuxième ConsoleHome dans le même processus ne finit pas de se créer (mémoire +250 Mo/s,
-            // processeur à 100 %, vu le 15/12, déjà vrai le 12/12) : même emballement que la bascule du
-            // thème (test_9ld). La console n'en crée jamais deux ; le dépliage reste couvert par
-            // tst_BootSplash et tst_BootTimeline, et joué à chaque démarrage. À reprendre : la cause.
-            skip("deuxième ConsoleHome trop lourd dans le harnais (voir le commentaire)")
             var h = createTemporaryObject(freshHome, window)
             h.setupDone = true                              // (configuration faite, même lancé seul)
             var sp = h.splash
@@ -1794,11 +1798,6 @@ Item {
         // « Apparence » (Réglages › Général) : sombre par défaut, clair à la demande, appliqué tout de suite ;
         // le « Blanc » de l'accent devient l'encre en clair.
         function test_9ld_appearanceSwitchesTheme() {
-            // Dans le harnais, basculer le thème fait monter la mémoire de ~250 Mo/s, processeur à
-            // 100 %, pendant des dizaines de secondes (vu le 15/12, déjà vrai avant ; pas d'avertissement
-            // Qt, rendu logiciel comme OpenGL). La vraie console bascule sans ça (~430 Mo), et le thème
-            // clair est vérifié en capture (ConsoleHomeDemo light=1). À reprendre : la cause.
-            skip("bascule du thème trop lourde dans le harnais (voir le commentaire)")
             compare(Theme.light, false)
             home.applySetting("appearance", 1)
             tryVerify(function() { return Theme.light }, 3000)
