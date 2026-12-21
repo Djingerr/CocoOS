@@ -82,6 +82,16 @@ private slots:
         }
     }
 
+    // CANCELLED avec `error` : un échec côté PC (Epic, GOG, Steam). Absent ou null : annulation voulue.
+    void cancelledCarriesTheError()
+    {
+        QCOMPARE(DownloadProtocol::parseState(object(
+                     R"({"gameId":"g","state":"CANCELLED","bytesDone":0,"bytesTotal":0,"error":"EPIC_NOT_LOGGED_IN"})")).error,
+                 QStringLiteral("EPIC_NOT_LOGGED_IN"));
+        QCOMPARE(DownloadProtocol::parseState(object(R"({"gameId":"g","state":"CANCELLED"})")).error, QString());
+        QCOMPARE(DownloadProtocol::parseState(object(R"({"gameId":"g","state":"CANCELLED","error":null})")).error, QString());
+    }
+
     // Une console qui ne connaît pas un état le traite comme DOWNLOADING.
     void unknownStateIsDownloading()
     {

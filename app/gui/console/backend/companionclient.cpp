@@ -1192,7 +1192,7 @@ void CompanionClient::onWsTextMessage(const QString& message)
                          p.value("playtimeSessionSec").toInt());
     } else if (type == QLatin1String("DOWNLOAD_STATE")) {
         const DownloadProtocol::State download = DownloadProtocol::parseState(p);
-        emit downloadStateChanged(download.gameId, download.state, download.bytesDone, download.bytesTotal);
+        emit downloadStateChanged(download.gameId, download.state, download.bytesDone, download.bytesTotal, download.error);
     } else if (type == QLatin1String("UNINSTALL_STATE")) {
         emit uninstallStateChanged(p.value("gameId").toString(), p.value("state").toString());
     } else if (type == QLatin1String("ACCOUNT_SWITCH")) {

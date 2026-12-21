@@ -227,9 +227,12 @@ signals:
     void gameStopped(const QString& gameId, int playtimeSessionSec);
     void gameQuitDone(bool closed);
     // DOWNLOAD_STATE : state ∈ QUEUED | DOWNLOADING | PAUSED | DONE | CANCELLED (un état inconnu arrive
-    // comme DOWNLOADING ; bytesTotal 0 = taille inconnue, QUEUED toujours).
-    void downloadStateChanged(const QString& gameId, const QString& state, double bytesDone, double bytesTotal);
-    // SESSION_ACTIVE, STEAM_UNAVAILABLE, STEAM_ACCOUNT_MISMATCH… ; `details` : pour ce dernier,
+    // comme DOWNLOADING ; bytesTotal 0 = taille inconnue, QUEUED toujours). `error` : code d'un échec
+    // côté PC (CANCELLED seulement : EPIC_NOT_LOGGED_IN, NOT_ENOUGH_SPACE, STEAM_BUSY…) ; vide si
+    // l'annulation est voulue.
+    void downloadStateChanged(const QString& gameId, const QString& state, double bytesDone, double bytesTotal,
+                              const QString& error);
+    // SESSION_ACTIVE, STEAM_UNAVAILABLE, DOWNLOAD_BUSY, EPIC_NOT_LOGGED_IN, STEAM_ACCOUNT_MISMATCH… ; `details` : pour ce dernier,
     // libraryAccount et steamAccount (noms affichés, chacun absent s'il est inconnu).
     void downloadFailed(const QString& gameId, const QString& code, const QVariantMap& details);
     // UNINSTALL_STATE : state ∈ UNINSTALLING | DONE | FAILED ; un refus REST émet uninstallFailed.

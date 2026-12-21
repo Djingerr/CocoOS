@@ -1895,7 +1895,7 @@ Item {
             compare(screen.downloadText, "Préparation…")
             compare(screen.downloadFraction, 0)             // demandé : la barre est là, le PC prépare
             verify(screen.downloadBusy)
-            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 1, 4)
+            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 1, 4, "")
             tryCompare(screen, "updateNote", "Téléchargement en cours")
             compare(home.downloadFraction("dl-1"), 0.25)
             compare(screen.downloadFraction, 0.25)         // la barre suit l'avancement
@@ -1915,7 +1915,7 @@ Item {
             verify(dialog("Celeste"))
             keyClick(Qt.Key_Return)                         // « Mettre en pause »
             compare(lastCall(), "pause:dl-1")
-            CompanionClient.downloadStateChanged("dl-1", "PAUSED", 1, 4)
+            CompanionClient.downloadStateChanged("dl-1", "PAUSED", 1, 4, "")
             tryCompare(screen, "updateNote", "Téléchargement en pause")
             compare(screen.downloadFraction, 0.25)         // en pause : la barre reste où elle est
             verify(screen.downloadText.indexOf("En pause · 25 %") === 0)
@@ -1928,15 +1928,15 @@ Item {
             verify(dialog("Annuler le téléchargement ?"))   // les fichiers seront supprimés : on confirme
             keyClick(Qt.Key_Right); holdA()
             compare(lastCall(), "cancel:dl-1")
-            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
             tryCompare(screen, "playLabel", "Télécharger")
 
             // Fini sur le PC, avant que sa bibliothèque ne le sache : plus « Téléchargement ».
-            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4)
+            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4, "")
             compare(screen.downloadFraction, -1)           // plus de barre
             tryCompare(screen, "updateNote", "Installé — prêt dans un instant")
             compare(screen.playLabel, "")
-            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
 
             // Installé : la vignette reste le temps que l'app arrive dans la liste du PC.
             CompanionClient.extraGames = [{ id: "dl-1", name: "Celeste", isInstalled: true, downloadable: false, cover: "" }]
@@ -1962,7 +1962,7 @@ Item {
 
             keyClick(Qt.Key_Return)
             compare(lastCall(), "download:dl-1")
-            CompanionClient.downloadStateChanged("dl-1", "QUEUED", 0, 0)
+            CompanionClient.downloadStateChanged("dl-1", "QUEUED", 0, 0, "")
             tryCompare(screen, "updateNote", "En attente — Steam termine d'autres téléchargements")
             compare(screen.playLabel, "Pause / Annuler")
             compare(screen.downloadText, "En attente")
@@ -1978,17 +1978,17 @@ Item {
             keyClick(Qt.Key_Escape)
 
             // Commencé, taille connue mais rien de reçu : 0 %, pas NaN ; taille inconnue : pas de pourcentage.
-            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 0, 4)
+            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 0, 4, "")
             tryCompare(screen, "updateNote", "Téléchargement en cours")
             compare(home.downloadFraction("dl-1"), 0)
             verify(screen.downloadBusy)                    // Steam a commencé mais rien de reçu : trait mobile
             verify(screen.downloadText.indexOf("0 % · ") === 0)     // la taille totale est déjà connue
-            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 0, 0)
+            CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 0, 0, "")
             compare(home.downloadFraction("dl-1"), 0)
             verify(screen.downloadBusy)
             compare(screen.downloadText, "Préparation…")
             compare(home.downloadPercent(home.downloads["dl-1"]), "")
-            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
             tryCompare(screen, "playLabel", "Télécharger")
 
             // Mauvais compte Steam : le PC refuse avant de toucher à Steam ; le jeu reste téléchargeable.
@@ -2007,7 +2007,7 @@ Item {
             keyClick(Qt.Key_Return)
             CompanionClient.downloadFailed("dl-1", "SESSION_ACTIVE", {})
             verify(!dialog("Autre compte Steam sur le PC"))
-            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0)
+            CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, "")
             CompanionClient.extraGames = []
             CompanionClient.libraryChanged()
             tryCompare(screen, "count", 10)
@@ -2060,7 +2060,7 @@ Item {
             tryCompare(screen, "count", 11)
             screen.currentIndex = 10
             compare(screen.title, "Celeste")
-            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4)
+            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4, "")
             celeste(true)
             tryCompare(screen, "updateNote", "Installé — prêt dans un instant")
 
@@ -2068,7 +2068,7 @@ Item {
             tryCompare(screen, "playLabel", "Télécharger")
             compare(screen.updateNote, "Non installé")
 
-            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4)
+            CompanionClient.downloadStateChanged("dl-1", "DONE", 4, 4, "")
             CompanionClient.uninstallStateChanged("dl-1", "DONE")   // retiré d'ici
             tryCompare(screen, "playLabel", "Télécharger")
 

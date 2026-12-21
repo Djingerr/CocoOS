@@ -95,7 +95,7 @@ QtObject {
     signal updateProgress(string sessionId, int pct, double bytesDone, double bytesTotal, int retryInSec)
     signal launchReady(string sessionId, string apolloAppId)
     signal launchFailed(string sessionId, string code, string message)
-    signal downloadStateChanged(string gameId, string state, double bytesDone, double bytesTotal)
+    signal downloadStateChanged(string gameId, string state, double bytesDone, double bytesTotal, string error)
     signal downloadFailed(string gameId, string code, var details)
     signal uninstallStateChanged(string gameId, string state)
     signal uninstallFailed(string gameId, string code)

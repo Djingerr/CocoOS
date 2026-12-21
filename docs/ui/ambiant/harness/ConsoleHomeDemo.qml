@@ -71,7 +71,7 @@ Item {
                       cover: Qt.resolvedUrl("art/sot.jpg").toString() }
                 ]
                 CompanionClient.libraryChanged()
-                CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 3.1e9, 7.4e9)
+                CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 3.1e9, 7.4e9, "")
             }
         }
     }
