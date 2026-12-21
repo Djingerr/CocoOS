@@ -11,6 +11,7 @@ Item {
         anchors.fill: parent
         actions: ["suspend", "reboot", "poweroff"]
         header: "Batterie 82 % · environ 3 h 10"
+        streaming: true                  // la carte complète, avec sa note sur le stream
     }
 
     SignalSpy { id: chosenSpy; target: menu; signalName: "chosen" }
@@ -141,6 +142,22 @@ Item {
             } finally {
                 Theme.reducedMotion = prev
             }
+        }
+
+        // Aucun jeu en cours : la note sur le stream serait fausse, elle part et la carte raccourcit.
+        function test_04_noStreamHidesNote() {
+            var card = find(menu, function(i) { return i.radius === Theme.powerRadius })
+            compare(card.height, Theme.powerHeight)
+            menu.streaming = false
+            verify(card.height < Theme.powerHeight)
+            menu.open()
+            wait(Theme.powerSpring + 50)
+            var note = find(menu, function(i) { return i.text === "Le stream en cours sera fermé proprement avant l'arrêt." })
+            verify(!note.visible)
+            menu.streaming = true
+            verify(note.visible)
+            menu.close(false)
+            wait(Theme.powerOut + 50)
         }
     }
 }

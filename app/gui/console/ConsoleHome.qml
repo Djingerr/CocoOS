@@ -4442,6 +4442,7 @@ FocusScope {
             anchors.fill: parent
             actions: ["suspend", "reboot", "poweroff"].filter(function(k) { return SystemStatus.powerActions.indexOf(k) >= 0 })
             header: home.powerHeader
+            streaming: home.runningGame !== ""     // (sinon sa note sur le stream est fausse)
             onChosen: function(key) { home.powerAction(key) }
             onClosed: home.refocus()
         }
