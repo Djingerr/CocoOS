@@ -28,5 +28,9 @@ done
 cfg="$(mktemp -d)"
 trap 'kill "$mutter_pid" 2>/dev/null || true; rm -rf "$cfg"' EXIT
 
+# lang=en : l'interface en anglais (traduction compilée de la console).
+tr=()
+for a in "$@"; do [ "$a" = lang=en ] && tr=(--translation "$here/../../../../app/gui/console/languages/qml_en.qm"); done
+
 WAYLAND_DISPLAY="$sock" QT_QPA_PLATFORM=wayland XDG_CONFIG_HOME="$cfg" \
-    timeout -k 3 30 qml-qt6 -I "$here/stubs" "$here/Harness.qml" -- out="$out" "$@"
+    timeout -k 3 "${SHOT_TIMEOUT:-30}" qml-qt6 "${tr[@]}" -I "$here/stubs" "$here/Harness.qml" -- out="$out" "$@"

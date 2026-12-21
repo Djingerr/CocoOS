@@ -30,9 +30,13 @@ import "../../../../app/gui/console"
 //   do=dlerror:<CODE>  (avec download=1) Celeste : CANCELLED avec cette erreur (le toast) ;
 //          do=uninstallfail:<CODE> : refus d'une désinstallation d'Elden Ring
 //   download=1 deux jeux du PC pas encore installés en fin d'étagère, l'un en téléchargement (42 %)
+//   boot=0     sans l'animation de démarrage (~8 s) : l'accueil est prêt aussitôt
+//   lang=en    (shot.sh, film.sh) l'interface en anglais
 Item {
     id: demo
     property var args: ({})
+    Component.onCompleted: if (args.boot === "0")
+        Qt.callLater(function() { demo.find(home.Window.window.contentItem, "systemReady").finishNow() })
 
     // ConsoleHome empile ses écrans de stream sur le `stackView` de main.qml.
     QtObject {

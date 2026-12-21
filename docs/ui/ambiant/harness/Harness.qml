@@ -16,6 +16,8 @@ import "../../../../app/gui/console"
 //   delay  attente avant la capture, en ms (1500 par défaut)
 //   size   taille de la fenêtre, « 960x600 » par exemple (1280x800 par défaut)
 //   light  1 : thème clair (Theme.light) ; ConsoleHomeDemo le pose par le réglage « Apparence »
+//   frames nombre d'images à enregistrer (animation) : <out>-000.png, <out>-001.png…, la
+//          première à `delay`, puis toutes les `every` ms (33 par défaut) ; film.sh en fait une vidéo
 //
 // Avec QT_QPA_PLATFORM=offscreen, Qt Quick rend en logiciel : positions et textes
 // sont fidèles, mais les petits tracés (icônes) sont approximatifs et ShaderEffect /
@@ -53,11 +55,23 @@ Window {
         Component.onCompleted: if (win.args.view) setSource((win.args.base || "") + win.args.view + ".qml", { args: win.args })
     }
 
+    readonly property int frames: Number(args.frames || 1)
+    property int saved: 0
     Timer {
         interval: win.args.delay ? Number(win.args.delay) : 1500
         running: win.args.out !== undefined
-        onTriggered: win.contentItem.grabToImage(function(result) {
-            Qt.exit(result.saveToFile(win.args.out) ? 0 : 1)
-        })
+        repeat: win.frames > 1
+        property int taken: 0
+        onTriggered: {
+            if (win.frames > 1) {
+                interval = Number(win.args.every || 33)
+                if (++taken >= win.frames) stop()
+            }
+            var file = win.frames > 1 ? win.args.out + "-" + ("00" + (taken - 1)).slice(-3) + ".png" : win.args.out
+            win.contentItem.grabToImage(function(result) {
+                if (!result.saveToFile(file)) Qt.exit(1)
+                else if (++win.saved >= win.frames) Qt.exit(0)
+            })
+        }
     }
 }
