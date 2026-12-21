@@ -640,7 +640,8 @@ Item {
             // Largeur au repos : celle du calque affiché ; elle suit au ressort (MotionReveilPC).
             readonly property real layerWidth: (root.hostState === "waking" ? wakingRow.width
                                                : root.hostState === "online" ? onlineRow.width : pillRow.width)
-            property real idleWidth: Theme.hostPillPadLeft + layerWidth + Theme.hostPillPadRight
+            readonly property real idleTarget: Theme.hostPillPadLeft + layerWidth + Theme.hostPillPadRight
+            property real idleWidth: idleTarget
             Behavior on idleWidth {
                 enabled: root.contentShown
                 NumberAnimation {
@@ -789,6 +790,10 @@ Item {
                         : root.hostState === "offline" ? qsTr("hors ligne")
                         : !root.connected ? qsTr("connexion…")
                         : root.latencyMs >= 0 ? qsTr("%1 ms").arg(root.latencyMs) : ""
+                    // Pastille encore trop étroite (elle s'élargit au ressort) : le détail attend, sinon
+                    // la découpe le coupait au milieu d'une lettre (« connexior »).
+                    opacity: pill.idleWidth >= pill.idleTarget - 1 ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Theme.hostLayerFade } }
                     color: Theme.hostDetailInk
                     font.family: Theme.fontUi; font.pixelSize: Theme.hostDetailSize; font.weight: Font.Medium
                     font.features: { "tnum": 1 }
