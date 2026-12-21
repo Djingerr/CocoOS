@@ -26,6 +26,8 @@ import QtQuick.Effects
 // - information { info: true, sub, stats: [{ label, value }] } : grande tuile, titre,
 //   sous-titre et chiffres à droite (réseau connecté).
 // - niveau { meter: MicController, height } : le vu-mètre du micro (VuMeter), sans valeur.
+// - message { inert: true } : une ligne qui dit seulement (« Aucun réseau trouvé ») ; une page
+//   des Réglages qui n'a que ça ne prend pas la manette.
 // - `inline` (curseur) : libellé, piste épaisse et valeur sur une ligne.
 // Ornements : `tile: { color, icon }` (tuile de couleur, icône blanche), `sub` (sous-titre :
 // ligne à deux étages), `lock` (cadenas), `bars` (0 à 4 : signal d'un réseau), `badge`
@@ -345,6 +347,17 @@ FocusScope {
         Sounds.play("segment")
         announce(row, index)
         changed(row.key, index)
+    }
+    // Ce que fait A sur la ligne `row` (la ligne en focus par défaut), pour les légendes :
+    // { glyph, label }, ou null quand A n'y fait rien (information, niveau, ligne inerte).
+    // Un curseur se règle à ← / → (A y bute).
+    function aHint(row) {
+        if (row === undefined) row = currentRow
+        if (!row) return null
+        if (row.hold) return { glyph: "A", label: qsTr("Maintenir") }
+        if (row.slider) return { glyph: "←→", label: qsTr("Régler") }
+        if (row.action || row.options !== undefined && !row.info) return { glyph: "A", label: qsTr("Modifier") }
+        return null
     }
     // A, au relâché (une ligne `hold` se maintient : cf. holdFill).
     function activate(fromLegend) {

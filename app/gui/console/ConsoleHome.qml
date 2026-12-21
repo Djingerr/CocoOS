@@ -3711,7 +3711,7 @@ FocusScope {
                             bars: n.bars, group: "others", section: qsTr("Autres réseaux"), sectionBusy: WifiSetup.scanning })
             })
             if (rows.length === 0)   // VIS-B-5 : ligne inerte (ni action ni info), comme dans la configuration
-                rows.push({ key: "none", group: "others", section: qsTr("Autres réseaux"), sectionBusy: WifiSetup.scanning,
+                rows.push({ key: "none", inert: true, group: "others", section: qsTr("Autres réseaux"), sectionBusy: WifiSetup.scanning,
                             label: WifiSetup.scanning ? qsTr("Recherche des réseaux…") : qsTr("Aucun réseau trouvé") })
             pages.push({ key: "wifi", label: qsTr("Wi-Fi"), tile: { color: Theme.setTileWifi, icon: "wifi" },
                          value: WifiSetup.currentNetwork, group: "network", rows: rows })

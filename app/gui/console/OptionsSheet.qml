@@ -313,9 +313,10 @@ FocusScope {
             textSize: Theme.legendSizeCoco
             glyphGap: Theme.legendGlyphGapCoco
             pressing: root.pressing
-            hints: [ { glyph: "B", label: qsTr("Fermer") },
-                     { glyph: "A", label: root.list && root.list.currentRow && root.list.currentRow.hold
-                                         ? qsTr("Maintenir") : qsTr("Modifier") } ]
+            hints: {
+                var a = root.list ? root.list.aHint() : null
+                return [ { glyph: "B", label: qsTr("Fermer") } ].concat(a ? [a] : [])
+            }
             onTriggered: function(glyph) {
                 if (glyph === "B") root.close()
                 else if (root.list) root.list.activate(true)

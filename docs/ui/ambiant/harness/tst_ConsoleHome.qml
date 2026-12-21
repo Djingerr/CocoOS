@@ -2933,6 +2933,13 @@ Item {
             WifiSetup.scanning = false
             home.refreshSettings()
             compare(rowsOf()[0].label, "Aucun réseau trouvé")
+            // (la ligne ne fait que dire : la page ne prend pas la manette, le menu la garde)
+            verify(rowsOf()[0].inert)
+            var settings = find(home, "contentFocused")
+            home.openSettings("wifi")
+            settings.focusContent(true)
+            verify(!settings.contentFocused)
+            settings.close()
             WifiSetup.networks = nets
             WifiSetup.currentNetwork = current
             home.refreshSettings()
