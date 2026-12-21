@@ -680,6 +680,7 @@ QtObject {
     // --- Bloc héros (HeroBlock), ancré par le bas : il grandit vers le haut ---
     readonly property int heroBottom: 532            // au-dessus de l'anneau de la vignette active
     readonly property int heroWidth: 660
+    readonly property int heroTitleWidth: 820        // titre d'un écran de message (64 px : 660 laissait « jeux » seul)
     // Méta : source | dernière session
     readonly property color heroMetaColor: wash(0.78)
     readonly property int heroMetaSize: 14           // Sora 500

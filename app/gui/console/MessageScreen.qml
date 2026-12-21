@@ -60,7 +60,7 @@ FocusScope {
 
             Text {
                 textFormat: Text.PlainText
-                width: parent.width
+                width: Theme.heroTitleWidth      // (plus large que le texte : « Chargement de vos jeux » sur une ligne)
                 text: root.title
                 color: Theme.ink
                 wrapMode: Text.WordWrap
