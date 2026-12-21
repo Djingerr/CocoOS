@@ -1575,6 +1575,27 @@ Item {
             verify(!screen2.launching)
         }
 
+        // Défiler pendant le dépliage (signalé par Marco) : la copie figée de la jaquette ne
+        // reste pas devant l'étagère qui bouge ; elle s'efface aussitôt, l'accueil revient.
+        function test_9o_moveDuringUnfoldReleasesTheCopy() {
+            var h = createTemporaryObject(freshHome, window)
+            h.setupDone = true
+            var sp = h.splash
+            sp.speed = 0.0001
+            var screen2 = find(h, "ready")
+            tryVerify(function() { return sp.running && sp.readyAt >= 0 }, 10000)
+            sp.running = false
+            sp.speed = 1
+            sp.t = sp.readyAt
+            sp.advance(sp.exitAt - 1 - sp.t)
+            sp.running = true
+            sp.advance(2)
+            verify(h.unfold.active && h.bootHidden)         // le O glisse encore au centre
+            screen2.currentIndex = 1                        // la manette fait défiler
+            verify(!h.bootHidden)                           // l'accueil revient tout de suite…
+            tryVerify(function() { return !h.unfold.active }, 2 * Theme.bootHandover + 400)  // …sans la copie
+        }
+
         // Sortie de veille : l'accueil rentre, le logo de la barre haute respire puis
         // revient tel quel ; la manette reste à l'accueil.
         function test_9p_wakeReplaysTheEntry() {

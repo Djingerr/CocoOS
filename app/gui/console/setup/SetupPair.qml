@@ -14,6 +14,8 @@ FocusScope {
 
     property string mode: "moonlight"
     property string hostName: ""
+    // Nom pas encore connu (PC ajouté par son adresse) : « votre PC », sans trou dans la phrase.
+    readonly property string pcName: hostName !== "" ? hostName : qsTr("votre PC")
     property string code: ""             // moonlight : les chiffres à recopier
     property bool done: false
     property bool busy: false            // companion : vérification en cours
@@ -100,16 +102,7 @@ FocusScope {
     // Le code Moonlight arrive après l'entrée dans l'étape : les chiffres entrent alors.
     onCodeChanged: if (mode === "moonlight" && code !== "" && !done) boxesIn.restart()
 
-    // En-tête et titre : « Associez votre PC », puis « … est associé ».
-    Text {
-        width: parent.width
-        y: Theme.pairStepTop
-        horizontalAlignment: Text.AlignHCenter
-        text: qsTr("ÉTAPE %1 SUR %2 · %3").arg(2).arg(4).arg(qsTr("PC"))
-        color: Theme.ink3
-        font.family: Theme.fontUi; font.pixelSize: Theme.setupStepSize; font.weight: Font.DemiBold
-        font.letterSpacing: 0.08 * Theme.setupStepSize
-    }
+    // Titre : « Associez votre PC », puis « … est associé » (l'en-tête et ses points : SetupFlow).
     component Swap: Column {
         id: swap
         property bool on: false
@@ -182,13 +175,13 @@ FocusScope {
         on: !root.done
         // (sorti vers le haut, entré par le bas)
         title: qsTr("Associez votre PC")
-        text: root.mode === "companion" ? qsTr("Saisissez le code à 6 chiffres affiché sur %1 :").arg(root.hostName)
-                                        : qsTr("Dans Apollo, sur %1, saisissez ce code :").arg(root.hostName)
+        text: root.mode === "companion" ? qsTr("Saisissez le code à 6 chiffres affiché sur %1 :").arg(root.pcName)
+                                        : qsTr("Dans Apollo, sur %1, saisissez ce code :").arg(root.pcName)
     }
     Swap {
         id: doneTitle
         on: root.done
-        title: qsTr("%1 est associé").arg(root.hostName)
+        title: root.hostName !== "" ? qsTr("%1 est associé").arg(root.hostName) : qsTr("Votre PC est associé")
         text: qsTr("Tout est prêt. Votre bibliothèque arrive.")
     }
 
@@ -341,7 +334,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             text: root.errorText !== "" ? root.errorText
                 : root.mode === "companion" ? qsTr("Vérification…")
-                : qsTr("En attente de %1…").arg(root.hostName)
+                : qsTr("En attente de %1…").arg(root.pcName)
             color: root.errorText !== "" ? Theme.poor : Theme.ink2
             font.family: Theme.fontUi; font.pixelSize: Theme.pairWaitSize; font.weight: Font.Medium
         }

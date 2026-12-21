@@ -1856,7 +1856,6 @@ QtObject {
     readonly property int helloPadSize: 12
     readonly property color helloCornerInk: inkA(0.4)
     // Code PIN (MotionAppairage) : cases de 88 × 108, chiffres de 56 px.
-    readonly property int pairStepTop: 150
     readonly property int pairTitleTop: 180
     readonly property int pairTitleSize: 32
     readonly property int pairTextGap: 10
