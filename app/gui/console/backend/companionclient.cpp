@@ -1171,7 +1171,7 @@ void CompanionClient::onWsTextMessage(const QString& message)
                             p.value("sizeBytes").toDouble());
     } else if (type == QLatin1String("UPDATE_PROGRESS")) {
         emit updateProgress(p.value("sessionId").toString(),
-                            p.value("pct").toInt(),
+                            p.value("pct").toDouble(),   // 0..1 (protocol.md §3)
                             p.value("bytesDone").toDouble(),
                             p.value("bytesTotal").toDouble(),
                             p.value("retryInSec").toInt(-1));

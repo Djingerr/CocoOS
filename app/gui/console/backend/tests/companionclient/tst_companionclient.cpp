@@ -348,6 +348,16 @@ private slots:
         client.onWsTextMessage(readyMessage.arg(first));
         QCOMPARE(ready.size(), 1);
     }
+    // UPDATE_PROGRESS : `pct` est un réel de 0 à 1 (protocol.md §3), pas un entier.
+    void progressionEnFraction() {
+        CompanionClient client;
+        client.m_launchSessionId = QStringLiteral("aaaaaaaabbbbccccddddeeeeeeeeeeee");
+        QSignalSpy progress(&client, &CompanionClient::updateProgress);
+        client.onWsTextMessage(QStringLiteral("{\"type\":\"UPDATE_PROGRESS\",\"payload\":{\"sessionId\":\"%1\",\"pct\":0.42,"
+                                              "\"bytesDone\":42,\"bytesTotal\":100}}").arg(client.m_launchSessionId));
+        QCOMPARE(progress.size(), 1);
+        QCOMPARE(progress.first().at(1).toDouble(), 0.42);
+    }
     // /v1/quit : fini au retour au repos du PC (IDLE, d'une session qu'elle n'a pas lancée
     // comprise), une seule fois ; un refus (409 NO_ACTIVE_GAME) finit aussitôt, sans fermeture.
     void quitterAttendLeRepos() {
