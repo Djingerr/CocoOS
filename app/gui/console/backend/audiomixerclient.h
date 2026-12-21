@@ -79,6 +79,13 @@ public:
         return Curtain::Drop;
     }
 
+    // La session est finie sur le PC (états de fin de protocol.md §3) : le flux se ferme. Tout autre
+    // état, même inconnu (ajouté plus tard), garde la partie ouverte.
+    static bool sessionEnded(const QString& state) {
+        return state == QLatin1String("IDLE") || state == QLatin1String("TEARDOWN")
+            || state == QLatin1String("ABORTED") || state == QLatin1String("ERROR");
+    }
+
     // Le client partagé, sur son fil (créé au premier appel : depuis le fil principal).
     static AudioMixerClient* instance();
 

@@ -1143,8 +1143,7 @@ Uint32 sessionTick(Uint32, void*)
     }
     const Uint32 now = SDL_GetTicks();
     const AudioMixerClient::Launch launch = AudioMixerClient::instance()->launch();
-    if (launch.known && launch.state != QLatin1String("READY") && launch.state != QLatin1String("STREAMING")
-            && s_leaving.isEmpty()) {
+    if (launch.known && AudioMixerClient::sessionEnded(launch.state) && s_leaving.isEmpty()) {
         qInfo("[launch] t=%lld : session finie sur le PC (%s) : le flux se ferme",
               QDateTime::currentMSecsSinceEpoch(), qPrintable(launch.state));
         s_launchWait = false;

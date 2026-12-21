@@ -381,6 +381,16 @@ private slots:
         QCOMPARE(AudioMixerClient::curtainStep(false, false, seen), C::Keep);  // levé à la demande : il reste
     }
 
+    // Seuls les états de fin ferment le flux ; un état inconnu ou une session recréée (Companion
+    // relancé : nouveau sessionId, STREAMING) le gardent.
+    void finDeSessionExplicite()
+    {
+        for (const char* state : { "IDLE", "TEARDOWN", "ABORTED", "ERROR" })
+            QVERIFY2(AudioMixerClient::sessionEnded(QLatin1String(state)), state);
+        for (const char* state : { "READY", "STREAMING", "CHECKING", "UPDATING", "PAUSED_BY_HOST", "" })
+            QVERIFY2(!AudioMixerClient::sessionEnded(QLatin1String(state)), state);
+    }
+
     // Companion d'avant /v1/session (404) : jamais « connu », le rideau se lèvera seul.
     void sessionCompanionAncien()
     {
