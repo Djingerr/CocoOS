@@ -48,6 +48,9 @@ Item {
             anchors.centerIn: parent
             width: Math.min(implicitWidth, Theme.toastMaxWidth - 2 * Theme.toastPadH)
             text: root.text
+            wrapMode: Text.WordWrap             // un message long passe sur deux lignes (refus de désinstallation…)
+            maximumLineCount: 2
+            horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             color: Theme.ink
             font.family: Theme.fontUi; font.pixelSize: Theme.toastSize
