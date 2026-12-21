@@ -1138,6 +1138,10 @@ FocusScope {
         function onStickPressed(side) {
             if (keyboard.opened && side > 0) keyboard.toggleReveal()
         }
+        // Roulette : des cercles au stick droit font défiler le carrousel, et lui seul.
+        function onStickTurned(steps) {
+            if (homeScreen.shelf.activeFocus) homeScreen.shelf.spin(steps)
+        }
     }
     // À l'ouverture, le panneau suit le jeu sélectionné (ligne de ses réglages à part).
     Connections {

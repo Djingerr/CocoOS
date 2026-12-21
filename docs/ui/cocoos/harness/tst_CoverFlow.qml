@@ -80,6 +80,21 @@ Item {
             tryCompare(flow, "position", 3, Theme.coverMove + 200)
         }
 
+        // Roulette (stick droit) : un cran par jaquette ; des crans rapprochés passent en pas
+        // rapides, qui s'arrêtent un instant après le dernier.
+        function test_spinMovesOneCoverPerStep() {
+            flow.spin(2)
+            compare(flow.currentIndex, 5)
+            verify(flow.fast)
+            flow.spin(-1)
+            compare(flow.currentIndex, 4)
+            verify(flow.fast)
+            tryCompare(flow, "fast", false, Theme.navFastStep + 300)
+            flow.spin(1)                                // un cran isolé : pas normal
+            compare(flow.currentIndex, 5)
+            verify(!flow.fast)
+        }
+
         // En bout de liste : la sélection reste, le carrousel recule puis revient.
         function test_edgeBumps() {
             flow.currentIndex = 6

@@ -23,6 +23,17 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+// Roulette : des cercles au stick droit font tourner le carrousel, une jaquette tous les 30°
+// (12 par tour, sens horaire = la suivante). feed() reçoit la position du stick à chaque relevé
+// et rend les crans passés depuis le précédent (négatifs en sens antihoraire).
+struct StickWheel
+{
+    int feed(int x, int y);
+    bool tracking = false;
+    double previous = 0;     // angle au relevé précédent (radians)
+    double rest = 0;         // rotation pas encore comptée en crans
+};
+
 class InputStatus : public QObject
 {
     Q_OBJECT
@@ -71,6 +82,7 @@ signals:
     void bumperPressed(int direction);   // L1 (-1) ou R1 (+1)
     void triggerPressed(int direction);  // L2 (-1) ou R2 (+1), enfoncée au-delà de la moitié
     void stickPressed(int side);         // clic du stick gauche (-1, L3) ou droit (+1, R3)
+    void stickTurned(int steps);         // roulette au stick droit : crans tournés (StickWheel)
     void controllersChanged();
     // Touche power de la console (Qt::Key_PowerOff, Key_PowerDown, Key_Sleep, Key_Suspend),
     // enfoncée puis relâchée ; prise avant tout le reste (elle n'atteint aucun écran).
@@ -96,6 +108,7 @@ private:
     bool m_leftStickDown = false;
     bool m_rightStickDown = false;
     bool m_rightTriggerDown = false;
+    StickWheel m_wheel;
     QString m_layout;
     int m_controllerBattery = -1;
     int m_controllerCount = 0;

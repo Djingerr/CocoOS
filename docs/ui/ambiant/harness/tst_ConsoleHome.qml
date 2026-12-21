@@ -1960,6 +1960,22 @@ Item {
             compare(screen.currentIndex, index)
         }
 
+        // Roulette au stick droit : elle fait défiler le carrousel, et rien quand il n'a pas la main.
+        function test_9e_stickWheelTurnsTheShelfOnly() {
+            verify(screen.shelf.activeFocus)
+            screen.currentIndex = 1
+            var index = 1
+            InputStatus.stickTurned(2)
+            compare(screen.currentIndex, index + 2)
+            InputStatus.stickTurned(-2)
+            compare(screen.currentIndex, index)
+            screen.options.open()
+            InputStatus.stickTurned(3)
+            compare(screen.currentIndex, index)
+            screen.options.close()
+            tryVerify(function() { return screen.shelf.activeFocus }, 2000)
+        }
+
         // Catégories CocoOS : Tout et Favoris toujours (Favoris vide montre son état), Apps
         // pour les utilitaires d'Apollo ; LB / RB passent de l'une à l'autre.
         function test_9e_collections() {

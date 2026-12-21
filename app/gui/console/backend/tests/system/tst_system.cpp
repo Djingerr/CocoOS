@@ -10,6 +10,8 @@ QString StreamMenu::takeExit() { return QString(); }
 void StreamMenu::rumble(const QString&, double) {}
 QImage StreamPainter::paintMicPreview(const QVariantMap&) { return QImage(); }
 
+#include <cmath>
+
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
@@ -357,6 +359,32 @@ private slots:
         sys.power(QStringLiteral("poweroff"));
         QCOMPARE(failedSpy.count(), 1);
         QCOMPARE(failedSpy.at(0).at(0).toString(), QStringLiteral("poweroff"));
+    }
+
+    // Roulette : un tour horaire au stick droit = 12 crans, antihoraire = -12 ; un stick à peine
+    // poussé ou qui tremble ne compte rien ; relâché puis repris ailleurs, pas de saut.
+    void stickWheelCountsThirtyDegreeSteps()
+    {
+        auto feedArc = [](StickWheel& w, double from, double to, double r = 30000) {
+            int sum = 0;
+            const double step = to > from ? 10 : -10;
+            for (double d = from; step > 0 ? d <= to : d >= to; d += step) {
+                sum += w.feed(int(r * std::cos(d * M_PI / 180)), int(r * std::sin(d * M_PI / 180)));
+            }
+            return sum;
+        };
+        StickWheel w;
+        QCOMPARE(feedArc(w, 0, 360), 12);
+        w.feed(0, 0);                                   // relâché
+        QCOMPARE(feedArc(w, 0, -360), -12);
+        w.feed(0, 0);
+        QCOMPARE(feedArc(w, 180, 540), 12);             // repris à gauche : pas de demi-tour compté
+        w.feed(0, 0);
+        QCOMPARE(feedArc(w, 0, 360, 15000), 0);         // à peine poussé
+        for (int i = 0; i < 10; i++) {                  // il tremble autour d'une direction
+            QCOMPARE(feedArc(w, -10, 10), 0);
+            QCOMPARE(feedArc(w, 10, -10), 0);
+        }
     }
 
     void inputActivityThrottleMonotonic()

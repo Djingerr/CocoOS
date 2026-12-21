@@ -11,13 +11,43 @@
 #include <QCoreApplication>
 #include <QEvent>
 
+#include <cmath>
+
 namespace {
 
 const int HOME_POLL_MS = 50;              // le rythme de SdlGamepadKeyNavigation
 const int CONTROLLERS_POLL_MS = 2000;
 const qint64 ACTIVITY_THROTTLE_MS = 500;
 const int TRIGGER_PRESS = 16000;          // gâchette (0 à 32767) : enfoncée au-delà de la moitié
+const double WHEEL_ENGAGE = 24000;        // roulette : stick poussé aux trois quarts pour qu'elle suive
+const double WHEEL_RELEASE = 16000;       // et relâché sous la moitié pour qu'elle s'arrête
+const double WHEEL_STEP = M_PI / 6;       // 30° par jaquette
 
+}
+
+int StickWheel::feed(int x, int y)
+{
+    const double r = std::hypot(double(x), double(y));
+    if (r < (tracking ? WHEEL_RELEASE : WHEEL_ENGAGE)) {
+        tracking = false;
+        rest = 0;
+        return 0;
+    }
+    const double angle = std::atan2(double(y), double(x));   // y vers le bas : horaire = croissant
+    if (!tracking) {
+        tracking = true;
+        previous = angle;
+        return 0;
+    }
+    double delta = angle - previous;
+    if (delta > M_PI) delta -= 2 * M_PI;
+    else if (delta < -M_PI) delta += 2 * M_PI;
+    previous = angle;
+    rest += delta;
+    // (1e-9 : 30° tournés pile comptent pour un cran, malgré l'arrondi d'atan2)
+    const int steps = int(rest / WHEEL_STEP + (rest > 0 ? 1e-9 : -1e-9));
+    rest -= steps * WHEEL_STEP;
+    return steps;
 }
 
 void InputStatus::prepareStreamMenu(const QString& game, const QStringList& powerActions,
@@ -141,6 +171,7 @@ void InputStatus::pollButtons()
 {
     bool home = false, left = false, right = false, leftTrigger = false, rightTrigger = false;
     bool leftStick = false, rightStick = false;
+    int wheelX = 0, wheelY = 0;           // le stick droit le plus poussé, toutes manettes
     if (SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
         for (int i = 0; i < SDL_NumJoysticks(); i++) {
             SDL_GameController* gc = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i));
@@ -152,8 +183,18 @@ void InputStatus::pollButtons()
                 rightTrigger |= SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > TRIGGER_PRESS;
                 leftStick |= SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_LEFTSTICK) != 0;
                 rightStick |= SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_RIGHTSTICK) != 0;
+                const int rx = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTX);
+                const int ry = SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTY);
+                if (std::hypot(double(rx), double(ry)) > std::hypot(double(wheelX), double(wheelY))) {
+                    wheelX = rx;
+                    wheelY = ry;
+                }
             }
         }
+    }
+    if (const int steps = m_wheel.feed(wheelX, wheelY)) {
+        noteActivity();
+        emit stickTurned(steps);
     }
     // Sur l'appui seulement (front montant)
     if (home && !m_homeDown) {

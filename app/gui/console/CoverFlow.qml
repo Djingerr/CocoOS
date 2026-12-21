@@ -289,6 +289,19 @@ FocusScope {
         }
         onHeldKeyChanged: if (heldKey === 0) root.fast = false
     }
+    // Roulette (cercles au stick droit, InputStatus.stickTurned) : un cran par jaquette. Des crans
+    // rapprochés passent en pas rapides, comme la flèche maintenue, jusqu'à un instant après le dernier.
+    function spin(steps) {
+        fast = spinRest.running || Math.abs(steps) > 1
+        spinRest.restart()
+        for (var i = 0; i < Math.abs(steps); i++)
+            move(steps > 0 ? 1 : -1)
+    }
+    Timer {
+        id: spinRest
+        interval: Theme.navFastStep
+        onTriggered: if (pad.heldKey === 0) root.fast = false
+    }
     Keys.onPressed: function(event) {
         if ((event.key === Qt.Key_Left || event.key === Qt.Key_Right) && (event.modifiers & Qt.ShiftModifier)) {
             event.accepted = true
