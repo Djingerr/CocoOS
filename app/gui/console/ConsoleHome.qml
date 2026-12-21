@@ -1570,6 +1570,8 @@ FocusScope {
         return !!info && info.updateRequired === true && info.isInstalled !== false && !(app && app.running)
     }
     property bool launchUpdateKnown: false
+    property string launchGameId: ""                // gameId du Companion du lancement en cours (vide : direct)
+    property bool launchPhantomCancelled: false     // session fantôme du PC déjà annulée pour ce lancement
 
     // Codes LAUNCH_ERROR (protocol.md §3) : le message du PC n'est qu'une note de débogage en
     // français, gardée dans le journal.
@@ -1860,6 +1862,8 @@ FocusScope {
         launchCompanion = gameId !== ""
         launchReady = gameId === ""
         launchUpdateKnown = gameId !== "" && !launchResume && updatePending(companionGames[item.name.toLowerCase()], null)
+        launchGameId = gameId
+        launchPhantomCancelled = false
         if (!afterWake && !kept) {
             launchOpened = false
             launchScreen.image = homeScreen.backdrop
@@ -4766,6 +4770,16 @@ FocusScope {
         }
         function onLaunchFailed(sessionId, code, message) {
             if (home.launchIndex < 0) return
+            // Le PC garde une session alors qu'aucun jeu n'y tourne (console coupée devant la question de
+            // mise à jour, Companion relancé) : on l'annule et on relance, une fois. Un jeu ouvert garde
+            // le message (et, depuis l'accueil, « Fermer et jouer »).
+            if (code === "SESSION_ACTIVE" && sessionId !== "" && home.launchGameId !== ""
+                    && !home.launchPhantomCancelled && home.runningId() === 0) {
+                home.launchPhantomCancelled = true
+                home.launchLog("session " + sessionId + " sans jeu sur le PC : annulée, puis relance")
+                CompanionClient.cancelAndLaunch(sessionId, home.launchGameId)
+                return
+            }
             home.launchLog("échec du PC : " + code + (message ? " (" + message + ")" : ""))
             home.launchFailed(home.launchErrorText(code, message))
             if (code === "UPDATE_FAILED") launchScreen.errorTitle = qsTr("La mise à jour a échoué")

@@ -130,6 +130,8 @@ QtObject {
     function launch(gameId) { launched = gameId }
     function respondUpdate(accept) { updateAnswers = updateAnswers.concat([accept]) }
     function cancelLaunch() { cancels++ }
+    property var phantomCancels: []     // « <sessionId>:<gameId> » de chaque cancelAndLaunch
+    function cancelAndLaunch(sessionId, gameId) { phantomCancels = phantomCancels.concat([sessionId + ":" + gameId]); launched = gameId }
     function quitGame() { companionQuits++ }
     property bool streamActive: false
     function setStreamActive(active) { streamActive = active }

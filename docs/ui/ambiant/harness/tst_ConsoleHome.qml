@@ -866,6 +866,25 @@ Item {
             verify(!screen.launching)
         }
 
+        // Session fantôme : le PC dit SESSION_ACTIVE alors qu'aucun jeu n'y tourne. Elle est annulée
+        // et le jeu relancé, une seule fois ; un second refus est dit.
+        function test_8c_companionPhantomSessionIsCancelledOnce() {
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = true
+            var calls = CompanionClient.phantomCancels.length
+            keyClick(Qt.Key_Return)
+            tryCompare(launchScreen, "active", true, 1000)
+            CompanionClient.launchFailed("aaaaaaaabbbbccccddddeeeeeeeeeeee", "SESSION_ACTIVE", "Minecraft")
+            compare(CompanionClient.phantomCancels.length, calls + 1)
+            compare(CompanionClient.phantomCancels[calls], "aaaaaaaabbbbccccddddeeeeeeeeeeee:game-0")
+            compare(launchScreen.error, "")                  // la relance est en cours
+            CompanionClient.launchFailed("aaaaaaaabbbbccccddddeeeeeeeeeeee", "SESSION_ACTIVE", "Minecraft")
+            compare(CompanionClient.phantomCancels.length, calls + 1)
+            compare(launchScreen.error, "Minecraft est encore ouvert sur Djinger. Fermez-le, puis réessayez.")
+            keyClick(Qt.Key_Escape)
+            verify(!screen.launching)
+        }
+
         function test_9a_companionBackgroundReplacesTheBoxArt() {
             CompanionClient.backgrounds = { "game-1": "file:///cache/bg-elden.jpg" }
             CompanionClient.libraryChanged()

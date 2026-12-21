@@ -139,6 +139,9 @@ public:
     Q_INVOKABLE void respondUpdate(bool accept);
     // POST /v1/launch/{id}/cancel — abandon avant le stream (bouton B).
     Q_INVOKABLE void cancelLaunch();
+    // 409 SESSION_ACTIVE d'une session fantôme (launchFailed porte son sessionId) : POST …/cancel,
+    // puis launch(gameId) une fois la réponse reçue, sauf si B a annulé entre-temps.
+    Q_INVOKABLE void cancelAndLaunch(const QString& sessionId, const QString& gameId);
     // Un flux Moonlight tourne (jeu du Companion ou non : Discord sur le bureau…) : le micro part
     // vers le PC pendant tout le flux, comme en READY / STREAMING.
     Q_INVOKABLE void setStreamActive(bool active);
@@ -222,6 +225,7 @@ signals:
     void updateProgress(const QString& sessionId, double pct, double bytesDone, double bytesTotal, int retryInSec);
     void launchStarted(const QString& sessionId);   // POST /v1/launch accepté
     void launchReady(const QString& sessionId, const QString& apolloAppId);
+    // SESSION_ACTIVE : `sessionId` est celui de la session qui tient le PC (vide si le PC ne le dit pas).
     void launchFailed(const QString& sessionId, const QString& code, const QString& message);
     void gameStarted(const QString& gameId);
     void gameStopped(const QString& gameId, int playtimeSessionSec);

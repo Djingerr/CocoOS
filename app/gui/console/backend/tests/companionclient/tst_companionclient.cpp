@@ -467,6 +467,51 @@ private slots:
         QVERIFY(client.m_launchSessionId.isEmpty());
         QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("POST /v1/launch/" + sid.toLatin1() + "/cancel"), 10000);
     }
+    // 409 SESSION_ACTIVE : le sessionId de la session qui tient le PC est remis (à la racine pour le
+    // Companion déployé, dans `error` pour le suivant) ; cancelAndLaunch l'annule puis relance une
+    // fois la réponse reçue, jamais après B.
+    void sessionFantomeAnnuleePuisRelancee() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        const QByteArray sid = "aaaaaaaabbbbccccddddeeeeeeeeeeee";
+        QByteArray conflict = http(409, "{\"error\":{\"code\":\"SESSION_ACTIVE\",\"gameName\":\"Hades\"},\"sessionId\":\"" + sid + "\"}");
+        host.answer = [&](const QByteArray& r) {
+            if (r.contains("POST /v1/launch ")) return conflict;
+            return QByteArray();                                  // /cancel : retenu
+        };
+        CompanionClient client;
+        host.pair(client);
+        QSignalSpy failed(&client, &CompanionClient::launchFailed);
+        const QString game = QStringLiteral("5a2c1b2c-3d4e-5f6a-7b8c-9d0e1f2a3b4c");
+        client.launch(game);
+        QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 1, 10000);
+        QCOMPARE(failed.last().at(0).toString(), QString::fromLatin1(sid));
+        QCOMPARE(failed.last().at(1).toString(), QStringLiteral("SESSION_ACTIVE"));
+        QCOMPARE(failed.last().at(2).toString(), QStringLiteral("Hades"));
+        conflict = http(409, "{\"error\":{\"code\":\"SESSION_ACTIVE\",\"sessionId\":\"" + sid + "\"}}");
+        client.launch(game);
+        QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 2, 10000);
+        QCOMPARE(failed.last().at(0).toString(), QString::fromLatin1(sid));
+
+        // Annulation puis relance, après la réponse à /cancel seulement.
+        host.received.clear();
+        client.cancelAndLaunch(QString::fromLatin1(sid), game);
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("POST /v1/launch/" + sid + "/cancel"), 10000);
+        QTest::qWait(200);
+        QVERIFY(!host.received.contains("POST /v1/launch "));
+        host.answer = [&](const QByteArray& r) { return r.contains("/cancel ") ? http(204) : conflict; };
+        host.received.clear();
+        client.cancelAndLaunch(QString::fromLatin1(sid), game);
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("POST /v1/launch "), 10000);
+        QTRY_COMPARE_WITH_TIMEOUT(failed.size(), 3, 10000);
+        // B pendant l'annulation (avant sa réponse 204) : pas de relance.
+        host.received.clear();
+        client.cancelAndLaunch(QString::fromLatin1(sid), game);
+        client.cancelLaunch();
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("/cancel"), 10000);
+        QTest::qWait(500);
+        QVERIFY(!host.received.contains("POST /v1/launch "));
+    }
     // UPDATE_PROGRESS : `pct` est un réel de 0 à 1 (protocol.md §3), pas un entier.
     void progressionEnFraction() {
         CompanionClient client;

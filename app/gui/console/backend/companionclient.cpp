@@ -1263,8 +1263,11 @@ void CompanionClient::launch(const QString& gameId)
         m_earlyLaunchEvents.clear();
         const QJsonObject error = obj.value(QStringLiteral("error")).toObject();
         const QString code = error.value(QStringLiteral("code")).toString(QStringLiteral("LAUNCH_REJECTED"));
-        // SESSION_ACTIVE : le jeu en cours sur le PC (HostCompanion ≥ 2026-12-13), pour le message.
-        emit launchFailed(QString(), code, error.value(QStringLiteral("gameName")).toString());
+        // SESSION_ACTIVE : le jeu en cours sur le PC (HostCompanion ≥ 2026-12-13), pour le message, et
+        // la session qui tient le PC (à la racine ; aussi dans `error` depuis le 2026-12-21).
+        QString active = error.value(QStringLiteral("sessionId")).toString(obj.value(QStringLiteral("sessionId")).toString());
+        if (!validId(active)) active.clear();
+        emit launchFailed(active, code, error.value(QStringLiteral("gameName")).toString());
     });
 }
 
@@ -1305,15 +1308,32 @@ void CompanionClient::emitReady(const QString& sessionId, const QString& apolloA
 void CompanionClient::cancelLaunch()
 {
     if (m_launchSessionId.isEmpty()) {
-        // B avant la réponse 200 (LOG-03) : envoyée dès que le sessionId arrive (launch()).
-        if (m_launchInFlight) {
-            m_cancelledSerial = m_launchSerial;
-            m_earlyLaunchEvents.clear();
-        }
+        // B avant la réponse 200 (LOG-03) : envoyée dès que le sessionId arrive (launch()). Aussi
+        // pendant cancelAndLaunch, qui ne relance pas un lancement annulé.
+        m_cancelledSerial = m_launchSerial;
+        m_earlyLaunchEvents.clear();
         return;
     }
     sendLaunchCancel(m_launchSessionId);
     m_launchSessionId.clear();
+}
+
+// Session fantôme (409 SESSION_ACTIVE alors qu'aucun jeu ne tourne) : l'annuler, puis relancer, quelle
+// que soit la réponse (un nouveau 409 dira le jeu en cours). /cancel refuse une session en STREAMING :
+// un jeu peut tourner hors du flux, la console ne le ferme pas d'elle-même (/v1/quit).
+void CompanionClient::cancelAndLaunch(const QString& sessionId, const QString& gameId)
+{
+    if (!validId(sessionId) || m_token.isEmpty()) {
+        launch(gameId);
+        return;
+    }
+    const int serial = m_launchSerial;
+    QNetworkReply* reply = m_nam->post(authedRequest(QStringLiteral("/v1/launch/") + sessionId + QStringLiteral("/cancel")),
+                                       QByteArray());
+    connect(reply, &QNetworkReply::finished, this, [this, reply, serial, gameId]() {
+        reply->deleteLater();
+        if (serial == m_launchSerial && serial > m_cancelledSerial) launch(gameId);   // pas après B
+    });
 }
 
 void CompanionClient::sendLaunchCancel(const QString& sessionId)
