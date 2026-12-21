@@ -387,6 +387,44 @@ private slots:
         }
     }
 
+    // Manette au stick bloqué (axes au minimum dès sa connexion) : sa navigation synthétique est
+    // avalée, pas le vrai clavier ni une autre manette qui pousse ; passée au centre ou retirée, plus rien.
+    void stuckStickSwallowsSyntheticNavigation()
+    {
+        using P = StuckSticks::Pad;
+        const P stuck { 7, -32767, -32767, 0 };
+        StuckSticks s;
+        QCOMPARE(s.feed({ stuck }), QList<int> { 7 });
+        QCOMPARE(s.feed({ stuck }), QList<int> {});                         // signalée une fois
+        QVERIFY(s.swallow({ stuck }, StuckSticks::Up, true, false));       // Haut synthétique
+        QVERIFY(s.swallow({ stuck }, StuckSticks::Up, false, false));      // et son relâchement
+        QVERIFY(!s.swallow({ stuck }, StuckSticks::Up, true, true));       // vrai clavier
+        QVERIFY(!s.swallow({ stuck }, StuckSticks::Up, false, true));
+
+        // Une manette saine : pousse vers le haut (croix ou stick), ça passe ; dans un autre sens, non.
+        const P sane { 8, 0, 0, 0 };
+        s.feed({ stuck, sane });
+        QVERIFY(!s.swallow({ stuck, { 8, 0, 0, StuckSticks::Up } }, StuckSticks::Up, true, false));
+        QVERIFY(!s.swallow({ stuck, { 8, 0, 0, StuckSticks::Up } }, StuckSticks::Up, false, false));
+        QVERIFY(!s.swallow({ stuck, { 8, 0, -32000, 0 } }, StuckSticks::Up, true, false));
+        QVERIFY(s.swallow({ stuck, { 8, 0, 0, StuckSticks::Down } }, StuckSticks::Up, true, false));
+        QVERIFY(s.swallow({ stuck, sane }, StuckSticks::Up, false, false));
+        // Poussée par quelqu'un après un relevé au centre : jamais bloquée.
+        QVERIFY(!s.swallow({ { 8, 0, -32000, 0 } }, StuckSticks::Up, true, false));
+
+        // Retirée : oubliée, plus rien n'est avalé.
+        s.feed({});
+        QVERIFY(s.state.isEmpty());
+        QVERIFY(!s.swallow({}, StuckSticks::Up, true, false));
+
+        // Vue au centre une fois : plus jamais avalée, même poussée à fond ensuite.
+        StuckSticks c;
+        c.feed({ stuck });
+        c.feed({ { 7, 0, 0, 0 } });
+        QVERIFY(!c.swallow({ stuck }, StuckSticks::Up, true, false));
+        QCOMPARE(c.feed({ stuck }), QList<int> {});
+    }
+
     void inputActivityThrottleMonotonic()
     {
         InputStatus input;

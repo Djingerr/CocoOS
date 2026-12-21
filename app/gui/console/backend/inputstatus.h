@@ -16,7 +16,10 @@
 // SdlGamepadKeyNavigation a déjà ouvertes.
 
 #include <QElapsedTimer>
+#include <QHash>
+#include <QList>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -32,6 +35,23 @@ struct StickWheel
     bool tracking = false;
     double previous = 0;     // angle au relevé précédent (radians)
     double rest = 0;         // rotation pas encore comptée en crans
+};
+
+// Manette au stick bloqué : certains clones, recréés par Linux en appareil générique, ont leurs
+// axes au minimum, et la navigation upstream envoie alors « Haut » en boucle. Une vraie manette
+// est au centre à sa connexion : celle jamais vue au centre et poussée à fond est bloquée, ses
+// touches de navigation (synthétiques) sont avalées, sauf si une autre manette pousse ce sens.
+struct StuckSticks
+{
+    enum { Up = 1, Down = 2, Left = 4, Right = 8 };
+    struct Pad { int id; int x; int y; int dpad; };   // stick gauche, croix enfoncée (Up|Down…)
+    // Relevé de toutes les manettes : oublie les absentes ; rend celles qui viennent d'être
+    // vues bloquées (pour le journal, une fois chacune).
+    QList<int> feed(const QList<Pad>& pads);
+    // Touche de navigation `direction`, appui ou relâchement : l'avaler ?
+    bool swallow(const QList<Pad>& pads, int direction, bool press, bool spontaneous);
+    QHash<int, int> state;       // par manette : 0 jamais vue au centre, 1 vue au centre, 2 bloquée
+    QSet<int> swallowed;         // sens dont l'appui a été avalé : son relâchement le sera aussi
 };
 
 class InputStatus : public QObject
@@ -97,6 +117,7 @@ private slots:
 
 private:
     void noteActivity();
+    QList<StuckSticks::Pad> readPads();   // relevé SDL des manettes, passé à m_stuck (journal)
 
     QTimer m_homeTimer;
     QTimer m_controllersTimer;
@@ -109,6 +130,7 @@ private:
     bool m_rightStickDown = false;
     bool m_rightTriggerDown = false;
     StickWheel m_wheel;
+    StuckSticks m_stuck;
     QString m_layout;
     int m_controllerBattery = -1;
     int m_controllerCount = 0;

@@ -22,7 +22,57 @@ const int TRIGGER_PRESS = 16000;          // gâchette (0 à 32767) : enfoncée 
 const double WHEEL_ENGAGE = 24000;        // roulette : stick poussé aux trois quarts pour qu'elle suive
 const double WHEEL_RELEASE = 16000;       // et relâché sous la moitié pour qu'elle s'arrête
 const double WHEEL_STEP = M_PI / 6;       // 30° par jaquette
+const int STICK_CENTER = 8000;            // stick gauche vu au centre
+const int STICK_PUSHED = 30000;           // le seuil de la navigation upstream
 
+// Les sens que le stick gauche pousse, comme les lit la navigation upstream.
+int stickDirections(const StuckSticks::Pad& p)
+{
+    return (p.y < -STICK_PUSHED ? StuckSticks::Up : 0) | (p.y > STICK_PUSHED ? StuckSticks::Down : 0)
+         | (p.x < -STICK_PUSHED ? StuckSticks::Left : 0) | (p.x > STICK_PUSHED ? StuckSticks::Right : 0);
+}
+
+}
+
+QList<int> StuckSticks::feed(const QList<Pad>& pads)
+{
+    QHash<int, int> next;           // les absentes sont oubliées
+    QList<int> newlyStuck;
+    for (const Pad& p : pads) {
+        int s = state.value(p.id, 0);
+        if (std::abs(p.x) < STICK_CENTER && std::abs(p.y) < STICK_CENTER) {
+            s = 1;
+        } else if (s == 0 && stickDirections(p) != 0) {
+            s = 2;
+            newlyStuck.append(p.id);
+        }
+        next.insert(p.id, s);
+    }
+    state = next;
+    return newlyStuck;
+}
+
+bool StuckSticks::swallow(const QList<Pad>& pads, int direction, bool press, bool spontaneous)
+{
+    if (spontaneous) {
+        return false;               // le vrai clavier passe toujours
+    }
+    if (!press) {
+        return swallowed.remove(direction);   // relâchement d'un appui avalé
+    }
+    bool stuck = false, pushed = false;
+    for (const Pad& p : pads) {
+        if (state.value(p.id, 0) != 1 && stickDirections(p) != 0) {
+            stuck = true;
+        } else if ((p.dpad | stickDirections(p)) & direction) {
+            pushed = true;          // une manette saine produit ce sens
+        }
+    }
+    if (stuck && !pushed) {
+        swallowed.insert(direction);
+        return true;
+    }
+    return false;
 }
 
 int StickWheel::feed(int x, int y)
@@ -130,6 +180,20 @@ bool InputStatus::eventFilter(QObject* watched, QEvent* event)
             }
             return true;
         }
+        // Navigation d'une manette au stick bloqué (StuckSticks) : avalée.
+        int direction = 0;
+        switch (key->key()) {
+        case Qt::Key_Up: case Qt::Key_Backtab: direction = StuckSticks::Up; break;
+        case Qt::Key_Tab: direction = key->modifiers() & Qt::ShiftModifier ? StuckSticks::Up : StuckSticks::Down; break;
+        case Qt::Key_Down: direction = StuckSticks::Down; break;
+        case Qt::Key_Left: direction = StuckSticks::Left; break;
+        case Qt::Key_Right: direction = StuckSticks::Right; break;
+        default: break;
+        }
+        if (direction != 0 && m_stuck.swallow(readPads(), direction, event->type() == QEvent::KeyPress,
+                                              event->spontaneous())) {
+            return true;
+        }
     }
     switch (event->type()) {
     case QEvent::KeyPress:
@@ -167,8 +231,39 @@ bool InputStatus::startHeld() const
     return false;
 }
 
+QList<StuckSticks::Pad> InputStatus::readPads()
+{
+    QList<StuckSticks::Pad> pads;
+    if (SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
+        for (int i = 0; i < SDL_NumJoysticks(); i++) {
+            const int id = SDL_JoystickGetDeviceInstanceID(i);
+            SDL_GameController* gc = SDL_GameControllerFromInstanceID(id);
+            if (gc == nullptr) {
+                continue;           // pas ouverte par la navigation : elle n'envoie rien
+            }
+            auto down = [gc](SDL_GameControllerButton b) { return SDL_GameControllerGetButton(gc, b) != 0; };
+            pads.append({ id, SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_LEFTX),
+                          SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_LEFTY),
+                          (down(SDL_CONTROLLER_BUTTON_DPAD_UP) ? StuckSticks::Up : 0)
+                              | (down(SDL_CONTROLLER_BUTTON_DPAD_DOWN) ? StuckSticks::Down : 0)
+                              | (down(SDL_CONTROLLER_BUTTON_DPAD_LEFT) ? StuckSticks::Left : 0)
+                              | (down(SDL_CONTROLLER_BUTTON_DPAD_RIGHT) ? StuckSticks::Right : 0) });
+        }
+    }
+    for (const int id : m_stuck.feed(pads)) {
+        SDL_GameController* gc = SDL_GameControllerFromInstanceID(id);
+        const char* name = SDL_GameControllerName(gc);
+        qInfo().noquote() << QStringLiteral("InputStatus: manette \"%1\" (%2:%3) : stick gauche bloqué depuis sa connexion, sa navigation est ignorée")
+                             .arg(QString::fromUtf8(name != nullptr ? name : ""))
+                             .arg(SDL_GameControllerGetVendor(gc), 4, 16, QLatin1Char('0'))
+                             .arg(SDL_GameControllerGetProduct(gc), 4, 16, QLatin1Char('0'));
+    }
+    return pads;
+}
+
 void InputStatus::pollButtons()
 {
+    readPads();                     // manettes au stick bloqué (StuckSticks)
     bool home = false, left = false, right = false, leftTrigger = false, rightTrigger = false;
     bool leftStick = false, rightStick = false;
     int wheelX = 0, wheelY = 0;           // le stick droit le plus poussé, toutes manettes
