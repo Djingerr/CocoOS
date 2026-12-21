@@ -26,12 +26,14 @@ import QtQuick.Effects
 // - information { info: true, sub, stats: [{ label, value }] } : grande tuile, titre,
 //   sous-titre et chiffres à droite (réseau connecté).
 // - niveau { meter: MicController, height } : le vu-mètre du micro (VuMeter), sans valeur.
+// - message { inert: true } : une ligne qui dit seulement (« Aucun réseau trouvé ») ; une page
+//   des Réglages qui n'a que ça ne prend pas la manette.
 // - `inline` (curseur) : libellé, piste épaisse et valeur sur une ligne.
 // Ornements : `tile: { color, icon }` (tuile de couleur, icône blanche), `sub` (sous-titre :
 // ligne à deux étages), `lock` (cadenas), `bars` (0 à 4 : signal d'un réseau), `badge`
 // (pastille rouge), `valueAccent` (valeur en orange), `battery` (0 à 100, après la valeur),
 // `auto` (valeur grisée : choisie ailleurs), `chevron: false` (pas de › après la valeur),
-// `check` (coche orange à droite : la langue choisie), `pill: { text, accent }` (pastille
+// `check` (coche à l'accent, à droite : la langue choisie), `pill: { text, accent }` (pastille
 // d'état : « Prêt » en orange, « Sans jaquettes » en gris), `swatches: [couleurs]` (réglage
 // dont les options sont des couleurs : des pastilles, la choisie cerclée), `height` (hauteur
 // de la ligne, à la place de celle du gabarit), `tile.size` (taille de l'icône de la tuile).
@@ -346,6 +348,17 @@ FocusScope {
         announce(row, index)
         changed(row.key, index)
     }
+    // Ce que fait A sur la ligne `row` (la ligne en focus par défaut), pour les légendes :
+    // { glyph, label }, ou null quand A n'y fait rien (information, niveau, ligne inerte).
+    // Un curseur se règle à ← / → (A y bute).
+    function aHint(row) {
+        if (row === undefined) row = currentRow
+        if (!row) return null
+        if (row.hold) return { glyph: "A", label: qsTr("Maintenir") }
+        if (row.slider) return { glyph: "←→", label: qsTr("Régler") }
+        if (row.action || row.options !== undefined && !row.info) return { glyph: "A", label: qsTr("Modifier") }
+        return null
+    }
     // A, au relâché (une ligne `hold` se maintient : cf. holdFill).
     function activate(fromLegend) {
         if (currentRow && currentRow.hold) {
@@ -556,7 +569,9 @@ FocusScope {
             return list
         }
         readonly property real cellWidth: cell > 0 ? cell : (width - 6) / Math.max(1, shown.length)
-        function cellX(i) { return 3 + Math.max(0, shown.indexOf(i)) * cellWidth }
+        // (une case repliée se range, sans largeur, après la case montrée qui la précède : elle
+        // se déplie de là au lieu de traverser la piste)
+        function cellX(i) { return 3 + shown.filter(function(j) { return j < i }).length * cellWidth }
         implicitWidth: cell * shown.length + 6
         height: cellHeight + 6
         Rectangle { anchors.fill: parent; radius: seg.cellRadius + 3; color: seg.track }
@@ -565,20 +580,8 @@ FocusScope {
             width: seg.cellWidth; height: seg.cellHeight
             radius: seg.cellRadius
             color: Theme.ink
-            Behavior on x {
-                enabled: seg.animated
-                NumberAnimation {
-                    duration: Theme.segmentMove.duration
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.segmentMove.curve
-                }
-            }
-            Behavior on width {
-                enabled: seg.animated
-                NumberAnimation {
-                    duration: Theme.segmentMove.duration
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.segmentMove.curve
-                }
-            }
+            Behavior on x { enabled: seg.animated; SegmentMove {} }
+            Behavior on width { enabled: seg.animated; SegmentMove {} }
         }
         Repeater {
             model: seg.options.length
@@ -587,9 +590,14 @@ FocusScope {
                 readonly property bool gone: seg.hiddenOptions.indexOf(index) >= 0
                 x: seg.cellX(index); y: 3
                 width: gone ? 0 : seg.cellWidth; height: seg.cellHeight
-                visible: !gone
+                // Les libellés glissent avec la pastille ; une case qui se replie s'efface avec sa largeur.
+                Behavior on x { enabled: seg.animated; SegmentMove {} }
+                Behavior on width { enabled: seg.animated; SegmentMove {} }
+                opacity: seg.cellWidth > 0 ? Math.min(1, width / seg.cellWidth) : 1
+                visible: width > 0
                 Text {
                     anchors.fill: parent
+                    anchors.leftMargin: Theme.segmentCellPad; anchors.rightMargin: Theme.segmentCellPad
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                     text: seg.options[index] || ""
                     color: parent.chosen ? Theme.inkOnLight : Theme.segmentInk
@@ -605,6 +613,11 @@ FocusScope {
                 }
             }
         }
+    }
+
+    component SegmentMove: NumberAnimation {
+        duration: Theme.segmentMove.duration
+        easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.segmentMove.curve
     }
 
     component Icon: Image {
@@ -818,7 +831,9 @@ FocusScope {
                     topRightRadius: line.place.first ? line.m.radius : 0
                     bottomLeftRadius: line.place.last ? line.m.radius : 0
                     bottomRightRadius: line.place.last ? line.m.radius : 0
-                    opacity: line.lit ? 1 : 0
+                    // (sans la manette, la ligne gardée en focus s'atténue : le menu des Réglages
+                    // quand la page a la main ; on voit qui a la main)
+                    opacity: line.lit ? (root.activeFocus ? 1 : Theme.listIdleFocus) : 0
                     Behavior on opacity { NumberAnimation { duration: Theme.listFocusFade } }
                 }
                 // Anneau de focus (`focusRing` des métriques), en plus ou à la place du fond.
@@ -868,7 +883,8 @@ FocusScope {
                     color: line.row.tile ? line.row.tile.color : "transparent"
                     Icon {
                         anchors.centerIn: parent
-                        tinted: false
+                        // (blanche sur sa tuile de couleur ; sans tuile, en clair, elle prend l'encre)
+                        tinted: !!line.row.tile && Qt.colorEqual(line.row.tile.color, "transparent")
                         name: line.row.tile ? line.row.tile.icon : ""
                         size: line.row.tile && line.row.tile.size ? line.row.tile.size : tile.big ? 22 : 16
                     }
@@ -1018,6 +1034,9 @@ FocusScope {
                         visible: line.row.check === true
                         name: "check"
                         size: Theme.listCheck
+                        // (coche blanche teinte à l'accent choisi, en sombre comme en clair)
+                        layer.enabled: visible
+                        layer.effect: MultiEffect { colorization: 1; colorizationColor: Theme.accent }
                     }
                     SwapBox {
                         anchors.verticalCenter: parent.verticalCenter

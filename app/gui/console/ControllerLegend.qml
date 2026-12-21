@@ -20,7 +20,11 @@ Row {
         Pressable {
             id: entry
             readonly property bool clickable: ["A", "B", "X", "Y"].indexOf(modelData.glyph) >= 0
-            readonly property color ink: area.containsMouse && clickable ? Theme.ink : Theme.ink2
+            // Seul le survol s'anime : au changement de thème, l'encre change d'un coup avec le reste
+            // (une ColorAnimation la faisait passer de blanc à noir sur le fond clair, elle papillotait).
+            property real hover: area.containsMouse && clickable ? 1 : 0
+            Behavior on hover { NumberAnimation { duration: Theme.hoverFade } }
+            readonly property color ink: Qt.tint(Theme.ink2, Qt.rgba(Theme.ink.r, Theme.ink.g, Theme.ink.b, hover))
             width: hint.width; height: hint.height
             down: root.pressing && modelData.glyph === "A" || area.pressed
             Row {
@@ -28,14 +32,12 @@ Row {
                 spacing: root.glyphGap
                 ButtonGlyph {
                     label: modelData.glyph; ink: entry.ink
-                    Behavior on ink { ColorAnimation { duration: Theme.hoverFade } }
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData.label
                     color: entry.ink
                     font.family: Theme.fontUi; font.pixelSize: root.textSize; font.weight: Font.Medium
-                    Behavior on color { ColorAnimation { duration: Theme.hoverFade } }
                 }
             }
             HoverArea {

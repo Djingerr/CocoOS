@@ -3711,7 +3711,7 @@ FocusScope {
                             bars: n.bars, group: "others", section: qsTr("Autres réseaux"), sectionBusy: WifiSetup.scanning })
             })
             if (rows.length === 0)   // VIS-B-5 : ligne inerte (ni action ni info), comme dans la configuration
-                rows.push({ key: "none", group: "others", section: qsTr("Autres réseaux"), sectionBusy: WifiSetup.scanning,
+                rows.push({ key: "none", inert: true, group: "others", section: qsTr("Autres réseaux"), sectionBusy: WifiSetup.scanning,
                             label: WifiSetup.scanning ? qsTr("Recherche des réseaux…") : qsTr("Aucun réseau trouvé") })
             pages.push({ key: "wifi", label: qsTr("Wi-Fi"), tile: { color: Theme.setTileWifi, icon: "wifi" },
                          value: WifiSetup.currentNetwork, group: "network", rows: rows })
@@ -3719,7 +3719,7 @@ FocusScope {
 
         var pads = InputStatus.controllers.map(function(pad, i) {
             return { key: "pad:" + i, label: pad.name || qsTr("Manette"), sub: qsTr("Joueur %1").arg(i + 1),
-                     tile: { color: Theme.listTileDark, icon: "gamepad" }, group: "pads", section: qsTr("Connectées"),
+                     tile: { color: Theme.setTilePads, icon: "gamepad" }, group: "pads", section: qsTr("Connectées"),
                      battery: pad.battery >= 0 ? Math.round(pad.battery / 3 * 100) : undefined }
         })
         pages.push({ key: "pads", label: qsTr("Bluetooth et manettes"), tile: { color: Theme.setTilePads, icon: "gamepad" },
@@ -3818,7 +3818,7 @@ FocusScope {
                      sub: active ? qsTr("Profil actuel · A : options") : qsTr("A : options"),
                      section: i === 0 ? qsTr("Qui utilise la console") : undefined }
         }).concat([ { key: "profile:add", label: qsTr("Ajouter un profil"), action: true, group: "profileAdd" } ])
-        pages.push({ key: "profiles", label: qsTr("Profils"), tile: { color: Theme.setTileSleep, icon: "console" },
+        pages.push({ key: "profiles", label: qsTr("Profils"), tile: { color: Theme.setTileProfiles, icon: "person" },
                      value: activeProfileInfo ? activeProfileInfo.name : "", group: "system", rows: profileRows })
         pages.push({ key: "general", label: qsTr("Général"), tile: { color: Theme.setTileGeneral, icon: "general" },
                      group: "system",

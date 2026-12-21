@@ -151,17 +151,17 @@ From my phone</translation>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../ConsoleDialog.qml" line="293"/>
+        <location filename="../ConsoleDialog.qml" line="295"/>
         <source>Fermer</source>
         <translation>Close</translation>
     </message>
     <message>
-        <location filename="../ConsoleDialog.qml" line="294"/>
+        <location filename="../ConsoleDialog.qml" line="296"/>
         <source>Valider</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="../ConsoleDialog.qml" line="294"/>
+        <location filename="../ConsoleDialog.qml" line="296"/>
         <source>Maintenir</source>
         <translation>Hold</translation>
     </message>
@@ -2513,7 +2513,7 @@ or wake it remotely.</translation>
     <message>
         <location filename="../ConsoleHome.qml" line="2371"/>
         <source>Équilibre</source>
-        <translation>Balance</translation>
+        <translation>Balanced</translation>
     </message>
     <message>
         <location filename="../ConsoleHome.qml" line="2371"/>
@@ -3814,19 +3814,9 @@ or wake it remotely.</translation>
         <translation>Options</translation>
     </message>
     <message>
-        <location filename="../OptionsSheet.qml" line="309"/>
-        <source>Modifier</source>
-        <translation>Change</translation>
-    </message>
-    <message>
-        <location filename="../OptionsSheet.qml" line="307"/>
+        <location filename="../OptionsSheet.qml" line="318"/>
         <source>Fermer</source>
         <translation>Close</translation>
-    </message>
-    <message>
-        <location filename="../OptionsSheet.qml" line="309"/>
-        <source>Maintenir</source>
-        <translation>Hold</translation>
     </message>
 </context>
 <context>
@@ -4035,35 +4025,47 @@ or wake it remotely.</translation>
     </message>
 </context>
 <context>
-    <name>SettingsScreen</name>
+    <name>SettingsList</name>
     <message>
-        <location filename="../settings/SettingsScreen.qml" line="114"/>
-        <source>Réglages</source>
-        <translation>Settings</translation>
-    </message>
-    <message>
-        <location filename="../settings/SettingsScreen.qml" line="257"/>
-        <source>Régler</source>
-        <translation>Adjust</translation>
-    </message>
-    <message>
-        <location filename="../settings/SettingsScreen.qml" line="258"/>
-        <source>Menu</source>
-        <translation>Menu</translation>
-    </message>
-    <message>
-        <location filename="../settings/SettingsScreen.qml" line="260"/>
+        <location filename="../SettingsList.qml" line="355"/>
         <source>Maintenir</source>
         <translation>Hold</translation>
     </message>
     <message>
-        <location filename="../settings/SettingsScreen.qml" line="260"/>
+        <location filename="../SettingsList.qml" line="356"/>
+        <source>Régler</source>
+        <translation>Adjust</translation>
+    </message>
+    <message>
+        <location filename="../SettingsList.qml" line="357"/>
         <source>Modifier</source>
         <translation>Change</translation>
     </message>
+</context>
+<context>
+    <name>SettingsScreen</name>
     <message>
-        <location filename="../settings/SettingsScreen.qml" line="256"/>
-        <location filename="../settings/SettingsScreen.qml" line="261"/>
+        <location filename="../settings/SettingsScreen.qml" line="115"/>
+        <source>Réglages</source>
+        <translation>Settings</translation>
+    </message>
+    <message>
+        <location filename="../settings/SettingsScreen.qml" line="260"/>
+        <source>Page</source>
+        <translation>Page</translation>
+    </message>
+    <message>
+        <location filename="../settings/SettingsScreen.qml" line="260"/>
+        <source>Ouvrir</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <location filename="../settings/SettingsScreen.qml" line="263"/>
+        <source>Menu</source>
+        <translation>Menu</translation>
+    </message>
+    <message>
+        <location filename="../settings/SettingsScreen.qml" line="258"/>
         <source>Retour</source>
         <translation>Back</translation>
     </message>
@@ -5531,7 +5533,7 @@ or wake it remotely.</translation>
         <translation>Too loud · lower the volume</translation>
     </message>
     <message>
-        <location filename="../VuMeter.qml" line="96"/>
+        <location filename="../VuMeter.qml" line="95"/>
         <source>zone idéale</source>
         <translation>ideal zone</translation>
     </message>

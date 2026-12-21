@@ -285,9 +285,18 @@ FocusScope {
                             }
                         }
                     }
+                    // Celle qui part s'efface vite ; l'autre attend un peu : elles ne se superposent pas.
+                    // (targetValue : posée avant le départ de l'animation, contrairement à `offset`)
                     Behavior on opacity {
+                        id: paneFade
                         enabled: root.opened
-                        NumberAnimation { duration: Theme.reducedMotion ? Theme.reducedSpring.duration : Theme.optPaneFade }
+                        SequentialAnimation {
+                            PauseAnimation { duration: paneFade.targetValue > 0 && !Theme.reducedMotion ? Theme.optPaneFadeInDelay : 0 }
+                            NumberAnimation {
+                                duration: Theme.reducedMotion ? Theme.reducedSpring.duration
+                                        : paneFade.targetValue > 0 ? Theme.optPaneFade - Theme.optPaneFadeInDelay : Theme.optPaneFadeOut
+                            }
+                        }
                     }
                     onChanged: function(key, value) { root.changed(key, value) }
                     onActionRequested: function(key) { root.actionRequested(key) }
@@ -304,9 +313,10 @@ FocusScope {
             textSize: Theme.legendSizeCoco
             glyphGap: Theme.legendGlyphGapCoco
             pressing: root.pressing
-            hints: [ { glyph: "B", label: qsTr("Fermer") },
-                     { glyph: "A", label: root.list && root.list.currentRow && root.list.currentRow.hold
-                                         ? qsTr("Maintenir") : qsTr("Modifier") } ]
+            hints: {
+                var a = root.list ? root.list.aHint() : null
+                return [ { glyph: "B", label: qsTr("Fermer") } ].concat(a ? [a] : [])
+            }
             onTriggered: function(glyph) {
                 if (glyph === "B") root.close()
                 else if (root.list) root.list.activate(true)

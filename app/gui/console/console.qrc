@@ -63,6 +63,7 @@
         <file>icons/mic.svg</file>
         <file>icons/mic-off.svg</file>
         <file>icons/headset.svg</file>
+        <file>icons/person.svg</file>
         <file>VuMeter.qml</file>
         <file>MicUiPreview.qml</file>
         <file>DialogCard.qml</file>

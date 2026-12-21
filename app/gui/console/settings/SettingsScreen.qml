@@ -56,7 +56,8 @@ FocusScope {
     }
     // Passe du menu à la page (`on`) ou de la page au menu.
     function focusContent(on) {
-        if (on && rows.length === 0) {
+        // (une page vide, ou de lignes inertes seulement — « Aucun réseau trouvé » —, ne prend pas la main)
+        if (on && rows.every(function(r) { return r.inert === true })) {
             Sounds.play("edge")
             return
         }
@@ -251,14 +252,16 @@ FocusScope {
         textSize: Theme.legendSizeCoco
         glyphGap: Theme.legendGlyphGapCoco
         pressing: root.contentFocused ? content.pressing : menu.pressing
-        // (curseur en ligne : ce qu'il fait, comme les captures R de Réglages › Micro)
-        hints: root.contentFocused && content.currentRow && content.currentRow.inline
-               ? [ { glyph: "B", label: qsTr("Retour") },
-                   { glyph: "\u25C0\u25B6", label: qsTr("Régler") } ]
-               : [ { glyph: "LB", label: qsTr("Menu") },
-                 { glyph: "A", label: root.contentFocused && content.currentRow && content.currentRow.hold
-                                     ? qsTr("Maintenir") : qsTr("Modifier") },
-                 { glyph: "B", label: qsTr("Retour") } ]
+        // Le menu : A ouvre la page, RB y passe. La page : ce que fait A sur la ligne (rien sur une
+        // information) ; curseur en ligne : ce qu'il fait, comme les captures R de Réglages › Micro.
+        hints: {
+            var back = { glyph: "B", label: qsTr("Retour") }
+            if (!root.contentFocused)
+                return [ { glyph: "RB", label: qsTr("Page") }, { glyph: "A", label: qsTr("Ouvrir") }, back ]
+            var a = content.aHint()
+            if (content.currentRow && content.currentRow.inline) return [ back, a ]
+            return [ { glyph: "LB", label: qsTr("Menu") } ].concat(a ? [a] : [], [back])
+        }
         onTriggered: function(glyph) {
             if (glyph === "B") {
                 if (root.contentFocused) root.focusContent(false)

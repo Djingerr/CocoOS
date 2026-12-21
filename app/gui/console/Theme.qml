@@ -69,8 +69,9 @@ QtObject {
     readonly property color ink3: inkA(0.5)   // ink-tertiary : libellés, aides (12 px au moins)
     readonly property color inkOnLight: light ? "#FFFFFF" : "#000000"    // texte posé sur ink (pastille Jouer, ligne au focus)
     readonly property color inkDark: light ? "#FFFFFF" : "#1C1C1E"   // icônes sur le remplissage d'encre (curseurs remplis)
-    readonly property color ok: "#69D08E"            // réseau bon (statistiques en jeu seulement, SPEC §1)
-    readonly property color fair: "#E8C547"          // réseau moyen (latence ou gigue)
+    // (en clair, assombris : au moins 4,5:1 sur la carte du micro #E4E4E9 ; 1,5:1 sinon)
+    readonly property color ok: light ? "#17743C" : "#69D08E"     // réseau bon (statistiques en jeu seulement, SPEC §1)
+    readonly property color fair: light ? "#7D6000" : "#E8C547"   // réseau moyen (latence ou gigue)
     readonly property color poor: "#FF453A"          // réseau mauvais
     readonly property color danger: poor             // hors ligne, batterie critique : toujours avec un mot
     readonly property color background: light ? "#F2F2F7" : "#000000"    // noir pur (OLED) ; gris très clair en clair
@@ -893,11 +894,11 @@ QtObject {
     readonly property int listNoteSize: 12
     readonly property real listNoteLineHeight: 1.4
     readonly property int listFocusFade: 220         // fond de la ligne en focus, couleur de la valeur
+    readonly property real listIdleFocus: 0.45       // fond de la ligne en focus d'une liste sans la manette
     readonly property int listSubSize: 12            // sous-titre d'une ligne à deux étages (ink 0,55)
     readonly property int listSubGap: 3
     readonly property int listChevronGap: 8          // valeur ›
     readonly property size listChevron: Qt.size(8, 13)
-    readonly property color listTileDark: "#3A3A3C"  // tuile d'une manette
     readonly property int listIconGap: 10            // cadenas, signal d'un réseau
     readonly property color listSubInk: inkA(0.55)
     readonly property size listValueBox: Qt.size(240, 20)
@@ -972,9 +973,11 @@ QtObject {
     readonly property int optContentTop: 24          // premier intitulé, sous les onglets
     readonly property int optPaneShift: 24           // l'onglet qui part glisse de 24 px…
     readonly property int optPaneFade: 260           // …en s'effaçant (260 ms) ; mouvement 420 ms curveMain
+    readonly property int optPaneFadeOut: 130        // (celui qui part s'efface en 130 ms, celui qui arrive
+    readonly property int optPaneFadeInDelay: 80     // attend 80 ms puis apparaît : pas de superposition)
     readonly property int optPaneMove: 420
     readonly property int optLegendGap: 22
-    readonly property int optListBottom: 12          // entre la liste et la légende
+    readonly property int optListBottom: 20          // entre la liste et la légende
     readonly property real optClosedOpacity: 0.6     // fermée, elle s'efface jusque-là en glissant
     readonly property int optFadeIn: 200
     readonly property int optFadeOut: 300
@@ -1174,7 +1177,6 @@ QtObject {
     readonly property int micScaleDb: 60
     readonly property int micFloorDb: -90
     readonly property int micSegments: 48
-    readonly property real micSegmentWidth: 11.8
     readonly property int micSegmentGap: 3
     readonly property int micSegmentHeight: 24
     readonly property int micSegmentRadius: 3
@@ -1214,12 +1216,13 @@ QtObject {
     readonly property color setMicRowFill: light ? "#E4E4E9" : "#151516"
     readonly property color setTileBattery: "#30D158"
     readonly property color setTileSleep: "#5856D6"
+    readonly property color setTileProfiles: "#FF375F"   // (pas le violet de la veille)
     readonly property color setTileGeneral: "#8E8E93"
     readonly property color setBadge: "#FF453A"
 
     // --- Panneau d'options (OptionsSheet), bouton Y ---
     readonly property int sheetWidth: 472
-    readonly property color sheetFill: surf(18, 0.95)
+    readonly property color sheetFill: surf(18, 1)      // opaque : rien de l'écran dessous ne transparaît (légende, heure)
     readonly property color sheetEdge: wash(0.08)        // filet sur son bord gauche
     readonly property int sheetSlide: 440            // glissement depuis la droite, easeQuint
     readonly property real sheetDim: 0.62            // assombrissement du reste de l'écran
@@ -1238,7 +1241,7 @@ QtObject {
     // Liste plus haute que le panneau : elle défile (sheetFocusMove, easeOut) pour garder la
     // ligne en focus visible, à sheetScrollMargin près, et s'arrête sheetListBottom au-dessus
     // de la légende ; la zone déborde de sheetViewportBleed (secousse, rebond).
-    readonly property int sheetScrollMargin: 8
+    readonly property int sheetScrollMargin: sheetEdgeFade   // (la ligne en focus ne s'arrête jamais dans le fondu)
     readonly property int sheetListBottom: 20
     readonly property int sheetViewportBleed: 12
     readonly property int sheetEdgeFade: 28          // fondu au bord de la liste, s'il reste à voir
@@ -1302,6 +1305,7 @@ QtObject {
     // Contrôle segmenté : un libellé trop long se réduit jusque-là. Chiffres du profil de
     // flux : remplacés en cascade (statsStagger d'écart, comme le swapText du prototype).
     readonly property int segmentsLabelMin: 10
+    readonly property int segmentCellPad: 6          // marge d'un libellé dans sa case (il ne touche pas la voisine)
     readonly property int statsValueHeight: 20
     readonly property int statsStagger: 45
     readonly property int profileTextSize: 13        // description du profil (sans les réglages avancés), ink2
