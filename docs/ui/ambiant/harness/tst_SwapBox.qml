@@ -82,6 +82,27 @@ Item {
             settle()
         }
 
+        // `sequential` (le titre de l'accueil) : le nouveau texte reste invisible tant que l'ancien
+        // s'efface, puis entre ; la durée totale ne change pas.
+        function test_sequentialNeverOverlaps() {
+            box.animated = true
+            box.axis = "y"
+            box.enterCurve = [0.32, 0.72, 0, 1, 1, 1]; box.exitCurve = [0.4, 0, 1, 1, 1, 1]
+            box.exitDuration = 150
+            box.sequential = true
+            box.value = "Douze"; box.key = "12"
+            wait(600)
+            box.value = "Treize"; box.key = "13"
+            wait(90)
+            compare(box.currentItem.opacity, 0)
+            verify(box.items[1 - box.front].opacity > 0)
+            settle()
+            compare(box.currentItem.value, "Treize")
+            box.sequential = false
+            box.enterCurve = null; box.exitCurve = null
+            box.exitDuration = 400
+        }
+
         // « Réduire les animations » : une course de 0 px est une course nulle (pas la course
         // automatique) ; le texte se fond sur place.
         function test_zeroDistanceStaysInPlace() {

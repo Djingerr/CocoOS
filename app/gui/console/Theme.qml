@@ -383,6 +383,7 @@ QtObject {
     readonly property int homeTitleTravel: 12        // le nouveau titre monte (ou descend) de 12 px…
     readonly property int homeTitleMove: 520         // …en 520 ms (curveMain), en fondu…
     readonly property int homeTitleFast: 200         // …ou 200 ms, flèche maintenue
+    readonly property int homeTitleExit: 180         // l'ancien titre part d'abord (curveExit), dans ces 520 ms
     // Flou du titre en transition (6 px dans la maquette) : retiré à la demande de Coco (2026-11-04),
     // le texte reste net pendant qu'il glisse.
     readonly property real homeTitleBlur: 0
