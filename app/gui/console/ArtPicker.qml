@@ -195,7 +195,7 @@ FocusScope {
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.radiusCover
-                color: Theme.glassPill
+                color: Theme.glassSheet         // (presque opaque : la fiche ne se lit pas au travers)
                 Text {
                     anchors.centerIn: parent
                     visible: picture.status !== Image.Ready
