@@ -1222,7 +1222,7 @@ QtObject {
 
     // --- Panneau d'options (OptionsSheet), bouton Y ---
     readonly property int sheetWidth: 472
-    readonly property color sheetFill: surf(18, 0.95)
+    readonly property color sheetFill: surf(18, 1)      // opaque : rien de l'écran dessous ne transparaît (légende, heure)
     readonly property color sheetEdge: wash(0.08)        // filet sur son bord gauche
     readonly property int sheetSlide: 440            // glissement depuis la droite, easeQuint
     readonly property real sheetDim: 0.62            // assombrissement du reste de l'écran
