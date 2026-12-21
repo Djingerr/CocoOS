@@ -430,9 +430,10 @@ QtObject {
     // --- État « Aucun favori » (EmptyFavorites ; EtatFavorisVide) ---
     readonly property color emptyTop: light ? "#DCD2EC" : "#3A2A50"      // fond : dégradé sourd…
     readonly property color emptyBottom: light ? "#F2F2F7" : "#0A0810"
-    // Emplacements vides : [bord gauche depuis le centre, haut, rotateY, opacité du trait].
-    readonly property var emptySlots: [[-550, 178, 60, 0.08], [-320, 164, 30, 0.12],
-                                       [140, 164, -30, 0.12], [370, 178, -60, 0.08]]
+    // Emplacements vides : [bord gauche depuis le centre, haut, rotateY, opacité du trait]. Écartés
+    // de 80 / 50 px (étaient -550, -320, 140, 370) : les pointillés coupaient le titre et le texte.
+    readonly property var emptySlots: [[-600, 178, 60, 0.08], [-400, 164, 30, 0.12],
+                                       [220, 164, -30, 0.12], [420, 178, -60, 0.08]]
     readonly property size emptySlotSize: Qt.size(180, 255)
     readonly property real emptySlotStroke: 1.5
     readonly property var emptySlotDash: [3, 3]      // en largeurs de trait
