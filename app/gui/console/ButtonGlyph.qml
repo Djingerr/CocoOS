@@ -27,9 +27,18 @@ Rectangle {
     }).join(" ")
     readonly property bool isSymbol: ["cross", "circle", "square", "triangle"].indexOf(face) >= 0
     readonly property real symbol: height * Theme.glyphSymbolScale   // taille des symboles PlayStation
+    // Flèches et menu (≡) : absents de Sora (une police de repli les dessinait, ou un carré vide),
+    // ils sont tracés comme les flèches de l'aide de l'accueil. Angles de chaque flèche (0 : →) ;
+    // deux flèches : une pastille.
+    readonly property var arrowAngles: ({ "→": [0], "←": [180], "↑": [-90], "↓": [90],
+                                          "←→": [180, 0], "◀▶": [180, 0], "↔": [180, 0], "↕": [-90, 90] })
+    readonly property var arrows: arrowAngles[face] || null
+    readonly property bool isMenu: face === "≡"
+    readonly property real arrow: height * Theme.glyphArrowScale      // côté d'une flèche tracée
 
-    // Deux lettres (LB, L1…) : une pastille plus large que haute.
-    width: face.length > 1 && !isSymbol ? Math.max(size * Theme.glyphPillScale, faceText.implicitWidth + 2 * Theme.glyphPillPad) : size
+    // Deux lettres (LB, L1…) ou deux flèches : une pastille plus large que haute.
+    width: arrows ? (arrows.length > 1 ? size * Theme.glyphPillScale : size)
+         : face.length > 1 && !isSymbol && !isMenu ? Math.max(size * Theme.glyphPillScale, faceText.implicitWidth + 2 * Theme.glyphPillPad) : size
     height: size
     radius: height / 2
     color: "transparent"
@@ -40,7 +49,7 @@ Rectangle {
     Text {
         id: faceText
         anchors.centerIn: parent
-        visible: !root.isSymbol
+        visible: !root.isSymbol && !root.arrows && !root.isMenu
         text: root.face
         color: root.ink
         font.family: Theme.fontUi; font.pixelSize: root.fontSize; font.weight: root.weight
@@ -82,6 +91,42 @@ Rectangle {
             PathLine { x: root.symbol; y: root.symbol * 0.88 }
             PathLine { x: 0; y: root.symbol * 0.88 }
             PathLine { x: root.symbol / 2; y: 0 }
+        }
+    }
+
+    // --- Flèches (le tracé de HomeHelp, sur une grille de 12) et menu ---
+    Row {
+        anchors.centerIn: parent
+        visible: root.arrows !== null
+        Repeater {
+            model: root.arrows || []
+            Item {
+                width: root.arrow; height: root.arrow
+                Shape {
+                    anchors.centerIn: parent
+                    width: 12; height: 10
+                    scale: root.arrow / 12
+                    rotation: modelData
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeColor: root.ink
+                        strokeWidth: Theme.glyphBorder * 12 / Math.max(1, root.arrow)
+                        fillColor: "transparent"
+                        capStyle: ShapePath.RoundCap
+                        joinStyle: ShapePath.RoundJoin
+                        PathSvg { path: "M7 1l4 4-4 4M11 5H1" }
+                    }
+                }
+            }
+        }
+    }
+    Column {
+        anchors.centerIn: parent
+        visible: root.isMenu
+        spacing: root.arrow / 4
+        Repeater {
+            model: 3
+            Rectangle { width: root.arrow; height: Theme.glyphBorder; radius: height / 2; color: root.ink; antialiasing: true }
         }
     }
 }

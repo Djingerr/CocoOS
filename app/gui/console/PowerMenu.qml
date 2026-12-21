@@ -3,7 +3,7 @@ import QtQuick.Effects
 
 // Menu d'alimentation (MenuAlimentation, MotionAlimentation) : carte centrée de verre, batterie
 // et autonomie en tête, « Mise en veille », « Redémarrer », « Éteindre » en grandes pastilles,
-// « Le stream en cours sera fermé proprement avant l'arrêt. » ; ◀ ▶ choisit, A confirme (Q7 :
+// « Le stream en cours sera fermé proprement avant l'arrêt. » ; ← → choisit, A confirme (Q7 :
 // A suffit), B annule. La pastille « Maintenir le bouton » (en haut à droite) suit l'appui long
 // sur la touche power : pleine, le menu s'ouvre. Sur le canevas ; présentation pure.
 FocusScope {
@@ -224,7 +224,7 @@ FocusScope {
         textSize: Theme.legendSizeCoco
         glyphGap: Theme.legendGlyphGapCoco
         pressing: root.aDown
-        hints: [ { glyph: "◀▶", label: qsTr("Choisir") }, { glyph: "A", label: qsTr("Confirmer") },
+        hints: [ { glyph: "←→", label: qsTr("Choisir") }, { glyph: "A", label: qsTr("Confirmer") },
                  { glyph: "B", label: qsTr("Annuler") } ]
         onTriggered: function(glyph) {
             if (glyph === "A") root.confirm(root.current)

@@ -668,6 +668,7 @@ QtObject {
     readonly property real glyphBorder: 1.5
     readonly property real glyphFontSize: 10.5       // 500
     readonly property real glyphSymbolScale: 0.42    // symboles PlayStation, part du diamètre
+    readonly property real glyphArrowScale: 0.5      // flèches et ≡ tracés (Sora ne les a pas), part du diamètre
     readonly property real glyphPillScale: 1.5       // gâchettes (LB, L1…) : largeur / hauteur…
     readonly property int glyphPillPad: 7            // …au moins ; « LB RB » : le texte et cette marge
     // Glyphes à dessiner : "xbox", "playstation" ou "nintendo" (posé par ConsoleHome

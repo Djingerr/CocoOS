@@ -253,11 +253,11 @@ FocusScope {
             x: Theme.backPillPadLeft
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space2
-            Text {
+            ButtonGlyph {                    // (une flèche tracée, sans cercle : Sora n'a pas « ↑ »)
                 anchors.verticalCenter: parent.verticalCenter
-                text: "↑"
-                color: Theme.ink
-                font.family: Theme.fontUi; font.pixelSize: Theme.textCaption.size + 1; font.weight: Font.DemiBold
+                label: "↑"
+                size: Theme.helpGlyphSize
+                width: size * Theme.glyphArrowScale; border.width: 0
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
@@ -516,11 +516,9 @@ FocusScope {
             color: Theme.ink3
             font.family: Theme.fontUi; font.pixelSize: Theme.helpSize; font.weight: Font.Medium
         }
-        Rectangle {
+        ButtonGlyph {
             anchors.verticalCenter: parent.verticalCenter
-            width: Theme.helpGlyphSize; height: width; radius: width / 2
-            color: "transparent"; border.color: Theme.helpGlyphStroke
-            Text { anchors.centerIn: parent; text: "↑"; color: Theme.ink; font.family: Theme.fontUi; font.pixelSize: 11; font.weight: Font.DemiBold }
+            label: "↑"; size: Theme.helpGlyphSize; ink: Theme.helpGlyphStroke
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
