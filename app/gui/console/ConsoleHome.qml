@@ -194,6 +194,10 @@ FocusScope {
             markClosing(8000)
         }
         var reconnect = streamLost && exit === ""
+        // Flux perdu : la liaison avec le Companion a pu mourir sans le dire (pendant le flux,
+        // l'interface ne tourne pas) ; on la rouvre avant de relancer, comme au réveil.
+        if (streamLost) CompanionClient.resync()
+        else if (fromGame) CompanionClient.refreshLibrary()   // on a pu installer ou retirer un jeu sur le PC
         streamLost = false
         if (exit !== "") reconnectTries = 0
         // Un échec dit (ou une nouvelle tentative) pendant que la page de flux était au-dessus
@@ -201,7 +205,6 @@ FocusScope {
         var keptScreen = reconnect || reconnectTries > 0 || launchScreen.covering && launchScreen.failed
         if (!keptScreen) endLaunch()
         if (reconnect) reconnectLater()
-        if (fromGame) CompanionClient.refreshLibrary()   // on a pu installer ou retirer un jeu sur le PC
         refreshOptions()   // (la résolution « native » n'est connue qu'une fois à l'écran)
         if (keptScreen) launchScreen.forceActiveFocus()    // A Réessayer, B Annuler
         else homeScreen.forceActiveFocus()

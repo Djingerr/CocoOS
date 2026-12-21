@@ -414,11 +414,12 @@ Item {
 
         // Coupure en pleine partie : pas de dialogue, l'écran de lancement relance le même jeu.
         function test_5c4_lostStreamReconnects() {
-            var before = stackView.pushes
+            var before = stackView.pushes, resyncs = CompanionClient.resyncs
             ignoreWarning(/.*/)
             keyClick(Qt.Key_Return)
             tryCompare(stackView, "pushes", before + 1, 3000)
             loseStream()
+            compare(CompanionClient.resyncs, resyncs + 1)   // la liaison avec le Companion est rouverte avant la relance
             verify(launchScreen.covering)
             verify(!launchScreen.failed)
             verify(launchScreen.activeFocus)

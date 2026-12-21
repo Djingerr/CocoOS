@@ -134,7 +134,8 @@ QtObject {
     property bool streamActive: false
     function setStreamActive(active) { streamActive = active }
     function refreshLibrary() { libraryRefreshes++ }
-    function resync() { libraryRefreshes++ }
+    property int resyncs: 0            // resync() : liaisons rouvertes (réveil, flux perdu)
+    function resync() { resyncs++; libraryRefreshes++ }
     function download(gameId) { downloadCalls = downloadCalls.concat(["download:" + gameId]) }
     function pauseDownload(gameId) { downloadCalls = downloadCalls.concat(["pause:" + gameId]) }
     function cancelDownload(gameId) { downloadCalls = downloadCalls.concat(["cancel:" + gameId]) }
