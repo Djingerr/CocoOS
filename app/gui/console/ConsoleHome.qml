@@ -2681,7 +2681,8 @@ FocusScope {
         companionMissing: CompanionClient.paired && !CompanionClient.eventsConnected
         hostState: home.hostState
         hostOffline: home.hostOffline
-        menuShown: hostPicker.opened || powerMenu.opened
+        // (« Qui joue ? » et le code ont leur légende en bas : l'aide de l'accueil s'efface aussi)
+        menuShown: hostPicker.opened || powerMenu.opened || whoPlays.opened || pinPad.opened
         waking: home.waking && !launchScreen.active
         // Batterie et Wi-Fi de la console (-1 : pas de donnée, indicateur masqué), et
         // réseau vers le PC, sondé tant que l'accueil est à l'écran.
