@@ -138,6 +138,7 @@ const int MIC_WATCH_MS = 100;       // le micro surveillé pendant le jeu (Qt es
 const int MIC_ISLAND_MOVE = 560;
 const int MIC_ISLAND_CONTENT_DELAY = 160;
 const int MIC_ISLAND_CONTENT = 240;
+const int MIC_ISLAND_CONTENT_OUT = 120;
 const int MIC_ISLAND_SLASH_DELAY = 260;
 const int MIC_ISLAND_SLASH = 300;
 const int MIC_ISLAND_POP = 140;
@@ -819,35 +820,44 @@ void refreshBanner(Uint32 now)
     }
 }
 
+// Toutes les animations du menu et de ce qui passe par-dessus le jeu : une seule liste, pour que
+// animating les attende et que freeze les arrête toutes.
+template <typename Fn>
+void forEachAnim(Fn fn)
+{
+    for (Anim* anim : { &s_openMs, &s_closing, &s_veil, &s_blurMix, &s_swap, &s_statsFade, &s_curtain, &s_launchShow,
+                        &s_hold, &s_holdDone, &s_volumeAnim, &s_brightnessAnim, &s_powerMix,
+                        &s_bannerIn, &s_bannerOut, &s_pauseShow, &s_pauseBack, &s_pauseBackdrop,
+                        &s_flash, &s_shotFly, &s_shotLabel, &s_shotOut, &s_hudShow, &s_hudExpand, &s_hudBump,
+                        &s_micHold, &s_micPress, &s_micSlash, &s_micRound, &s_micChip, &s_micMorph, &s_micFill,
+                        &s_micContent, &s_micRise, &s_micBehind, &s_micGain, &s_micSwitchMain, &s_micSwitchListen,
+                        &s_micSwitchBadge, &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop,
+                        &s_islandBounce, &s_micBadge, &s_micBadgeOut, &s_volumeHold, &s_volumePress,
+                        &s_mixerCcScale, &s_mixerCcBlur, &s_mixerCcOpacity, &s_mixerScale, &s_mixerBlur,
+                        &s_mixerOpacity, &s_mixerOffset, &s_mixerConsoleFocus }) {
+        fn(*anim);
+    }
+    for (Anim& anim : s_micRowFocus) {
+        fn(anim);
+    }
+    for (QVector<Anim>* list : { &s_highlight, &s_powerHighlight }) {
+        for (Anim& anim : *list) {
+            fn(anim);
+        }
+    }
+    for (MixerItem& item : s_mixerApps) {
+        fn(item.value);
+        fn(item.focus);
+        fn(item.pop);
+    }
+}
+
 bool animating(Uint32 now)
 {
-    for (const Anim* anim : { &s_openMs, &s_closing, &s_veil, &s_blurMix, &s_swap, &s_statsFade, &s_curtain,
-                              &s_launchShow,
-                              &s_hold, &s_holdDone, &s_volumeAnim, &s_brightnessAnim, &s_powerMix,
-                              &s_bannerIn, &s_bannerOut, &s_pauseShow, &s_pauseBack, &s_pauseBackdrop,
-                              &s_flash, &s_shotFly, &s_shotLabel, &s_shotOut,
-                              &s_hudShow, &s_hudExpand, &s_hudBump,
-                              &s_micHold, &s_micPress, &s_micSlash, &s_micRound, &s_micChip, &s_micMorph, &s_micFill,
-                              &s_micContent, &s_micRise, &s_micBehind, &s_micGain, &s_micSwitchMain, &s_micSwitchListen,
-                              &s_micSwitchBadge, &s_micRowFocus[0], &s_micRowFocus[1], &s_micRowFocus[2], &s_micRowFocus[3],
-                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_islandBounce, &s_micBadge, &s_micBadgeOut,
-                              &s_volumeHold, &s_volumePress, &s_mixerCcScale, &s_mixerCcBlur, &s_mixerCcOpacity,
-                              &s_mixerScale, &s_mixerBlur, &s_mixerOpacity, &s_mixerOffset, &s_mixerConsoleFocus }) {
-        if (anim->running(now)) {
-            return true;
-        }
-    }
-    for (const QVector<Anim>* list : { &s_highlight, &s_powerHighlight }) {
-        for (const Anim& highlight : *list) {
-            if (highlight.running(now)) {
-                return true;
-            }
-        }
-    }
-    for (const MixerItem& item : s_mixerApps) {
-        if (item.value.running(now) || item.focus.running(now) || item.pop.running(now)) {
-            return true;
-        }
+    bool moving = false;
+    forEachAnim([&](const Anim& anim) { moving = moving || anim.running(now); });
+    if (moving) {
+        return true;
     }
     if (s_micToastAt != 0 && (Sint32)(now - s_micToastAt - MIC_TOAST_HOLD) < 0) {
         return true;
@@ -864,29 +874,7 @@ bool animating(Uint32 now)
 // Arrête toutes les animations là où elles en sont.
 void freeze(Uint32 now)
 {
-    for (Anim* anim : { &s_openMs, &s_closing, &s_veil, &s_blurMix, &s_swap, &s_statsFade, &s_curtain,
-                        &s_hold, &s_holdDone, &s_volumeAnim, &s_brightnessAnim, &s_powerMix,
-                        &s_bannerIn, &s_bannerOut, &s_pauseShow, &s_pauseBack, &s_pauseBackdrop,
-                        &s_flash, &s_shotFly, &s_shotLabel, &s_shotOut,
-                        &s_hudShow, &s_hudExpand, &s_hudBump,
-                              &s_micHold, &s_micPress, &s_micSlash, &s_micRound, &s_micChip, &s_micMorph, &s_micFill,
-                              &s_micContent, &s_micRise, &s_micBehind, &s_micGain, &s_micSwitchMain, &s_micSwitchListen,
-                              &s_micSwitchBadge, &s_micRowFocus[0], &s_micRowFocus[1], &s_micRowFocus[2], &s_micRowFocus[3],
-                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_islandBounce, &s_micBadge, &s_micBadgeOut,
-                              &s_volumeHold, &s_volumePress, &s_mixerCcScale, &s_mixerCcBlur, &s_mixerCcOpacity,
-                              &s_mixerScale, &s_mixerBlur, &s_mixerOpacity, &s_mixerOffset, &s_mixerConsoleFocus }) {
-        anim->set(anim->at(now));
-    }
-    for (MixerItem& item : s_mixerApps) {
-        for (Anim* anim : { &item.value, &item.focus, &item.pop }) {
-            anim->set(anim->at(now));
-        }
-    }
-    for (QVector<Anim>* list : { &s_highlight, &s_powerHighlight }) {
-        for (Anim& highlight : *list) {
-            highlight.set(highlight.at(now));
-        }
-    }
+    forEachAnim([now](Anim& anim) { anim.set(anim.at(now)); });
 }
 
 // --- Sons ---
@@ -2173,7 +2161,7 @@ Uint32 micWatchTick(Uint32, void* param)
 
     if (s_islandCloseAt != 0 && (Sint32)(now - s_islandCloseAt) >= 0) {
         s_islandCloseAt = 0;
-        s_islandContent.go(0, 120, now);
+        s_islandContent.go(0, MIC_ISLAND_CONTENT_OUT, now);
         s_islandOpen.go(0, MIC_ISLAND_MOVE, now);
         if (!s_open) {
             mic->setObserved(false);
