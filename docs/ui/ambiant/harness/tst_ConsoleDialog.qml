@@ -3,7 +3,7 @@ import QtTest
 import "../../../../app/gui/console"
 
 // ConsoleDialog : B pendant le rebond d'un appui maintenu n'exécute rien ; Y seul lance le
-// raccourci (pas X) ; un appui validé ne laisse pas la ligne écrasée.
+// raccourci (ni X, ni Start) ; un appui validé ne laisse pas la ligne écrasée.
 Item {
     width: 1280; height: 800
 
@@ -19,6 +19,8 @@ Item {
         anchors.fill: parent
         actions: [ { label: "Veille", key: "sleep" }, { label: "Éteindre", key: "off" } ]
         yKey: "sleep"
+        property bool start: false
+        startDown: function() { return start }
     }
     SignalSpy { id: confirmed; target: dlg; signalName: "confirmed" }
     SignalSpy { id: closed; target: dlg; signalName: "closed" }
@@ -61,6 +63,11 @@ Item {
             keyClick(Qt.Key_Menu)                       // X
             compare(chosen.count, 0)
             compare(menu.opened, true)
+            menu.start = true
+            keyClick(Qt.Key_Hangup)                     // Start : la même touche Qt que Y
+            compare(chosen.count, 0)
+            compare(menu.opened, true)
+            menu.start = false
             keyClick(Qt.Key_Hangup)                     // Y
             compare(chosen.count, 1)
             compare(chosen.signalArguments[0][0], "sleep")
