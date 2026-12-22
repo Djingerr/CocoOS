@@ -77,17 +77,20 @@ Item {
     }
     // La zone idéale, de −24 à −9 dB.
     Item {
-        x: Theme.setMicPadH + (Theme.micScaleDb - 24) / Theme.micScaleDb * root.scaleWidth
+        x: Theme.setMicPadH + (Theme.micScaleDb + Theme.micGoodDb) / Theme.micScaleDb * root.scaleWidth
         y: Theme.setMicMeterTop + Theme.micSegmentHeight + Theme.setMicZoneGap
-        width: (24 - 9) / Theme.micScaleDb * root.scaleWidth
+        width: (Theme.micLoudDb - Theme.micGoodDb) / Theme.micScaleDb * root.scaleWidth
         height: Theme.setMicZoneHeight
         Rectangle {
             width: parent.width; height: Theme.setMicZoneHook
             color: "transparent"
-            border.width: 1.5; border.pixelAligned: false; border.color: Theme.micFocusRing
-            bottomLeftRadius: 4; bottomRightRadius: 4
+            border.width: Theme.setMicZoneStroke; border.pixelAligned: false; border.color: Theme.micFocusRing
+            bottomLeftRadius: Theme.setMicZoneRadius; bottomRightRadius: Theme.setMicZoneRadius
             // (le trait du haut, masqué : une accolade ouverte)
-            Rectangle { x: 1.5; width: parent.width - 3; height: 1.5; color: Theme.setMicRowFill }
+            Rectangle {
+                x: Theme.setMicZoneStroke; width: parent.width - 2 * Theme.setMicZoneStroke
+                height: Theme.setMicZoneStroke; color: Theme.setMicRowFill
+            }
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
