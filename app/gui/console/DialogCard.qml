@@ -12,7 +12,7 @@ Rectangle {
     anchors.centerIn: parent
     width: Theme.dialogCardWidth
     height: column.height + Theme.dialogCardPadTop + Theme.dialogCardPadBottom + 2
-    radius: Theme.dialogCardRadius
+    radius: Theme.radiusSheet           // celui de la feuille Options et du panneau latéral
     color: Theme.dialogCardFill
     border.width: 1
     border.color: Theme.dialogCardEdge

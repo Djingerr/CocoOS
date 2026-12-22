@@ -862,7 +862,6 @@ QtObject {
     readonly property int listFocusRingWidth: 3
     // Carte centrée de ConsoleDialog (E1).
     readonly property int dialogCardWidth: 460
-    readonly property int dialogCardRadius: 32
     readonly property color dialogCardFill: surf(44, 0.84)
     readonly property color dialogCardEdge: wash(0.1)
     readonly property real dialogCardScale: 0.96
