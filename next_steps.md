@@ -1,7 +1,43 @@
 # Prochaines étapes
 
 <!-- memory:current:start -->
-## État courant — 2026-12-15
+## État courant — 2026-12-22
+
+Portée : `console-ui`. La revue de fiabilité et les correctifs graphiques y sont fusionnés depuis le 22/12, et l'historique a été réécrit
+le même jour (voir `docs/ai/HANDOFF.md`). Raccourci du bureau de Coco : ce checkout. Host : DJINGER (`ssh djing@pc-djinger`) ;
+HostCompanion `revue/integration` déployé le 21/12, pas encore fusionné dans `main`. Ancien bloc (16/12) : juste en dessous.
+Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À vérifier.
+
+| Chantier | Statut | Preuve / prochaine porte |
+|---|---|---|
+| Revue de fiabilité (21/12) : client, accueil, téléchargements, harnais | À vérifier | `test.sh` 48/48 ; en vrai : désinstaller puis retélécharger Delores, couper le Companion et le voir revenir, bascule Steam, désappairer puis réappairer, Wi-Fi coupé pendant un lancement |
+| Chasse aux bugs graphiques (21-22/12) | Terminée | 44 défauts sur 46 corrigés, captures 1920x1080 avant / après ; Coco : « les bugs ont bien été corrigés » (22/12) |
+| Suggestions de design (23) | À faire | `docs/ui/suggestions-design-2026-12-21.md` : Coco choisit les numéros |
+| Manettes : latence (lecture 10 ms), titre plus vif, stick bloqué, roulette au stick droit | À vérifier | tests PASS ; Coco : « ça marche mieux » ; coût CPU de la lecture 10 ms NON MESURÉ ; roulette : 12 crans par tour à juger |
+| Carrousel après RB / LB (jaquettes hors de vue) | Terminée | `tst_CoverFlow::test_otherListKeepsTheSelectionInView` ; confirmé par Coco le 22/12 |
+| Sons saturés à la molette / au pavé tactile | Terminée | `tst_Sounds` ; Coco : plus de grésillement |
+| Manette Bluetooth « connectée mais inerte » (clone DS4) | À vérifier | Bluetooth de KDE Connect coupé, `UserspaceHID=false` ; suivre les reconnexions ; image Orange Pi sans recherche Bluetooth de fond |
+| Dépôt public nettoyé (adresse, IP, co-signatures) | En cours | branches publiées remplacées le 22/12 ; reste : publier le nouveau `console-ui`, demander à GitHub la purge des anciens commits, masquer l'adresse dans les réglages GitHub |
+| Audit mémoire / perf Orange Pi 5B (4 Go, une seule version) | À faire | vraie application, 200 jeux, fuite sur 1 h, effets ; harnais : 371-379 Mo |
+| Profils niveau 2 : un compte Steam par profil | À vérifier | aucune bascule réelle (2e compte sur DJINGER) ; ensuite Epic par profil ; code oublié à prévoir |
+| Première configuration (profils, comptes, connexion) | À vérifier | parcourue par Coco sur une copie des réglages ; vraie bascule de compte Steam |
+| Lancement sans friction | À vérifier | GMod 5,5-6,2 s (`auto-launch.sh`) ; vraie demande Steam ; `docs/perf/plan-friction-zero.md` |
+| Images des jeux, « Gérer le jeu », fiches dans la langue | À vérifier | SteamGridDB avec une vraie clé, console en anglais : jamais vus |
+| Mixeur de volume en jeu ; micro en jeu | À vérifier / À faire | vrai flux à la manette ; défauts de revue du micro (HANDOFF) |
+| Sons « Mat C Grave » | À vérifier | Coco écoute les 12 sons générés ; `jeu_reconnexion`, `salon_bascule_tv` non branchés |
+| Flux : coupure, gel, latence H2, débit 10 / 40 Mb/s | À vérifier | coupure réelle (H6), bon réseau ; pistes : `docs/stream/STREAM-OPTIMISATION.md` |
+| Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi 5B pas encore là |
+
+Prochaine action : Coco choisit ses suggestions de design ; publier `console-ui` sur GitHub (accord de Coco) ; essais réels des
+« À vérifier » (Delores, Companion coupé, bascule Steam) ; audit Orange Pi ; fusion de HostCompanion `revue/integration` (accord).
+Décisions : `docs/ai/decisions/README.md`.
+L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches. Ses identifiants de commit sont ceux d'avant
+la réécriture du 22/12.
+<!-- memory:current:end -->
+
+## Bloc courant du 16/12 (remplacé le 22/12)
+
+État au 2026-12-15 :
 
 Portée : `console-ui`, avec des commits et un correctif de lancement locaux. Raccourci du bureau de Coco
 (`~/Desktop/CocoOS.desktop`) : ce checkout. Host : DJINGER (`ssh djing@pc-djinger`), HostCompanion
@@ -53,7 +89,6 @@ mesures du lancement ; puis phase 1. Coco écoute aussi les 12 sons générés ;
 (mixeur, Gérer le jeu, fiches en anglais) ; puis thèmes et première configuration.
 Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches.
-<!-- memory:current:end -->
 
 ## Plus tard — après HostCompanion (demande de Coco, 2026-11-04)
 
