@@ -437,18 +437,24 @@ std::atomic<bool> s_fadedIn { false };  // le flux a eu son fondu d'entrée
 
 // Le rideau du lancement (un jeu lancé par le Companion, pas une reprise) : à la première image,
 // il reste noir sous l'écran de lancement de l'accueil, peint (image, anneau, nom du jeu),
-// jusqu'à ce que le PC voie le jeu à l'écran (GET /v1/session), qu'une fenêtre de Steam attende
-// une réponse (contrat de licence), ou au bout de LAUNCH_WAIT_MAX : jamais le bureau Windows.
-const Uint32 LAUNCH_WAIT_MAX = 45000;
+// jusqu'à ce que le PC voie le jeu à l'écran (GET /v1/session) et que le flux en montre une image,
+// ou qu'une fenêtre de Steam attende une réponse (contrat de licence). Jamais sur un délai ni parce
+// que le Companion se tait : ce serait le bureau Windows (10 s le 22/12, PC tout juste démarré).
 const Uint32 LAUNCH_WAIT_SLOW = 20000;  // « Le jeu met du temps à s'ouvrir… »
-const Uint32 LAUNCH_SILENT = 5000;      // le Companion ne répond pas (ancien, injoignable) : on lève
+const Uint32 GAME_IMAGE_EVERY = 100;    // le jeu est à l'écran : une image du flux examinée à ce rythme
+const Uint32 GAME_IMAGE_MAX = 5000;     // un jeu qui reste noir ou uni (chargement) : on le montre quand même
 const Uint32 LAUNCH_HINT = 8000;        // toujours pas de jeu : « A » montre l'écran du PC (demande de Steam…)
 const Uint32 SESSION_POLL_MS = 20;      // la dernière réponse relue (AudioMixerClient interroge le PC à son rythme)
 bool s_launchWanted = false;            // préparé par l'accueil
 bool s_readySoundPending = false;       // le son d'arrivée dans le jeu reste à jouer
 bool s_restored = false;                // flux relancé après une coupure : ce son dit « rétabli »
 bool s_launchWait = false;              // le rideau attend le jeu (la manette ne va pas au PC)
+bool s_waitUnderMenu = false;           // menu ouvert pendant cette attente : le rideau revient à sa fermeture
 bool s_gameSeen = false;                // jeu vu à l'écran : le rideau retombera s'il en part
+Uint32 s_gameShownAt = 0;               // le PC le dit à l'écran depuis (0 : non)
+std::atomic<bool> s_wantGameImage { false };    // offerFrame cherche une image du jeu…
+bool s_gameFrame = false;               // …une image est arrivée depuis
+bool s_gameImage = false;               // …et elle montre quelque chose
 bool s_artOnly = false;                 // le rideau montre l'illustration du jeu, sans anneau ni texte
 bool s_gameGone = false;                // le jeu a quitté le PC sans y revenir (dit à l'accueil : « gone »)
 std::atomic<bool> s_endedOutside { false }; // le flux s'est fermé côté PC (pas un « quitter » d'ici)
@@ -1048,6 +1054,29 @@ bool micWatched()
 void requestRender();
 void beginLeave(const QString& action);
 
+// La recherche d'une image du jeu repart de zéro (s_lock tenu).
+void forgetGameImage()
+{
+    s_gameShownAt = 0;
+    s_wantGameImage = s_gameFrame = s_gameImage = false;
+}
+
+// La preuve que le flux montre le jeu (s_lock tenu) : le PC le voit à l'écran, et une image reçue
+// depuis n'est ni noire ni unie (fenêtre pas encore dessinée, capture d'Apollo qui redémarre).
+bool gameShown(bool onScreen, Uint32 now)
+{
+    if (!onScreen) {
+        forgetGameImage();
+        return false;
+    }
+    if (s_gameShownAt == 0) {
+        forgetGameImage();
+        s_gameShownAt = qMax<Uint32>(1, now);
+        s_wantGameImage = true;
+    }
+    return s_gameImage || (s_gameFrame && now - s_gameShownAt >= GAME_IMAGE_MAX);
+}
+
 // Le rideau du lancement se lève (sous le verrou) : il s'efface avec l'écran peint, comme le
 // fondu d'entrée d'un flux ordinaire. `why` : pour le journal.
 void launchLift(Uint32 now, const char* why)
@@ -1057,6 +1086,7 @@ void launchLift(Uint32 now, const char* why)
     }
     s_launchWait = false;
     s_gameGone = false;
+    forgetGameImage();
     qInfo("[launch] t=%lld : rideau levé après %u ms (%s)", QDateTime::currentMSecsSinceEpoch(),
           unsigned(now - s_launchWaitAt), why);
     if (s_reducedMotion) {
@@ -1154,7 +1184,8 @@ Uint32 sessionTick(Uint32, void*)
         return 0;
     }
     if (launch.known && s_leaving.isEmpty() && !s_open) {
-        switch (AudioMixerClient::curtainStep(s_launchWait, launch.gameOnScreen, s_gameSeen)) {
+        const bool shown = s_launchWait ? gameShown(launch.gameOnScreen, now) : launch.gameOnScreen;
+        switch (AudioMixerClient::curtainStep(s_launchWait, shown, s_gameSeen)) {
         case AudioMixerClient::Curtain::Lift: launchLift(now, "jeu à l'écran"); break;
         case AudioMixerClient::Curtain::Drop: launchDrop(now); break;
         case AudioMixerClient::Curtain::Keep: break;
@@ -1162,17 +1193,9 @@ Uint32 sessionTick(Uint32, void*)
         // Une vraie demande de Steam (contrat, sauvegarde cloud) : elle se montre, sans attendre A.
         if (s_launchWait && launch.steamWaiting) launchLift(now, "demande de Steam");
     }
-    // Jamais un noir sans fin : Companion muet, ou un jeu qu'il ne reconnaît pas.
-    if (s_launchWait) {
-        const Uint32 waited = now - s_launchWaitAt;
-        if (!launch.known && waited >= LAUNCH_SILENT) {
-            launchLift(now, "Companion muet");
-        }
-        else if (waited >= LAUNCH_WAIT_MAX) {
-            launchLift(now, "délai dépassé");
-        }
-    }
-    if (s_readySoundPending && launch.gameVisible && s_leaving.isEmpty()) {
+    // Companion muet, ou jeu qu'il ne reconnaît pas : l'écran de lancement reste, et propose « A : voir
+    // l'écran du PC » (LAUNCH_HINT). C'est le joueur qui choisit de voir Windows, jamais un délai.
+    if (s_readySoundPending && launch.gameVisible && !s_launchWait && s_leaving.isEmpty()) {
         playReady();
     }
     return SESSION_POLL_MS;
@@ -2299,7 +2322,10 @@ void readBattery()
 void openMenu()
 {
     const Uint32 now = SDL_GetTicks();
-    launchLift(now, "menu ouvert");   // le menu ne se dessine pas sous le rideau
+    // Le menu ne se dessine pas sous le rideau : il prend sa place, sur l'image du jeu et non sur le
+    // bureau du PC ; closeMenu le remet.
+    s_waitUnderMenu = s_launchWait;
+    s_launchWait = false;
     s_open = true;
     s_focus = RESUME;
     s_shotSub.clear();
@@ -2317,9 +2343,24 @@ void openMenu()
     if (s_system != nullptr) {
         s_consoleMuted = s_system->property("muted").toBool();
     }
-    s_wantFrame = true;   // l'image floutée remplacera le voile (offerFrame)
-    if (s_backdrop.isNull()) {
-        s_blurMix.set(0);
+    if (s_waitUnderMenu) {
+        if (s_launchImage.size() != s_screen) {
+            s_launchImage = StreamPainter::launchImage(s_launchSource, s_screen);
+        }
+        s_launchShow.set(0);
+        s_backdrop = s_launchImage;
+        if (s_backdrop.isNull()) {
+            s_backdrop = QImage(s_screen, QImage::Format_ARGB32_Premultiplied);
+            s_backdrop.fill(Qt::black);
+        }
+        s_blurMix.set(1);
+        s_veil.set(1);
+    }
+    else {
+        s_wantFrame = true;   // l'image floutée remplacera le voile (offerFrame)
+        if (s_backdrop.isNull()) {
+            s_blurMix.set(0);
+        }
     }
     s_closing.set(0);
     s_openMs.set(s_reducedMotion ? ENTRY_TOTAL : 0);
@@ -2349,6 +2390,13 @@ void closeMenu(bool sound = true)
     s_wantFrame = false;
     s_closing.go(1, CLOSE_MOVE, now, QEasingCurve::Linear);
     s_veil.go(0, SHEET_DIM_FADE, now);
+    if (s_waitUnderMenu) {      // le jeu n'était pas là : sessionTick lève s'il est arrivé entre-temps
+        s_waitUnderMenu = false;
+        s_launchWait = true;
+        s_curtain.set(1);
+        s_launchShow.set(s_launchImage.isNull() && s_artOnly ? 0 : 1);
+        s_backdrop = QImage();
+    }
     if (s_powerOpen) {
         s_powerOpen = false;
         s_powerMix.go(0, POWER_OUT, now);
@@ -3329,8 +3377,9 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_launchWanted = launchWanted;
     s_restored = info.value(QStringLiteral("restored")).toBool();
     s_readySoundPending = launchWanted || s_restored;
-    s_launchWait = false;
+    s_launchWait = s_waitUnderMenu = false;
     s_gameSeen = false;
+    forgetGameImage();
     s_artOnly = false;
     s_gameGone = false;
     s_endedOutside = false;
@@ -3432,7 +3481,7 @@ bool StreamMenu::isOpen()
 {
     QMutexLocker locker(&s_lock);
     // (pendant que le rideau attend le jeu aussi : manette, clavier et souris ne vont pas au PC ;
-    // Home ouvre le menu, qui lève le rideau)
+    // Home ouvre le menu, à la place du rideau)
     return s_launchWanted || ((s_open || s_launchWait) && s_session == Session::get());
 }
 
@@ -4075,6 +4124,25 @@ static void capturePauseBackdrop(const AVFrame* frame)
     }
 }
 
+// Le PC dit le jeu à l'écran : cette image le montre-t-elle déjà (gameShown) ? Fil du décodeur.
+static void findGameImage(const AVFrame* frame)
+{
+    static Uint32 lookedAt = 0;
+    const Uint32 now = SDL_GetTicks();
+    if (!s_wantGameImage || now - lookedAt < GAME_IMAGE_EVERY) {
+        return;
+    }
+    lookedAt = now;
+    const QImage small = snapshot(frame, 8);
+    const bool image = small.isNull() || StreamPainter::showsSomething(small);   // (format illisible : on montre)
+    QMutexLocker locker(&s_lock);
+    if (s_wantGameImage) {      // (sinon l'attente a changé pendant l'examen)
+        s_gameFrame = true;
+        s_gameImage = image;
+        s_wantGameImage = !image;
+    }
+}
+
 void StreamMenu::offerFrame(const AVFrame* frame)
 {
     captureIfWanted(frame);
@@ -4136,6 +4204,7 @@ void StreamMenu::offerFrame(const AVFrame* frame)
     }
 
     capturePauseBackdrop(frame);
+    findGameImage(frame);
 
     if (!s_wantFrame || !s_wantFrame.exchange(false)) {
         return;

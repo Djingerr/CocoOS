@@ -3,15 +3,11 @@
 // tourner AUCUNE boucle d'événements : il dort et relit l'instantané (Qt suspendu pendant le flux).
 
 #include "audiomixerclient.h"
+#include "../fakepc.h"
 
 #include <QCryptographicHash>
 #include <QDeadlineTimer>
-#include <QFile>
-#include <QHash>
-#include <QMutex>
-#include <QProcess>
 #include <QSslKey>
-#include <QSslServer>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThread>
@@ -19,99 +15,11 @@
 
 namespace {
 
-QByteArray reply(int code, const QByteArray& body = QByteArray())
-{
-    return "HTTP/1.1 " + QByteArray::number(code) + " X\r\nContent-Type: application/json\r\nContent-Length: "
-        + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
-}
-
 const QByteArray LIST = R"({"apps":[{"id":"cs2","name":"Counter-Strike 2","volume":0.85,"muted":false,"active":true,"game":true},
                                      {"id":"discord","name":"Discord","volume":0.6,"muted":true},
                                      {"id":"system","name":"Sons système","volume":1,"muted":false,"active":false,"game":false}]})";
 
 }
-
-// Le faux PC : répond selon `answers` (clé « GET /v1/audio », « POST /v1/audio/discord ») ;
-// sans réponse prévue, la requête reste en attente jusqu'à release().
-class FakePc : public QObject
-{
-    Q_OBJECT
-public:
-    QSslConfiguration ssl;
-    QMutex lock;
-    QHash<QByteArray, QByteArray> answers;
-    QList<QByteArray> requests;      // « POST /v1/audio/discord {"volume":0.5} »
-    QByteArray lastAuthorization;
-    QList<QPair<QByteArray, QTcpSocket*>> held;
-    quint16 port = 0;
-
-    void answer(const QByteArray& key, const QByteArray& response)
-    {
-        QMutexLocker l(&lock);
-        if (response.isEmpty()) answers.remove(key);
-        else answers.insert(key, response);
-    }
-    QList<QByteArray> log() { QMutexLocker l(&lock); return requests; }
-    int count(const QByteArray& prefix)
-    {
-        int n = 0;
-        for (const QByteArray& r : log()) n += r.startsWith(prefix);
-        return n;
-    }
-
-public slots:
-    void listen()
-    {
-        auto* server = new QSslServer(this);
-        server->setSslConfiguration(ssl);
-        connect(server, &QSslServer::pendingConnectionAvailable, this, [this, server] {
-            while (QTcpSocket* s = server->nextPendingConnection()) {
-                connect(s, &QIODevice::readyRead, this, [this, s] { read(s); });
-            }
-        });
-        server->listen(QHostAddress::LocalHost);
-        port = server->serverPort();
-    }
-    void release(const QByteArray& key)
-    {
-        QMutexLocker l(&lock);
-        for (int i = held.size() - 1; i >= 0; --i) {
-            if (held.at(i).first == key && answers.contains(key)) {
-                held.at(i).second->write(answers.value(key));
-                held.removeAt(i);
-            }
-        }
-    }
-
-private:
-    void read(QTcpSocket* s)
-    {
-        QByteArray buffer = s->property("buffer").toByteArray() + s->readAll();
-        for (;;) {
-            const int end = buffer.indexOf("\r\n\r\n");
-            if (end < 0) break;
-            const QByteArray head = buffer.left(end);
-            int length = 0;
-            QByteArray auth;
-            for (const QByteArray& line : head.split('\n')) {
-                const QByteArray l = line.trimmed();
-                if (l.toLower().startsWith("content-length:")) length = l.mid(15).trimmed().toInt();
-                if (l.toLower().startsWith("authorization:")) auth = l.mid(14).trimmed();
-            }
-            if (buffer.size() < end + 4 + length) break;
-            const QList<QByteArray> start = head.left(head.indexOf('\r')).split(' ');
-            const QByteArray key = start.value(0) + ' ' + start.value(1);
-            const QByteArray body = buffer.mid(end + 4, length);
-            buffer.remove(0, end + 4 + length);
-            QMutexLocker l(&lock);
-            requests.append(body.isEmpty() ? key : key + ' ' + body);
-            lastAuthorization = auth;
-            if (answers.contains(key)) s->write(answers.value(key));
-            else held.append({ key, s });
-        }
-        s->setProperty("buffer", buffer);
-    }
-};
 
 class TestAudioMixerClient : public QObject
 {
@@ -146,15 +54,7 @@ class TestAudioMixerClient : public QObject
 private slots:
     void initTestCase()
     {
-        QProcess openssl;
-        openssl.setWorkingDirectory(m_dir.path());
-        openssl.start(QStringLiteral("openssl"), { "req", "-x509", "-subj", "/CN=pc", "-newkey", "ec", "-pkeyopt",
-                      "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1", "-keyout", "k.pem", "-out", "c.pem" });
-        QVERIFY2(openssl.waitForFinished(15000) && openssl.exitCode() == 0, "openssl indisponible");
-        QFile certFile(m_dir.filePath(QStringLiteral("c.pem"))), keyFile(m_dir.filePath(QStringLiteral("k.pem")));
-        QVERIFY(certFile.open(QIODevice::ReadOnly) && keyFile.open(QIODevice::ReadOnly));
-        m_cert = QSslCertificate(&certFile);
-        m_key = QSslKey(&keyFile, QSsl::Ec);
+        QVERIFY2(fakePcCertificate(m_dir, m_cert, m_key), "openssl indisponible");
         m_fingerprint = QString::fromLatin1(m_cert.digest(QCryptographicHash::Sha256).toHex());
         m_pcThread.start();
         m_clientThread.start();
@@ -168,11 +68,7 @@ private slots:
     }
     void init()
     {
-        m_pc = new FakePc;
-        m_pc->ssl = QSslConfiguration::defaultConfiguration();
-        m_pc->ssl.setLocalCertificate(m_cert);
-        m_pc->ssl.setPrivateKey(m_key);
-        m_pc->ssl.setPeerVerifyMode(QSslSocket::VerifyNone);
+        m_pc = new FakePc(m_cert, m_key);
         m_pc->moveToThread(&m_pcThread);
         QMetaObject::invokeMethod(m_pc, "listen", Qt::BlockingQueuedConnection);
         QVERIFY2(m_pc->port != 0, "boucle locale indisponible (ip link set lo up)");
@@ -321,7 +217,7 @@ private slots:
     }
 
     // PC muet (liaison coupée) : après 2 s sans réponse, son dernier état n'est plus « connu » ;
-    // le rideau se lève alors au délai de secours et le flux reste ouvert (StreamMenu).
+    // le flux reste ouvert, et le rideau aussi (tst_streammenu : ce serait le bureau du PC).
     void sessionMuetteDevientInconnue()
     {
         m_pc->answer("GET /v1/session", reply(200, R"({"state":"READY","gameVisible":false})"));
@@ -391,7 +287,7 @@ private slots:
             QVERIFY2(!AudioMixerClient::sessionEnded(QLatin1String(state)), state);
     }
 
-    // Companion d'avant /v1/session (404) : jamais « connu », le rideau se lèvera seul.
+    // Companion d'avant /v1/session (404) : jamais « connu », A lèvera le rideau.
     void sessionCompanionAncien()
     {
         m_pc->answer("GET /v1/session", reply(404));

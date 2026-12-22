@@ -1,12 +1,19 @@
-// Le bouton micro pendant le flux : le vrai StreamMenu, une session factice.
+// Le bouton micro et le rideau du lancement pendant le flux : le vrai StreamMenu, une session factice.
 #include "streammenu.h"
 #include "miccontroller.h"
+#include "audiomixerclient.h"
+#include "streampainter.h"
+#include "../fakepc.h"
 #include "settings/streamingpreferences.h"
 #include "streaming/session.h"
 
 #include <Limelight.h>
 #include <SDL.h>
 #include <QtTest>
+
+extern "C" {
+#include <libavutil/frame.h>
+}
 
 #include <dlfcn.h>
 
@@ -75,6 +82,28 @@ void runStreamLoop()
     }
 }
 
+// Une image du flux : tout noir, ou un dégradé (le bureau comme le jeu).
+void streamFrame(bool black)
+{
+    AVFrame* frame = av_frame_alloc();
+    frame->format = AV_PIX_FMT_YUV420P;
+    frame->width = 640;
+    frame->height = 360;
+    av_frame_get_buffer(frame, 0);
+    for (int y = 0; y < 360; y++) {
+        for (int x = 0; x < 640; x++) frame->data[0][y * frame->linesize[0] + x] = black ? 16 : 16 + x / 3;
+    }
+    for (int plane = 1; plane < 3; plane++) memset(frame->data[plane], 128, 180 * frame->linesize[plane]);
+    StreamMenu::offerFrame(frame);
+    av_frame_free(&frame);
+}
+
+QByteArray session(const char* state, bool onScreen)
+{
+    return reply(200, QByteArray(R"({"sessionId":"s","gameId":"g","state":")") + state + R"(","gameVisible":)"
+                 + (onScreen ? "true" : "false") + R"(,"gameOnScreen":)" + (onScreen ? "true" : "false") + "}");
+}
+
 }
 
 class TstStreamMenu : public QObject
@@ -85,6 +114,11 @@ private slots:
     void initTestCase()
     {
         QCoreApplication::setOrganizationName(QStringLiteral("tst"));
+        QVERIFY2(fakePcCertificate(m_dir, m_certificate, m_key), "openssl indisponible");
+        m_pc = new FakePc(m_certificate, m_key);
+        m_pc->moveToThread(&m_pcThread);
+        m_pcThread.start();
+        QMetaObject::invokeMethod(m_pc, "listen", Qt::BlockingQueuedConnection);
         QVERIFY2(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_TIMER) == 0, SDL_GetError());
     }
     void init()
@@ -100,7 +134,13 @@ private slots:
         Session::s_current = nullptr;
         StreamMenu::takeExit();
     }
-    void cleanupTestCase() { SDL_Quit(); }
+    void cleanupTestCase()
+    {
+        SDL_Quit();
+        m_pcThread.quit();
+        m_pcThread.wait();
+        delete m_pc;
+    }
 
     void dualSense_leBoutonMicroCoupeEtRouvre()
     {
@@ -154,6 +194,67 @@ private slots:
         QVERIFY(!mic->muted());
     }
 
+    // Le PC finit de démarrer (22/12, 16 h 29) : son Companion se tait plus de 2 s bien après les 5
+    // premières secondes, le jeu arrive ensuite, d'abord noir. Le bureau ne se voit à aucun moment.
+    void rideau_leJeuEstLaPremiereImage()
+    {
+        launch();
+        m_pc->answer("GET /v1/session", session("READY", false));
+        play(3500, false);
+        m_pc->answer("GET /v1/session", QByteArray());      // muet
+        play(4000, false);
+        m_pc->answer("GET /v1/session", session("STREAMING", true));
+        QMetaObject::invokeMethod(m_pc, "release", Qt::BlockingQueuedConnection, Q_ARG(QByteArray, "GET /v1/session"));
+        play(1500, true);                                   // sa fenêtre, pas encore dessinée
+        QVERIFY(m_hidden);
+        QVERIFY(StreamMenu::isOpen());                      // (la manette ne va pas au PC)
+        play(1500, false);                                  // le jeu
+        QVERIFY(!StreamMenu::isOpen());
+        QCOMPARE(int(Overlay::OverlayManager::s_cover), 0);
+    }
+
+    // Jamais de réponse du PC : l'écran de lancement reste ; A le lève, à partir de 8 s.
+    void rideau_seulLeJoueurMontreLePc()
+    {
+        launch();
+        m_pc->answer("GET /v1/session", reply(404));
+        play(7000, false);
+        StreamMenu::onButton(SDL_CONTROLLER_BUTTON_A, false);
+        QVERIFY(m_hidden && StreamMenu::isOpen());
+        play(1500, false);
+        QVERIFY(m_hidden && StreamMenu::isOpen());
+        StreamMenu::onButton(SDL_CONTROLLER_BUTTON_A, false);
+        QVERIFY(!StreamMenu::isOpen());
+    }
+
+    // Home pendant l'attente : le menu sur l'image du jeu, puis de nouveau l'écran de lancement.
+    void rideau_leMenuNeMontrePasLeBureau()
+    {
+        launch();
+        m_pc->answer("GET /v1/session", session("READY", false));
+        play(500, false);
+        StreamMenu::toggle();
+        play(700, false);
+        StreamMenu::toggle();
+        play(700, false);
+        QVERIFY(m_hidden);
+        QVERIFY(StreamMenu::isOpen());
+        m_pc->answer("GET /v1/session", session("STREAMING", true));
+        play(1500, false);
+        QVERIFY(!StreamMenu::isOpen());
+    }
+
+    void image_noireOuUnieNeMontreRien()
+    {
+        QImage image(240, 135, QImage::Format_RGB32);
+        image.fill(QColor(12, 12, 12));
+        QVERIFY(!StreamPainter::showsSomething(image));
+        for (int i = 0; i < 16; i++) image.setPixel(100 + i % 4, 60 + i / 4, 0xffffffff);     // le curseur
+        QVERIFY(!StreamPainter::showsSomething(image));
+        for (int y = 40; y < 80; y++) for (int x = 60; x < 180; x++) image.setPixel(x, y, 0xffc0c0c0);     // un logo
+        QVERIFY(StreamPainter::showsSomething(image));
+    }
+
     void clavier_laToucheMicroCoupeEtRouvre()
     {
         void* sdl3 = dlopen("libSDL3.so.0", RTLD_LAZY | RTLD_NOLOAD);
@@ -192,8 +293,37 @@ private slots:
     }
 
 private:
+    // Un jeu lancé par le Companion, comme ConsoleHome : le rideau attend le jeu, le faux PC répond.
+    void launch()
+    {
+        Session::s_current = nullptr;
+        StreamMenu::takeExit();
+        StreamMenu::prepare(QStringLiteral("Jeu"), {}, QString(), nullptr,
+                            { { QStringLiteral("holdUntilGame"), true }, { QStringLiteral("watchSession"), true } });
+        Session::s_current = &m_session;
+        QMetaObject::invokeMethod(AudioMixerClient::instance(), "configure", Qt::BlockingQueuedConnection,
+                                  Q_ARG(QString, QStringLiteral("127.0.0.1")), Q_ARG(quint16, m_pc->port), Q_ARG(QString, QStringLiteral("jeton")),
+                                  Q_ARG(QString, QString::fromLatin1(m_certificate.digest(QCryptographicHash::Sha256).toHex())));
+        m_hidden = true;
+    }
+    // Le flux pendant `ms` ; m_hidden : le PC est resté caché à chaque image.
+    void play(int ms, bool black)
+    {
+        for (QElapsedTimer timer = started(); timer.elapsed() < ms; QTest::qWait(30)) {
+            streamFrame(black);
+            m_hidden = m_hidden && Overlay::OverlayManager::s_cover == 255;
+        }
+    }
+    static QElapsedTimer started() { QElapsedTimer timer; timer.start(); return timer; }
+
     Session m_session;
+    QTemporaryDir m_dir;
+    QSslCertificate m_certificate;
+    QSslKey m_key;
+    QThread m_pcThread;
+    FakePc* m_pc = nullptr;
+    bool m_hidden = true;
 };
 
-QTEST_GUILESS_MAIN(TstStreamMenu)
+QTEST_MAIN(TstStreamMenu)
 #include "tst_streammenu.moc"

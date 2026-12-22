@@ -11,4 +11,4 @@ root = ../../../../../..
 INCLUDEPATH += stub_inc ../.. $$root/app $$root/moonlight-common-c/moonlight-common-c/src
 SOURCES += tst_streammenu.cpp ../../streammenu.cpp ../../streampainter.cpp ../../haptics.cpp \
            ../../miccontroller.cpp ../../audiomixerclient.cpp
-HEADERS += ../../miccontroller.h ../../audiomixerclient.h
+HEADERS += ../../miccontroller.h ../../audiomixerclient.h ../fakepc.h

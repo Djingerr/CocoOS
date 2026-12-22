@@ -2373,6 +2373,21 @@ bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
     return solid;
 }
 
+bool StreamPainter::showsSomething(const QImage& small)
+{
+    int shades[33] = {};
+    for (int y = 0; y < small.height(); y++) {
+        for (int x = 0; x < small.width(); x++) {
+            shades[qGray(small.pixel(x, y)) / 8]++;
+        }
+    }
+    int most = 0;   // la teinte dominante, à cheval ou non sur deux classes
+    for (int i = 0; i < 32; i++) {
+        most = qMax(most, shades[i] + shades[i + 1]);
+    }
+    return qint64(most) * 100 < qint64(small.width()) * small.height() * 99;
+}
+
 QImage StreamPainter::launchImage(const QImage& source, QSize screen)
 {
     if (source.isNull() || screen.isEmpty()) {

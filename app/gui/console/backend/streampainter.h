@@ -311,6 +311,9 @@ QImage blurred(QImage small, QSize screen);
 // L'image de l'écran de lancement (LaunchFrame) : `source` couvrant l'écran, à peine agrandie
 // (Theme.launchDriftFrom), sous un voile noir (Theme.launchDim). Nulle si `source` l'est.
 QImage launchImage(const QImage& source, QSize screen);
+// L'image (réduite) montre quelque chose : ni noire ni unie, à 1 % près (le curseur de Windows y est
+// toujours).
+bool showsSomething(const QImage& small);
 
 // Couleur du point de qualité : mêmes seuils que la pastille de l'accueil
 // (Format.networkQuality) ; gris si la latence n'est pas encore connue.

@@ -90,6 +90,9 @@ Aujourd'hui il se lève sur des indices ambigus (Steam devant) et retombe sur un
 
 ### Phase 1 — Plus de Steam (environ 1 jour, un déploiement DJINGER)
 
+(22/12 : « Companion muet » et « 45 s » levaient encore le rideau sur le bureau, vu en vrai 10 s sur un PC tout juste
+démarré ; supprimés, et l'idée 4.2.6 est faite : pas de levée sur une image noire ou unie, 5 s au plus.)
+
 1. **Console** : supprimer la levée sur `steamPromptStable()` (`streammenu.cpp`, `sessionTick`). Restent
    : jeu à l'écran, menu Home, Companion muet, 45 s. Après 8 s sans jeu et avec Steam devant, afficher
    « Le PC attend peut-être une réponse — A pour voir » : c'est l'utilisateur qui lève.
