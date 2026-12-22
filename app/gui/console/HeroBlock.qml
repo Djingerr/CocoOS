@@ -255,7 +255,7 @@ Item {
     Column {
         id: column
         width: parent.width
-        spacing: Theme.homeActionsTop + (root.downloadFraction >= 0 ? Theme.homeDownloadSize + Theme.space3 : 0)
+        spacing: Theme.homeActionsTop + (root.downloadFraction >= 0 ? Theme.homeDownloadHeight + Theme.homeDownloadGap + Theme.homeDownloadSize + Theme.space3 : 0)
         Behavior on spacing {
             enabled: root.animated
             NumberAnimation { duration: Theme.homeTitleMove; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain }

@@ -408,7 +408,7 @@ QtObject {
     // Barre d'un téléchargement à distance, dans cet espace entre la méta et les boutons.
     readonly property int homeDownloadWidth: 200
     readonly property int homeDownloadHeight: 4
-    readonly property int homeDownloadGap: 10        // entre la barre et son pourcentage
+    readonly property int homeDownloadGap: 6         // entre la barre et son état, dessous
     readonly property int homeDownloadSize: 12       // pourcentage : Sora 500
     readonly property color homeDownloadTrack: inkA(0.2)
     readonly property int homeButtonsGap: 12
