@@ -145,12 +145,13 @@ FocusScope {
             anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.micPreviewGap
             spacing: Theme.micPreviewGap
             Repeater {
-                model: [{glyph: "B", text: qsTr("Retour"), key: "back"},
-                    {glyph: "LB", text: qsTr("Vue précédente"), key: "previous"},
+                // (l'ordre de ControllerLegend : B en dernier)
+                model: [{glyph: "LB", text: qsTr("Vue précédente"), key: "previous"},
                     {glyph: "RB", text: qsTr("Vue suivante"), key: "next"},
                     {glyph: "A", text: qsTr("Basculer"), key: "toggle"},
                     {glyph: "X", text: qsTr("Panneau"), key: "panel"},
-                    {glyph: "Y", text: qsTr("Niveau"), key: "level"}]
+                    {glyph: "Y", text: qsTr("Niveau"), key: "level"},
+                    {glyph: "B", text: qsTr("Retour"), key: "back"}]
                 PillButton {
                     required property var modelData
                     glyph: modelData.glyph; label: modelData.text

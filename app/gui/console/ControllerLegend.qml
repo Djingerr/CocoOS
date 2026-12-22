@@ -13,10 +13,22 @@ Row {
     property int glyphGap: Theme.legendGlyphGap
     signal triggered(string glyph)
 
+    // Un seul ordre sur tous les écrans, quel que soit celui de `hints` : directions et gâchettes,
+    // A, X, Y, LT, ≡, puis B, toujours en dernier, à droite. Un glyphe absent de la liste se range
+    // avant B ; à rang égal, l'ordre donné est gardé.
+    readonly property var order: ["↕", "↔", "←→", "LB", "RB", "LB RB", "A", "X", "Y", "LT", "≡"]
+    function rank(glyph) {
+        var r = order.indexOf(glyph)
+        return glyph === "B" ? order.length + 1 : r < 0 ? order.length : r
+    }
+    readonly property var sorted: hints.map(function(h, i) { return { h: h, i: i } })
+        .sort(function(p, q) { return rank(p.h.glyph) - rank(q.h.glyph) || p.i - q.i })
+        .map(function(p) { return p.h })
+
     spacing: Theme.legendGap
 
     Repeater {
-        model: root.hints
+        model: root.sorted
         Pressable {
             id: entry
             readonly property bool clickable: ["A", "B", "X", "Y"].indexOf(modelData.glyph) >= 0
