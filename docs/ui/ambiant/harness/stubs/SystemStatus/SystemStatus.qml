@@ -12,6 +12,7 @@ QtObject {
     property string deviceName: "Console de Coco"
     property var powerActions: ["suspend", "reboot", "poweroff"]
     property string lastPower: ""
+    property bool desktopApp: false       // vrai sur Windows
     // Réseau vers le PC : sondé quand ConsoleHome le demande (`probed`).
     property int latencyMs: 9
     property int jitterMs: 2

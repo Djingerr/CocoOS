@@ -9,6 +9,8 @@ n'importe quel PC Windows. HostCompanion sur Linux viendra ensuite.
   et chaque synchronisation avec moonlight-qt.
 - **Un fichier par système, le reste en commun.** `systemstatus.cpp` (commun), `systemstatus_linux.cpp`,
   `systemstatus_win.cpp` ; `wifisetup.cpp` (Linux), `wifisetup_win.cpp`. `app/app.pro` choisit.
+- **Sur Windows, CocoOS est une application qu'on ouvre et qu'on quitte** (choix de Coco, 2026-12-22) :
+  `SystemStatus.desktopApp` est vrai, le menu Home propose « Quitter CocoOS ». Pas de démarrage avec le PC.
 - **Une donnée absente se dit `-1` ou vide**, et l'interface la masque : aucun `Qt.platform.os` dans le QML.
 - **Rien de modifié en amont.** Le script Windows de moonlight-qt fabrique CocoOS tel quel, avec
   `QMAKEFLAGS=CONFIG+=embedded` dans l'environnement.
@@ -38,7 +40,7 @@ n'importe quel PC Windows. HostCompanion sur Linux viendra ensuite.
 
 ## Reste à faire
 
-1. Essai sur un vrai PC Windows : sons, manette, flux, menu en jeu, mise à l'échelle de l'écran.
+1. Essai à la main sur Windows (une machine virtuelle, plus tard ; aucun PC disponible aujourd'hui) : sons, manette, flux, menu en jeu, mise à l'échelle de l'écran.
 2. Micro sur Windows (`micstreamer.cpp`, `micsystem.cpp`).
 3. Installeur Windows à notre nom ; celui de moonlight-qt (`wix/`) installe « Moonlight ».
 4. Paquet Linux (AppImage par `scripts/build-appimage.sh`, même option).

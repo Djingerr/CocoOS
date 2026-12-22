@@ -1263,12 +1263,13 @@ FocusScope {
         // L'alimentation : le menu de MenuAlimentation (directement, sans partie en cours).
         var power = SystemStatus.powerActions.length > 0
         var profiles = profileList.length > 1
-        if (running === "" && !profiles) {
+        if (running === "" && !profiles && !SystemStatus.desktopApp) {
             if (power) powerMenu.open()
             return
         }
         if (profiles) actions.push({ label: qsTr("Changer de profil"), key: "profiles" })
         if (power) actions.push({ label: qsTr("Alimentation"), key: "power" })
+        if (SystemStatus.desktopApp) actions.push({ label: qsTr("Quitter CocoOS"), key: "app" })
         homeMenu.message = running !== "" ? qsTr("%1 est en cours sur %2.").arg(running).arg(activeHostName) : ""
         homeMenu.actions = actions
         homeMenu.open()
@@ -1437,6 +1438,9 @@ FocusScope {
             confirmDialog.ask(qsTr("Quitter %1 ?").arg(running),
                               qsTr("Toute progression non sauvegardée sera perdue."),
                               qsTr("Quitter"), function() { home.quitRunningGame() }, qsTr("Fermeture du jeu"))
+        } else if (key === "app") {
+            console.info("[console-ui] Quitter CocoOS")
+            Qt.quit()                       // (un jeu ouvert le reste sur le PC, comme « Le laisser ouvert »)
         } else if (key === "power") {
             Qt.callLater(powerMenu.open)    // (après la fermeture du menu Home, qui rend la manette à l'accueil)
         } else if (key === "suspend") {

@@ -61,6 +61,8 @@ class SystemStatus : public QObject
     // Actions d'alimentation que logind autorise sans mot de passe, parmi
     // "suspend", "reboot", "poweroff" (lues une fois, par start()).
     Q_PROPERTY(QStringList powerActions READ powerActions NOTIFY changed)
+    // CocoOS est une application qu'on ouvre et qu'on quitte (Windows), pas la machine entière.
+    Q_PROPERTY(bool desktopApp READ desktopApp CONSTANT)
     // Réseau vers le PC sondé (probeHost) : latence (médiane) et gigue, en ms ; -1 sans mesure.
     Q_PROPERTY(int latencyMs READ latencyMs NOTIFY networkChanged)
     Q_PROPERTY(int jitterMs READ jitterMs NOTIFY networkChanged)
@@ -88,6 +90,11 @@ public:
     QString deviceName() const;
     // Place libre sur le disque du système, en octets (-1 si inconnue) : lue à la demande.
     QStringList powerActions() const { return m_powerActions; }
+#ifdef Q_OS_WIN
+    bool desktopApp() const { return true; }
+#else
+    bool desktopApp() const { return false; }
+#endif
     int latencyMs() const { return m_latencyMs; }
     int jitterMs() const { return m_jitterMs; }
     int brightness() const { return m_brightness; }

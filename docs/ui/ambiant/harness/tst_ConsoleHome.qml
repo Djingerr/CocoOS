@@ -1390,6 +1390,18 @@ Item {
             keyClick(Qt.Key_Escape); verify(!power.opened)   // B l'annule
         }
 
+        // Windows : CocoOS se quitte par le menu Home, même sans partie ni second profil.
+        function test_9i_homeMenuQuitsTheDesktopApp() {
+            SystemStatus.desktopApp = true
+            InputStatus.homePressed()
+            var menu = dialog("Menu")
+            SystemStatus.desktopApp = false
+            verify(menu && menu.activeFocus)
+            compare(menu.labels, ["Alimentation", "Quitter CocoOS"])
+            InputStatus.homePressed()
+            verify(!menu.opened)
+        }
+
         // Une partie en cours : le menu Home garde Reprendre / Quitter, et « Alimentation » mène
         // au menu d'alimentation.
         function test_9i_homeMenuDuringAGame() {
