@@ -1558,6 +1558,9 @@ FocusScope {
             if (launchIndex >= 0 && !launchWaking) launchFailed("")
             return
         }
+        // Il a répondu : le réveil d'office a fait son temps. Éteint plus tard (d'ici, d'un téléphone,
+        // sur place), le PC le reste : la console ne le rallume plus d'elle-même.
+        autoWakeDone = true
         // Il vient de se réveiller : « PC-Salon est en ligne », un instant (MotionReveilPC).
         if (waking) {
             hostJustWoke = true

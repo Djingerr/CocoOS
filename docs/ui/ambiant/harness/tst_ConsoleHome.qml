@@ -1184,6 +1184,20 @@ Item {
             home.rebuildAppModel()
         }
 
+        // Le réveil d'office est celui du démarrage : un PC vu en ligne puis éteint le reste.
+        function test_9h2_pcTurnedOffLaterStaysOff() {
+            var pc = home.computerModel
+            pc.setProperty(0, "online", false)
+            home.autoWakeDone = false
+            pc.setProperty(0, "online", true)
+            var wakes = pc.wakes
+            pc.setProperty(0, "online", false)
+            wait(Theme.autoWakeDelay + 500)
+            compare(pc.wakes, wakes)
+            verify(!home.waking)
+            pc.setProperty(0, "online", true)
+        }
+
         // Bouton Home sans partie en cours : le menu d'alimentation (MenuAlimentation) ; ◀ ▶
         // choisissent, A suffit (au relâché), Home le referme.
         function test_9i_homeButtonOpensThePowerMenu() {
