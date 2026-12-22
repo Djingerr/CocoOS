@@ -6,7 +6,7 @@ Branch: console-ui
 Base: 091c2364231e646f0aac7fd4c0d06260dcce94f8
 
 
-## 22/12 — relais d'alimentation, code oublié, micro en jeu (branche `integration/2026-12-22`, pas encore dans `console-ui`)
+## 22/12 — relais d'alimentation, code oublié, micro en jeu (dans `console-ui` le 22/12)
 
 - **Relais** (`PowerRelay.qml`) : LAN Panel (dépôt frère de Coco, sur un Raspberry Pi 1) allume le PC par Wake-on-LAN local et l'éteint par SSH (`shutdown /s`). La console lui parle en HTTP (`POST /wake/<nom>`, `POST /shutdown/<nom>`, `GET /api/status`) : rien de neuf côté HostCompanion. LAN Panel n'a pas d'authentification : réseau local ou Tailscale seulement.
   - Réglages › PC et streaming › Relais d'alimentation : l'adresse (vide : retiré) ; une seule machine connue est prise d'office. `consoleConfig.powerRelay` : `{ address, machine, host, proven }`.
@@ -88,7 +88,7 @@ Essayer la première configuration sans toucher à la console : copier `Moonligh
 
 ## Prochaine action
 
-Essais réels par Coco (relais d'abord, chez lui) ; fusion de `integration/2026-12-22` avec son accord ; audit Orange Pi quand la carte arrive ; purge des anciens commits par GitHub (Coco).
+Essais réels par Coco (relais d'abord, chez lui) ; audit Orange Pi quand la carte arrive ; purge des anciens commits par GitHub (Coco).
 
 ## Commits
 

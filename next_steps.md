@@ -18,7 +18,7 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Sons saturés à la molette / au pavé tactile | Terminée | `tst_Sounds` ; Coco : plus de grésillement |
 | Manette Bluetooth « connectée mais inerte » (clone DS4) | À vérifier | Bluetooth de KDE Connect coupé, `UserspaceHID=false` ; suivre les reconnexions ; image Orange Pi sans recherche Bluetooth de fond |
 | Dépôt public nettoyé (adresse, IP, co-signatures) | En cours | branches publiées remplacées et `console-ui` publié le 22/12 ; reste (Coco) : demander à GitHub la purge des anciens commits, masquer l'adresse dans les réglages GitHub |
-| Relais d'alimentation : allumer / éteindre le PC par un Raspberry Pi (LAN Panel), même loin de la maison | À vérifier | `integration/2026-12-22` : `PowerRelay.qml`, Réglages › PC et streaming ; `tst_PowerRelay`, `test_5i4`-`5i6` ; vrai Pi lu en 58 ms ; aucune extinction ni aucun réveil réels |
+| Relais d'alimentation : allumer / éteindre le PC par un Raspberry Pi (LAN Panel), même loin de la maison | À vérifier | dans `console-ui` le 22/12 : `PowerRelay.qml`, Réglages › PC et streaming ; `tst_PowerRelay`, `test_5i4`-`5i6` ; vrai Pi lu en 58 ms ; aucune extinction ni aucun réveil réels |
 | Audit mémoire / perf Orange Pi 5B (4 Go, une seule version) | À faire | vraie application, 200 jeux, fuite sur 1 h, effets ; harnais : 371-379 Mo |
 | Profils niveau 2 : un compte Steam par profil | À vérifier | aucune bascule réelle (2e compte sur DJINGER) ; « Code oublié » fait (Y sur le pavé, code affiché par le PC), à essayer avec le vrai PC |
 | Profils : un compte Epic par profil | Bloquée | décision de Coco : copier la session du lanceur Epic n'est pas fiable ; piste : un dossier Legendary par compte (HANDOFF) |
@@ -30,8 +30,7 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Flux : coupure, gel, latence H2, débit 10 / 40 Mb/s | À vérifier | coupure réelle (H6), bon réseau ; pistes : `docs/stream/STREAM-OPTIMISATION.md` |
 | Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi 5B pas encore là |
 
-Prochaine action : essais réels par Coco (relais d'abord, chez lui) ; fusion de `integration/2026-12-22` dans
-`console-ui` avec son accord ; mesures H2 console fermée ; audit Orange Pi quand la carte arrive.
+Prochaine action : essais réels par Coco (relais d'abord, chez lui) ; mesures H2 console fermée ; audit Orange Pi quand la carte arrive.
 Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches. Ses identifiants de commit sont ceux d'avant
 la réécriture du 22/12.
