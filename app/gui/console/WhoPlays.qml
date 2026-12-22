@@ -68,7 +68,7 @@ FocusScope {
             activate()
     }
 
-    Rectangle { anchors.fill: parent; color: Theme.scrim(0.92) }
+    Rectangle { anchors.fill: parent; color: Theme.scrim(Theme.whoVeil) }
     MouseArea { anchors.fill: parent; onClicked: root.close() }
 
     Text {

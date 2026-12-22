@@ -645,6 +645,8 @@ QtObject {
     // Le profil actif dans la barre haute : avatar rond.
     readonly property int profileAvatarSize: 26
     // « Qui joue ? » (WhoPlays) : grands avatars et prénoms.
+    // Voile sous « Qui joue ? » : en clair, l'encre sombre des titres de l'accueil se lisait au travers à 92 %.
+    readonly property real whoVeil: light ? 0.97 : 0.92
     readonly property int whoTitleSize: 36
     readonly property int whoGap: 28
     readonly property int whoAvatar: 150
