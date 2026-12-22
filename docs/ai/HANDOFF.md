@@ -6,6 +6,12 @@ Branch: console-ui
 Base: 71ad079283a96d871cc1e40b4b66b00d6d360e3a
 
 
+## 22/12 — suggestions de design (branche `design/suggestions`, pas encore dans `console-ui`)
+
+- Coco a retenu les 22 suggestions restantes. Trois branches en parallèle, un commit par suggestion avec captures avant / après : `design/accueil` (1-7, 23), `design/reglages` (8, 11, 12, 14-16, 18), `design/commun-demarrage` (9, 10, 13, 17, 19, 21, 22). Réunies dans `design/suggestions` (seul conflit : `qml_en.qm`, régénéré). Détail par numéro : fin de `docs/ui/suggestions-design-2026-12-21.md`.
+- Choix faits sans Coco : texte du téléchargement aligné à gauche sous la barre (centré, il bougeait) ; segments seulement pour Apparence et Langue ; fondu des rubriques au prix d'une image d'attente (~16 ms) ; veille claire en gris #CDCDD3. La 10 était déjà faite le 21/12, la 22 n'était pas un défaut.
+- Nouveautés : un seul point de bascule du thème dans `ConsoleHome` (`appliedAppearance`, copie de l'écran) ; tri des légendes dans `ControllerLegend` ; lignes d'information non focalisables (`tst_SettingsListInfo`) ; harnais `do=dl:<n>`, `badart=`, `idle=`.
+
 ## 21-22/12 — bugs graphiques, manettes, dépôt public (dans `console-ui` le 22/12)
 
 - **Fusion (22/12, accord de Coco) :** `revue/graphisme` (revue de fiabilité ci-dessous + correctifs graphiques + correctifs des 21-22/12) fusionnée en avance rapide dans `console-ui`, puis les 6 commits `docs(stream)` écrits le 16/12 sur GitHub (`docs/stream/STREAM-OPTIMISATION.md`). Vérifié sur la branche : build embedded OK, `scripts/dev/test.sh` 48/48, `tst_system` 22/22. Coco : « les bugs ont bien été corrigés ».
@@ -56,6 +62,7 @@ Console « j'allume, je joue » fiable et lisible à la manette ; flux stable et
 
 ## Tests
 
+22/12, `design/suggestions` réunie : build embedded PASS, `test.sh` 49/49 PASS, `i18n.sh --check` PASS.
 22/12, Fedora 43, `revue/graphisme` (= `console-ui` à la fusion) : build embedded PASS, `scripts/dev/test.sh` 48/48 PASS, `tst_system` 22/22 PASS ; harnais 371-379 Mo au pic. NON EXÉCUTÉ : build vanilla depuis le 16/12, Orange Pi, coût CPU de la lecture 10 ms, vrai flux depuis la revue.
 Essayer la première configuration sans toucher à la console : copier `Moonlight.conf` dans un dossier, y mettre `setupDone=false`, lancer `XDG_CONFIG_HOME=<dossier> app/moonlight` ; pas « Réinitialiser la console » (elle oublie DJINGER).
 
@@ -71,7 +78,7 @@ Essayer la première configuration sans toucher à la console : copier `Moonligh
 
 ## Prochaine action
 
-Coco choisit les suggestions de design (`docs/ui/suggestions-design-2026-12-21.md`) ; publier `console-ui` (accord) ; essais réels de la revue ; audit Orange Pi.
+Coco essaie `design/suggestions`, puis fusion dans `console-ui` (accord) ; publier `console-ui` (accord) ; essais réels de la revue ; audit Orange Pi.
 
 ## Commits
 

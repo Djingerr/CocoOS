@@ -4,8 +4,8 @@ Relevées pendant la chasse aux bugs graphiques du 21/12 : captures et vidéos d
 1920x1080. Ce ne sont pas des bugs, ce sont des choix de goût. **Coco choisit les numéros à
 appliquer.** ★ = recommandée.
 
-État : rien d'appliqué, sauf la n° 20, corrigée avec les défauts du démarrage
-(`Première configuration : l'étape du code garde les points d'étape et l'en-tête…`).
+État au 22/12 : Coco a retenu toutes les suggestions. Elles sont faites sur la branche `design/suggestions`
+(détail en fin de fichier), sauf la 20, déjà faite le 21/12, et la 22, qui n'était pas un défaut.
 
 ## Accueil
 
@@ -58,3 +58,37 @@ appliquer.** ★ = recommandée.
 
 23. ★ Au lancement, quand la jaquette et le fond sont la même image, supprimer le fondu ou le
     raccourcir.
+
+## Suite donnée (22/12, branche `design/suggestions`)
+
+Un commit par suggestion, avec captures avant / après du harnais en 1920x1080. Build embedded PASS,
+`scripts/dev/test.sh` 49/49 PASS, `i18n.sh --check` PASS sur la branche réunie.
+
+| N° | Ce qui a changé | Commit |
+|---|---|---|
+| 1 | « Réessayez avec A » seulement sur le jeu en échec ; sinon la bulle nomme le jeu, et suit la sélection | `1807d1ae` |
+| 2 | Jaquette absente ou en échec : carte de verre immobile, sans nom en double ; balayage pendant le chargement seulement | `65179215` |
+| 3 | Description tronquée : sa 3ᵉ ligne s'efface vers le bas | `0f24987a` |
+| 4 | « Aucun jeu sur ce PC » : A « Rechercher à nouveau » (`CompanionClient.refreshLibrary`) | `bef52116` |
+| 5 | État sous la barre, chiffres de même largeur, barre de largeur fixe ; texte aligné à gauche (à juger) | `aaa63f4c` |
+| 6 | « Parcourir » masqué pour une liste d'un élément, « Plus d'infos » pour une entrée sans fiche | `7e8d0031` |
+| 7 | Voile de « Qui joue ? » en clair : 92 → 97 % (`whoVeil`) ; le sombre ne change pas | `5647d360` |
+| 8 | Page Micro : focus en fond plein ; anneau retiré | `07c7ef5c` |
+| 9 | Légendes triées par `ControllerLegend` : directions et gâchettes, A, X, Y, LT, ≡, B en dernier | `8c87b4ba` |
+| 10 | Déjà fait le 21/12 (`80b9192e`) ; la carte centrée prend `radiusSheet` | `344bef8d` |
+| 11 | Chevron seulement vers un sous-écran ; segments Sombre / Clair et Français / English | `81852350` |
+| 12 | Photo du profil (`ProfileAvatar`) ; « A : options » retiré | `887894eb` |
+| 13 | Changement de thème en fondu de 200 ms (copie de l'écran prise avant, libérée après) | `ef41563b` |
+| 14 | Réglages avancés : les lignes partent avec la carte (délai 0, 30 ms par ligne) | `df925f41` |
+| 15 | Rubriques : l'ancienne page s'efface en 140 ms (une image d'attente, ~16 ms) | `a640a681` |
+| 16 | Une couleur par rubrique ; le PC ne suit plus l'accent | `86408531` |
+| 17 | « @ » à 20 px, « @ » et « . » sur la ligne de base des autres touches | `9ee50cad` |
+| 18 | Lignes d'information sautées par la manette, le clavier et la souris ; la page défile quand même | `81c4922c`, `d2180921` |
+| 19 | Veille en clair : gris doux #CDCDD3, encre sombre, voiles tirés vers ce gris | `3ccb743b` |
+| 21 | Le O va droit à la jaquette en 800 ms ; l'accueil arrive 800 ms plus tôt | `81f3a4e4` |
+| 22 | Pas un défaut : sans réglage de région, la langue décide de tout ; « France » serait faux en anglais | — |
+| 23 | Même image pour la jaquette et le fond : plus de fondu entre deux cadrages | `9cdb9d8b` |
+
+À vérifier sur la vraie console : fondus (thème, rubriques, description) et dépliage sur la Mali de
+l'Orange Pi ; gris de la veille dans une pièce sombre ; segments à la manette ; avatars avec de vraies
+photos ; nouveau mouvement du O ; légende du clavier qui commence par « LB RB ».

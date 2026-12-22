@@ -12,7 +12,7 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 |---|---|---|
 | Revue de fiabilité (21/12) : client, accueil, téléchargements, harnais | À vérifier | `test.sh` 48/48 ; en vrai : désinstaller puis retélécharger Delores, couper le Companion et le voir revenir, bascule Steam, désappairer puis réappairer, Wi-Fi coupé pendant un lancement |
 | Chasse aux bugs graphiques (21-22/12) | Terminée | 44 défauts sur 46 corrigés, captures 1920x1080 avant / après ; Coco : « les bugs ont bien été corrigés » (22/12) |
-| Suggestions de design (23) | À faire | `docs/ui/suggestions-design-2026-12-21.md` : Coco choisit les numéros |
+| Suggestions de design (22 retenues par Coco) | À vérifier | branche `design/suggestions` (22/12) : build PASS, `test.sh` 49/49 ; détail et commits en fin de `docs/ui/suggestions-design-2026-12-21.md` ; Coco essaie, puis fusion dans `console-ui` (accord) |
 | Manettes : latence (lecture 10 ms), titre plus vif, stick bloqué, roulette au stick droit | À vérifier | tests PASS ; Coco : « ça marche mieux » ; coût CPU de la lecture 10 ms NON MESURÉ ; roulette : 12 crans par tour à juger |
 | Carrousel après RB / LB (jaquettes hors de vue) | Terminée | `tst_CoverFlow::test_otherListKeepsTheSelectionInView` ; confirmé par Coco le 22/12 |
 | Sons saturés à la molette / au pavé tactile | Terminée | `tst_Sounds` ; Coco : plus de grésillement |
@@ -28,7 +28,7 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Flux : coupure, gel, latence H2, débit 10 / 40 Mb/s | À vérifier | coupure réelle (H6), bon réseau ; pistes : `docs/stream/STREAM-OPTIMISATION.md` |
 | Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi 5B pas encore là |
 
-Prochaine action : Coco choisit ses suggestions de design ; publier `console-ui` sur GitHub (accord de Coco) ; essais réels des
+Prochaine action : Coco essaie `design/suggestions` (raccourci du bureau), puis fusion dans `console-ui` ; publier `console-ui` sur GitHub (accord de Coco) ; essais réels des
 « À vérifier » (Delores, Companion coupé, bascule Steam) ; audit Orange Pi ; fusion de HostCompanion `revue/integration` (accord).
 Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches. Ses identifiants de commit sont ceux d'avant
