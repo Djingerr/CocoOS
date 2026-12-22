@@ -56,8 +56,9 @@ FocusScope {
     }
     // Passe du menu à la page (`on`) ou de la page au menu.
     function focusContent(on) {
-        // (une page vide, ou de lignes inertes seulement — « Aucun réseau trouvé » —, ne prend pas la main)
-        if (on && rows.every(function(r) { return r.inert === true })) {
+        // (une page vide, ou de lignes d'information seulement — « Aucun réseau trouvé », Batterie —,
+        // ne prend pas la main)
+        if (on && !content.anySelectable()) {
             Sounds.play("edge")
             return
         }
@@ -256,8 +257,9 @@ FocusScope {
         // information) ; curseur en ligne : ce qu'il fait, comme les captures R de Réglages › Micro.
         hints: {
             var back = { glyph: "B", label: qsTr("Retour") }
-            if (!root.contentFocused)
-                return [ { glyph: "RB", label: qsTr("Page") }, { glyph: "A", label: qsTr("Ouvrir") }, back ]
+            if (!root.contentFocused)    // (une page sans rien à choisir ne s'ouvre pas)
+                return content.anySelectable() ? [ { glyph: "RB", label: qsTr("Page") }, { glyph: "A", label: qsTr("Ouvrir") }, back ]
+                                               : [ back ]
             var a = content.aHint()
             if (content.currentRow && content.currentRow.inline) return [ back, a ]
             return [ { glyph: "LB", label: qsTr("Menu") } ].concat(a ? [a] : [], [back])

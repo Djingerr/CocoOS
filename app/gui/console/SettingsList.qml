@@ -26,8 +26,10 @@ import QtQuick.Effects
 // - information { info: true, sub, stats: [{ label, value }] } : grande tuile, titre,
 //   sous-titre et chiffres à droite (réseau connecté).
 // - niveau { meter: MicController, height } : le vu-mètre du micro (VuMeter), sans valeur.
-// - message { inert: true } : une ligne qui dit seulement (« Aucun réseau trouvé ») ; une page
-//   des Réglages qui n'a que ça ne prend pas la manette.
+// - message { inert: true } : une ligne qui dit seulement (« Aucun réseau trouvé »).
+// Une ligne sans rien à faire (ni action, ni options, ni curseur, ni appui maintenu : information,
+// niveau, message, « Nom », « Version ») ne se choisit pas : la manette, le clavier et la souris la
+// sautent (`selectable`). Une page des Réglages qui n'a que de ces lignes ne prend pas la manette.
 // - `inline` (curseur) : libellé, piste épaisse et valeur sur une ligne.
 // Ornements : `tile: { color, icon }` (tuile de couleur, icône blanche), `sub` (sous-titre :
 // ligne à deux étages), `lock` (cadenas), `bars` (0 à 4 : signal d'un réseau), `badge`
@@ -121,11 +123,17 @@ FocusScope {
         var r = rows[i]
         return r !== undefined && (r.hidden === true || r.advanced === true && !showAdvanced)
     }
+    function selectable(i) {
+        var r = rows[i]
+        return r !== undefined && !isHidden(i)
+            && (r.action === true || r.options !== undefined || r.slider === true || r.hold === true)
+    }
     function firstShown(from, dir) {
         for (var i = from; i >= 0 && i < rows.length; i += dir)
-            if (!isHidden(i)) return i
+            if (selectable(i)) return i
         return 0
     }
+    function anySelectable() { return rows.some(function(r, i) { return selectable(i) }) }
     readonly property int advancedCount: rows.filter(function(r) { return r.advanced === true }).length
     // Délai avant que les lignes ne glissent à leur nouvelle place : nul quand on ouvre les
     // réglages avancés (le dessous fait d'abord la place), le temps que les lignes repliées
@@ -202,6 +210,13 @@ FocusScope {
         // (la première ligne d'une carte montre aussi son intitulé)
         if (layout.items[current] && layout.items[current].first)
             top -= Theme.listSectionHeight + Theme.listSectionBelow
+        // (les lignes d'information au-dessus de la première ligne choisissable, ou sous la
+        // dernière, se voient aussi : en remontant tout en haut, on voit le début de la page)
+        var above = false, below = false
+        for (var i = 0; i < rows.length; i++)
+            if (i !== current && selectable(i)) { if (i < current) above = true; else below = true }
+        if (!above) top = 0
+        if (!below) bottom = Math.max(bottom, layout.height)
         var next = scroll
         if (bottom > next + height) next = bottom - height
         if (top < next) next = top
@@ -238,9 +253,11 @@ FocusScope {
         }
         syncFocusKey()
         Qt.callLater(function() {
-            // La ligne en focus vient d'être repliée : on remonte à la ligne visible au-dessus.
-            while (root.current > 0 && root.isHidden(root.current)) root.current--
-            if (root.current >= root.rows.length) root.current = Math.max(0, root.rows.length - 1)
+            // La ligne en focus vient d'être repliée (ou ne se choisit plus) : on remonte à la ligne
+            // choisissable au-dessus, sinon à la première.
+            var at = Math.min(root.current, root.rows.length - 1)
+            while (at > 0 && !root.selectable(at)) at--
+            root.current = root.selectable(at) ? at : root.firstShown(0, 1)
             root.revealCurrent()
         })
     }
@@ -248,7 +265,7 @@ FocusScope {
     // --- Navigation ---
     function step(dir) {
         var next = current + dir
-        while (next >= 0 && next < rows.length && isHidden(next)) next += dir
+        while (next >= 0 && next < rows.length && !selectable(next)) next += dir
         if (next < 0 || next >= rows.length) {
             Sounds.play("edge")
             return
@@ -265,7 +282,7 @@ FocusScope {
     // La souris bouge sur la ligne `i` : la sélection y vient (pas pendant un appui, ni en
     // tirant un curseur).
     function pointRow(i) {
-        if (i !== current && !pressing && !dragging && !isHidden(i)) moveTo(i)
+        if (i !== current && !pressing && !dragging && selectable(i)) moveTo(i)
     }
     function refuse(row) {
         var line = lineRepeater.itemAt(current)
@@ -767,7 +784,7 @@ FocusScope {
                 readonly property var row: root.rows[index] || ({ label: "", options: [""], index: 0 })
                 readonly property var place: root.layout.items[index] || ({ y: 0, height: 0, first: false, last: false })
                 readonly property bool focused: root.current === index
-                readonly property bool lit: focused && root.highlighted
+                readonly property bool lit: focused && root.highlighted && root.selectable(index)
                 readonly property var m: root.metrics
                 readonly property color ink: Theme.ink
                 readonly property color valueInk: row.auto === true ? Theme.ink3
@@ -1300,6 +1317,7 @@ FocusScope {
 
                 HoverArea {
                     anchors.fill: parent
+                    enabled: root.selectable(line.index)    // (une ligne d'information ne s'éclaire pas au survol)
                     onPointed: root.pointRow(line.index)
                     onPressed: if (line.row.hold && line.focused) root.pressing = true
                     onReleased: if (line.row.hold) root.pressing = false
