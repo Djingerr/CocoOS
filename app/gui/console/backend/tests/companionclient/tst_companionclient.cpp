@@ -543,6 +543,41 @@ private slots:
         QTest::qWait(300);
         QVERIFY(host.received.isEmpty());                // plus aucune requête authentifiée
     }
+    // Liaison refaite par une console déjà liée (code de profil oublié) : code refusé, code expiré, PC
+    // muet ou abandon, l'ancien jeton reste, en mémoire et sur le disque ; seul un succès le remplace.
+    void liaisonRefaiteGardeLeJetonJusquAuSucces() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        QByteArray confirm = http(403, R"({"error":{"code":"PAIR_CODE_INVALID"}})");
+        host.answer = [&](const QByteArray& r) {
+            return r.contains("/v1/pair/start") ? http(200, R"({"pairingId":"0123456789abcdef0123456789abcdef","expiresInSec":120})")
+                 : r.contains("/v1/pair/confirm") ? confirm : QByteArray();
+        };
+        CompanionClient client;
+        host.pair(client);
+        client.persist();
+        client.m_infoVerified = true;
+        const auto saved = [] { return QSettings().value(QStringLiteral("ConsoleUi/companion/token")).toString(); };
+        QSignalSpy started(&client, &CompanionClient::pairingStarted);
+        QSignalSpy failed(&client, &CompanionClient::pairingFailed);
+        QSignalSpy done(&client, &CompanionClient::pairingSucceeded);
+        client.startPairing(QStringLiteral("Console"));
+        QTRY_COMPARE_WITH_TIMEOUT(started.size(), 1, 10000);
+        QVERIFY(client.paired());
+        for (const QByteArray& answer : { confirm, http(410, R"({"error":{"code":"PAIR_EXPIRED"}})"), http(500) }) {
+            confirm = answer;
+            const int before = failed.size();
+            client.confirmPairing(QStringLiteral("000000"));
+            QTRY_COMPARE_WITH_TIMEOUT(failed.size(), before + 1, 10000);
+            QCOMPARE(client.m_token, QStringLiteral("jeton"));
+            QCOMPARE(saved(), QStringLiteral("jeton"));
+        }
+        confirm = http(200, R"({"token":"nouveau","hostName":"PC"})");
+        client.confirmPairing(QStringLiteral("123456"));
+        QTRY_COMPARE_WITH_TIMEOUT(done.size(), 1, 10000);
+        QCOMPARE(client.m_token, QStringLiteral("nouveau"));
+        QCOMPARE(saved(), QStringLiteral("nouveau"));
+    }
     // Cache d'images plein (256 Mo) : les plus anciennes des images que la bibliothèque ne montre
     // plus partent jusqu'à 80 % du plafond ; une image montrée reste ; rien à retirer : refus.
     void cachePleinFaitDeLaPlace() {

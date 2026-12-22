@@ -89,6 +89,7 @@ QtObject {
     signal libraryChanged()
     signal pairingFailed(string code, int retryAfterSec)
     signal pairingSucceeded()
+    signal errorOccurred(string message)
     signal pairingRevoked()             // 401 : le vrai oublie son jeton (paired faux) avant de l'émettre
     signal moonlightPinFailed(string pin)
     signal launchStateChanged(string sessionId, string gameId, string state)

@@ -180,7 +180,8 @@ const char* const SOUND_FILES[][2] = {
     { "volume_tick", "reg_volume_cran" }, { "volume_limit", "nav_butee" }, { "brightness_tick", "reg_curseur_cran" },
     { "slider_limit", "nav_butee" }, { "battery_critical", "sys_batterie_faible" },
     { "controller_disconnected", "manette_deconnectee" }, { "controller_connected", "manette_connectee" },
-    { "launch_ready", "jeu_connexion_etablie" }, { "capture", "sys_capture" }, { "network_unstable", "jeu_connexion_perdue" }, { "deny", "nav_erreur" },
+    { "launch_ready", "jeu_connexion_etablie" }, { "capture", "sys_capture" }, { "network_unstable", "jeu_connexion_perdue" },
+    { "stream_restored", "jeu_reconnexion" }, { "deny", "nav_erreur" },
     { "sheet_open", "cc_ouverture" }, { "sheet_close", "cc_fermeture" },
     { "mixer_open", "cc_mixeur_ouverture" }, { "mixer_close", "cc_mixeur_fermeture" },
     { "toggle_on", "reg_toggle_on" }, { "toggle_off", "reg_toggle_off" }, { "slider_tick", "reg_curseur_cran" },
@@ -442,7 +443,8 @@ const Uint32 LAUNCH_SILENT = 5000;      // le Companion ne répond pas (ancien, 
 const Uint32 LAUNCH_HINT = 8000;        // toujours pas de jeu : « A » montre l'écran du PC (demande de Steam…)
 const Uint32 SESSION_POLL_MS = 20;      // la dernière réponse relue (AudioMixerClient interroge le PC à son rythme)
 bool s_launchWanted = false;            // préparé par l'accueil
-bool s_readySoundPending = false;
+bool s_readySoundPending = false;       // le son d'arrivée dans le jeu reste à jouer
+bool s_restored = false;                // flux relancé après une coupure : ce son dit « rétabli »
 bool s_launchWait = false;              // le rideau attend le jeu (la manette ne va pas au PC)
 bool s_gameSeen = false;                // jeu vu à l'écran : le rideau retombera s'il en part
 bool s_artOnly = false;                 // le rideau montre l'illustration du jeu, sans anneau ni texte
@@ -922,10 +924,11 @@ void loadSounds()
 }
 
 // Un son à la fois, comme à l'accueil : le suivant coupe le précédent.
-void play(const char* name)
+// `haptic` : le son dont la vibration accompagne celui-ci, s'il diffère (comme Sounds.play).
+void play(const char* name, const char* haptic = nullptr)
 {
     if (s_haptics > 0) {
-        StreamMenu::rumble(QLatin1String(name), s_haptics);
+        StreamMenu::rumble(QLatin1String(haptic != nullptr ? haptic : name), s_haptics);
     }
     const QByteArray samples = s_sounds.value(QLatin1String(name));
     if (!s_soundsOn || samples.isEmpty()) {
@@ -952,6 +955,13 @@ void play(const char* name)
     }
     SDL_ClearQueuedAudio(s_audio);
     SDL_QueueAudio(s_audio, samples.constData(), samples.size());
+}
+
+// Le jeu est là : le son d'arrivée, une fois par flux. s_lock tenu.
+void playReady()
+{
+    s_readySoundPending = false;
+    play(s_restored ? "stream_restored" : "launch_ready", "launch_ready");
 }
 
 void closeAudio()
@@ -1174,8 +1184,7 @@ Uint32 sessionTick(Uint32, void*)
         }
     }
     if (s_readySoundPending && launch.gameVisible && s_leaving.isEmpty()) {
-        s_readySoundPending = false;
-        play("launch_ready");
+        playReady();
     }
     return SESSION_POLL_MS;
 }
@@ -2097,6 +2106,10 @@ Uint32 micWatchTick(Uint32, void* param)
         requestRender();
     }
     micUpdateBadge(now);
+    // Flux rétabli : dès ses premières images (sous le rideau du lancement, quand il se lève).
+    if (s_restored && s_readySoundPending && s_fadedIn && !s_launchWanted && !s_launchWait && s_leaving.isEmpty()) {
+        playReady();
+    }
     // (signé : une image peut arriver entre `now` et cette lecture)
     setFrozen(s_fadedIn && s_leaving.isEmpty() && (Sint32)(now - s_lastFrameTicks) >= FREEZE_MS, now);
 
@@ -3251,7 +3264,8 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     AudioMixerClient::instance()->watchLaunch(false);
     s_sessionWatch = info.value(QStringLiteral("watchSession")).toBool();
     s_launchWanted = launchWanted;
-    s_readySoundPending = launchWanted;
+    s_restored = info.value(QStringLiteral("restored")).toBool();
+    s_readySoundPending = launchWanted || s_restored;
     s_launchWait = false;
     s_gameSeen = false;
     s_artOnly = false;

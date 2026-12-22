@@ -1251,7 +1251,7 @@ FocusScope {
     // démarrage, l'extinction, ou une saisie (clavier, code : B d'abord).
     readonly property bool homeBlocked: !onTop || streamCurtain.covering || launchScreen.active || updateDialog.opened
                                         || shutdownScreen.active || !bootSplash.done || setupFlow.shown
-                                        || keyboard.opened || pinPad.opened
+                                        || keyboard.opened || pinPad.opened || pinPairing.opened
 
     function openHomeMenu() {
         var running = runningName()
@@ -2136,10 +2136,10 @@ FocusScope {
             startedAt = Date.now()
             micDuringStream(session, streamHost, streamAddress)
             // Le flux garde l'écran de lancement jusqu'au jeu (StreamMenu, qui sonne « prêt » quand il
-            // paraît) : ni anneau plein ni son ici.
+            // paraît) : ni anneau plein ni son ici. Après une coupure, le son est aussi à lui (« rétabli »).
             if (launchScreen.active && !home.holdsUntilGame()) {
                 launchScreen.complete()
-                Sounds.play("ready")
+                if (home.reconnectTries === 0) Sounds.play("ready")
             }
             keepHomeUnderStream(session)
             launchScreen.close(false)
@@ -2204,6 +2204,9 @@ FocusScope {
             // Jeu lancé par le Companion : à la première image, le flux garde l'écran de lancement
             // (son image, l'anneau, le nom) jusqu'à ce que le PC voie le jeu à l'écran.
             holdUntilGame: holdsUntilGame(),
+            // Relancé après une coupure : « Stream rétabli », joué par StreamMenu (Qt est suspendu
+            // pendant le flux : un son lancé d'ici risquerait d'être coupé).
+            restored: reconnectTries > 0,
             launchImage: String(launchScreen.image || ""),
             // Toute la partie : le flux se ferme dès que le PC finit la session (jeu quitté).
             watchSession: launchCompanion
@@ -2806,7 +2809,7 @@ FocusScope {
         hostState: home.hostState
         hostOffline: home.hostOffline
         // (« Qui joue ? » et le code ont leur légende en bas : l'aide de l'accueil s'efface aussi)
-        menuShown: hostPicker.opened || powerMenu.opened || whoPlays.opened || pinPad.opened
+        menuShown: hostPicker.opened || powerMenu.opened || whoPlays.opened || pinPad.opened || pinPairing.opened
         waking: home.waking && !launchScreen.active
         // Batterie et Wi-Fi de la console (-1 : pas de donnée, indicateur masqué), et
         // réseau vers le PC, sondé tant que l'accueil est à l'écran.
@@ -3449,7 +3452,8 @@ FocusScope {
 
     // --- Code à 4 chiffres des profils (PinPad) ---
     // `pinStep` : { check(code) → bool (null : tout code va), then(code), guarded }. Un mauvais code fait
-    // trembler les cases et laisse réessayer ; B abandonne.
+    // trembler les cases et laisse réessayer ; B abandonne. `guarded` : l'id du profil dont on demande le
+    // code, "" quand on en choisit un.
     property var pinStep: null
     // Le code d'un profil (`guarded`) : après 5 erreurs de suite, une attente avant le suivant (30 s,
     // puis le double à chaque erreur, 5 min au plus), affichée sur le pavé.
@@ -3457,7 +3461,7 @@ FocusScope {
     property int pinFailures: 0
     property double pinLockedUntil: 0
     function askPin(title, subtitle, check, then, guarded) {
-        pinStep = { check: check, then: then, guarded: guarded === true }
+        pinStep = { check: check, then: then, guarded: guarded || "" }
         pinPad.open(title, subtitle)
     }
     function pinEntered(code) {
@@ -3483,7 +3487,40 @@ FocusScope {
                    function() { then(first) })
         })
     }
-    // `pin` vide : le profil n'a plus de code (code oublié, remis à zéro).
+    // Code oublié (Y sur le pavé) : l'accès au PC fait foi. La liaison du Companion est refaite (le PC
+    // affiche un code à 6 chiffres, `pinPairing`), puis un nouveau code se choisit et ce qui attendait le
+    // code reprend. Échec ou abandon : retour au pavé, l'ancien code et l'attente après 5 erreurs restent,
+    // et la console reste liée (CompanionClient ne remplace son jeton qu'une fois le nouveau reçu).
+    function forgotPin() {
+        if (!CompanionClient.paired) return pinForgottenFailed(qsTr("Il faut d'abord lier cette console à HostCompanion, sur votre PC."))
+        if (!CompanionClient.eventsConnected) return pinForgottenFailed(pcSilentText)
+        pinPad.opened = false
+        pinPairing.reset()
+        pinPairing.opened = true
+        pinPairing.forceActiveFocus()
+        Sounds.play("open")
+        CompanionClient.startPairing(qsTr("Console"))
+    }
+    readonly property string pcSilentText: qsTr("%1 ne répond pas. Il doit être allumé pour choisir un nouveau code.").arg(CompanionClient.hostName)
+    // Retour au pavé ; `notice` vide : on a renoncé (B).
+    function pinForgottenFailed(notice) {
+        pinPairing.opened = false
+        pinPad.opened = true
+        pinPad.notice = notice
+        pinPad.forceActiveFocus()
+        Sounds.play(notice === "" ? "back" : "deny")
+    }
+    function pinForgottenProved() {
+        var step = pinStep
+        pinPairing.opened = false
+        choosePin(profileById(step.guarded).name, function(pin) {
+            setProfilePin(step.guarded, pin)
+            pinFailures = 0
+            pinLockedUntil = 0
+            step.then(pin)
+        })
+    }
+    // `pin` vide : le profil n'a plus de code.
     function setProfilePin(id, pin) {
         consoleConfig.profiles = JSON.stringify(Profiles.update(profileList, id, { pin: pin === "" ? "" : Profiles.pinHash(id, pin) }))
         if (settingsScreen.opened) refreshSettings()
@@ -3494,7 +3531,7 @@ FocusScope {
         if (!p) return
         if (!Profiles.hasPin(p)) { then(); return }
         askPin(qsTr("Code de %1").arg(p.name), "", function(code) { return Profiles.checkPin(p, code) },
-               function() { then() }, true)
+               function() { then() }, id)
     }
     function requestProfile(id) {
         if (id === consoleConfig.activeProfile) return
@@ -4206,7 +4243,7 @@ FocusScope {
     // menu Home…) ; aucune : la première configuration, ou l'accueil.
     function refocus() {
         var top = [micPreview, confirmDialog, accountDialog, relayMenu, downloadMenu, micSourceMenu, micIntro, powerGameDialog,
-                   homeMenu, powerMenu, gameMenu, accountMenu, profileMenu, pinPad, keyboard, whoPlays,
+                   homeMenu, powerMenu, gameMenu, accountMenu, profileMenu, pinPairing, pinPad, keyboard, whoPlays,
                    hostPicker, artPicker, findScreen, setupPhone, settingsScreen].find(function(l) { return l.opened })
         if (top) top.forceActiveFocus()
         else if (setupFlow.shown) setupFlow.focusStep()
@@ -4521,8 +4558,30 @@ FocusScope {
         id: pinPad
         anchors.fill: parent
         lockedUntil: home.pinStep && home.pinStep.guarded ? home.pinLockedUntil : 0
+        forgettable: home.pinStep !== null && home.pinStep.guarded !== ""
+        onForgotten: home.forgotPin()
         onEntered: function(code) { home.pinEntered(code) }
         onCancelled: { home.pinStep = null; home.pendingDelete = ""; home.refocus() }
+    }
+    // Code oublié : le code à 6 chiffres que le PC affiche (forgotPin), sur le même voile que le pavé.
+    Item {
+        visible: pinPairing.opened
+        width: home.width / Theme.scale
+        height: Theme.canvasHeight
+        scale: Theme.scale
+        transformOrigin: Item.TopLeft
+        Rectangle { anchors.fill: parent; color: Theme.scrim(0.94) }
+        MouseArea { anchors.fill: parent }
+        CompanionPairing {
+            id: pinPairing
+            property bool opened: false
+            shown: opened
+            title: qsTr("Code oublié")
+            text: qsTr("Saisissez les 6 chiffres affichés sur %1, puis choisissez un nouveau code.").arg(CompanionClient.hostName)
+            backLabel: qsTr("Retour")
+            onSubmitted: function(code) { CompanionClient.confirmPairing(code) }
+            onCancelled: home.pinForgottenFailed("")
+        }
     }
     ConsoleDialog {
         id: profileMenu
@@ -4938,7 +4997,19 @@ FocusScope {
             if (then) then()
         }
 
+        // Le PC n'a pas répondu à la demande de code (éteint entre-temps…).
+        function onErrorOccurred() { if (pinPairing.opened) home.pinForgottenFailed(home.pcSilentText) }
+
         function onPairingFailed(code, retryAfterSec) {
+            if (pinPairing.opened) {
+                pinPairing.busy = false
+                if (code === "PAIR_CODE_INVALID") pinPairing.errorText = qsTr("Code incorrect — réessayez.")
+                else home.pinForgottenFailed(code === "PAIR_EXPIRED" ? qsTr("Ce code n'est plus valable. Y : en afficher un autre sur le PC.")
+                    : code === "PAIR_RATE_LIMITED" ? qsTr("Trop de tentatives. Réessayez dans %1 min.")
+                                                     .arg(Math.max(1, Math.ceil(retryAfterSec / 60)))
+                    : home.pcSilentText)
+                return
+            }
             companionPairing.busy = false
             companionPairing.errorText = code === "PAIR_EXPIRED" ? qsTr("Code expiré — relancez la liaison depuis le PC.")
                 : code === "PAIR_RATE_LIMITED" ? qsTr("Trop de tentatives. Réessayez dans %1 min.")
@@ -4997,6 +5068,7 @@ FocusScope {
 
         function onPairingSucceeded() {
             companionPairing.errorText = ""
+            if (pinPairing.opened) home.pinForgottenProved()
             // Si un appairage Moonlight est en cours, soumettre son PIN maintenant.
             if (home.pairingInFlight && home.pairingPin !== "")
                 CompanionClient.submitMoonlightPin(home.pairingPin)

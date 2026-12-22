@@ -2,7 +2,8 @@ import QtQuick
 
 // Le code à 4 chiffres d'un profil, à la manette : haut / bas changent le chiffre, gauche / droite
 // passent de l'un à l'autre, A valide (`entered(code)`), B referme (`cancelled()`). `refuse()` :
-// mauvais code (secousse). Modal, remplit son parent, comme WhoPlays.
+// mauvais code (secousse). `forgettable` : Y, « Code oublié » (`forgotten()`), même pendant l'attente ;
+// `notice` : une ligne sous les cases, jusqu'à la touche suivante. Modal, remplit son parent, comme WhoPlays.
 FocusScope {
     id: root
 
@@ -14,6 +15,8 @@ FocusScope {
     // Trop de mauvais codes : aucun n'est accepté avant cette date (ms) ; le temps restant s'affiche.
     property double lockedUntil: 0
     property int waitSeconds: 0
+    property bool forgettable: false
+    property string notice: ""
     function tick() { waitSeconds = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000)) }
     onLockedUntilChanged: tick()
     onOpenedChanged: tick()
@@ -21,11 +24,13 @@ FocusScope {
 
     signal entered(string code)
     signal cancelled()
+    signal forgotten()
 
     visible: opened
     function open(title, subtitle) {
         root.title = title
         root.subtitle = subtitle || ""
+        notice = ""
         digits = [0, 0, 0, 0]
         active = 0
         opened = true
@@ -53,6 +58,8 @@ FocusScope {
     Keys.onPressed: function(event) {
         event.accepted = true
         if (!opened || event.isAutoRepeat && event.key !== Qt.Key_Up && event.key !== Qt.Key_Down) return
+        notice = ""
+        if (forgettable && (event.key === Qt.Key_Hangup || event.key === Qt.Key_Y)) { root.forgotten(); return }
         if (waitSeconds > 0 && event.key !== Qt.Key_Escape) { Sounds.play("deny"); return }
         if (event.key === Qt.Key_Up) setDigit(digits[active] + 1)
         else if (event.key === Qt.Key_Down) setDigit(digits[active] - 1)
@@ -73,6 +80,7 @@ FocusScope {
     MouseArea { anchors.fill: parent }
 
     Column {
+        id: body
         anchors.centerIn: parent
         spacing: Theme.pinGap
         Text {
@@ -129,6 +137,18 @@ FocusScope {
         }
     }
 
+    // (hors de la colonne : les cases ne bougent pas quand elle paraît)
+    Text {
+        anchors { top: body.bottom; topMargin: Theme.pinGap; horizontalCenter: parent.horizontalCenter }
+        width: Theme.pinNoticeWidth
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
+        textFormat: Text.PlainText
+        text: root.notice
+        color: Theme.accent
+        font.family: Theme.fontUi; font.pixelSize: Theme.setupTextSize; font.weight: Font.Medium
+    }
+
     ControllerLegend {
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - Theme.legendBottomCoco - height
@@ -137,5 +157,6 @@ FocusScope {
         glyphGap: Theme.legendGlyphGapCoco
         hints: [ { glyph: "↕", label: qsTr("Chiffre") }, { glyph: "A", label: root.active < 3 ? qsTr("Suivant") : qsTr("Valider") },
                  { glyph: "B", label: qsTr("Annuler") } ]
+               .concat(root.forgettable ? [ { glyph: "Y", label: qsTr("Code oublié") } ] : [])
     }
 }

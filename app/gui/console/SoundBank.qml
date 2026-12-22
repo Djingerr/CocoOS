@@ -35,7 +35,7 @@ Item {
         "mic_on": "micro_actif", "mic_off": "micro_coupe",
         // Jeu et PC
         "launch_start": "jeu_lancement", "launch_ready": "jeu_connexion_etablie", "quit_game": "jeu_quitter",
-        "network_unstable": "jeu_connexion_perdue",
+        "network_unstable": "jeu_connexion_perdue", "stream_restored": "jeu_reconnexion",
         "host_wake_send": "pc_reveil_envoye", "host_online": "pc_en_ligne", "host_unreachable": "pc_injoignable",
         "pairing_success": "pc_appairage_reussi", "connecting_loop": "pc_connexion_boucle",
         // Système
