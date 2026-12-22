@@ -1261,14 +1261,15 @@ QtObject {
     readonly property int sheetViewportBleed: 12
     readonly property int sheetEdgeFade: 28          // fondu au bord de la liste, s'il reste à voir
     // Réglages avancés (lignes `advanced`) et lignes repliées (`hidden`) : à l'ouverture, les
-    // lignes du dessous glissent faire la place (springGentle), puis les nouvelles apparaissent
-    // en cascade, du haut vers le bas (unfoldDelay, puis unfoldStagger d'écart, unfoldIn ms en
-    // curveOut, en descendant de foldShift px) ; à la fermeture, elles s'effacent du bas vers le
-    // haut (foldStaggerOut d'écart, foldOut ms) et les lignes du dessous remontent foldGlideDelay
-    // après. Le texte du profil et ses chiffres se relaient de la même façon.
-    readonly property int unfoldDelay: 90
-    readonly property int unfoldStagger: 40
-    readonly property int unfoldIn: 300
+    // lignes du dessous glissent faire la place (springGentle) et les nouvelles, posées d'emblée à
+    // leur place, apparaissent en cascade à mesure que la carte grandit (unfoldDelay, puis
+    // unfoldStagger d'écart, unfoldIn ms en curveOut, en descendant de foldShift px ; 22/12 : à
+    // 90 + 40 ms par ligne, la carte s'ouvrait d'abord vide) ; à la fermeture, elles s'effacent du
+    // bas vers le haut (foldStaggerOut d'écart, foldOut ms) et les lignes du dessous remontent
+    // foldGlideDelay après. Le texte du profil et ses chiffres se relaient de la même façon.
+    readonly property int unfoldDelay: 0
+    readonly property int unfoldStagger: 30
+    readonly property int unfoldIn: 220
     readonly property int foldShift: 12
     readonly property int foldStaggerOut: 18
     readonly property int foldOut: 140

@@ -833,7 +833,9 @@ FocusScope {
                 liftY: (fold.shown - 1) * Theme.foldShift
                 y: place.y
                 Behavior on y {
-                    enabled: line.live
+                    // (invisible, elle se pose d'emblée à sa place : en glissant depuis le pli, les
+                    // lignes dépliées s'empilaient et ne pouvaient apparaître qu'après la carte)
+                    enabled: line.live && fold.shown > 0
                     SequentialAnimation {
                         PauseAnimation { duration: root.glideDelay }
                         NumberAnimation {
