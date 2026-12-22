@@ -1075,6 +1075,12 @@ FocusScope {
     // PC en ligne mais aucun jeu reçu (bibliothèque vide côté PC) : ne pas bloquer le démarrage sur le O.
     property bool libraryGrace: false
     Timer { interval: Theme.bootLibraryGrace; running: home.activeHostOnline && home.libraryEmpty && !home.libraryGrace; onTriggered: home.libraryGrace = true }
+    // « Aucun jeu sur ce PC », A : le PC relit sa bibliothèque (Companion ; Apollo redemande la liste
+    // de ses apps à chaque relevé tant qu'elle est vide), et l'écran redit « Chargement » le temps du délai.
+    function reloadLibrary() {
+        libraryGrace = false
+        CompanionClient.refreshLibrary()
+    }
     // Le délai repart de zéro si des jeux arrivent ou si le PC se déconnecte (sinon « Aucun jeu » au retour).
     Connections {
         target: home
@@ -2798,7 +2804,7 @@ FocusScope {
         shown: home.setupDone && home.libraryEmpty && !pinScreen.shown && !companionPairing.shown
         // Un PC connu et réveillable, mais hors ligne : A le réveille.
         readonly property bool canWake: !home.activeHostOnline && home.activeHostWakeable && !home.waking
-        focus: shown && canWake
+        focus: shown && (canWake || noGames)
         // PC en ligne : « Chargement » puis, passé le délai (libraryGrace), la bibliothèque est vide pour de bon.
         readonly property bool noGames: home.activeHostOnline && home.libraryGrace
         title: noGames ? qsTr("Aucun jeu sur ce PC")
@@ -2816,8 +2822,13 @@ FocusScope {
         busy: !canWake && !noGames
         hints: canWake ? [ { glyph: "A", label: home.wakeFailed ? qsTr("Réessayer") : qsTr("Réveiller") } ]
                          .concat(home.legendOptions)
+             : noGames ? [ { glyph: "A", label: qsTr("Rechercher à nouveau") } ].concat(home.legendOptions)
                        : home.legendOptions
-        onActivated: { home.wakeHost(); Sounds.play("select") }
+        onActivated: {
+            if (noGames) home.reloadLibrary()
+            else home.wakeHost()
+            Sounds.play("select")
+        }
         onHintTriggered: function(glyph) { if (glyph === "Y") homeScreen.options.open() }
     }
 

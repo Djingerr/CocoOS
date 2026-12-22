@@ -2662,6 +2662,11 @@ or wake it remotely.</translation>
         <translation>Wake up</translation>
     </message>
     <message>
+        <location filename="../ConsoleHome.qml" line="2822"/>
+        <source>Rechercher à nouveau</source>
+        <translation>Search again</translation>
+    </message>
+    <message>
         <location filename="../ConsoleHome.qml" line="2827"/>
         <source>Liaison avec %1</source>
         <translation>Pairing with %1</translation>

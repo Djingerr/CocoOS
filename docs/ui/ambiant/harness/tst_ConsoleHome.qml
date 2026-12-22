@@ -2969,6 +2969,13 @@ Item {
             home.libraryGrace = true
             compare(search.title, "Aucun jeu sur ce PC")
             verify(!search.busy)
+            // A « Rechercher à nouveau » : le PC relit sa bibliothèque, l'écran redit « Chargement ».
+            compare(search.hints[0].label, "Rechercher à nouveau")
+            tryVerify(function() { return search.activeFocus })
+            var refreshes = CompanionClient.libraryRefreshes
+            keyClick(Qt.Key_Return)
+            compare(CompanionClient.libraryRefreshes, refreshes + 1)
+            compare(search.title, "Chargement de vos jeux")
             home.rebuildAppModel()
             tryCompare(screen, "count", 10)
             verify(!home.libraryGrace)
