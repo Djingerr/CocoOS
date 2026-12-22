@@ -35,6 +35,7 @@
 #include <atomic>
 #include <climits>
 #include <cmath>
+#include <dlfcn.h>
 
 extern "C" {
 #include <libavutil/frame.h>
@@ -137,6 +138,7 @@ const int MIC_WATCH_MS = 100;       // le micro surveillé pendant le jeu (Qt es
 const int MIC_ISLAND_MOVE = 560;
 const int MIC_ISLAND_CONTENT_DELAY = 160;
 const int MIC_ISLAND_CONTENT = 240;
+const int MIC_ISLAND_CONTENT_OUT = 120;
 const int MIC_ISLAND_SLASH_DELAY = 260;
 const int MIC_ISLAND_SLASH = 300;
 const int MIC_ISLAND_POP = 140;
@@ -820,35 +822,44 @@ void refreshBanner(Uint32 now)
     }
 }
 
+// Toutes les animations du menu et de ce qui passe par-dessus le jeu : une seule liste, pour que
+// animating les attende et que freeze les arrête toutes.
+template <typename Fn>
+void forEachAnim(Fn fn)
+{
+    for (Anim* anim : { &s_openMs, &s_closing, &s_veil, &s_blurMix, &s_swap, &s_statsFade, &s_curtain, &s_launchShow,
+                        &s_hold, &s_holdDone, &s_volumeAnim, &s_brightnessAnim, &s_powerMix,
+                        &s_bannerIn, &s_bannerOut, &s_pauseShow, &s_pauseBack, &s_pauseBackdrop,
+                        &s_flash, &s_shotFly, &s_shotLabel, &s_shotOut, &s_hudShow, &s_hudExpand, &s_hudBump,
+                        &s_micHold, &s_micPress, &s_micSlash, &s_micRound, &s_micChip, &s_micMorph, &s_micFill,
+                        &s_micContent, &s_micRise, &s_micBehind, &s_micGain, &s_micSwitchMain, &s_micSwitchListen,
+                        &s_micSwitchBadge, &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop,
+                        &s_islandBounce, &s_micBadge, &s_micBadgeOut, &s_volumeHold, &s_volumePress,
+                        &s_mixerCcScale, &s_mixerCcBlur, &s_mixerCcOpacity, &s_mixerScale, &s_mixerBlur,
+                        &s_mixerOpacity, &s_mixerOffset, &s_mixerConsoleFocus }) {
+        fn(*anim);
+    }
+    for (Anim& anim : s_micRowFocus) {
+        fn(anim);
+    }
+    for (QVector<Anim>* list : { &s_highlight, &s_powerHighlight }) {
+        for (Anim& anim : *list) {
+            fn(anim);
+        }
+    }
+    for (MixerItem& item : s_mixerApps) {
+        fn(item.value);
+        fn(item.focus);
+        fn(item.pop);
+    }
+}
+
 bool animating(Uint32 now)
 {
-    for (const Anim* anim : { &s_openMs, &s_closing, &s_veil, &s_blurMix, &s_swap, &s_statsFade, &s_curtain,
-                              &s_launchShow,
-                              &s_hold, &s_holdDone, &s_volumeAnim, &s_brightnessAnim, &s_powerMix,
-                              &s_bannerIn, &s_bannerOut, &s_pauseShow, &s_pauseBack, &s_pauseBackdrop,
-                              &s_flash, &s_shotFly, &s_shotLabel, &s_shotOut,
-                              &s_hudShow, &s_hudExpand, &s_hudBump,
-                              &s_micHold, &s_micPress, &s_micSlash, &s_micRound, &s_micChip, &s_micMorph, &s_micFill,
-                              &s_micContent, &s_micRise, &s_micBehind, &s_micGain, &s_micSwitchMain, &s_micSwitchListen,
-                              &s_micSwitchBadge, &s_micRowFocus[0], &s_micRowFocus[1], &s_micRowFocus[2], &s_micRowFocus[3],
-                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_islandBounce, &s_micBadge, &s_micBadgeOut,
-                              &s_volumeHold, &s_volumePress, &s_mixerCcScale, &s_mixerCcBlur, &s_mixerCcOpacity,
-                              &s_mixerScale, &s_mixerBlur, &s_mixerOpacity, &s_mixerOffset, &s_mixerConsoleFocus }) {
-        if (anim->running(now)) {
-            return true;
-        }
-    }
-    for (const QVector<Anim>* list : { &s_highlight, &s_powerHighlight }) {
-        for (const Anim& highlight : *list) {
-            if (highlight.running(now)) {
-                return true;
-            }
-        }
-    }
-    for (const MixerItem& item : s_mixerApps) {
-        if (item.value.running(now) || item.focus.running(now) || item.pop.running(now)) {
-            return true;
-        }
+    bool moving = false;
+    forEachAnim([&](const Anim& anim) { moving = moving || anim.running(now); });
+    if (moving) {
+        return true;
     }
     if (s_micToastAt != 0 && (Sint32)(now - s_micToastAt - MIC_TOAST_HOLD) < 0) {
         return true;
@@ -865,29 +876,7 @@ bool animating(Uint32 now)
 // Arrête toutes les animations là où elles en sont.
 void freeze(Uint32 now)
 {
-    for (Anim* anim : { &s_openMs, &s_closing, &s_veil, &s_blurMix, &s_swap, &s_statsFade, &s_curtain,
-                        &s_hold, &s_holdDone, &s_volumeAnim, &s_brightnessAnim, &s_powerMix,
-                        &s_bannerIn, &s_bannerOut, &s_pauseShow, &s_pauseBack, &s_pauseBackdrop,
-                        &s_flash, &s_shotFly, &s_shotLabel, &s_shotOut,
-                        &s_hudShow, &s_hudExpand, &s_hudBump,
-                              &s_micHold, &s_micPress, &s_micSlash, &s_micRound, &s_micChip, &s_micMorph, &s_micFill,
-                              &s_micContent, &s_micRise, &s_micBehind, &s_micGain, &s_micSwitchMain, &s_micSwitchListen,
-                              &s_micSwitchBadge, &s_micRowFocus[0], &s_micRowFocus[1], &s_micRowFocus[2], &s_micRowFocus[3],
-                              &s_islandOpen, &s_islandContent, &s_islandSlash, &s_islandPop, &s_islandBounce, &s_micBadge, &s_micBadgeOut,
-                              &s_volumeHold, &s_volumePress, &s_mixerCcScale, &s_mixerCcBlur, &s_mixerCcOpacity,
-                              &s_mixerScale, &s_mixerBlur, &s_mixerOpacity, &s_mixerOffset, &s_mixerConsoleFocus }) {
-        anim->set(anim->at(now));
-    }
-    for (MixerItem& item : s_mixerApps) {
-        for (Anim* anim : { &item.value, &item.focus, &item.pop }) {
-            anim->set(anim->at(now));
-        }
-    }
-    for (QVector<Anim>* list : { &s_highlight, &s_powerHighlight }) {
-        for (Anim& highlight : *list) {
-            highlight.set(highlight.at(now));
-        }
-    }
+    forEachAnim([now](Anim& anim) { anim.set(anim.at(now)); });
 }
 
 // --- Sons ---
@@ -1953,7 +1942,7 @@ void mixerStep(Uint32 now)
     }
 }
 
-// Fil principal : la coupure du son de la console (SystemStatus, hors du verrou).
+// La coupure du son de la console (SystemStatus, hors du verrou ; comme applySetting).
 void applyMute(int muted)
 {
     if (muted < 0 || s_system == nullptr) {
@@ -2034,7 +2023,9 @@ void micShowMuteIsland(bool muted, Uint32 now)
     island.accent = !muted;
     island.bars = !muted;
     island.title = muted ? Text::tr("Micro coupé") : Text::tr("Micro activé");
-    island.sub = muted ? Text::tr("%1 ne vous entend plus").arg(micHost()) : Text::tr("%1 vous entend").arg(micHost());
+    if (enabled(MIC)) {     // comme à l'accueil : le PC n'est nommé que s'il reçoit le micro
+        island.sub = muted ? Text::tr("%1 ne vous entend plus").arg(micHost()) : Text::tr("%1 vous entend").arg(micHost());
+    }
     micShowIsland(island, MIC_ISLAND_HOLD, now);
 }
 
@@ -2082,8 +2073,89 @@ void setFrozen(bool frozen, Uint32 now)
     requestRender();
 }
 
+// Le bouton micro, sans ouvrir le menu (touche du clavier, manette) : coupe ou rouvre. micWatchTick
+// (micStep, menu ouvert) voit le changement et le montre, comme pour une touche du système.
+// Sans s_lock : SDL appelle micKeyWatch et micPadWatch sous son propre verrou.
+void micButton()
+{
+    if (Session::get() != nullptr) {
+        MicController::instance()->toggleMuted();
+    }
+}
+
+// La touche micro du clavier. Pendant le flux, Moonlight prend tout le clavier : le bureau ne la voit
+// pas (aucune double bascule), /dev/input est fermé à un utilisateur normal, et SDL2 la livre sans
+// code (scancode 0). Mais sdl2-compat tourne sur SDL3, dont l'événement garde le code du noyau.
+// ponytail: avec un vrai SDL2, rien ; il faudrait alors ouvrir /dev/input (règle udev de l'image).
+struct Sdl3KeyEvent {       // SDL_KeyboardEvent de SDL3 (ABI figée depuis 3.2)
+    Uint32 type, reserved;
+    Uint64 timestamp;
+    Uint32 windowID, which;
+    int scancode;
+    Uint32 key;
+    Uint16 mod, raw;
+    bool down, repeat;
+};
+const Uint32 SDL3_KEY_DOWN = 0x300;
+const Uint16 MIC_KEY = 248;             // KEY_MICMUTE (linux/input-event-codes.h)
+
+bool SDLCALL micKeyWatch(void*, Sdl3KeyEvent* event)
+{
+    if (event->type == SDL3_KEY_DOWN && event->raw == MIC_KEY && !event->repeat) {
+        micButton();
+    }
+    return true;
+}
+
+// Le bouton MISC1 est le micro sur une DualSense ou une Luna, Partager / Capture ailleurs. La couture
+// (StreamMenu::screenshot) ne dit pas quelle manette l'a envoyé ; l'événement, si : le micro ne bascule
+// qu'ici, sur la manette même. Deviner pourrait le rouvrir à l'insu du joueur.
+std::atomic<int> s_micPresses { 0 };    // appuis pris pour le micro, que screenshot() doit sauter
+
+int SDLCALL micPadWatch(void*, SDL_Event* event)
+{
+    if (event->type != SDL_CONTROLLERBUTTONDOWN || event->cbutton.button != SDL_CONTROLLER_BUTTON_MISC1
+            || Session::get() == nullptr) {
+        return 0;
+    }
+    const SDL_GameControllerType type =
+        SDL_GameControllerGetType(SDL_GameControllerFromInstanceID(event->cbutton.which));
+    if (type == SDL_CONTROLLER_TYPE_PS5 || type == SDL_CONTROLLER_TYPE_AMAZON_LUNA) {
+        ++s_micPresses;
+        micButton();
+    }
+    return 0;
+}
+
+// Retirer puis ajouter : SDL oublie ses observateurs d'un flux à l'autre, ou pas.
+void watchMicButtons()
+{
+    s_micPresses = 0;
+    SDL_DelEventWatch(micPadWatch, nullptr);
+    SDL_AddEventWatch(micPadWatch, nullptr);
+    const char* driver = SDL_GetCurrentVideoDriver();
+    void* sdl3 = dlopen("libSDL3.so.0", RTLD_LAZY | RTLD_NOLOAD);   // seulement s'il est déjà chargé
+    if (sdl3 == nullptr) {
+        return;
+    }
+    using Watch = void (SDLCALL*)(bool (SDLCALL*)(void*, Sdl3KeyEvent*), void*);
+    const auto add = reinterpret_cast<Watch>(dlsym(sdl3, "SDL_AddEventWatch"));
+    const auto remove = reinterpret_cast<Watch>(dlsym(sdl3, "SDL_RemoveEventWatch"));
+    // (X11 décale les codes de 8 et s'arrête à 255 : la touche n'y passe pas)
+    if (add != nullptr && remove != nullptr && qstrcmp(driver, "x11") != 0) {
+        remove(micKeyWatch, nullptr);
+        add(micKeyWatch, nullptr);
+    }
+    dlclose(sdl3);
+}
+
 Uint32 micWatchTick(Uint32, void* param)
 {
+    static quintptr watched = 0;        // (fil des minuteurs SDL seulement)
+    if (watched != reinterpret_cast<quintptr>(param)) {
+        watched = reinterpret_cast<quintptr>(param);
+        watchMicButtons();              // une fois par flux, avant s_lock (l'ordre des verrous de SDL)
+    }
     QMutexLocker locker(&s_lock);
     if (reinterpret_cast<quintptr>(param) != s_micWatchGen) {
         return 0;
@@ -2098,7 +2170,7 @@ Uint32 micWatchTick(Uint32, void* param)
 
     if (s_islandCloseAt != 0 && (Sint32)(now - s_islandCloseAt) >= 0) {
         s_islandCloseAt = 0;
-        s_islandContent.go(0, 120, now);
+        s_islandContent.go(0, MIC_ISLAND_CONTENT_OUT, now);
         s_islandOpen.go(0, MIC_ISLAND_MOVE, now);
         if (!s_open) {
             mic->setObserved(false);
@@ -2463,7 +2535,7 @@ int press(int direction)
     return value;
 }
 
-void applySettingLater(int tile, int value);
+void applySetting(int tile, int value);
 
 // Fil du minuteur : la répétition s'arrête au bord (ou au bout d'un curseur).
 void repeatStep(Uint32 now)
@@ -2474,7 +2546,7 @@ void repeatStep(Uint32 now)
         return;
     }
     if (value >= 0) {
-        applySettingLater(s_focus, value);
+        applySetting(s_focus, value);
     }
     s_repeats++;
     s_repeatAt = now + qMax(REPEAT_MIN, REPEAT_INTERVAL - s_repeats * REPEAT_STEP);
@@ -2694,7 +2766,8 @@ int setValue(int tile, int wanted, bool dragged)
     return next;
 }
 
-// Fil principal (celui du flux : Qt y est suspendu, mais SystemStatus s'appelle directement).
+// Boucle SDL ou minuteur : Qt est suspendu pendant le flux, SystemStatus s'appelle donc
+// directement, depuis n'importe quel fil (ses commandes partent d'un fil à elles, CPP-04).
 void applySetting(int tile, int value)
 {
     if (value < 0 || s_system == nullptr || !isSlider(tile)) {
@@ -2702,16 +2775,6 @@ void applySetting(int tile, int value)
     }
     QMetaObject::invokeMethod(s_system, tile == VOLUME ? "setVolume" : "setBrightness",
                               Qt::DirectConnection, Q_ARG(int, value));
-}
-
-// Depuis le minuteur (répétition tenue) : le réglage passe par le fil principal.
-void applySettingLater(int tile, int value)
-{
-    if (s_system == nullptr) {
-        return;
-    }
-    QMetaObject::invokeMethod(s_system, tile == VOLUME ? "setVolume" : "setBrightness",
-                              Qt::QueuedConnection, Q_ARG(int, value));
 }
 
 void back()
@@ -3544,6 +3607,10 @@ void StreamMenu::volumeKey(int direction)
 
 void StreamMenu::screenshot()
 {
+    if (s_micPresses > 0) {
+        --s_micPresses;     // le bouton micro d'une DualSense : déjà fait (micPadWatch)
+        return;
+    }
     QMutexLocker locker(&s_lock);
     attach();
     if (s_leaving.isEmpty()) {

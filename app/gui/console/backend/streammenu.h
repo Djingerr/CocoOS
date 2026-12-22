@@ -70,8 +70,9 @@ void onPointer(int x, int y, int button, bool pressed);
 void toggleStats();
 // Touches de volume de la console (keyboard.cpp) : ±5 %, la capsule en haut (MotionHud).
 void volumeKey(int direction);
-// Capture d'écran de l'image du jeu (bouton Partager de la manette, ligne du menu), dans
-// Images/CocoOS ; un avis (ou la ligne du menu) dit si elle est enregistrée.
+// Le bouton MISC1 de la manette : Partager / Capture enregistre l'image du jeu dans Images/CocoOS
+// (un avis, ou la ligne du menu, dit si elle l'est) ; le bouton micro d'une DualSense coupe ou
+// rouvre le micro (micPadWatch), comme la touche micro du clavier (micKeyWatch).
 void screenshot();
 // SDL_QUIT reçu par la boucle du flux (session.cpp). Un flux qui se ferme autrement que par
 // le menu (connexion perdue, combinaison de la manette, Ctrl+Alt+Maj+Q, fenêtre fermée)

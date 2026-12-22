@@ -107,8 +107,8 @@ Item {
             list.dragEnd()
         }
 
-        // Y (et Start, indiscernable : Key_Hangup) ouvre les Réglages ; X (Key_Menu) n'est pas
-        // le bouton annoncé par la légende et ne fait rien (défaut « X et Start déclenchent yKey »).
+        // Y ouvre les Réglages ; X (Key_Menu) n'est pas le bouton annoncé par la légende et ne fait
+        // rien. (Start, même touche Qt que Y : `startDown`, tst_ConsoleDialog.)
         function test_introY() {
             intro.open()
             verify(intro.activeFocus)

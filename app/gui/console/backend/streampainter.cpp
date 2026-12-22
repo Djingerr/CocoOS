@@ -2800,7 +2800,9 @@ void drawMicIsland(QPainter& p, const StreamPainter::Overlay& o, qreal width)
         drawMic(p, c, icon, INK, island.icon == StreamPainter::MicIsland::MicMuted ? o.islandSlash : 0);
     }
     const qreal textX = full.x() + 10 + 44 + 14;
-    drawText(p, QRectF(textX, full.y() + 14, full.width(), 20), Qt::AlignLeft | Qt::AlignVCenter, island.title, sora(15, QFont::DemiBold), INK);
+    const QRectF title = island.sub.isEmpty() ? QRectF(textX, full.y(), full.width(), full.height())
+                                              : QRectF(textX, full.y() + 14, full.width(), 20);
+    drawText(p, title, Qt::AlignLeft | Qt::AlignVCenter, island.title, sora(15, QFont::DemiBold), INK);
     drawText(p, QRectF(textX, full.y() + 35, full.width(), 16), Qt::AlignLeft | Qt::AlignVCenter, island.sub, sora(12, QFont::Medium), INK2);
     if (island.bars) {
         StreamPainter::Mic mic;

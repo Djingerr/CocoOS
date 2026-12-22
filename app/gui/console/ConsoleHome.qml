@@ -4650,6 +4650,7 @@ FocusScope {
         centered: true
         title: qsTr("Votre micro est partagé")
         yKey: "settings"
+        startDown: function() { return InputStatus.startHeld() }
         onChosen: function(key) { home.micIntroChosen(key) }
         onClosed: {
             home.micIntroIndex = -1

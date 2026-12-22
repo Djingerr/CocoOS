@@ -13,6 +13,8 @@
 //     Moonlight (un aller-retour), mesuré toutes les 3 s tant qu'on le demande ;
 //   - luminosité : /sys/class/backlight (lecture), logind SetBrightness (écriture,
 //     sans droits root) ; volume : wpctl (PipeWire / WirePlumber).
+// Volume et luminosité se règlent depuis n'importe quel fil (menu en jeu) : les commandes
+// partent d'un fil à elles, qui tourne aussi pendant le flux (CPP-04).
 // Une valeur de -1 signifie « pas de donnée » : la barre haute masque l'indicateur.
 
 #include <QElapsedTimer>
@@ -25,13 +27,17 @@
 #include <QTimer>
 #include <QVariantMap>
 #include <QSet>
+#include <QThread>
 #include <QVector>
+
+#include <atomic>
 
 class ComputerManager;
 class NvComputer;
 class QProcess;
 class QScreen;
 class QTcpSocket;
+class SystemCommands;
 
 class SystemStatus : public QObject
 {
@@ -131,11 +137,7 @@ public:
     static int readBrightnessPercent(const QString& backlightDir);
     static int parseWpctlVolume(const QByteArray& output);
 
-    void setWpctlProgram(const QString& program, int timeoutMs = 2000)
-    {
-        m_wpctlProgram = program;
-        m_wpctlTimeoutMs = timeoutMs;
-    }
+    void setWpctlProgram(const QString& program, int timeoutMs = 2000);
     void readVolume();
 
 signals:
@@ -156,9 +158,13 @@ private:
     static QString backlightDir();
     void bindPrimaryScreen(QScreen* screen);
     void updateRefreshRate(qreal rate);
-    void queueVolumeWrite();
-    void startWrite(const QStringList& arguments);
-    void drainPendingVolume();
+    // `changed` sur le fil de l'objet : les liaisons QML ne supportent pas un autre fil.
+    void notifyChanged();
+    void writeVolume(int percent, int mute);    // -1 : inchangé
+    // Retours du fil des commandes (sur ce fil-ci).
+    void volumeRead(int volume, bool muted, quint64 gen);
+    void brightnessDone(const QString& backlight, quint64 gen, const QString& error);
+    friend class SystemCommands;
     void holdPowerKey();
     QDBusUnixFileDescriptor m_powerKeyLock;
     QMetaObject::Connection m_refreshConn;
@@ -172,20 +178,14 @@ private:
     QVariantMap m_wifi;
     QStringList m_powerActions;
     bool m_started = false;
-    int m_brightness = -1;
-    quint64 m_brightnessGen = 0;
-    bool m_brightnessInFlight = false;
-    int m_volume = -1;
-    QString m_wpctlProgram = QStringLiteral("wpctl");
-    int m_wpctlTimeoutMs = 2000;
-    QProcess* m_volumeReadProc = nullptr;
-    QTimer m_volumeReadTimer;
-    QProcess* m_volumeWriteProc = nullptr;
-    QTimer m_volumeWriteTimer;
-    int m_pendingVolume = -1;
-    bool m_muted = false;
-    int m_pendingMute = -1;       // 0 / 1 : set-mute à écrire, après le volume en attente
-    quint64 m_volumeGen = 0;
+    std::atomic<int> m_brightness { -1 };
+    std::atomic<quint64> m_brightnessGen { 0 };
+    std::atomic<bool> m_brightnessInFlight { false };
+    std::atomic<int> m_volume { -1 };
+    std::atomic<bool> m_muted { false };
+    std::atomic<quint64> m_volumeGen { 0 };     // une lecture plus ancienne qu'un réglage est ignorée
+    QThread m_commandsThread;
+    SystemCommands* m_commands = nullptr;       // wpctl et SetBrightness, dans m_commandsThread
 
     void finishProbe(int rttMs);
     void recordProbeFailure();

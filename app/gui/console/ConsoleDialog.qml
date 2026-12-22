@@ -21,6 +21,8 @@ FocusScope {
     property var actions: []
     // Y : un raccourci vers l'action de cette clé.
     property string yKey: ""
+    // Vrai si la touche Key_Hangup qui arrive vient de Start et non de Y (comme KeyboardPanel).
+    property var startDown: null
     // Une carte centrée (DialogCard, avec un rond et son icône), au lieu du panneau latéral.
     property bool centered: false
     property string icon: "mic"             // le rond de la carte centrée (icons/<icon>.svg)
@@ -117,8 +119,8 @@ FocusScope {
         case Qt.Key_Escape:
             if (!event.isAutoRepeat) close()
             break
-        case Qt.Key_Hangup:                     // Y (et Start : indiscernable ici) ; X ne fait rien
-            if (!event.isAutoRepeat && yKey !== "") {
+        case Qt.Key_Hangup:                     // Y ; Start et X ne font rien
+            if (!event.isAutoRepeat && yKey !== "" && !(startDown && startDown())) {
                 opened = false
                 pressing = false
                 holdFill.reset()

@@ -1189,6 +1189,8 @@ QtObject {
     readonly property color setTileAccessibility: "#0F8A6E" // vert sapin
     // Micro (docs/design/micro/tokens.json) : vu-mètre des Réglages.
     readonly property int micScaleDb: 60
+    readonly property int micGoodDb: -24            // la zone idéale (MicLevel::GOOD_FROM_DB, LOUD_FROM_DB)
+    readonly property int micLoudDb: -9
     readonly property int micFloorDb: -90
     readonly property int micSegments: 48
     readonly property int micSegmentGap: 3
@@ -1225,6 +1227,8 @@ QtObject {
     readonly property int setMicZoneGap: 8
     readonly property int setMicZoneHeight: 26
     readonly property int setMicZoneHook: 6
+    readonly property real setMicZoneStroke: 1.5
+    readonly property int setMicZoneRadius: 4
     readonly property int setMicZoneLabelGap: 3
     readonly property int setMicZoneSize: 11
     readonly property color setMicRowFill: light ? "#E4E4E9" : "#151516"
