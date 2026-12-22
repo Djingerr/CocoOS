@@ -49,7 +49,7 @@ QtObject {
     readonly property color inkOnAccent: (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b) > 0.45 ? "#1B0E04" : "#FFFFFF"
     // Thème clair (Réglages › Général › Apparence ; posé par ConsoleHome). Tout ce qui suit dérive de
     // `light` : l'encre, les voiles et les surfaces s'inversent, l'accent reste celui choisi.
-    // Le menu en jeu (C++), l'animation de démarrage et l'écran de veille restent sombres.
+    // Le menu en jeu (C++) et l'animation de démarrage restent sombres.
     property bool light: false
     // L'encre de base : clair sur fond sombre, sombre sur fond clair.
     readonly property color ink: light ? "#1C1C1E" : "#F5F5F7"
