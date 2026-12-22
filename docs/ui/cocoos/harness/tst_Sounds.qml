@@ -31,7 +31,7 @@ TestCase {
     function test_manifestFilesExistAndAreInTheQrc() {
         var qrc = read(consoleDir + "console.qrc")
         var sounds = manifest()
-        compare(sounds.length, 56)
+        compare(sounds.length, 57)
         sounds.forEach(function(s) {
             verify(exists(s.file), s.id + " : " + s.file)
             verify(qrc.indexOf("<file>" + s.file + "</file>") >= 0, s.file + " absent de console.qrc")
@@ -64,6 +64,24 @@ TestCase {
             verify(!ambiance || s.loop, s.id)
         })
         compare(bank.preloaded.length, sounds.filter(function(s) { return s.id.indexOf("amb_") !== 0 }).length)
+        bank.destroy()
+    }
+
+    // Le menu en jeu a sa propre table (StreamMenu joue par SDL, Qt suspendu) : mêmes fichiers que
+    // SoundBank, et « flux rétabli » y est (il ne sonne que là).
+    function test_streamMenuPlaysTheSameFiles() {
+        var bank = Qt.createComponent(consoleDir + "SoundBank.qml").createObject(null)
+        verify(bank)
+        var source = read(consoleDir + "backend/streammenu.cpp")
+        var start = source.indexOf("SOUND_FILES[][2] = {")
+        var pairs = source.slice(start, source.indexOf("};", start)).match(/\{ "\w+", "\w+" \}/g)
+        var names = pairs.map(function(p) {
+            var m = p.match(/"(\w+)", "(\w+)"/)
+            compare(m[2], bank.files[m[1]], m[1])
+            return m[1]
+        })
+        verify(names.indexOf("stream_restored") >= 0)
+        compare(bank.files["stream_restored"], "jeu_reconnexion")
         bank.destroy()
     }
 

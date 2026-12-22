@@ -2035,10 +2035,10 @@ FocusScope {
             startedAt = Date.now()
             micDuringStream(session, streamHost, streamAddress)
             // Le flux garde l'écran de lancement jusqu'au jeu (StreamMenu, qui sonne « prêt » quand il
-            // paraît) : ni anneau plein ni son ici.
+            // paraît) : ni anneau plein ni son ici. Après une coupure, le son est aussi à lui (« rétabli »).
             if (launchScreen.active && !home.holdsUntilGame()) {
                 launchScreen.complete()
-                Sounds.play("ready")
+                if (home.reconnectTries === 0) Sounds.play("ready")
             }
             keepHomeUnderStream(session)
             launchScreen.close(false)
@@ -2103,6 +2103,9 @@ FocusScope {
             // Jeu lancé par le Companion : à la première image, le flux garde l'écran de lancement
             // (son image, l'anneau, le nom) jusqu'à ce que le PC voie le jeu à l'écran.
             holdUntilGame: holdsUntilGame(),
+            // Relancé après une coupure : « Stream rétabli », joué par StreamMenu (Qt est suspendu
+            // pendant le flux : un son lancé d'ici risquerait d'être coupé).
+            restored: reconnectTries > 0,
             launchImage: String(launchScreen.image || ""),
             // Toute la partie : le flux se ferme dès que le PC finit la session (jeu quitté).
             watchSession: launchCompanion

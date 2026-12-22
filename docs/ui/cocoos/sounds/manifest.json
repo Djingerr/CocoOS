@@ -376,6 +376,16 @@
       "peak_dbfs": -11.0
     },
     {
+      "id": "stream_restored",
+      "category": "Connexions",
+      "label": "Connexion rétablie",
+      "trigger": "Stream retabli",
+      "file": "sounds/jeu_reconnexion.wav",
+      "duration_s": 0.737,
+      "loop": false,
+      "peak_dbfs": -12.0
+    },
+    {
       "id": "host_wake_send",
       "category": "Connexions",
       "label": "Réveiller le PC",

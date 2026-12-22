@@ -427,7 +427,10 @@ Item {
             ignoreWarning(/.*/)
             keyClick(Qt.Key_Return)
             tryCompare(stackView, "pushes", before + 1, 3000)
+            verify(!InputStatus.streamMenuInfo.restored)
+            InputStatus.feedbacks = []
             loseStream()
+            verify(InputStatus.feedbacks.indexOf("launch_ready") >= 0)      // premier départ : « prêt », d'ici
             compare(CompanionClient.resyncs, resyncs + 1)   // la liaison avec le Companion est rouverte avant la relance
             verify(launchScreen.covering)
             verify(!launchScreen.failed)
@@ -435,7 +438,10 @@ Item {
             compare(launchScreen.steps, ["Reconnexion à Djinger…"])
             compare(streamSegueErrorDialog.text, "")
             tryCompare(stackView, "pushes", before + 2, Theme.reconnectDelay + 2000)
+            verify(InputStatus.streamMenuInfo.restored)             // « Stream rétabli » : joué dans le flux…
+            InputStatus.feedbacks = []
             home.appModel.lastSession.connectionStarted()           // revenu
+            compare(InputStatus.feedbacks.indexOf("launch_ready"), -1)      // …et pas « prêt » en plus
             verify(!launchScreen.active || launchScreen.leaving)
             home.appModel.lastSession.sessionFinished(0)            // puis fin voulue
             home.returnedHome()
