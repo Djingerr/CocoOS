@@ -5,7 +5,7 @@
 
 Portée : `console-ui`. La revue de fiabilité, les correctifs graphiques et les suggestions de design y sont fusionnés depuis le 22/12, et l'historique a été réécrit
 le même jour (voir `docs/ai/HANDOFF.md`). Raccourci du bureau de Coco : ce checkout. Host : DJINGER (`ssh djing@pc-djinger`) ;
-HostCompanion `revue/integration` déployé le 21/12, pas encore fusionné dans `main`. Ancien bloc (16/12) : juste en dessous.
+HostCompanion `revue/integration` déployé le 21/12, fusionné dans `main` le 22/12. Ancien bloc (16/12) : juste en dessous.
 Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À vérifier.
 
 | Chantier | Statut | Preuve / prochaine porte |
@@ -29,7 +29,7 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi 5B pas encore là |
 
 Prochaine action : essais réels des
-« À vérifier » (Delores, Companion coupé, bascule Steam) ; audit Orange Pi ; fusion de HostCompanion `revue/integration` (accord).
+« À vérifier » (Delores, Companion coupé, bascule Steam) ; audit Orange Pi.
 Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches. Ses identifiants de commit sont ceux d'avant
 la réécriture du 22/12.

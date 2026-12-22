@@ -87,4 +87,4 @@ Identifiants d'après la réécriture du 22/12 : `f808a992`…`9ee380c0` (revue)
 
 ## Dependances croisees
 
-HostCompanion `revue/integration` (`4380574`) déployé sur DJINGER le 21/12, pas encore dans `main` ; contrat : HostCompanion `docs/protocol.md`.
+HostCompanion `revue/integration` (`4380574`) déployé sur DJINGER le 21/12, fusionné dans `main` et publié le 22/12 (310 tests PASS) ; contrat : HostCompanion `docs/protocol.md`.
