@@ -2,6 +2,7 @@ import QtQuick
 import InputStatus 1.0
 import CompanionClient 1.0
 import WifiSetup 1.0
+import SystemStatus 1.0
 import "../../../../app/gui/console"
 
 // Le VRAI ConsoleHome (logique et overlays compris), branché sur de faux modules
@@ -34,6 +35,7 @@ import "../../../../app/gui/console"
 //          do=uninstallfail:<CODE> : refus d'une désinstallation d'Elden Ring
 //   download=1 deux jeux du PC pas encore installés en fin d'étagère, l'un en téléchargement (42 %)
 //   boot=0     sans l'animation de démarrage (~8 s) : l'accueil est prêt aussitôt
+//   idle=<état> avec do=sleep : la veille sur les données de démo (game, gameDownload, download, rest)
 //   lang=en    (shot.sh, film.sh) l'interface en anglais
 Item {
     id: demo
@@ -138,7 +140,13 @@ Item {
             else if (action === "left") screen.currentIndex--
             else if (action === "pin") home.toggleFavorite()
             else if (action === "home") InputStatus.homePressed()
-            else if (action === "sleep") demo.find(home.Window.window.contentItem, "asleep").sleep()
+            else if (action === "sleep") {
+                if (demo.args.idle) {
+                    SystemStatus.environment = { COCOOS_IDLE_MOCK: "1", COCOOS_IDLE_STATE: demo.args.idle }
+                    home.useIdleMock()
+                }
+                demo.find(home.Window.window.contentItem, "asleep").sleep()
+            }
             else if (action === "launch") screen.launchRequested(screen.currentIndex)
             else if (action === "details") screen.detailsRequested()
             else if (action === "rb") home.switchCollection(1)

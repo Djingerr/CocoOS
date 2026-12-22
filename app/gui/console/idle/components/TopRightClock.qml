@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import ".."
 import "../IdleFormat.js" as F
 
@@ -32,6 +33,11 @@ Row {
                 anchors.fill: parent
                 source: "../assets/icons/battery_frame.svg"
                 sourceSize: Qt.size(Math.ceil(27 * IdleTheme.textureScale), Math.ceil(13 * IdleTheme.textureScale))
+                // (thème clair : l'encre sombre, cf. StatusIcon)
+                layer.enabled: IdleTheme.light
+                layer.textureSize: sourceSize
+                layer.smooth: true
+                layer.effect: MultiEffect { colorization: 1; colorizationColor: IdleTheme.ink }
             }
             Rectangle {
                 x: 2; y: 2; height: 9

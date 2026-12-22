@@ -15,30 +15,36 @@ QtObject {
     property real pixelRatio: 1
     readonly property real textureScale: scale * pixelRatio * Theme.scale
 
-    // Couleurs
-    readonly property color background: "#000000"
+    // Couleurs. En thème clair, la veille le suit sans éblouir : un gris doux, plus sombre que
+    // le fond de l'accueil, et l'encre sombre de l'accueil aux mêmes opacités ; les voiles et le
+    // vignettage tirent vers ce gris au lieu du noir.
+    readonly property bool light: Theme.light
+    readonly property color background: light ? "#CDCDD3" : "#000000"
     readonly property color accent: Theme.accent
-    readonly property color textPrimary: "#F5F5F7"
-    readonly property color textStatus: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.78)
-    readonly property color textSecondary: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.55)
-    readonly property color textUnit: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.50)
-    readonly property color textHint: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.50)
-    readonly property color textTertiary: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)
-    readonly property color textDate: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.60)   // date de l'écran 12
-    readonly property color keyHintStroke: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)
-    readonly property color batteryStroke: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)
-    readonly property color track: Qt.rgba(1, 1, 1, 0.12)
-    readonly property color ringTrack: Qt.rgba(1, 1, 1, 0.16)
-    readonly property color ringTrackRest: Qt.rgba(1, 1, 1, 0.14)
-    readonly property color glassFill: Qt.rgba(1, 1, 1, 0.06)
-    readonly property color glassStroke: Qt.rgba(1, 1, 1, 0.10)
-    readonly property color hairline: Qt.rgba(1, 1, 1, 0.10)
-    readonly property color coverRing: Qt.rgba(1, 1, 1, 0.07)
-    readonly property color thumbRing: Qt.rgba(1, 1, 1, 0.10)
+    readonly property color ink: light ? "#1C1C1E" : "#F5F5F7"
+    function wash(a) { return light ? Qt.rgba(0, 0, 0, a) : Qt.rgba(1, 1, 1, a) }
+    readonly property color textPrimary: ink
+    readonly property color textStatus: Qt.alpha(ink, 0.78)
+    readonly property color textSecondary: Qt.alpha(ink, 0.55)
+    readonly property color textUnit: Qt.alpha(ink, 0.50)
+    readonly property color textHint: Qt.alpha(ink, 0.50)
+    readonly property color textTertiary: Qt.alpha(ink, 0.45)
+    readonly property color textDate: Qt.alpha(ink, 0.60)   // date de l'écran 12
+    readonly property color coverLabelInk: Qt.rgba(245 / 255, 245 / 255, 247 / 255, 0.45)   // posé sur la jaquette
+    readonly property color keyHintStroke: Qt.alpha(ink, 0.45)
+    readonly property color batteryStroke: Qt.alpha(ink, 0.45)
+    readonly property color track: wash(0.12)
+    readonly property color ringTrack: wash(0.16)
+    readonly property color ringTrackRest: wash(0.14)
+    readonly property color glassFill: wash(0.06)
+    readonly property color glassStroke: wash(0.10)
+    readonly property color hairline: wash(0.10)
+    readonly property color coverRing: wash(0.07)
+    readonly property color thumbRing: wash(0.10)
     readonly property color vignetteInner: Qt.rgba(0, 0, 0, 0.30)
     readonly property color vignetteOuter: Qt.rgba(0, 0, 0, 0.82)
-    readonly property color clockGradientTop: "#FFFFFF"
-    readonly property color clockGradientBottom: "#A9A9AE"
+    readonly property color clockGradientTop: light ? "#1C1C1E" : "#FFFFFF"
+    readonly property color clockGradientBottom: light ? "#5A5A60" : "#A9A9AE"
 
     // Typographie : { size, weight, letterSpacing (px), lineHeight }
     readonly property string fontFamily: Theme.fontUi

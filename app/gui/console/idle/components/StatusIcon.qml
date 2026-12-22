@@ -1,8 +1,9 @@
 import QtQuick
+import QtQuick.Effects
 import ".."
 
 // Icône de l'écran de veille (assets/icons), à sa taille d'affichage dans les maquettes.
-// Blanc #F5F5F7 : la couleur d'état (blanc à 78 %, 70 % dans la capsule) passe par l'opacité.
+// Blanc #F5F5F7 (encre sombre en thème clair) : la couleur d'état (blanc à 78 %, 70 % dans la capsule) passe par l'opacité.
 Image {
     id: root
 
@@ -18,4 +19,9 @@ Image {
     fillMode: Image.PreserveAspectFit
     sourceSize: Qt.size(Math.ceil(width * IdleTheme.textureScale), Math.ceil(height * IdleTheme.textureScale))
     opacity: large ? 0.7 : IdleTheme.textStatus.a
+    // Thème clair : l'icône prend l'encre sombre (une petite couche, à la résolution de l'écran).
+    layer.enabled: IdleTheme.light
+    layer.textureSize: Qt.size(Math.ceil(width * IdleTheme.textureScale), Math.ceil(height * IdleTheme.textureScale))
+    layer.smooth: true
+    layer.effect: MultiEffect { colorization: 1; colorizationColor: IdleTheme.ink }
 }
