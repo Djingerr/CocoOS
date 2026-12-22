@@ -92,6 +92,20 @@ Constat non corrigé : à l'accueil, l'île de la barre (largeur existante) reco
 Pas de test de micro réel ni d'écoute. Contrôle final : pas de processus audio orphelin, source Fedora
 non coupée (0,53). L'aperçu ne simule ni un vrai `READY`/`STREAMING`, ni une capacité serveur.
 
+## Bouton micro en jeu, sans ouvrir le menu — 2026-12-22
+
+Touche micro du clavier (`KEY_MICMUTE`, 248) : `/dev/input/event*` est en `root:input 0660` sous Fedora
+(l'accès donné à la session ne couvre que les manettes) : evdev écarté. SDL2 la livre avec le scancode 0, mais
+sdl2-compat tourne sur SDL3, dont l'événement garde le code du noyau. Mesuré avec SDL 3.4.20 sous mutter
+headless, touche injectée : SDL2 `scancode=0 sym=0`, SDL3 `scancode=0 raw=248`. `StreamMenu` observe donc
+les événements de SDL3 (`micKeyWatch`), sans aucun droit. Avec un vrai SDL2 ou sous X11 : sans effet.
+Double bascule : en jeu, le bureau ne voit pas la touche (mesuré le 2026-11-09). Clavier non capturé, KWin garde
+pour lui une touche prise comme raccourci : le flux ne devrait pas la recevoir (non mesuré).
+Manette : MISC1 est le micro sur une DualSense (vue par HIDAPI : accès à `/dev/hidraw*`, règle udev à prévoir
+sur l'image de la console) et une Luna ; ailleurs, il reste Partager / Capture. Une DualShock 4 n'a pas ce bouton.
+Retour à l'écran : l'île et la pastille existantes, par `micWatchTick`. Test : `test-mic.sh` (`tst_streammenu`,
+manettes virtuelles). Vraie touche en flux, vraie DualSense : NON EXÉCUTÉ.
+
 ## Reprise après interruption
 
 Les commits des phases 2–6 existaient, mais leurs portes n'étaient pas toutes passées.

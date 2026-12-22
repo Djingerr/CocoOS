@@ -35,6 +35,7 @@
 #include <atomic>
 #include <climits>
 #include <cmath>
+#include <dlfcn.h>
 
 extern "C" {
 #include <libavutil/frame.h>
@@ -2025,7 +2026,9 @@ void micShowMuteIsland(bool muted, Uint32 now)
     island.accent = !muted;
     island.bars = !muted;
     island.title = muted ? Text::tr("Micro coupé") : Text::tr("Micro activé");
-    island.sub = muted ? Text::tr("%1 ne vous entend plus").arg(micHost()) : Text::tr("%1 vous entend").arg(micHost());
+    if (enabled(MIC)) {     // comme à l'accueil : le PC n'est nommé que s'il reçoit le micro
+        island.sub = muted ? Text::tr("%1 ne vous entend plus").arg(micHost()) : Text::tr("%1 vous entend").arg(micHost());
+    }
     micShowIsland(island, MIC_ISLAND_HOLD, now);
 }
 
@@ -2073,8 +2076,65 @@ void setFrozen(bool frozen, Uint32 now)
     requestRender();
 }
 
+// Le bouton micro, sans ouvrir le menu (touche du clavier, manette) : coupe ou rouvre. micWatchTick
+// (micStep, menu ouvert) voit le changement et le montre, comme pour une touche du système.
+// Sans s_lock : SDL appelle micKeyWatch sous son propre verrou.
+void micButton()
+{
+    if (Session::get() != nullptr) {
+        MicController::instance()->toggleMuted();
+    }
+}
+
+// La touche micro du clavier. Pendant le flux, Moonlight prend tout le clavier : le bureau ne la voit
+// pas (aucune double bascule), /dev/input est fermé à un utilisateur normal, et SDL2 la livre sans
+// code (scancode 0). Mais sdl2-compat tourne sur SDL3, dont l'événement garde le code du noyau.
+// ponytail: avec un vrai SDL2, rien ; il faudrait alors ouvrir /dev/input (règle udev de l'image).
+struct Sdl3KeyEvent {       // SDL_KeyboardEvent de SDL3 (ABI figée depuis 3.2)
+    Uint32 type, reserved;
+    Uint64 timestamp;
+    Uint32 windowID, which;
+    int scancode;
+    Uint32 key;
+    Uint16 mod, raw;
+    bool down, repeat;
+};
+const Uint32 SDL3_KEY_DOWN = 0x300;
+const Uint16 MIC_KEY = 248;             // KEY_MICMUTE (linux/input-event-codes.h)
+
+bool SDLCALL micKeyWatch(void*, Sdl3KeyEvent* event)
+{
+    if (event->type == SDL3_KEY_DOWN && event->raw == MIC_KEY && !event->repeat) {
+        micButton();
+    }
+    return true;
+}
+
+void watchMicKey()
+{
+    const char* driver = SDL_GetCurrentVideoDriver();
+    void* sdl3 = dlopen("libSDL3.so.0", RTLD_LAZY | RTLD_NOLOAD);   // seulement s'il est déjà chargé
+    if (sdl3 == nullptr) {
+        return;
+    }
+    using Watch = void (SDLCALL*)(bool (SDLCALL*)(void*, Sdl3KeyEvent*), void*);
+    const auto add = reinterpret_cast<Watch>(dlsym(sdl3, "SDL_AddEventWatch"));
+    const auto remove = reinterpret_cast<Watch>(dlsym(sdl3, "SDL_RemoveEventWatch"));
+    // (X11 décale les codes de 8 et s'arrête à 255 : la touche n'y passe pas)
+    if (add != nullptr && remove != nullptr && qstrcmp(driver, "x11") != 0) {
+        remove(micKeyWatch, nullptr);   // SDL oublie ses observateurs d'un flux à l'autre, ou pas
+        add(micKeyWatch, nullptr);
+    }
+    dlclose(sdl3);
+}
+
 Uint32 micWatchTick(Uint32, void* param)
 {
+    static quintptr watched = 0;        // (fil des minuteurs SDL seulement)
+    if (watched != reinterpret_cast<quintptr>(param)) {
+        watched = reinterpret_cast<quintptr>(param);
+        watchMicKey();                  // une fois par flux, avant s_lock (l'ordre des verrous de SDL)
+    }
     QMutexLocker locker(&s_lock);
     if (reinterpret_cast<quintptr>(param) != s_micWatchGen) {
         return 0;
@@ -2931,6 +2991,20 @@ void forEachGameController(Fn fn)
     SDL_UnlockJoysticks();
 }
 
+// Le bouton MISC1 est le micro sur une DualSense ou une Luna, Partager / Capture ailleurs. La couture ne
+// dit pas quelle manette : celle qui le tient ; déjà relâché, la manette à bouton micro l'emporte.
+bool micButtonPressed()
+{
+    bool mic = false, share = false;
+    forEachGameController([&](SDL_GameController* gc) {
+        const SDL_GameControllerType type = SDL_GameControllerGetType(gc);
+        const bool micPad = type == SDL_CONTROLLER_TYPE_PS5 || type == SDL_CONTROLLER_TYPE_AMAZON_LUNA;
+        mic |= micPad;
+        share |= !micPad && SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_MISC1);
+    });
+    return mic && !share;
+}
+
 // Chaque seconde (fil du décodeur) : le réseau, mauvais depuis POOR_SECONDS, et la manette,
 // presque vide, valent un avis ; une fois par épisode.
 void checkHealth(const VIDEO_STATS& stats)
@@ -3530,6 +3604,10 @@ void StreamMenu::volumeKey(int direction)
 
 void StreamMenu::screenshot()
 {
+    if (micButtonPressed()) {
+        micButton();
+        return;
+    }
     QMutexLocker locker(&s_lock);
     attach();
     if (s_leaving.isEmpty()) {
