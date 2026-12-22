@@ -18,18 +18,20 @@ Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À véri
 | Sons saturés à la molette / au pavé tactile | Terminée | `tst_Sounds` ; Coco : plus de grésillement |
 | Manette Bluetooth « connectée mais inerte » (clone DS4) | À vérifier | Bluetooth de KDE Connect coupé, `UserspaceHID=false` ; suivre les reconnexions ; image Orange Pi sans recherche Bluetooth de fond |
 | Dépôt public nettoyé (adresse, IP, co-signatures) | En cours | branches publiées remplacées et `console-ui` publié le 22/12 ; reste (Coco) : demander à GitHub la purge des anciens commits, masquer l'adresse dans les réglages GitHub |
+| Relais d'alimentation : allumer / éteindre le PC par un Raspberry Pi (LAN Panel), même loin de la maison | À vérifier | `integration/2026-12-22` : `PowerRelay.qml`, Réglages › PC et streaming ; `tst_PowerRelay`, `test_5i4`-`5i6` ; vrai Pi lu en 58 ms ; aucune extinction ni aucun réveil réels |
 | Audit mémoire / perf Orange Pi 5B (4 Go, une seule version) | À faire | vraie application, 200 jeux, fuite sur 1 h, effets ; harnais : 371-379 Mo |
-| Profils niveau 2 : un compte Steam par profil | À vérifier | aucune bascule réelle (2e compte sur DJINGER) ; ensuite Epic par profil ; code oublié à prévoir |
+| Profils niveau 2 : un compte Steam par profil | À vérifier | aucune bascule réelle (2e compte sur DJINGER) ; « Code oublié » fait (Y sur le pavé, code affiché par le PC), à essayer avec le vrai PC |
+| Profils : un compte Epic par profil | Bloquée | décision de Coco : copier la session du lanceur Epic n'est pas fiable ; piste : un dossier Legendary par compte (HANDOFF) |
 | Première configuration (profils, comptes, connexion) | À vérifier | parcourue par Coco sur une copie des réglages ; vraie bascule de compte Steam |
 | Lancement sans friction | À vérifier | GMod 5,5-6,2 s (`auto-launch.sh`) ; vraie demande Steam ; `docs/perf/plan-friction-zero.md` |
 | Images des jeux, « Gérer le jeu », fiches dans la langue | À vérifier | SteamGridDB avec une vraie clé, console en anglais : jamais vus |
-| Mixeur de volume en jeu ; micro en jeu | À vérifier / À faire | vrai flux à la manette ; défauts de revue du micro (HANDOFF) |
-| Sons « Mat C Grave » | À vérifier | Coco écoute les 12 sons générés ; `jeu_reconnexion`, `salon_bascule_tv` non branchés |
+| Mixeur de volume en jeu ; micro en jeu | À vérifier | vrai flux à la manette ; touche micro du clavier et bouton micro d'une DualSense faits, défauts de revue soldés (tests PASS) ; jamais essayés avec le vrai matériel |
+| Sons « Mat C Grave » | À vérifier | Coco écoute les 12 sons générés ; `jeu_reconnexion` branché (à entendre après une vraie coupure) ; `salon_bascule_tv` attend une détection de TV |
 | Flux : coupure, gel, latence H2, débit 10 / 40 Mb/s | À vérifier | coupure réelle (H6), bon réseau ; pistes : `docs/stream/STREAM-OPTIMISATION.md` |
 | Kiosk RK3588S, mesures sur la cible | À faire | Orange Pi 5B pas encore là |
 
-Prochaine action : essais réels des
-« À vérifier » (Delores, Companion coupé, bascule Steam) ; audit Orange Pi.
+Prochaine action : essais réels par Coco (relais d'abord, chez lui) ; fusion de `integration/2026-12-22` dans
+`console-ui` avec son accord ; mesures H2 console fermée ; audit Orange Pi quand la carte arrive.
 Décisions : `docs/ai/decisions/README.md`.
 L'historique ci-dessous est conservé ; il ne prouve pas l'état des autres branches. Ses identifiants de commit sont ceux d'avant
 la réécriture du 22/12.
@@ -130,7 +132,7 @@ Idées retenues par Coco ensuite (2026-11-04) :
   avec la progression ; dépend de HostCompanion.
 
 Écarté par Coco : **veille du PC** quand la console dort (Coco joue à distance, hors du réseau local :
-le réveil Wake-on-LAN ne marcherait pas) ; **contrôle parental / limite de temps**.
+le réveil Wake-on-LAN ne marcherait pas ; depuis le 22/12 le relais lève cet obstacle : à redécider avec lui) ; **contrôle parental / limite de temps**.
 
 **Notre propre banque d'images de jeux** (idée de Marco, 2026-12-14). Héberger nous-mêmes les
 jaquettes et les fonds, choisis avec soin, pour avoir les plus beaux visuels sans dépendre d'une base

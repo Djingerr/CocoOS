@@ -6,6 +6,20 @@ Branch: console-ui
 Base: 091c2364231e646f0aac7fd4c0d06260dcce94f8
 
 
+## 22/12 — relais d'alimentation, code oublié, micro en jeu (branche `integration/2026-12-22`, pas encore dans `console-ui`)
+
+- **Relais** (`PowerRelay.qml`) : LAN Panel (dépôt frère de Coco, sur un Raspberry Pi 1) allume le PC par Wake-on-LAN local et l'éteint par SSH (`shutdown /s`). La console lui parle en HTTP (`POST /wake/<nom>`, `POST /shutdown/<nom>`, `GET /api/status`) : rien de neuf côté HostCompanion. LAN Panel n'a pas d'authentification : réseau local ou Tailscale seulement.
+  - Réglages › PC et streaming › Relais d'alimentation : l'adresse (vide : retiré) ; une seule machine connue est prise d'office. `consoleConfig.powerRelay` : `{ address, machine, host, proven }`.
+  - `proven` : le relais a vu le PC éteint, puis le PC est venu en ligne après sa seule demande. Sans lui, « Éteindre le PC » n'est proposé nulle part (loin de la maison, le PC resterait éteint).
+  - Un relais qui accepte ne dit pas que Windows s'est éteint (la commande SSH finit après) : un document non enregistré peut bloquer l'arrêt, LAN Panel propose alors de forcer.
+  - Corrigé au passage : le réveil d'office du démarrage se déclenchait aussi des heures après ; un PC éteint depuis un téléphone aurait été rallumé 4 s plus tard.
+  - Pas fait : « Éteindre » du menu en jeu n'éteint que la console.
+- **Code de profil oublié** : Y sur le pavé (même pendant l'attente) ; la liaison Companion refaite fait foi, l'ancien jeton reste jusqu'au succès. Sans HostCompanion : pas de solution. Chaque remise à zéro ajoute une ligne « Console » au menu du PC.
+- **Son `jeu_reconnexion`** : au retour du flux après une reconnexion automatique, joué par StreamMenu. `salon_bascule_tv` : aucun événement TV n'existe, pas branché.
+- **Micro en jeu** : `KEY_MICMUTE` lue dans l'événement SDL3 sous sdl2-compat (Wayland seulement ; rien avec un vrai SDL2) ; bouton micro d'une DualSense / Luna, décidé sur la manette qui l'envoie (ailleurs MISC1 reste la capture). La DualSense demande l'accès à `/dev/hidraw*` : règle udev à prévoir dans l'image. Une manette sans ce bouton (celle de Coco) : il faudrait un combiné, donc la couture `gamepad.cpp`.
+- **Volume, muet, luminosité réglés en jeu** : commandes dans un fil à elles (`SystemCommands`), Qt étant suspendu pendant le flux.
+- **Epic par profil : rien d'écrit.** Relevé sur DJINGER en lecture seule : ancien lanceur (20.3), session dans `GameUserSettings.ini` réécrite à chaque connexion (une copie périme) ; lanceur, Legendary et extension Playnite ont chacun leur session. Piste : un dossier Legendary par compte (`LEGENDARY_CONFIG_PATH`) et `legendary launch` au lieu de l'URI Epic ; à essayer d'abord à la main. Ne pas accepter le nouveau lanceur Epic d'ici là : l'extension Playnite installée ne le lit pas.
+
 ## 22/12 — suggestions de design (dans `console-ui` le 22/12)
 
 - Coco a retenu les 22 suggestions restantes. Trois branches en parallèle, un commit par suggestion avec captures avant / après : `design/accueil` (1-7, 23), `design/reglages` (8, 11, 12, 14-16, 18), `design/commun-demarrage` (9, 10, 13, 17, 19, 21, 22). Réunies dans `design/suggestions` (seul conflit : `qml_en.qm`, régénéré). Détail par numéro : fin de `docs/ui/suggestions-design-2026-12-21.md`. Essayé par Coco avec le raccourci du bureau (« c'est génial »), puis fusionné en avance rapide dans `console-ui` et publié sur GitHub avec le reste du 22/12 (accord de Coco).
@@ -29,15 +43,9 @@ Base: 091c2364231e646f0aac7fd4c0d06260dcce94f8
 - **Dépôt public (22/12, accord de Coco) :** historique réécrit (`git filter-branch`) sur toutes les branches locales et publiées : auteur « Marco Cirou » avec l'adresse GitHub masquée (réglée dans la config du dépôt), lignes de co-signature automatiques retirées des messages, IP Tailscale et 2e compte Steam remplacés dans les fichiers. Les commits upstream gardent leurs identifiants. Branches publiées remplacées par leur version nettoyée ; une ancienne branche d'outillage (déjà dans `console-ui`) supprimée de GitHub. Sauvegarde d'avant : `CONSOLE DIY/sauvegardes/CocoOS-avant-nettoyage-2026-12-22.bundle` ; `refs/original/*` gardées en local. **Les identifiants de commit cités dans les sections plus anciennes et dans l'historique de `next_steps.md` sont ceux d'avant la réécriture.**
 - **À vérifier en vrai :** roulette (12 par tour, seuil aux trois quarts), légende « RB Page », glyphes ←→, vitesse du titre, couleur de la coche ; reconnexions de la manette Bluetooth ; Orange Pi.
 
-## 21/12 — revue de fiabilité (fusionnée dans `console-ui` le 22/12)
+## 21/12 — revue de fiabilité (dans `console-ui` le 22/12)
 
-- Branches réunies : `revue/harnais`, `revue/client`, `revue/accueil`, `revue/telechargements-console` (+ test `system` réparé, 23 chaînes traduites). Vérifié le 21/12 : build embedded, `test.sh` 48/48 (`tst_ConsoleHome` en 7 lots), tests C++ companionclient 23, audiomixerclient 17, downloadprotocol 12, system 19, micstreamer 54, phoneupload 3, `i18n.sh --check`.
-- Harnais : écrans cherchés une fois (`initTestCase`) au lieu de liaisons `find()` (plus de 5 Go) ; `test_9ld`, `test_9o` réactivés ; garder les lots (un état fuit d'un test à l'autre).
-- Client : `launchReady` aussi sur `LAUNCH_STATE` READY/STREAMING de notre session ; fin avant le flux = échec ; `resync()` au retour d'un flux perdu ; `known = false` après 2 s sans `/v1/session` ; 409 avec `runningId() == 0` : annulation puis une relance ; 401 : jeton oublié (`pairingRevoked`) ; cache d'images purgé de ce que la bibliothèque ne montre plus.
-- Accueil : `refocus()` ; `homeBlocked` partagé par Home et la touche power ; bascule Steam rejouée une fois (200 s) ; code pour prendre le compte d'un autre profil, attente après 5 mauvais codes ; plus de rendu au repos (Réglages, options, téléchargements) ; `layer.enabled: Theme.light && visible`.
-- Téléchargements : `error` de DOWNLOAD_STATE transmis, messages par code (`Format.downloadError` / `uninstallError`), toast sur 2 lignes, 20 min pour une désinstallation.
-- Côté PC : HostCompanion `revue/integration` (`4380574`) déployé sur DJINGER le 21/12 à 20:02 (bundle git, branche à part, `main` intact) : désinstallation Epic et GOG, relance du Companion chaque minute, reprise de session, porte Steam ; notes dans son `CLAUDE.md` §13 (sur cette branche).
-- À faire en vrai : désinstaller puis retélécharger Delores ; couper le Companion et le voir revenir ; bascule Steam ; « Désappairer » puis réappairer ; Wi-Fi coupé pendant un lancement.
+- Client, accueil, téléchargements, harnais, HostCompanion `4380574` déployé sur DJINGER : détail dans `git show f0909f5c:docs/ai/HANDOFF.md`. Harnais : garder les lots (un état fuit d'un test à l'autre). Essais réels toujours à faire.
 
 Sections plus anciennes (15-16/12, nuit du 14/12, 13/12) : `git log -p -- docs/ai/HANDOFF.md`.
 
@@ -63,6 +71,7 @@ Console « j'allume, je joue » fiable et lisible à la manette ; flux stable et
 
 ## Tests
 
+22/12, `integration/2026-12-22` : builds embedded et vanilla PASS, `test.sh` 51/51, `test-mic.sh` (54 + 6), `tst_system` 23/23, `tst_companionclient` 24/24, `i18n.sh --check` PASS. NON EXÉCUTÉ : application réelle, vrai flux, réveil et extinction réels.
 22/12, `design/suggestions` réunie : build embedded PASS, `test.sh` 49/49 PASS, `i18n.sh --check` PASS.
 22/12, Fedora 43, `revue/graphisme` (= `console-ui` à la fusion) : build embedded PASS, `scripts/dev/test.sh` 48/48 PASS, `tst_system` 22/22 PASS ; harnais 371-379 Mo au pic. NON EXÉCUTÉ : build vanilla depuis le 16/12, Orange Pi, coût CPU de la lecture 10 ms, vrai flux depuis la revue.
 Essayer la première configuration sans toucher à la console : copier `Moonlight.conf` dans un dossier, y mettre `setupDone=false`, lancer `XDG_CONFIG_HOME=<dossier> app/moonlight` ; pas « Réinitialiser la console » (elle oublie DJINGER).
@@ -75,11 +84,11 @@ Essayer la première configuration sans toucher à la console : copier `Moonligh
 ## Non resolu
 
 - Purge par GitHub des anciens commits (visibles par leur identifiant) ; adresse privée dans les réglages du compte GitHub.
-- Latence H2 (10 / 40 Mb/s) et H6 (coupures) ; touche micro en jeu ; Epic par profil ; code de profil oublié.
+- Latence H2 (10 / 40 Mb/s) et H6 (coupures) ; Epic par profil (décision de Coco) ; bouton micro sur une manette qui n'en a pas ; détection d'une TV.
 
 ## Prochaine action
 
-Essais réels de la revue et du design sur l'Orange Pi ; audit Orange Pi ; purge des anciens commits par GitHub (Coco).
+Essais réels par Coco (relais d'abord, chez lui) ; fusion de `integration/2026-12-22` avec son accord ; audit Orange Pi quand la carte arrive ; purge des anciens commits par GitHub (Coco).
 
 ## Commits
 
