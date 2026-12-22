@@ -896,6 +896,15 @@ FocusScope {
         }
     }
 
+    // L'échec d'un téléchargement, dit dans une bulle qui suit la sélection : « Réessayez avec A »
+    // seulement tant que ce jeu est le sélectionné.
+    function downloadErrorToast(gameId, code) {
+        var name = gameName(gameId)
+        homeScreen.toast(function() {
+            return Format.downloadError(code, name, home.activeHostName, !!homeScreen.tile && homeScreen.tile.gameId === gameId)
+        })
+    }
+
     function gameName(gameId) {
         var game = companionList.find(function(g) { return g.id === gameId })
         return game ? game.name : ""
@@ -1066,6 +1075,12 @@ FocusScope {
     // PC en ligne mais aucun jeu reçu (bibliothèque vide côté PC) : ne pas bloquer le démarrage sur le O.
     property bool libraryGrace: false
     Timer { interval: Theme.bootLibraryGrace; running: home.activeHostOnline && home.libraryEmpty && !home.libraryGrace; onTriggered: home.libraryGrace = true }
+    // « Aucun jeu sur ce PC », A : le PC relit sa bibliothèque (Companion ; Apollo redemande la liste
+    // de ses apps à chaque relevé tant qu'elle est vide), et l'écran redit « Chargement » le temps du délai.
+    function reloadLibrary() {
+        libraryGrace = false
+        CompanionClient.refreshLibrary()
+    }
     // Le délai repart de zéro si des jeux arrivent ou si le PC se déconnecte (sinon « Aucun jeu » au retour).
     Connections {
         target: home
@@ -2636,6 +2651,7 @@ FocusScope {
         readonly property bool pending: tile !== null && tile.appIndex < 0
         // Fiche du jeu dans la bibliothèque du Companion (absente sans Companion).
         readonly property var info: tile ? (home.companionGames[tile.name.toLowerCase()] || null) : null
+        hasDetails: info !== null           // (onDetailsRequested n'ouvre la fiche que pour lui)
 
         model: shelfModel
         // Une catégorie vide (Favoris) n'empêche pas l'accueil d'entrer : la bibliothèque est là.
@@ -2788,7 +2804,7 @@ FocusScope {
         shown: home.setupDone && home.libraryEmpty && !pinScreen.shown && !companionPairing.shown
         // Un PC connu et réveillable, mais hors ligne : A le réveille.
         readonly property bool canWake: !home.activeHostOnline && home.activeHostWakeable && !home.waking
-        focus: shown && canWake
+        focus: shown && (canWake || noGames)
         // PC en ligne : « Chargement » puis, passé le délai (libraryGrace), la bibliothèque est vide pour de bon.
         readonly property bool noGames: home.activeHostOnline && home.libraryGrace
         title: noGames ? qsTr("Aucun jeu sur ce PC")
@@ -2806,8 +2822,13 @@ FocusScope {
         busy: !canWake && !noGames
         hints: canWake ? [ { glyph: "A", label: home.wakeFailed ? qsTr("Réessayer") : qsTr("Réveiller") } ]
                          .concat(home.legendOptions)
+             : noGames ? [ { glyph: "A", label: qsTr("Rechercher à nouveau") } ].concat(home.legendOptions)
                        : home.legendOptions
-        onActivated: { home.wakeHost(); Sounds.play("select") }
+        onActivated: {
+            if (noGames) home.reloadLibrary()
+            else home.wakeHost()
+            Sounds.play("select")
+        }
         onHintTriggered: function(glyph) { if (glyph === "Y") homeScreen.options.open() }
     }
 
@@ -4769,11 +4790,9 @@ FocusScope {
         // sans `error`, c'est l'annulation voulue par le joueur : silence.
         function onDownloadStateChanged(gameId, state, bytesDone, bytesTotal, error) {
             home.setDownload(gameId, state === "CANCELLED" ? "" : state, bytesDone, bytesTotal)
-            if (state === "CANCELLED" && error)
-                homeScreen.toast(Format.downloadError(error, home.gameName(gameId), home.activeHostName))
+            if (state === "CANCELLED" && error) home.downloadErrorToast(gameId, error)
         }
         function onDownloadFailed(gameId, code, details) {
-            var name = home.gameName(gameId)
             // Rien côté PC : on oublie le téléchargement supposé (A le relancera).
             if (code === "NO_DOWNLOAD") home.setDownload(gameId, "", 0, 0)
             else if (!home.downloads[gameId] || home.downloads[gameId].bytesTotal === 0)
@@ -4784,7 +4803,7 @@ FocusScope {
                 accountDialog.open()
                 return
             }
-            homeScreen.toast(Format.downloadError(code, name, home.activeHostName))
+            home.downloadErrorToast(gameId, code)
         }
 
         // Le PC a oublié notre jeton (« Désappairer ») : le client l'a oublié aussi. La saisie du code

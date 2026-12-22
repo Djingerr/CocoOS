@@ -1988,8 +1988,11 @@ Item {
             compare(home.collection, "apps")
             compare(screen.title, "Desktop")
             compare(screen.playLabel, "Ouvrir")             // une app : « A Ouvrir »
+            verify(!screen.hasDetails)                      // seule et sans fiche : l'aide tait « Parcourir » et « Plus d'infos »
+            compare(screen.count, 1)
             for (i = 0; i < 4 && home.collection !== "all"; i++) InputStatus.bumperPressed(-1)
             compare(home.collection, "all")
+            verify(screen.hasDetails)
             keyClick(Qt.Key_Right)
             var name = screen.title
             keyClick(Qt.Key_Menu)                           // X : épinglé
@@ -2253,8 +2256,9 @@ Item {
                 ["STEAM_BUSY", "Steam ne s'est pas fermé sur le PC."],
                 ["STEAM_INSTALL_FAILED", "Le téléchargement de Celeste n'a pas pu démarrer."],
                 ["SESSION_ACTIVE", "Quittez le jeu en cours avant de télécharger Celeste."],
-                ["EPIC_INSTALL_FAILED", "Le téléchargement de Celeste a échoué. Réessayez avec A."],
-                ["UN_CODE_INCONNU", "Le téléchargement de Celeste a échoué. Réessayez avec A."]
+                // (Celeste n'est pas le jeu sélectionné : A lancerait un autre jeu, on ne le propose pas)
+                ["EPIC_INSTALL_FAILED", "Le téléchargement de Celeste a échoué."],
+                ["UN_CODE_INCONNU", "Le téléchargement de Celeste a échoué."]
             ]
             for (var i = 0; i < failures.length; i++) {
                 CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 1, 4, "")
@@ -2281,13 +2285,22 @@ Item {
                 ["EPIC_NOT_LOGGED_IN", "Connectez votre compte Epic sur le PC pour télécharger Celeste."],
                 ["NOT_ENOUGH_SPACE", "Pas assez de place sur le PC pour Celeste."],
                 ["SESSION_ACTIVE", "Quittez le jeu en cours avant de télécharger Celeste."],
-                ["DOWNLOAD_REJECTED", "Le téléchargement de Celeste a échoué. Réessayez avec A."]
+                ["DOWNLOAD_REJECTED", "Le téléchargement de Celeste a échoué."]
             ]
             for (var j = 0; j < refusals.length; j++) {
                 clearToast()
                 CompanionClient.downloadFailed("dl-1", refusals[j][0], {})
                 compare(toastSaid(), refusals[j][1], refusals[j][0])
             }
+
+            // La bulle suit la sélection : A n'est proposé que sur Celeste, et plus dès qu'on la quitte.
+            clearToast()
+            CompanionClient.downloadFailed("dl-1", "DOWNLOAD_REJECTED", {})
+            screen.currentIndex = 10
+            compare(home.currentTile().name, "Celeste")
+            compare(toastSaid(), "Le téléchargement de Celeste a échoué. Réessayez avec A.")
+            screen.currentIndex = 0
+            compare(toastSaid(), "Le téléchargement de Celeste a échoué.")
             CompanionClient.extraGames = []
             CompanionClient.libraryChanged()
             tryCompare(screen, "count", 10)
@@ -2956,6 +2969,13 @@ Item {
             home.libraryGrace = true
             compare(search.title, "Aucun jeu sur ce PC")
             verify(!search.busy)
+            // A « Rechercher à nouveau » : le PC relit sa bibliothèque, l'écran redit « Chargement ».
+            compare(search.hints[0].label, "Rechercher à nouveau")
+            tryVerify(function() { return search.activeFocus })
+            var refreshes = CompanionClient.libraryRefreshes
+            keyClick(Qt.Key_Return)
+            compare(CompanionClient.libraryRefreshes, refreshes + 1)
+            compare(search.title, "Chargement de vos jeux")
             home.rebuildAppModel()
             tryCompare(screen, "count", 10)
             verify(!home.libraryGrace)

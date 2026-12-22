@@ -32,6 +32,7 @@ FocusScope {
     property alias runningGame: shelf.runningName   // son point sur l'étagère
     property alias playLabel: hero.playLabel        // « Télécharger »… ; vide = Jouer
     property alias favorite: hero.favorite          // épinglé : X le détache
+    property bool hasDetails: true                  // il a une fiche (bas) ; sinon l'aide tait « Plus d'infos »
     // Méta sous le titre (« Mojang Studios », « 2011 », « Bac à sable » : un absent n'y est
     // pas) et le PEGI (« PEGI 7 » ; vide : pas de pastille).
     property var meta: []
@@ -201,7 +202,7 @@ FocusScope {
     // attend qu'elle soit finie, barre haute comprise ; fiche du jeu ouverte, il attend qu'elle se
     // referme (à sa place, il couvrait l'éditeur) ; la fiche qui s'ouvre retire celui affiché.
     // ponytail: seul le dernier message en attente est gardé ; une file si plusieurs se perdent.
-    property string pendingToast: ""
+    property var pendingToast: ""        // texte, ou fonction qui le donne (Toast.show)
     readonly property bool toastAllowed: settled && !detailOpen
     function toast(message) {
         if (toastAllowed) toastItem.show(message)
@@ -546,6 +547,8 @@ FocusScope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Theme.canvasHeight - Theme.helpBottom - height
                     lit: shelf.heldDirection
+                    browsable: root.count > 1
+                    detailed: root.hasDetails
                     opacity: root.entered && !root.staged && !root.favoritesEmpty && !root.detailOpen
                              && !favBanner.shown && !root.hostOffline && !root.menuShown ? 1 : 0
                     visible: opacity > 0     // effacée : ni cliquable (« Rechercher »), ni animée

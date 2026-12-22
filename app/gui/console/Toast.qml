@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Effects
 
 // Message bref, centré au-dessus de l'étagère (« .toast » du prototype) :
-// show(texte), il s'efface seul. Aucune dépendance Moonlight.
+// show(texte), il s'efface seul. Aucune dépendance Moonlight. `message` peut être une
+// fonction : le texte la suit (liaison) tant qu'il est affiché.
 Item {
     id: root
 
@@ -10,7 +11,7 @@ Item {
     property bool shown: false
 
     function show(message) {
-        text = message
+        text = typeof message === "function" ? Qt.binding(message) : message
         shown = true
         hide.restart()
     }

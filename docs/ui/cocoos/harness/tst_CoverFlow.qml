@@ -214,16 +214,19 @@ Item {
             return null
         }
 
-        // QML-1-12 : une image en erreur bascule vers la jaquette composée ; le shimmer dort caché.
-        function test_errorFallsBackToComposedCoverAndShimmerSleeps() {
+        // QML-1-12 : une image en erreur bascule vers la carte de verre immobile (suggestion de
+        // design 2 : ni éditeur, ni nom en double, ni balayage) ; le shimmer dort caché.
+        function test_errorFallsBackToGlassCardAndShimmerSleeps() {
             games.clear()
             games.append({ name: "Jeu cassé", boxart: "", cover: Qt.resolvedUrl("art/introuvable.png").toString(),
                            publisher: "Studio Repli", loading: false })
             flow.currentIndex = 0
             flow.position = 0
             tryVerify(function() {
-                return find(flow, function(i) { return i.text === "STUDIO REPLI" }) !== null
+                return find(flow, function(i) { return i.color !== undefined && Qt.colorEqual(i.color, Theme.glassGroup) }) !== null
             }, 3000)
+            verify(find(flow, function(i) { return i.shimmer !== undefined }) === null)      // rien n'y tourne
+            verify(find(flow, function(i) { return i.text === "STUDIO REPLI" }) === null)
 
             // Rechargement vers une vraie jaquette : le repli cède la place à l'image.
             games.setProperty(0, "loading", true)

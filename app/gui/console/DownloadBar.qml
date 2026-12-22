@@ -4,7 +4,9 @@ import QtQuick
 // « En pause · … », « En attente », « Préparation… »), sur l'accueil (HeroBlock) et la fiche (GamePage).
 // `fraction` : -1, rien ; 0..1, l'avancement (0 : piste vide). `busy` : le PC y travaille sans rien
 // avoir mesuré (Steam redémarre, petit jeu) : un trait qui va et vient plutôt qu'un 0 % figé.
-Row {
+// L'état est sous la barre, en chiffres de même largeur : la barre (de largeur fixe, centrée sur
+// l'accueil) ne bouge plus quand « 9 % » devient « 10 % ».
+Column {
     id: root
 
     property real fraction: -1
@@ -13,7 +15,7 @@ Row {
     property bool lively: true           // faux au repos (HomeScreen) : le trait s'arrête au milieu
     readonly property bool shown: fraction >= 0
 
-    height: Theme.homeDownloadSize + 2
+    width: Theme.homeDownloadWidth
     spacing: Theme.homeDownloadGap
     opacity: shown ? 1 : 0
     visible: opacity > 0
@@ -21,8 +23,7 @@ Row {
 
     Item {
         id: track
-        width: Theme.homeDownloadWidth; height: Theme.homeDownloadHeight
-        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width; height: Theme.homeDownloadHeight
         clip: true
         Rectangle { anchors.fill: parent; radius: height / 2; color: Theme.homeDownloadTrack }
         Rectangle {
@@ -46,9 +47,9 @@ Row {
         }
     }
     Text {
-        anchors.verticalCenter: parent.verticalCenter
         text: root.text
         color: Theme.homeMetaInk
         font.family: Theme.fontUi; font.pixelSize: Theme.homeDownloadSize; font.weight: Font.Medium
+        font.features: { "tnum": 1 }
     }
 }

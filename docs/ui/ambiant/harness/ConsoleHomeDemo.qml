@@ -22,6 +22,7 @@ import "../../../../app/gui/console"
 //   at     instant de `do`, en ms (300 par défaut)
 //   profiles=1  trois profils (Marco, Léa avec photo, Sam), pour le bouton de profil et « Qui joue ? »
 //   noart  noms de jeux (séparés par des virgules) privés de jaquette
+//   badart noms de jeux dont la jaquette ne se charge pas (fichier absent)
 //   offline=1  le PC est hors ligne (la console tente de le réveiller)
 //   nogames=1  aucun jeu : l'écran de recherche
 //   running    nom du jeu en cours sur le PC (sa vignette porte aussi le rôle `running` : Reprendre / Quitter)
@@ -31,7 +32,8 @@ import "../../../../app/gui/console"
 //   nowifi=1   aucun réseau Wi-Fi listé (Réglages › Wi-Fi : « Aucun réseau trouvé »)
 //   nonet=1    la console n'est pas en ligne (premier démarrage : le choix du réseau)
 //   do=dlerror:<CODE>  (avec download=1) Celeste : CANCELLED avec cette erreur (le toast) ;
-//          do=uninstallfail:<CODE> : refus d'une désinstallation d'Elden Ring
+//          do=uninstallfail:<CODE> : refus d'une désinstallation d'Elden Ring ;
+//          do=dl:<pourcentage> : Celeste en est là (7,4 Go en tout)
 //   download=1 deux jeux du PC pas encore installés en fin d'étagère, l'un en téléchargement (42 %)
 //   boot=0     sans l'animation de démarrage (~8 s) : l'accueil est prêt aussitôt
 //   lang=en    (shot.sh, film.sh) l'interface en anglais
@@ -103,6 +105,10 @@ Item {
             for (var i = 0; home.appModel && i < home.appModel.count; i++)
                 if (noArt.indexOf(home.appModel.get(i).name) >= 0)
                     home.appModel.setProperty(i, "boxart", "")
+            var badArt = (demo.args.badart || "").split(",")
+            for (var b = 0; home.appModel && b < home.appModel.count; b++)
+                if (badArt.indexOf(home.appModel.get(b).name) >= 0)
+                    home.appModel.setProperty(b, "boxart", Qt.resolvedUrl("art/absente.jpg").toString())
             if (home.appModel && demo.args.nogames === "1")
                 home.appModel.clear()
             if (home.appModel && demo.args.running)
@@ -155,6 +161,7 @@ Item {
             else if (action.indexOf("setupgo:") === 0) demo.find(home, "firstStep").go(action.slice(8))   // configuration : aller à une étape (setup=1)
             else if (action === "pairdone") demo.find(home, "firstStep").pair.done = true   // l'écran du code : « … est associé »
             else if (action === "micon") { CompanionClient.mic.supported = true; CompanionClient.mic.sending = true }
+            else if (action.indexOf("dl:") === 0) CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", Number(action.slice(3)) * 7.4e7, 7.4e9, "")
             else if (action.indexOf("dlerror:") === 0) CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, action.slice(8))
             else if (action.indexOf("uninstallfail:") === 0) CompanionClient.uninstallFailed("game-1", action.slice(14))
             else if (action === "options") screen.options.open()

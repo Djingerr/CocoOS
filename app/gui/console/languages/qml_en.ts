@@ -2662,6 +2662,11 @@ or wake it remotely.</translation>
         <translation>Wake up</translation>
     </message>
     <message>
+        <location filename="../ConsoleHome.qml" line="2822"/>
+        <source>Rechercher à nouveau</source>
+        <translation>Search again</translation>
+    </message>
+    <message>
         <location filename="../ConsoleHome.qml" line="2827"/>
         <source>Liaison avec %1</source>
         <translation>Pairing with %1</translation>
@@ -3009,9 +3014,14 @@ or wake it remotely.</translation>
         <translation>The PC can&apos;t download this game yet.</translation>
     </message>
     <message>
-        <location filename="../Format.js" line="215"/>
+        <location filename="../Format.js" line="217"/>
         <source>Le téléchargement de %1 a échoué. Réessayez avec A.</source>
         <translation>Downloading %1 failed. Press A to try again.</translation>
+    </message>
+    <message>
+        <location filename="../Format.js" line="218"/>
+        <source>Le téléchargement de %1 a échoué.</source>
+        <translation>Downloading %1 failed.</translation>
     </message>
     <message>
         <location filename="../Format.js" line="221"/>

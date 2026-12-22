@@ -195,8 +195,9 @@ function steamAccountMismatch(details) {
 
 // Pourquoi un téléchargement a échoué (HostCompanion protocol.md §2 « /v1/downloads » et §3
 // DOWNLOAD_STATE `error`) : un refus REST (`downloadFailed`) ou un CANCELLED avec erreur (WS).
-// `name` : le jeu ; `host` : le PC (STEAM_UNAVAILABLE seulement). Code inconnu : message général.
-function downloadError(code, name, host) {
+// `name` : le jeu ; `host` : le PC (STEAM_UNAVAILABLE seulement). Code inconnu : message général,
+// qui ne propose A que si ce jeu est le sélectionné (`selected`) : sinon A lancerait un autre jeu.
+function downloadError(code, name, host, selected) {
     var table = {
         EPIC_NOT_LOGGED_IN: qsTr("Connectez votre compte Epic sur le PC pour télécharger %1.").arg(name),
         GOG_NOT_LOGGED_IN: qsTr("Connectez votre compte GOG sur le PC pour télécharger %1.").arg(name),
@@ -212,7 +213,9 @@ function downloadError(code, name, host) {
         EPIC_UNAVAILABLE: qsTr("Le PC ne sait pas encore télécharger ce jeu."),
         GOG_UNAVAILABLE: qsTr("Le PC ne sait pas encore télécharger ce jeu.")
     }
-    return table.hasOwnProperty(code) ? table[code] : qsTr("Le téléchargement de %1 a échoué. Réessayez avec A.").arg(name)
+    if (table.hasOwnProperty(code)) return table[code]
+    return selected ? qsTr("Le téléchargement de %1 a échoué. Réessayez avec A.").arg(name)
+                    : qsTr("Le téléchargement de %1 a échoué.").arg(name)
 }
 
 // Pourquoi une désinstallation a été refusée (POST /v1/games/{id}/uninstall) ; sinon message général.

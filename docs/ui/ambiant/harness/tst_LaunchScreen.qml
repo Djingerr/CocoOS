@@ -81,5 +81,33 @@ Item {
             wait(Theme.launchArtDelay + 300)
             compare(launch.art, 1)
         }
+
+        function find(item, test) {
+            if (test(item)) return item
+            for (var i = 0; i < item.children.length; i++) {
+                var r = find(item.children[i], test)
+                if (r) return r
+            }
+            return null
+        }
+
+        // Jaquette et image du jeu sont la même : pas de fondu entre deux cadrages (on voyait deux
+        // soleils) ; l'image suit le cadre dès le départ, sans dérive, puis l'assombrissement vient.
+        function test_sameImageDoesNotCrossfade() {
+            var art = Qt.resolvedUrl("art/minecraft.jpg")
+            launch.thumbnail = art; launch.image = art
+            launch.open()
+            var frame = find(launch, function(i) { return i.sameImage !== undefined })
+            verify(frame.sameImage)
+            var picture = find(frame, function(i) { return i.settle !== undefined })
+            compare(launch.art, 0)
+            compare(picture.parent.opacity, 1)              // l'image est là, pas en fondu
+            compare([picture.width, picture.height], [frame.width, frame.height])   // au cadre de la jaquette
+            compare(picture.scale, 1)
+            launch.image = Qt.resolvedUrl("art/hades2.jpg")
+            verify(!frame.sameImage)
+            compare(picture.parent.opacity, 0)              // une autre image : le fondu habituel
+            launch.thumbnail = ""; launch.image = ""
+        }
     }
 }
