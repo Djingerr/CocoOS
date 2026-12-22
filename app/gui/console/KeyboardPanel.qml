@@ -86,7 +86,7 @@ FocusScope {
             [{ cmd: "layer", label: symbols ? "abc" : "123", w: F },
              { cmd: "symbols", label: keyLayer === "sym" ? "123" : "#+=", w: K },
              { cmd: "space", label: qsTr("espace"), glyph: compact ? undefined : "Y", w: m.space }]
-            .concat(compact ? [] : [{ t: "@", w: K }, { t: ".", w: K }],
+            .concat(compact ? [] : [{ t: "@", w: K, size: m.atSize, fnLine: true }, { t: ".", w: K, fnLine: true }],
                     [{ cmd: "ok", label: okLabel, glyph: compact ? undefined : "≡", w: Theme.kbOkKey }])
         ]
     }
@@ -300,6 +300,10 @@ FocusScope {
         font.family: Theme.fontUi; font.pixelSize: Theme.listSectionSize; font.weight: Font.DemiBold
     }
     FontMetrics {
+        id: fnFont
+        font.family: Theme.fontUi; font.pixelSize: root.m.fnSize; font.weight: Font.DemiBold
+    }
+    FontMetrics {
         id: chipFont
         font.family: Theme.fontUi; font.pixelSize: Theme.kbChipSize; font.weight: Font.Medium
     }
@@ -389,12 +393,15 @@ FocusScope {
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
+                                // « @ » et « . », parmi « espace » et « Valider » : sur leur ligne de base
+                                // (centrés à 26 px, ils tombaient plus bas).
+                                anchors.verticalCenterOffset: key.k.fnLine ? (fnFont.ascent - fnFont.descent + height) / 2 - baselineOffset : 0
                                 visible: text !== ""
                                 text: key.k.t !== undefined ? key.k.t : (key.k.label || "")
                                 color: parent.ink
                                 Behavior on color { ColorAnimation { duration: Theme.kbInkFade } }
                                 font.family: Theme.fontUi
-                                font.pixelSize: key.chip ? Theme.kbChipSize : key.k.t !== undefined ? root.m.charSize : root.m.fnSize
+                                font.pixelSize: key.chip ? Theme.kbChipSize : key.k.size || (key.k.t !== undefined ? root.m.charSize : root.m.fnSize)
                                 font.weight: key.chip || key.k.t !== undefined ? Font.Medium : Font.DemiBold
                             }
                             ButtonGlyph {

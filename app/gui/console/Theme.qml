@@ -1041,7 +1041,8 @@ QtObject {
     readonly property var kbFull: ({
         height: 428, radius: 36, fill: surf(28, 0.78), chipsTop: 22, chipHeight: 34,
         rowsTop: 72, rowStep: 74, keyHeight: 62, keyRadius: radiusKey, charSize: 26, fnSize: 16, space: 380,
-        legendBottom: 22 })
+        legendBottom: 22,
+        atSize: 20 })   // « @ » : à 26, il dépassait les lettres ; à 20, il est haut comme un « b »
     readonly property var kbCompact: ({
         height: 344, radius: 32, fill: surf(28, 0.8), chipsTop: 18, chipHeight: 32,
         rowsTop: 62, rowStep: 60, keyHeight: 52, keyRadius: 13, charSize: 24, fnSize: 15, space: 604,
