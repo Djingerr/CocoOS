@@ -3739,13 +3739,13 @@ FocusScope {
                            index: indexOf(c.rumble, consoleConfig.haptics), group: "controls" } ]) })
 
         if (activeHostName !== "")
-            pages.push({ key: "pc", label: qsTr("PC et streaming"), tile: { color: Theme.accent, icon: "monitor" },
+            pages.push({ key: "pc", label: qsTr("PC et streaming"), tile: { color: Theme.setTilePc, icon: "monitor" },
                          value: activeHostName, group: "pc",
                          rows: [ { key: "pc:host", label: activeHostName, group: "pc",
                                    sub: activeHostOnline ? [qsTr("Connecté")].concat(SystemStatus.latencyMs >= 0
                                                           ? [qsTr("%1 ms").arg(SystemStatus.latencyMs)] : []).join(" · ")
                                                        : qsTr("Hors ligne"),
-                                   tile: { color: Theme.accent, icon: "monitor" } },
+                                   tile: { color: Theme.setTilePc, icon: "monitor" } },
                                  { key: "forget", label: qsTr("Oublier ce PC"), hold: true, doneLabel: qsTr("PC oublié"), group: "pc" } ] })
 
         var screenRows = []
@@ -3850,7 +3850,7 @@ FocusScope {
                              { key: "reset", label: qsTr("Réinitialiser la console"), hold: true,
                                doneLabel: qsTr("Réinitialisation"), group: "reset",
                                footnote: qsTr("Oublie les PC et les préférences, puis relance la première configuration.") } ]) })
-        pages.push({ key: "accessibility", label: qsTr("Accessibilité"), tile: { color: Theme.setTileScreen, icon: "accessibility" },
+        pages.push({ key: "accessibility", label: qsTr("Accessibilité"), tile: { color: Theme.setTileAccessibility, icon: "accessibility" },
                      group: "system",
                      rows: [ { key: "motion", label: qsTr("Réduire les animations"), toggle: true, options: labels(c.motion),
                                index: consoleConfig.reduceMotion ? 1 : 0, group: "motion" } ] })

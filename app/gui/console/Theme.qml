@@ -1179,11 +1179,15 @@ QtObject {
     readonly property int setFade: 260               // ouverture / fermeture, en fondu
     readonly property int setPageFade: 200           // une autre rubrique : sa page en fondu
     readonly property int confWriteDelay: 700        // Settings (QtCore) écrit la conf un peu après (500 ms)
-    // Tuiles du menu (couleurs des maquettes).
-    readonly property color setTileWifi: "#2F7CF6"
-    readonly property color setTilePads: "#5E5CE6"
-    readonly property color setTileScreen: "#0A84FF"
-    readonly property color setTileMic: "#FF9F0A"
+    // Tuiles du menu : une couleur par rubrique, en clair comme en sombre (22/12 : Écran, Micro, Veille,
+    // Profils et Accessibilité doublaient Wi-Fi, PC ou Bluetooth ; le PC suivait l'accent choisi).
+    // Icône blanche dessus : contraste ≥ 3,2 pour les couleurs changées.
+    readonly property color setTileWifi: "#2F7CF6"          // bleu
+    readonly property color setTilePads: "#5E5CE6"          // indigo
+    readonly property color setTilePc: "#F2802A"            // orange (l'accent par défaut, fixe)
+    readonly property color setTileScreen: "#1E9BB4"        // bleu canard
+    readonly property color setTileMic: "#E5372C"           // rouge
+    readonly property color setTileAccessibility: "#0F8A6E" // vert sapin
     // Micro (docs/design/micro/tokens.json) : vu-mètre des Réglages.
     readonly property int micScaleDb: 60
     readonly property int micFloorDb: -90
@@ -1225,10 +1229,10 @@ QtObject {
     readonly property int setMicZoneLabelGap: 3
     readonly property int setMicZoneSize: 11
     readonly property color setMicRowFill: light ? "#E4E4E9" : "#151516"
-    readonly property color setTileBattery: "#30D158"
-    readonly property color setTileSleep: "#5856D6"
-    readonly property color setTileProfiles: "#FF375F"   // (pas le violet de la veille)
-    readonly property color setTileGeneral: "#8E8E93"
+    readonly property color setTileBattery: "#30D158"       // vert
+    readonly property color setTileSleep: "#AF52DE"         // violet
+    readonly property color setTileProfiles: "#E0409A"      // magenta
+    readonly property color setTileGeneral: "#8E8E93"       // gris
     readonly property color setBadge: "#FF453A"
 
     // --- Panneau d'options (OptionsSheet), bouton Y ---
