@@ -957,6 +957,7 @@ QtObject {
     readonly property int profileHeight: 112
     // Carte d'information (réseau connecté) : tuile de 44, chiffres à droite.
     readonly property int infoTile: 44
+    readonly property int listAvatar: 36             // photo (ou initiale) d'un profil, à gauche de sa ligne (Réglages › Profils)
     readonly property int infoTileRadius: 12
     readonly property int infoTitleSize: 17
     readonly property int infoSubSize: 13

@@ -3822,8 +3822,10 @@ FocusScope {
         var hiddenCount = Library.parse(consoleConfig.hiddenGames, []).length
         var profileRows = profileList.map(function(p, i) {
             var active = p.id === consoleConfig.activeProfile
+            // (A ouvre ses options : la légende le dit, « A Modifier »)
             return { key: "profile:" + p.id, label: p.name, check: active, action: true, chevron: false, group: "profiles",
-                     sub: active ? qsTr("Profil actuel · A : options") : qsTr("A : options"),
+                     avatar: { name: p.name, photo: p.photo || "", color: p.color },
+                     sub: active ? qsTr("Profil actuel") : undefined,
                      section: i === 0 ? qsTr("Qui utilise la console") : undefined }
         }).concat([ { key: "profile:add", label: qsTr("Ajouter un profil"), action: true, group: "profileAdd" } ])
         pages.push({ key: "profiles", label: qsTr("Profils"), tile: { color: Theme.setTileProfiles, icon: "person" },

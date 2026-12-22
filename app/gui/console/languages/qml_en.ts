@@ -1746,13 +1746,8 @@ The game is still running on the PC.</translation>
     </message>
     <message>
         <location filename="../ConsoleHome.qml" line="3820"/>
-        <source>Profil actuel · A : options</source>
-        <translation>Current profile · A: options</translation>
-    </message>
-    <message>
-        <location filename="../ConsoleHome.qml" line="3820"/>
-        <source>A : options</source>
-        <translation>A: options</translation>
+        <source>Profil actuel</source>
+        <translation>Current profile</translation>
     </message>
     <message>
         <location filename="../ConsoleHome.qml" line="3823"/>

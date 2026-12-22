@@ -32,7 +32,8 @@ import QtQuick.Effects
 // Une ligne sans rien à faire (ni action, ni options, ni curseur, ni appui maintenu : information,
 // niveau, message, « Nom », « Version ») ne se choisit pas : la manette, le clavier et la souris la
 // sautent (`selectable`). Une page des Réglages qui n'a que de ces lignes ne prend pas la manette.
-// Ornements : `tile: { color, icon }` (tuile de couleur, icône blanche), `sub` (sous-titre :
+// Ornements : `tile: { color, icon }` (tuile de couleur, icône blanche), `avatar: { name, photo,
+// color }` (la photo d'un profil en rond, ou son initiale : ProfileAvatar), `sub` (sous-titre :
 // ligne à deux étages), `lock` (cadenas), `bars` (0 à 4 : signal d'un réseau), `badge`
 // (pastille rouge), `valueAccent` (valeur en orange), `battery` (0 à 100, après la valeur),
 // `auto` (valeur grisée : choisie ailleurs), `chevron: false` (pas de › après une action qui
@@ -893,8 +894,9 @@ FocusScope {
                 Rectangle {
                     id: tile
                     readonly property bool big: line.row.info === true
-                    readonly property real size: big ? Theme.infoTile : line.m.tile
-                    visible: line.row.tile !== undefined
+                    readonly property bool avatar: line.row.avatar !== undefined
+                    readonly property real size: big ? Theme.infoTile : avatar ? Theme.listAvatar : line.m.tile
+                    visible: line.row.tile !== undefined || avatar
                     x: line.m.padH
                     anchors.verticalCenter: parent.verticalCenter
                     width: visible ? size : 0; height: size
@@ -906,6 +908,19 @@ FocusScope {
                         tinted: !!line.row.tile && Qt.colorEqual(line.row.tile.color, "transparent")
                         name: line.row.tile ? line.row.tile.icon : ""
                         size: line.row.tile && line.row.tile.size ? line.row.tile.size : tile.big ? 22 : 16
+                    }
+                    Loader {
+                        anchors.fill: parent
+                        active: tile.avatar
+                        sourceComponent: Component {
+                            ProfileAvatar {
+                                readonly property var face: line.row.avatar || ({})   // (la ligne peut changer avant le Loader)
+                                size: tile.size
+                                name: face.name || ""
+                                photo: face.photo || ""
+                                color: face.color || Theme.accent
+                            }
+                        }
                     }
                 }
                 Column {
