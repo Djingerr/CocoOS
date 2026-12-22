@@ -1570,8 +1570,8 @@ Item {
             sp.running = true                               // (BootUnfold ne joue que s'il tourne)
             sp.advance(2)                                   // la sortie : le relais
             verify(sp.done)
-            verify(h.bootHidden)                            // le O glisse d'abord au centre…
-            tryVerify(function() { return !h.bootHidden }, Theme.bootUnfoldMove + 1000)   // …puis se déplie
+            verify(h.bootHidden)                            // le O part vers la jaquette…
+            tryVerify(function() { return !h.bootHidden }, Theme.bootUnfoldMove + 1000)   // …et l'accueil revient
             compare(screen2.returnStyle, "boot")
             verify(!screen2.launching)
         }
@@ -1591,7 +1591,7 @@ Item {
             sp.advance(sp.exitAt - 1 - sp.t)
             sp.running = true
             sp.advance(2)
-            verify(h.unfold.active && h.bootHidden)         // le O glisse encore au centre
+            verify(h.unfold.active && h.bootHidden)         // le O part encore vers la jaquette
             screen2.currentIndex = 1                        // la manette fait défiler
             verify(!h.bootHidden)                           // l'accueil revient tout de suite…
             tryVerify(function() { return !h.unfold.active }, 2 * Theme.bootHandover + 400)  // …sans la copie

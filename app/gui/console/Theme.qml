@@ -1632,9 +1632,9 @@ QtObject {
     readonly property int updateNoteSize: 12
     readonly property color updateNoteInk: inkA(0.4)
 
-    // --- Sortie du démarrage (Demarrage) : le O devient l'anneau, se déplie en jaquette ---
+    // --- Sortie du démarrage (Demarrage) : le O va droit à la jaquette et s'y déplie ---
     readonly property int bootWordFade: 600          // « Coco » et « S » s'effacent…
-    readonly property int bootUnfoldMove: 800        // …le O glisse au centre, puis se déplie (curveMain)
+    readonly property int bootUnfoldMove: 800        // …le O va à la jaquette en se dépliant (curveMain)
     readonly property int bootBlackDelay: 400        // le noir se lève sur l'accueil
     readonly property int bootBlackFade: 1800
     readonly property int bootHandover: 150          // la jaquette du carrousel, dessous, prend le relais
