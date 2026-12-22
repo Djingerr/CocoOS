@@ -330,14 +330,7 @@ QtObject {
     readonly property int coverRevealMove: 700
     readonly property real coverRevealZoom: 1.04
     readonly property real coverRevealBlur: 8
-    // Jaquette composée (pas d'image) : dégradé sourd d'une teinte (celle du fond du jeu, sinon
-    // une des six de secours choisie par le nom), éditeur en libellé, titre en Sora 600. Tailles
-    // de CasLimites (jaquette de 96 de large), à l'échelle de la jaquette.
-    readonly property var composedHues: [30, 90, 150, 210, 270, 330]
-    readonly property var composedLevels: [[0.22, 0.29], [0.24, 0.13], [0.25, 0.06]]   // [saturation, luminosité] haut, milieu, bas
-    readonly property real composedLabelSize: 7 / 96
-    readonly property real composedTitleSize: 14 / 96
-    readonly property real composedInset: 10 / 96
+    // Pas d'image du tout (absente, ou qui n'a pas pu se charger) : le même verre (glassGroup), immobile.
     // Changement de catégorie (MotionCategories) : le carrousel qui arrive glisse de 140 px,
     // flou de 8 px, et apparaît (fondu après categoryEnterDelay).
     readonly property int categorySlide: 140

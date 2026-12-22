@@ -128,9 +128,9 @@ année, genre, PEGI, favori, dernière session), sinon `AppModel` en repli.
 - Chargement des jaquettes : squelettes en verre avec balayage, chaque jaquette apparaît en fondu
   dès qu'elle arrive, le fond en dernier (`MotionJaquettes`), puis `library_ready`.
 - Cas limites (`CasLimites`) : titre sur 2 lignes équilibrées, puis 48 → 36 px, puis points de
-  suspension ; jaquette composée si absente (dégradé tiré du fond du jeu, sinon une des 6 teintes
-  de secours choisie par hachage du nom, éditeur en libellé, titre Sora 600) ; un champ absent
-  disparaît avec son séparateur ; au-delà de 30 jeux, RT / LT sautent à la lettre suivante /
+  suspension ; jaquette absente (ou dont l'image échoue) : le squelette de verre, immobile, sans
+  le nom, qui est dessous (suggestion de design 2 du 21/12, à la place de la jaquette composée) ;
+  un champ absent disparaît avec son séparateur ; au-delà de 30 jeux, RT / LT sautent à la lettre suivante /
   précédente avec la lettre dans un carré de verre au centre (`tab_switch`, vibration `category`).
 - « Aucun favori » : quatre emplacements en pointillés en perspective, étoile dans un disque de
   verre, « RB Voir les jeux récents ».

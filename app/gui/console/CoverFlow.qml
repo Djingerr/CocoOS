@@ -280,13 +280,6 @@ FocusScope {
                             0, 0, 1, 0,
                             s, 0, 0, 1 - s * cx)
     }
-    // Teinte d'une jaquette composée : une des six de secours, choisie par le nom.
-    function composedHue(name) {
-        var h = 0
-        for (var i = 0; i < name.length; i++)
-            h = (h * 31 + name.charCodeAt(i)) % 9973
-        return Theme.composedHues[h % Theme.composedHues.length] / 360
-    }
 
     // --- Manette et clavier ---
     PadRepeat {
@@ -475,7 +468,25 @@ FocusScope {
                 Loader {
                     anchors.fill: parent
                     active: Math.abs(slot.o) < 6 && (slot.central || root.detail < 1) && slot.faded < 1
-                    sourceComponent: slot.loading || (slot.art.toString() !== "" && !slot.artFailed) ? artCover : composedCover
+                    sourceComponent: slot.loading || (slot.art.toString() !== "" && !slot.artFailed) ? artCover : glassCover
+                }
+                // Titre des latérales, sur le dégradé bas (au centre, le titre est juste dessous).
+                Text {
+                    textFormat: Text.PlainText
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.coverTitleInset }
+                    text: slot.name
+                    visible: slot.side > 0
+                    opacity: slot.side
+                    color: Qt.rgba(Theme.ink.r * slot.brightness + Theme.background.r * (1 - slot.brightness),
+                                   Theme.ink.g * slot.brightness + Theme.background.g * (1 - slot.brightness),
+                                   Theme.ink.b * slot.brightness + Theme.background.b * (1 - slot.brightness), 1)
+                    font.family: Theme.fontUi
+                    font.pixelSize: Theme.coverTitleSize
+                    font.weight: Font.DemiBold
+                    lineHeight: Theme.coverTitleLineHeight
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
                 }
 
                 // Favori (MotionFavori) : pastille cœur en haut à droite de la jaquette centrale ;
@@ -624,73 +635,22 @@ FocusScope {
                             readonly property var source: picture
                             fragmentShader: "shaders/Cover.frag.qsb"
                         }
-                        // Titre des latérales, sur le dégradé bas.
-                        Text {
-                            textFormat: Text.PlainText
-                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.coverTitleInset }
-                            text: slot.name
-                            visible: slot.side > 0
-                            opacity: slot.side
-                            color: Qt.rgba(Theme.ink.r * slot.brightness + Theme.background.r * (1 - slot.brightness),
-                                           Theme.ink.g * slot.brightness + Theme.background.g * (1 - slot.brightness),
-                                           Theme.ink.b * slot.brightness + Theme.background.b * (1 - slot.brightness), 1)
-                            font.family: Theme.fontUi
-                            font.pixelSize: Theme.coverTitleSize
-                            font.weight: Font.DemiBold
-                            lineHeight: Theme.coverTitleLineHeight
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                        }
                     }
                 }
 
-                // Jaquette composée (CasLimites) : dégradé sourd, éditeur, titre.
+                // Sans image (absente, ou qui n'a pas pu se charger) : le squelette de verre du
+                // chargement (DESIGN_SYSTEM, glass-group), immobile ; rien n'y tourne au repos.
+                // Sur un fond plein : l'ombre portée ne transparaît pas (une tache grise, en clair).
                 Component {
-                    id: composedCover
-                    Item {
-                        readonly property real hue: root.composedHue(slot.name)
-                        readonly property real unit: width
+                    id: glassCover
+                    Rectangle {
+                        radius: Theme.radiusCover
+                        color: Theme.background
                         Rectangle {
                             anchors.fill: parent
                             radius: Theme.radiusCover
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: Qt.hsla(hue, Theme.composedLevels[0][0], Theme.composedLevels[0][1], 1) }
-                                GradientStop { position: 0.55; color: Qt.hsla(hue, Theme.composedLevels[1][0], Theme.composedLevels[1][1], 1) }
-                                GradientStop { position: 1; color: Qt.hsla(hue, Theme.composedLevels[2][0], Theme.composedLevels[2][1], 1) }
-                            }
-                        }
-                        Text {
-                            textFormat: Text.PlainText
-                            x: Theme.composedInset * unit; y: x
-                            width: parent.width - 2 * x
-                            text: (slot.model.publisher || "").toUpperCase()
-                            color: Theme.ink2
-                            font.family: Theme.fontUi
-                            font.pixelSize: Theme.composedLabelSize * unit
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: 0.08 * Theme.composedLabelSize * unit
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            textFormat: Text.PlainText
-                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.composedInset * unit }
-                            text: slot.name
-                            color: Theme.ink
-                            font.family: Theme.fontUi
-                            font.pixelSize: Theme.composedTitleSize * unit
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: -0.03 * Theme.composedTitleSize * unit
-                            lineHeight: 1.05
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 3
-                            elide: Text.ElideRight
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Theme.radiusCover
-                            color: Theme.background
-                            opacity: 1 - slot.brightness
+                            color: Theme.glassGroup
+                            opacity: slot.brightness
                             border.width: 1
                             border.color: Theme.wash(Theme.coverRing * (1 - slot.side))
                         }
