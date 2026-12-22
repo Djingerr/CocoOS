@@ -17,10 +17,13 @@ sock="cocoos-harness-$$"
 # (size=1920x1080, l'écran de la console, demande un moniteur plus grand).
 mon=1600x1000
 for a in "$@"; do case "$a" in size=*) s="${a#size=}"; mon="$(( ${s%x*} + 320 ))x$(( ${s#*x} + 200 ))";; esac; done
-mutter --headless --wayland --no-x11 --virtual-monitor "$mon" \
+# Sur un bus de session privé : sur celui du bureau, mutter se déclare l'écran de toute la
+# session (WAYLAND_DISPLAY de systemd --user) ; tout service relancé ensuite visait ce
+# moniteur disparu (KDE Connect a planté ainsi le 2026-12-22).
+dbus-run-session -- mutter --headless --wayland --no-x11 --virtual-monitor "$mon" \
        --wayland-display "$sock" >/dev/null 2>&1 &
 mutter_pid=$!
-trap 'kill "$mutter_pid" 2>/dev/null || true' EXIT
+trap 'pkill -P "$mutter_pid" 2>/dev/null; kill "$mutter_pid" 2>/dev/null || true' EXIT
 for _ in $(seq 50); do
     [ -S "$XDG_RUNTIME_DIR/$sock" ] && break
     sleep 0.1
@@ -29,7 +32,7 @@ done
 # Configuration utilisateur vierge : rendu des polices neutre (pas de sous-pixel
 # hérité du bureau) et aucun réglage écrit dans ~/.config.
 cfg="$(mktemp -d)"
-trap 'kill "$mutter_pid" 2>/dev/null || true; rm -rf "$cfg"' EXIT
+trap 'pkill -P "$mutter_pid" 2>/dev/null; kill "$mutter_pid" 2>/dev/null || true; rm -rf "$cfg"' EXIT
 
 # lang=en : l'interface en anglais (traduction compilée de la console).
 tr=()
