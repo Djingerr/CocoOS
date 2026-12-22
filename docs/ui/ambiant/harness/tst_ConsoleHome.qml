@@ -1988,8 +1988,11 @@ Item {
             compare(home.collection, "apps")
             compare(screen.title, "Desktop")
             compare(screen.playLabel, "Ouvrir")             // une app : « A Ouvrir »
+            verify(!screen.hasDetails)                      // seule et sans fiche : l'aide tait « Parcourir » et « Plus d'infos »
+            compare(screen.count, 1)
             for (i = 0; i < 4 && home.collection !== "all"; i++) InputStatus.bumperPressed(-1)
             compare(home.collection, "all")
+            verify(screen.hasDetails)
             keyClick(Qt.Key_Right)
             var name = screen.title
             keyClick(Qt.Key_Menu)                           // X : épinglé

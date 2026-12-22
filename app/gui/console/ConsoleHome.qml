@@ -2645,6 +2645,7 @@ FocusScope {
         readonly property bool pending: tile !== null && tile.appIndex < 0
         // Fiche du jeu dans la bibliothèque du Companion (absente sans Companion).
         readonly property var info: tile ? (home.companionGames[tile.name.toLowerCase()] || null) : null
+        hasDetails: info !== null           // (onDetailsRequested n'ouvre la fiche que pour lui)
 
         model: shelfModel
         // Une catégorie vide (Favoris) n'empêche pas l'accueil d'entrer : la bibliothèque est là.

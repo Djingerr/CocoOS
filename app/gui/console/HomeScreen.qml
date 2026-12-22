@@ -32,6 +32,7 @@ FocusScope {
     property alias runningGame: shelf.runningName   // son point sur l'étagère
     property alias playLabel: hero.playLabel        // « Télécharger »… ; vide = Jouer
     property alias favorite: hero.favorite          // épinglé : X le détache
+    property bool hasDetails: true                  // il a une fiche (bas) ; sinon l'aide tait « Plus d'infos »
     // Méta sous le titre (« Mojang Studios », « 2011 », « Bac à sable » : un absent n'y est
     // pas) et le PEGI (« PEGI 7 » ; vide : pas de pastille).
     property var meta: []
@@ -546,6 +547,8 @@ FocusScope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Theme.canvasHeight - Theme.helpBottom - height
                     lit: shelf.heldDirection
+                    browsable: root.count > 1
+                    detailed: root.hasDetails
                     opacity: root.entered && !root.staged && !root.favoritesEmpty && !root.detailOpen
                              && !favBanner.shown && !root.hostOffline && !root.menuShown ? 1 : 0
                     visible: opacity > 0     // effacée : ni cliquable (« Rechercher »), ni animée

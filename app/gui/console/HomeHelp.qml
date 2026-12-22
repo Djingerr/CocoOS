@@ -11,6 +11,10 @@ Row {
 
     property int lit: 0
     property bool lively: true           // faux au repos (HomeScreen) : la flèche ne bouge plus
+    // Ce qui ne mène à rien disparaît avec ses flèches : « Parcourir » pour un seul jeu, « Plus
+    // d'infos » pour une entrée sans fiche (Desktop).
+    property bool browsable: true
+    property bool detailed: true
     onLivelyChanged: if (!lively) Qt.callLater(function() { nudged.nudge = 0 })
     signal searchRequested()
     spacing: Theme.helpGap
@@ -49,6 +53,7 @@ Row {
     }
 
     Row {
+        visible: root.browsable
         spacing: Theme.helpInnerGap
         Row {
             spacing: Theme.helpArrowGap
@@ -58,12 +63,13 @@ Row {
         Label { text: qsTr("Parcourir") }
     }
     Row {
+        visible: root.detailed
         spacing: Theme.helpInnerGap
         Arrow {
             id: nudged
             angle: 90
             SequentialAnimation on nudge {
-                running: root.visible && root.lively && !Theme.reducedMotion   // (effacée ou au repos : elle ne tourne pas pour rien)
+                running: root.visible && root.detailed && root.lively && !Theme.reducedMotion   // (effacée ou au repos : elle ne tourne pas pour rien)
                 loops: Animation.Infinite
                 NumberAnimation { to: Theme.helpNudge; duration: Theme.helpNudgePeriod / 2; easing.type: Easing.InOutSine }
                 NumberAnimation { to: 0; duration: Theme.helpNudgePeriod / 2; easing.type: Easing.InOutSine }
