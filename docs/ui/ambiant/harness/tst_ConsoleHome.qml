@@ -1934,6 +1934,7 @@ Item {
             home.applySetting("appearance", 1)
             tryVerify(function() { return Theme.light }, 3000)
             compare(home.appearance, "light")
+            tryVerify(function() { return home.themeShot === null }, 3000)   // la copie du fondu est libérée
             home.applySetting("accent", 1)                  // « Noir » en clair
             tryVerify(function() { return Qt.colorEqual(Theme.accent, "#1C1C1E") }, 3000)
             home.applySetting("accent", 0)

@@ -51,6 +51,7 @@ QtObject {
     // `light` : l'encre, les voiles et les surfaces s'inversent, l'accent reste celui choisi.
     // Le menu en jeu (C++) et l'animation de démarrage restent sombres.
     property bool light: false
+    readonly property int themeFade: 200             // changement de thème : l'ancien s'efface sur le nouveau
     // L'encre de base : clair sur fond sombre, sombre sur fond clair.
     readonly property color ink: light ? "#1C1C1E" : "#F5F5F7"
     // Encre translucide ; en clair l'opacité monte un peu (le noir se lit moins que le blanc).

@@ -2841,7 +2841,50 @@ FocusScope {
 
     // --- Accent : celui choisi (Réglages › Général), fixe ; il ne suit plus la jaquette (Coco) ---
     Binding { target: Theme; property: "accent"; value: Theme.accentColor(consoleConfig.accent) }
-    Binding { target: Theme; property: "light"; value: consoleConfig.appearance === "light" }
+    // --- Thème : Theme.light suit « Apparence ». Une fois l'écran affiché, tout changement (Réglages,
+    // configuration, profil, réinitialisation) passe en fondu de 200 ms : une copie de l'écran, prise
+    // avant le changement, s'efface par-dessus le nouveau thème, puis elle est libérée. ---
+    property string appliedAppearance: ""      // le thème à l'écran ; "" avant la première image
+    Binding { target: Theme; property: "light"; value: (home.appliedAppearance || consoleConfig.appearance) === "light" }
+    Connections {
+        target: home.Window.window
+        enabled: home.appliedAppearance === ""
+        function onFrameSwapped() { home.appliedAppearance = consoleConfig.appearance }
+    }
+    Connections {
+        target: consoleConfig
+        function onAppearanceChanged() {
+            if (home.appliedAppearance === "" || home.appliedAppearance === consoleConfig.appearance) return
+            if (home.themeShot) home.themeShot.destroy()            // (un changement en plein fondu)
+            home.themeShot = themeShotComponent.createObject(home)
+        }
+    }
+    property Item themeShot: null
+    Component {
+        id: themeShotComponent
+        ShaderEffectSource {
+            id: shot
+            anchors.fill: parent
+            z: 1000                                 // par-dessus tout l'accueil ; ni focus ni souris
+            sourceItem: home
+            live: false                             // une seule copie…
+            recursive: true                         // (elle est dans ce qu'elle copie : vide à ce moment-là)
+            Component.onCompleted: scheduleUpdate()
+            // …faite : le nouveau thème passe dessous, elle s'efface.
+            onScheduledUpdateCompleted: {
+                if (fade.running) return
+                home.appliedAppearance = consoleConfig.appearance
+                fade.start()
+            }
+            // (sans image rendue d'ici là, écran éteint par exemple : le thème change quand même)
+            Timer { interval: 2 * Theme.themeFade; running: true; onTriggered: shot.scheduledUpdateCompleted() }
+            NumberAnimation {
+                id: fade
+                target: shot; property: "opacity"; to: 0; duration: Theme.themeFade; easing.type: Theme.easeOut
+                onFinished: { if (home.themeShot === shot) home.themeShot = null; shot.destroy() }
+            }
+        }
+    }
     // Les fiches des jeux (description, genres) dans la langue de la console, quand le PC les a.
     Binding { target: CompanionClient; property: "language"; value: home.english ? "en" : "fr" }
 
