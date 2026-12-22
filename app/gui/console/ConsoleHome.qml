@@ -2353,7 +2353,9 @@ FocusScope {
                              Math.max(0, sleep.findIndex(function(c) { return c.value === consoleConfig.idleSeconds }))))
         consoleRows.push(row("sounds", qsTr("Sons"), consoleConfig.sounds ? 1 : 0, true))
         consoleRows.push(row("motion", qsTr("Réduire les animations"), consoleConfig.reduceMotion ? 1 : 0, true))
-        consoleRows.push(row("language", qsTr("Langue"), english ? 1 : 0))
+        var languageRow = row("language", qsTr("Langue"), english ? 1 : 0)
+        languageRow.choice = true                   // (deux valeurs : toutes visibles, en segments)
+        consoleRows.push(languageRow)
         consoleRows.push({ key: "settings", label: qsTr("Tous les réglages"), action: true })
 
         // (le reste de l'onglet : une carte « Console »)
@@ -3828,7 +3830,7 @@ FocusScope {
                      value: activeProfileInfo ? activeProfileInfo.name : "", group: "system", rows: profileRows })
         pages.push({ key: "general", label: qsTr("Général"), tile: { color: Theme.setTileGeneral, icon: "general" },
                      group: "system",
-                     rows: [ { key: "appearance", label: qsTr("Apparence"), options: [qsTr("Sombre"), qsTr("Clair")],
+                     rows: [ { key: "appearance", label: qsTr("Apparence"), choice: true, options: [qsTr("Sombre"), qsTr("Clair")],
                                index: consoleConfig.appearance === "light" ? 1 : 0, group: "look",
                                section: qsTr("Personnalisation") },
                              { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentSwatches,

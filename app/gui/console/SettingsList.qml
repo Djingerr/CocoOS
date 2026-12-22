@@ -12,7 +12,8 @@ import QtQuick.Effects
 // groupe partagent une carte), `section` (intitulé au-dessus de la carte, pris à sa première
 // ligne ; `sectionBusy` : une roue tourne à côté), `footnote` (note sous la carte).
 // Sortes de ligne :
-// - réglage { options: [libellés], index } : « valeur › » ; `choice: true` : les options en
+// - réglage { options: [libellés], index } : la valeur, qui défile sur place (sans chevron :
+//   il promet un sous-écran) ; `choice: true` (2 ou 3 options courtes) : les options en
 //   contrôle segmenté à droite ; `toggle: true` (deux options [désactivé, activé]) : un
 //   interrupteur (→ active, ← désactive) ; une valeur numérique roule chiffre par chiffre.
 // - action { action: true, value } : A la déclenche ; `value` à droite.
@@ -27,14 +28,15 @@ import QtQuick.Effects
 //   sous-titre et chiffres à droite (réseau connecté).
 // - niveau { meter: MicController, height } : le vu-mètre du micro (VuMeter), sans valeur.
 // - message { inert: true } : une ligne qui dit seulement (« Aucun réseau trouvé »).
+// - `inline` (curseur) : libellé, piste épaisse et valeur sur une ligne.
 // Une ligne sans rien à faire (ni action, ni options, ni curseur, ni appui maintenu : information,
 // niveau, message, « Nom », « Version ») ne se choisit pas : la manette, le clavier et la souris la
 // sautent (`selectable`). Une page des Réglages qui n'a que de ces lignes ne prend pas la manette.
-// - `inline` (curseur) : libellé, piste épaisse et valeur sur une ligne.
 // Ornements : `tile: { color, icon }` (tuile de couleur, icône blanche), `sub` (sous-titre :
 // ligne à deux étages), `lock` (cadenas), `bars` (0 à 4 : signal d'un réseau), `badge`
 // (pastille rouge), `valueAccent` (valeur en orange), `battery` (0 à 100, après la valeur),
-// `auto` (valeur grisée : choisie ailleurs), `chevron: false` (pas de › après la valeur),
+// `auto` (valeur grisée : choisie ailleurs), `chevron: false` (pas de › après une action qui
+// n'ouvre pas de sous-écran),
 // `check` (coche à l'accent, à droite : la langue choisie), `pill: { text, accent }` (pastille
 // d'état : « Prêt » en orange, « Sans jaquettes » en gris), `swatches: [couleurs]` (réglage
 // dont les options sont des couleurs : des pastilles, la choisie cerclée), `height` (hauteur
@@ -1126,8 +1128,8 @@ FocusScope {
                     }
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: line.m.chevron !== false && line.row.chevron !== false && (line.row.action === true && !line.row.info
-                                 || line.row.options !== undefined && !line.row.toggle && !line.row.choice && !line.row.swatches)
+                        // (seulement sur une action, qui ouvre un sous-écran ; une valeur défile sur place)
+                    visible: line.m.chevron !== false && line.row.chevron !== false && line.row.action === true && !line.row.info
                         name: "chevron"
                         width: Theme.listChevron.width; height: Theme.listChevron.height
                         size: Theme.listChevron.height
