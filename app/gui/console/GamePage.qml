@@ -352,6 +352,25 @@ FocusScope {
                 width: Theme.ficheTextMaxWidth
                 height: root.description !== "" ? Theme.ficheTextLines * root.lineHeight : 0
                 clip: true
+                // Texte plus long que la boîte : sa dernière ligne s'efface vers le bas, la suite existe
+                // (bas la fait défiler) ; arrivé en bas du texte, le fondu part. Calque sur cette petite
+                // boîte seulement alors (et rendu GPU : MultiEffect).
+                layer.enabled: root.maxScroll > 0 && GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
+                layer.smooth: true
+                layer.textureSize: Qt.size(Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio)), Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio)))
+                layer.effect: MultiEffect { maskEnabled: true; maskSource: textFade; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+                Rectangle {
+                    id: textFade
+                    width: textBox.width; height: textBox.height
+                    visible: false
+                    layer.enabled: true
+                    property real tail: root.scrollY < root.maxScroll ? 0 : 1
+                    Behavior on tail { NumberAnimation { duration: Theme.durFocus } }
+                    gradient: Gradient {
+                        GradientStop { position: 1 - 1 / Theme.ficheTextLines; color: "white" }
+                        GradientStop { position: 1; color: Qt.rgba(1, 1, 1, textFade.tail) }
+                    }
+                }
                 Text {
                     id: body
                     textFormat: Text.PlainText
