@@ -126,6 +126,19 @@ CompanionClient::CompanionClient(QObject* parent)
         }
     });
 
+    // Tentative partie vers un PC éteint, ou dont le Companion n'écoute pas encore (le pare-feu de Windows
+    // se tait) : TCP ne la répète que de plus en plus rarement (32 s et plus), alors qu'il vient de démarrer.
+    m_connectTimer = new QTimer(this);
+    m_connectTimer->setSingleShot(true);
+    connect(m_connectTimer, &QTimer::timeout, this, [this]() {
+        if (m_ws && m_ws->state() == QAbstractSocket::ConnectingState) {
+            m_ws->abort();
+            if (!m_reconnectTimer->isActive()) {
+                scheduleReconnect();
+            }
+        }
+    });
+
     // Micro : réseau et capture sur leur propre fil.
     m_micThread = new QThread(this);
     m_mic = new MicStreamer;
@@ -1116,6 +1129,7 @@ void CompanionClient::connectEvents()
     QNetworkRequest request(url);
     request.setRawHeader("Authorization", QByteArray("Bearer ") + m_token.toUtf8());
     m_ws->open(request);
+    m_connectTimer->start(m_connectTimeoutMs);
 }
 
 void CompanionClient::disconnectEvents()

@@ -304,6 +304,8 @@ private:
     bool m_eventsConnected = false;
     bool m_wantEvents = false;                // on souhaite rester connecté (pilote la reco)
     int m_reconnectDelayMs = 1000;
+    QTimer* m_connectTimer = nullptr;   // une tentative sans réponse est abandonnée, puis refaite
+    int m_connectTimeoutMs = 15000;
 
     // Host courant
     State m_state = Idle;

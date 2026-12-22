@@ -543,6 +543,23 @@ private slots:
         QTest::qWait(300);
         QVERIFY(host.received.isEmpty());                // plus aucune requête authentifiée
     }
+    // PC qui démarre : la connexion acceptée par le système mais sans réponse (Companion pas encore là) est
+    // abandonnée puis refaite, au lieu de bloquer les suivantes.
+    void connexionSansReponse_estRefaite() {
+        QTcpServer mute;
+        QVERIFY(mute.listen(QHostAddress::LocalHost));
+        int attempts = 0;
+        connect(&mute, &QTcpServer::newConnection, &mute, [&] { while (mute.nextPendingConnection()) ++attempts; });
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        CompanionClient client;
+        host.pair(client);
+        client.m_port = mute.serverPort();
+        client.m_peerCertificate = host.cert;
+        client.m_connectTimeoutMs = 300;
+        client.connectEvents();
+        QTRY_VERIFY_WITH_TIMEOUT(attempts >= 2, 5000);
+    }
     // Liaison refaite par une console déjà liée (code de profil oublié) : code refusé, code expiré, PC
     // muet ou abandon, l'ancien jeton reste, en mémoire et sur le disque ; seul un succès le remplace.
     void liaisonRefaiteGardeLeJetonJusquAuSucces() {

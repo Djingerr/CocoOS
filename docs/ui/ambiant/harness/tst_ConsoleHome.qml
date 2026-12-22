@@ -1276,6 +1276,44 @@ Item {
             home.appModel.lastSession.sessionFinished(0)
         }
 
+        // PC réveillé, son Companion pas encore là : le lancement l'attend (sinon il part en direct, sur le
+        // bureau de Windows), que A ait été pressé avant ou après le retour du PC ; passé le délai, en direct.
+        function test_9g2_launchWaitsForTheBootingCompanion() { bootingLaunch(true, true) }
+        function test_9g3_launchJustAfterThePcIsBack() { bootingLaunch(false, true) }
+        function test_9g4_launchWithoutCompanionAfterTheWait() { bootingLaunch(false, false) }
+        function bootingLaunch(early, arrives) {
+            var pc = home.computerModel
+            if (!arrives) ignoreWarning(/.*/)            // (le flux factice)
+            CompanionClient.paired = true
+            CompanionClient.eventsConnected = false
+            CompanionClient.launched = ""
+            pc.setProperty(0, "online", false)
+            home.wakeHost(true)
+            var before = stackView.pushes
+            if (early) keyClick(Qt.Key_Return)
+            pc.setProperty(0, "online", true)
+            if (!early) keyClick(Qt.Key_Return)
+            tryCompare(launchScreen, "active", true, 1000)
+            wait(1200)
+            compare(launchScreen.step, 0)
+            compare(stackView.pushes, before)
+            verify(home.companionDue - Date.now() > 30000)
+            if (arrives) {
+                CompanionClient.eventsConnected = true
+                tryVerify(function() { return CompanionClient.launched !== "" }, 1000)
+                compare(stackView.pushes, before)       // au READY du PC, pas avant
+                home.launchFailed("")
+                launchScreen.close(true)
+            } else {
+                home.companionDue = Date.now()
+                tryCompare(stackView, "pushes", before + 1, 2000)
+                compare(CompanionClient.launched, "")
+                home.appModel.lastSession.sessionFinished(0)
+            }
+            CompanionClient.paired = false
+            CompanionClient.eventsConnected = false
+        }
+
         // Au démarrage, un PC connu mais hors ligne est réveillé d'office, une fois.
         // Sans jeu à afficher, l'écran de recherche propose A pour le réveiller.
         function test_9h_offlinePcIsWokenAtStartAndOnDemand() {

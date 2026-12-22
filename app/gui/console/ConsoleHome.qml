@@ -1659,6 +1659,7 @@ FocusScope {
         autoWakeDone = true
         // Il vient de se réveiller : « PC-Salon est en ligne », un instant (MotionReveilPC).
         if (waking) {
+            companionDue = Date.now() + Theme.companionBoot
             if (relayWaking) saveRelay(Object.assign({}, relayInfo, { proven: true }))
             hostJustWoke = true
             justWoke.restart()
@@ -1674,17 +1675,19 @@ FocusScope {
         if (launchWaking)
             companionWait.restart()
     }
-    // Le PC répond : le Companion (s'il est appairé) se reconnecte un peu après lui.
-    // On lui laisse ce temps avant de reprendre le lancement, sinon il partirait en direct.
+    // Le PC réveillé répond (Apollo) : le Companion, s'il est appairé, n'arrive qu'un peu après lui.
+    // Jusqu'à `companionDue`, un lancement l'attend, sinon il partirait en direct : le bureau de Windows
+    // à l'écran au lieu de l'écran de lancement, et personne pour suivre la partie.
+    property double companionDue: 0
+    function companionBooting() {
+        return activeHostOnline && CompanionClient.paired && !CompanionClient.eventsConnected && Date.now() < companionDue
+    }
     Timer {
         id: companionWait
         interval: 250
         repeat: true
-        property int waited: 0
-        onRunningChanged: if (running) waited = 0
         onTriggered: {
-            waited += interval
-            if (!CompanionClient.paired || CompanionClient.eventsConnected || waited >= Theme.companionWait) {
+            if (!home.companionBooting()) {
                 stop()
                 home.resumeLaunchAfterWake()
             }
@@ -1941,8 +1944,10 @@ FocusScope {
         launchHost = activeHostName
         launchAppId = item.appid
 
-        // PC éteint : on le réveille d'abord, l'écran de lancement en première étape.
-        if (!activeHostOnline && activeHostWakeable) {
+        // PC éteint : on le réveille d'abord, l'écran de lancement en première étape. Tout juste réveillé :
+        // la même étape, le temps que son Companion arrive.
+        var booting = companionBooting()
+        if ((!activeHostOnline && activeHostWakeable) || booting) {
             launchIndex = index
             lastLaunchIndex = index
             launchWaking = true
@@ -1955,7 +1960,8 @@ FocusScope {
             launchScreen.step = 0
             launchScreen.progress = -1
             launchScreen.cancellable = true
-            wakeHost()
+            if (booting) companionWait.restart()
+            else wakeHost()
             Sounds.play("launch")
             homeScreen.pressed = true
             launchPress.start()
