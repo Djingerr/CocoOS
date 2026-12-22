@@ -201,7 +201,7 @@ FocusScope {
     // attend qu'elle soit finie, barre haute comprise ; fiche du jeu ouverte, il attend qu'elle se
     // referme (à sa place, il couvrait l'éditeur) ; la fiche qui s'ouvre retire celui affiché.
     // ponytail: seul le dernier message en attente est gardé ; une file si plusieurs se perdent.
-    property string pendingToast: ""
+    property var pendingToast: ""        // texte, ou fonction qui le donne (Toast.show)
     readonly property bool toastAllowed: settled && !detailOpen
     function toast(message) {
         if (toastAllowed) toastItem.show(message)

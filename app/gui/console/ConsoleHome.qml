@@ -896,6 +896,15 @@ FocusScope {
         }
     }
 
+    // L'échec d'un téléchargement, dit dans une bulle qui suit la sélection : « Réessayez avec A »
+    // seulement tant que ce jeu est le sélectionné.
+    function downloadErrorToast(gameId, code) {
+        var name = gameName(gameId)
+        homeScreen.toast(function() {
+            return Format.downloadError(code, name, home.activeHostName, !!homeScreen.tile && homeScreen.tile.gameId === gameId)
+        })
+    }
+
     function gameName(gameId) {
         var game = companionList.find(function(g) { return g.id === gameId })
         return game ? game.name : ""
@@ -4769,11 +4778,9 @@ FocusScope {
         // sans `error`, c'est l'annulation voulue par le joueur : silence.
         function onDownloadStateChanged(gameId, state, bytesDone, bytesTotal, error) {
             home.setDownload(gameId, state === "CANCELLED" ? "" : state, bytesDone, bytesTotal)
-            if (state === "CANCELLED" && error)
-                homeScreen.toast(Format.downloadError(error, home.gameName(gameId), home.activeHostName))
+            if (state === "CANCELLED" && error) home.downloadErrorToast(gameId, error)
         }
         function onDownloadFailed(gameId, code, details) {
-            var name = home.gameName(gameId)
             // Rien côté PC : on oublie le téléchargement supposé (A le relancera).
             if (code === "NO_DOWNLOAD") home.setDownload(gameId, "", 0, 0)
             else if (!home.downloads[gameId] || home.downloads[gameId].bytesTotal === 0)
@@ -4784,7 +4791,7 @@ FocusScope {
                 accountDialog.open()
                 return
             }
-            homeScreen.toast(Format.downloadError(code, name, home.activeHostName))
+            home.downloadErrorToast(gameId, code)
         }
 
         // Le PC a oublié notre jeton (« Désappairer ») : le client l'a oublié aussi. La saisie du code

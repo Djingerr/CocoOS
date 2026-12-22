@@ -2253,8 +2253,9 @@ Item {
                 ["STEAM_BUSY", "Steam ne s'est pas fermé sur le PC."],
                 ["STEAM_INSTALL_FAILED", "Le téléchargement de Celeste n'a pas pu démarrer."],
                 ["SESSION_ACTIVE", "Quittez le jeu en cours avant de télécharger Celeste."],
-                ["EPIC_INSTALL_FAILED", "Le téléchargement de Celeste a échoué. Réessayez avec A."],
-                ["UN_CODE_INCONNU", "Le téléchargement de Celeste a échoué. Réessayez avec A."]
+                // (Celeste n'est pas le jeu sélectionné : A lancerait un autre jeu, on ne le propose pas)
+                ["EPIC_INSTALL_FAILED", "Le téléchargement de Celeste a échoué."],
+                ["UN_CODE_INCONNU", "Le téléchargement de Celeste a échoué."]
             ]
             for (var i = 0; i < failures.length; i++) {
                 CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", 1, 4, "")
@@ -2281,13 +2282,22 @@ Item {
                 ["EPIC_NOT_LOGGED_IN", "Connectez votre compte Epic sur le PC pour télécharger Celeste."],
                 ["NOT_ENOUGH_SPACE", "Pas assez de place sur le PC pour Celeste."],
                 ["SESSION_ACTIVE", "Quittez le jeu en cours avant de télécharger Celeste."],
-                ["DOWNLOAD_REJECTED", "Le téléchargement de Celeste a échoué. Réessayez avec A."]
+                ["DOWNLOAD_REJECTED", "Le téléchargement de Celeste a échoué."]
             ]
             for (var j = 0; j < refusals.length; j++) {
                 clearToast()
                 CompanionClient.downloadFailed("dl-1", refusals[j][0], {})
                 compare(toastSaid(), refusals[j][1], refusals[j][0])
             }
+
+            // La bulle suit la sélection : A n'est proposé que sur Celeste, et plus dès qu'on la quitte.
+            clearToast()
+            CompanionClient.downloadFailed("dl-1", "DOWNLOAD_REJECTED", {})
+            screen.currentIndex = 10
+            compare(home.currentTile().name, "Celeste")
+            compare(toastSaid(), "Le téléchargement de Celeste a échoué. Réessayez avec A.")
+            screen.currentIndex = 0
+            compare(toastSaid(), "Le téléchargement de Celeste a échoué.")
             CompanionClient.extraGames = []
             CompanionClient.libraryChanged()
             tryCompare(screen, "count", 10)
