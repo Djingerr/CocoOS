@@ -4,7 +4,7 @@ Relevées pendant la chasse aux bugs graphiques du 21/12 : captures et vidéos d
 1920x1080. Ce ne sont pas des bugs, ce sont des choix de goût. **Coco choisit les numéros à
 appliquer.** ★ = recommandée.
 
-État au 22/12 : Coco a retenu toutes les suggestions. Elles sont faites sur la branche `design/suggestions`
+État au 22/12 : Coco a retenu toutes les suggestions. Elles sont faites, essayées par Coco et fusionnées dans `console-ui`
 (détail en fin de fichier), sauf la 20, déjà faite le 21/12, et la 22, qui n'était pas un défaut.
 
 ## Accueil

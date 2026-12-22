@@ -3,12 +3,12 @@
 Updated: 2026-12-22
 Project: CocoOS
 Branch: console-ui
-Base: 71ad079283a96d871cc1e40b4b66b00d6d360e3a
+Base: 091c2364231e646f0aac7fd4c0d06260dcce94f8
 
 
-## 22/12 — suggestions de design (branche `design/suggestions`, pas encore dans `console-ui`)
+## 22/12 — suggestions de design (dans `console-ui` le 22/12)
 
-- Coco a retenu les 22 suggestions restantes. Trois branches en parallèle, un commit par suggestion avec captures avant / après : `design/accueil` (1-7, 23), `design/reglages` (8, 11, 12, 14-16, 18), `design/commun-demarrage` (9, 10, 13, 17, 19, 21, 22). Réunies dans `design/suggestions` (seul conflit : `qml_en.qm`, régénéré). Détail par numéro : fin de `docs/ui/suggestions-design-2026-12-21.md`.
+- Coco a retenu les 22 suggestions restantes. Trois branches en parallèle, un commit par suggestion avec captures avant / après : `design/accueil` (1-7, 23), `design/reglages` (8, 11, 12, 14-16, 18), `design/commun-demarrage` (9, 10, 13, 17, 19, 21, 22). Réunies dans `design/suggestions` (seul conflit : `qml_en.qm`, régénéré). Détail par numéro : fin de `docs/ui/suggestions-design-2026-12-21.md`. Essayé par Coco avec le raccourci du bureau (« c'est génial »), puis fusionné en avance rapide dans `console-ui` et publié sur GitHub avec le reste du 22/12 (accord de Coco).
 - Choix faits sans Coco : texte du téléchargement aligné à gauche sous la barre (centré, il bougeait) ; segments seulement pour Apparence et Langue ; fondu des rubriques au prix d'une image d'attente (~16 ms) ; veille claire en gris #CDCDD3. La 10 était déjà faite le 21/12, la 22 n'était pas un défaut.
 - Nouveautés : un seul point de bascule du thème dans `ConsoleHome` (`appliedAppearance`, copie de l'écran) ; tri des légendes dans `ControllerLegend` ; lignes d'information non focalisables (`tst_SettingsListInfo`) ; harnais `do=dl:<n>`, `badart=`, `idle=`.
 
@@ -26,7 +26,7 @@ Base: 71ad079283a96d871cc1e40b4b66b00d6d360e3a
 - **Carrousel après RB / LB :** en boucle (8 jeux ou plus), `CoverFlow.position` n'est pas bornée ; dans une autre catégorie sans changement de sélection, les jaquettes restaient hors de vue (ou une autre au centre) jusqu'au cran suivant. La position retombe sur la sélection quand le nombre de jeux change (`tst_CoverFlow::test_otherListKeepsTheSelectionInView`). Confirmé par Coco.
 - **Harnais :** `film.sh` (MP4 + planche), `size=` donne un moniteur à la bonne taille, actions `do=rb/lb/manage/art:…`. mutter tourne sur un bus de session privé : sur celui du bureau, il écrivait son `WAYLAND_DISPLAY` dans l'environnement de systemd --user, et KDE Connect relancé a planté. Les horodatages de `film.sh` sont optimistes (une capture dure plus que `every`) : comparer avant / après à image égale.
 - **Manette Bluetooth de Coco** (clone de DualShock 4) : parfois créée en `hid-generic 0005:0005:FFFF`, axes morts. BlueZ 5.88 donne au noyau l'identité qu'il garde : stockage, fiche SDP PnP relue à la première connexion après son démarrage, ou EIR entendu pendant une recherche d'appareils. KDE Connect 26.04 cherchait des appareils Bluetooth en boucle (40 s sur 60) : `disabled_providers=AsyncLinkProvider` dans `~/.config/kdeconnect/config` (22/12, accord de Coco). Lien avec la mauvaise identité probable, pas prouvé. `UserspaceHID=false` posé dans `/etc/bluetooth/input.conf` (ce n'était pas la cause). Orange Pi : aucune recherche Bluetooth en tâche de fond ; un futur écran d'appairage l'arrête une fois la manette appairée.
-- **Dépôt public (22/12, accord de Coco) :** historique réécrit (`git filter-branch`) sur toutes les branches locales et publiées : auteur « Marco Cirou » avec l'adresse GitHub masquée (réglée dans la config du dépôt), lignes de co-signature d'IA retirées des messages, IP Tailscale et 2e compte Steam remplacés dans les fichiers. Les commits upstream gardent leurs identifiants. Branches publiées remplacées par leur version nettoyée ; `claude-tooling` (déjà dans `console-ui`) supprimée de GitHub. Sauvegarde d'avant : `CONSOLE DIY/sauvegardes/CocoOS-avant-nettoyage-2026-12-22.bundle` ; `refs/original/*` gardées en local. **Les identifiants de commit cités dans les sections plus anciennes et dans l'historique de `next_steps.md` sont ceux d'avant la réécriture.**
+- **Dépôt public (22/12, accord de Coco) :** historique réécrit (`git filter-branch`) sur toutes les branches locales et publiées : auteur « Marco Cirou » avec l'adresse GitHub masquée (réglée dans la config du dépôt), lignes de co-signature automatiques retirées des messages, IP Tailscale et 2e compte Steam remplacés dans les fichiers. Les commits upstream gardent leurs identifiants. Branches publiées remplacées par leur version nettoyée ; une ancienne branche d'outillage (déjà dans `console-ui`) supprimée de GitHub. Sauvegarde d'avant : `CONSOLE DIY/sauvegardes/CocoOS-avant-nettoyage-2026-12-22.bundle` ; `refs/original/*` gardées en local. **Les identifiants de commit cités dans les sections plus anciennes et dans l'historique de `next_steps.md` sont ceux d'avant la réécriture.**
 - **À vérifier en vrai :** roulette (12 par tour, seuil aux trois quarts), légende « RB Page », glyphes ←→, vitesse du titre, couleur de la coche ; reconnexions de la manette Bluetooth ; Orange Pi.
 
 ## 21/12 — revue de fiabilité (fusionnée dans `console-ui` le 22/12)
@@ -47,6 +47,7 @@ Console « j'allume, je joue » fiable et lisible à la manette ; flux stable et
 
 ## Termine
 
+- 22/12 : 22 suggestions de design.
 - 21-22/12 : revue de fiabilité, 44 défauts graphiques, manettes (lecture 10 ms, stick bloqué, roulette), carrousel après RB / LB, sons, harnais (vidéos, bus privé) ; fusion dans `console-ui` ; dépôt public nettoyé.
 - Avant (historique Git de ce fichier) : coupures et gel du flux, latence phase 1, accueil, thème clair, profils niveaux 1 et 2, première configuration, lancement plus rapide (GMod 5,5-6,2 s), accueil au repos à 2 % d'un cœur.
 
@@ -58,7 +59,7 @@ Console « j'allume, je joue » fiable et lisible à la manette ; flux stable et
 
 - `sdlgamepadkeynavigation.cpp` (upstream) n'est pas modifié : sa minuterie est réglée depuis InputStatus.
 - Une seule version du logiciel pour l'Orange Pi 4 Go ; roulette au stick droit sur le carrousel seulement (demandes de Coco, 21/12).
-- Un commit par correctif, avec la preuve avant / après ; commits sous « Marco Cirou » à l'adresse GitHub masquée, sans mention d'IA.
+- Un commit par correctif, avec la preuve avant / après ; commits sous « Marco Cirou » à l'adresse GitHub masquée.
 
 ## Tests
 
@@ -78,7 +79,7 @@ Essayer la première configuration sans toucher à la console : copier `Moonligh
 
 ## Prochaine action
 
-Coco essaie `design/suggestions`, puis fusion dans `console-ui` (accord) ; publier `console-ui` (accord) ; essais réels de la revue ; audit Orange Pi.
+Essais réels de la revue et du design sur l'Orange Pi ; audit Orange Pi ; purge des anciens commits par GitHub (Coco).
 
 ## Commits
 
