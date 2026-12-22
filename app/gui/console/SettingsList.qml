@@ -70,6 +70,11 @@ FocusScope {
     // La clé de la ligne en focus : la liste peut être retriée sous elle (relevé Wi-Fi), la
     // sélection la suit (onRowsChanged) au lieu de rester sur un rang.
     property string focusKey: ""
+    // Faux tant que la sélection est celle par défaut (première ligne choisissable, depuis reset()) :
+    // elle y reste quand les lignes changent, même si une nouvelle arrive au-dessus (le PC trouvé,
+    // les comptes Steam, la mesure finie : avant, sur « Recherche… », qui ne se choisit plus).
+    property bool moved: false
+    property bool following: false       // (la sélection suit les lignes : ce n'est pas un déplacement)
     property int direction: 1            // sens du dernier changement de valeur
     // A enfoncé : la ligne d'action, d'interrupteur ou d'appui maintenu s'écrase (Pressable) ;
     // A agit au relâché.
@@ -100,6 +105,7 @@ FocusScope {
         stopAll()
         settling = true
         current = firstShown(0, 1)
+        moved = false
         syncFocusKey()
         scroll = 0
         settling = false
@@ -230,8 +236,14 @@ FocusScope {
         focusKey = row && row.key !== undefined ? String(row.key) : ""
     }
     onCurrentChanged: {
+        if (!settling && !following) moved = true
         syncFocusKey()
         revealCurrent()
+    }
+    Component.onCompleted: {
+        following = true
+        current = firstShown(0, 1)
+        following = false
     }
     // À la souris ou au pavé tactile : la liste défile aussi (la manette, elle, suit la ligne en focus).
     WheelHandler {
@@ -245,22 +257,28 @@ FocusScope {
     }
     onHeightChanged: revealCurrent()
     onRowsChanged: {
-        // Les lignes sont remplacées : la ligne en focus, retrouvée par sa clé, garde la sélection ;
-        // si elle a disparu, l'appui en cours (A enfoncé sur elle) est annulé.
+        // Les lignes sont remplacées : la ligne en focus, retrouvée par sa clé, garde la sélection
+        // (celle par défaut reste sur la première ligne choisissable) ; si elle a disparu, l'appui en
+        // cours (A enfoncé sur elle) est annulé.
+        following = true
         if (focusKey !== "") {
             var at = -1
             for (var i = 0; i < rows.length; i++)
                 if (rows[i].key !== undefined && String(rows[i].key) === focusKey) { at = i; break }
-            if (at >= 0) current = at
-            else pressing = false
+            if (at < 0) pressing = false
+            else if (moved) current = at
         }
+        if (!moved) current = firstShown(0, 1)
         syncFocusKey()
+        following = false
         Qt.callLater(function() {
             // La ligne en focus vient d'être repliée (ou ne se choisit plus) : on remonte à la ligne
             // choisissable au-dessus, sinon à la première.
+            root.following = true
             var at = Math.min(root.current, root.rows.length - 1)
             while (at > 0 && !root.selectable(at)) at--
             root.current = root.selectable(at) ? at : root.firstShown(0, 1)
+            root.following = false
             root.revealCurrent()
         })
     }

@@ -50,7 +50,26 @@ Item {
             mouseClick(list, 100, at)
             compare(list.currentRow.key, "r1")
         }
+        // « Recherche… » ne se choisit pas : la sélection par défaut part sur « Continuer », puis va
+        // au premier compte quand la liste arrive ; déplacée par l'utilisateur, elle suit sa ligne.
+        function test_defaultFocusFollowsNewRows() {
+            onlyInfo.forceActiveFocus()
+            onlyInfo.rows = [ { key: "loading", label: "Recherche…", group: "a" },
+                              { key: "continue", label: "Continuer", action: true, group: "b" } ]
+            onlyInfo.reset()
+            compare(onlyInfo.currentRow.key, "continue")
+            onlyInfo.rows = [ { key: "a1", label: "Compte 1", action: true, group: "a" },
+                              { key: "a2", label: "Compte 2", action: true, group: "a" },
+                              { key: "continue", label: "Continuer", action: true, group: "b" } ]
+            compare(onlyInfo.currentRow.key, "a1")
+            keyClick(Qt.Key_Down)
+            compare(onlyInfo.currentRow.key, "a2")
+            onlyInfo.rows = [ { key: "a0", label: "Compte 0", action: true, group: "a" } ].concat(onlyInfo.rows)
+            compare(onlyInfo.currentRow.key, "a2")
+        }
         function test_onlyInfoRows() {
+            onlyInfo.rows = [ { key: "state", label: "État", value: "En charge", group: "a" },
+                              { key: "time", label: "Pleine dans", value: "1 h", group: "a" } ]
             onlyInfo.forceActiveFocus()
             onlyInfo.reset()
             verify(!onlyInfo.anySelectable())
