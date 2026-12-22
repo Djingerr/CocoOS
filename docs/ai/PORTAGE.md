@@ -27,9 +27,18 @@ n'importe quel PC Windows. HostCompanion sur Linux viendra ensuite.
 | Micro | **pas encore** : la capture passe par `pw-record` (PipeWire) |
 | Touche micro du clavier en jeu | non |
 
+## Preuves (2026-12-22, `22b2ce2c`)
+
+- Windows Server 2025, Qt 6.12.1 : fabriqué sans erreur, démarré, première configuration affichée (deux
+  captures), relevés système lus (« power: reboot poweroff »), aucune erreur QML.
+- Fedora 43 neuve : 51 lots de l'interface sur 51, 7 suites C++ sur 7.
+- **Pas prouvé** : la machine de GitHub n'a ni son, ni manette, ni carte graphique, ni PC à rejoindre. Le
+  journal y dit « QSoundEffect: playback of this format is not supported » : sans sortie audio, cela ne
+  dit rien d'un vrai PC ; à écouter en premier.
+
 ## Reste à faire
 
-1. Essai sur un vrai PC Windows : manette, flux, menu en jeu, sons, mise à l'échelle de l'écran.
+1. Essai sur un vrai PC Windows : sons, manette, flux, menu en jeu, mise à l'échelle de l'écran.
 2. Micro sur Windows (`micstreamer.cpp`, `micsystem.cpp`).
 3. Installeur Windows à notre nom ; celui de moonlight-qt (`wix/`) installe « Moonlight ».
 4. Paquet Linux (AppImage par `scripts/build-appimage.sh`, même option).

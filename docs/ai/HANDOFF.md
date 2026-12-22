@@ -5,7 +5,7 @@ Project: CocoOS
 Branch: console-ui
 Base: 091c2364231e646f0aac7fd4c0d06260dcce94f8
 
-
+Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 ## 22/12 — relais d'alimentation, code oublié, micro en jeu (dans `console-ui` le 22/12)
 
 - **Relais** (`PowerRelay.qml`) : LAN Panel (dépôt frère de Coco, sur un Raspberry Pi 1) allume le PC par Wake-on-LAN local et l'éteint par SSH (`shutdown /s`). La console lui parle en HTTP (`POST /wake/<nom>`, `POST /shutdown/<nom>`, `GET /api/status`) : rien de neuf côté HostCompanion. LAN Panel n'a pas d'authentification : réseau local ou Tailscale seulement.
