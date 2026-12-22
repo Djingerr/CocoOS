@@ -602,14 +602,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(readStarted), 1000);
 
         sys.setVolume(75);
-        int activeProcs = 0;
-        for (QProcess* p : sys.findChildren<QProcess*>()) {
-            if (p->state() != QProcess::NotRunning) {
-                ++activeProcs;
-            }
-        }
-        QVERIFY2(activeProcs <= 1, "read and write processes must never run concurrently");
-
+        // (deux wpctl à la fois : le second ne prend pas le verrou et écrit `overlap`, vérifié en fin)
         QTRY_VERIFY_WITH_TIMEOUT([&] {
             QFile sf(stateFile);
             return sf.open(QIODevice::ReadOnly) && QString::fromUtf8(sf.readAll()).trimmed() == QLatin1String("0.75");
@@ -789,6 +782,54 @@ private slots:
         g_softKill = false;
         QVERIFY2(!QFile::exists(overlapFile), "wpctl lancé avant la fin de l'écriture expirée");
         QCOMPARE(sys.volume(), 75);     // relu après l'écriture avortée
+    }
+
+    // CPP-04 : pendant le flux, le fil principal fait tourner la boucle SDL de Moonlight et Qt n'y
+    // traite plus aucun événement. Le volume réglé dans le menu en jeu (pas à pas sur ce fil, ou
+    // répétition tenue depuis le minuteur SDL) arrive quand même jusqu'au dernier pas.
+    void volumeAppliedWhileTheMainLoopIsSuspended()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString stateFile = dir.filePath(QStringLiteral("vol"));
+        const QString script = dir.filePath(QStringLiteral("wpctl.sh"));
+        writeSysFile(dir.path(), QStringLiteral("vol"), QStringLiteral("0.50"));
+        {
+            QFile f(script);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            f.write(QStringLiteral(
+                "#!/bin/sh\n"
+                "if [ \"$1\" = \"get-volume\" ]; then printf 'Volume: %s\\n' \"$(cat \"%1\")\"; exit 0; fi\n"
+                "if [ \"$1\" = \"set-volume\" ]; then sleep 0.05; printf '%s\\n' \"$3\" > \"%1\"; exit 0; fi\n"
+                "if [ \"$1\" = \"set-mute\" ]; then printf '%s\\n' \"$3\" > \"%1.mute\"; exit 0; fi\n"
+                "exit 1\n").arg(stateFile).toUtf8());
+            QVERIFY(f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        }
+        SystemStatus sys;
+        sys.setWpctlProgram(script, 1000);
+        sys.readVolume();
+        QTRY_COMPARE_WITH_TIMEOUT(sys.volume(), 50, 1000);
+
+        // Le flux : à partir d'ici, plus aucun événement traité sur ce fil.
+        auto state = [&] {
+            QFile sf(stateFile);
+            return sf.open(QIODevice::ReadOnly) ? QString::fromUtf8(sf.readAll()).trimmed() : QString();
+        };
+        sys.setVolume(55);                                  // pas à pas, depuis la boucle SDL
+        sys.setVolume(60);
+        std::thread timer([&] { sys.setVolume(65); });      // répétition tenue, fil du minuteur SDL
+        timer.join();
+        QString applied;
+        for (int i = 0; i < 40 && (applied = state()) != QLatin1String("0.65"); i++) {
+            QThread::msleep(50);
+        }
+        QCOMPARE(applied, QStringLiteral("0.65"));
+        QCOMPARE(sys.volume(), 65);
+        sys.setMuted(true);                                 // la coupure de la tuile Volume aussi
+        for (int i = 0; i < 40 && !QFile::exists(stateFile + QStringLiteral(".mute")); i++) {
+            QThread::msleep(50);
+        }
+        QVERIFY(QFile::exists(stateFile + QStringLiteral(".mute")));
     }
 };
 

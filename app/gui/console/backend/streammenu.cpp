@@ -1945,7 +1945,7 @@ void mixerStep(Uint32 now)
     }
 }
 
-// Fil principal : la coupure du son de la console (SystemStatus, hors du verrou).
+// La coupure du son de la console (SystemStatus, hors du verrou ; comme applySetting).
 void applyMute(int muted)
 {
     if (muted < 0 || s_system == nullptr) {
@@ -2534,7 +2534,7 @@ int press(int direction)
     return value;
 }
 
-void applySettingLater(int tile, int value);
+void applySetting(int tile, int value);
 
 // Fil du minuteur : la répétition s'arrête au bord (ou au bout d'un curseur).
 void repeatStep(Uint32 now)
@@ -2545,7 +2545,7 @@ void repeatStep(Uint32 now)
         return;
     }
     if (value >= 0) {
-        applySettingLater(s_focus, value);
+        applySetting(s_focus, value);
     }
     s_repeats++;
     s_repeatAt = now + qMax(REPEAT_MIN, REPEAT_INTERVAL - s_repeats * REPEAT_STEP);
@@ -2765,7 +2765,8 @@ int setValue(int tile, int wanted, bool dragged)
     return next;
 }
 
-// Fil principal (celui du flux : Qt y est suspendu, mais SystemStatus s'appelle directement).
+// Boucle SDL ou minuteur : Qt est suspendu pendant le flux, SystemStatus s'appelle donc
+// directement, depuis n'importe quel fil (ses commandes partent d'un fil à elles, CPP-04).
 void applySetting(int tile, int value)
 {
     if (value < 0 || s_system == nullptr || !isSlider(tile)) {
@@ -2773,16 +2774,6 @@ void applySetting(int tile, int value)
     }
     QMetaObject::invokeMethod(s_system, tile == VOLUME ? "setVolume" : "setBrightness",
                               Qt::DirectConnection, Q_ARG(int, value));
-}
-
-// Depuis le minuteur (répétition tenue) : le réglage passe par le fil principal.
-void applySettingLater(int tile, int value)
-{
-    if (s_system == nullptr) {
-        return;
-    }
-    QMetaObject::invokeMethod(s_system, tile == VOLUME ? "setVolume" : "setBrightness",
-                              Qt::QueuedConnection, Q_ARG(int, value));
 }
 
 void back()
