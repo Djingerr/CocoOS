@@ -1178,6 +1178,7 @@ QtObject {
     readonly property int setContentHeight: 640      // la page défile au-delà, fondue en bas
     readonly property int setFade: 260               // ouverture / fermeture, en fondu
     readonly property int setPageFade: 200           // une autre rubrique : sa page en fondu
+    readonly property int setPageOut: foldOut        // …et l'ancienne s'efface (140 ms, comme une ligne repliée)
     readonly property int confWriteDelay: 700        // Settings (QtCore) écrit la conf un peu après (500 ms)
     // Tuiles du menu : une couleur par rubrique, en clair comme en sombre (22/12 : Écran, Micro, Veille,
     // Profils et Accessibilité doublaient Wi-Fi, PC ou Bluetooth ; le PC suivait l'accent choisi).

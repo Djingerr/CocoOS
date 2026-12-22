@@ -18,6 +18,9 @@ FocusScope {
     property var pages: []
     readonly property int page: menu.current
     readonly property var rows: pages[page] ? pages[page].rows : []
+    // La page affichée : elle suit `page` une image plus tard au menu (le temps de photographier
+    // l'ancienne, cf. pageOut), aussitôt qu'on entre dans la page.
+    property int shownPage: 0
     // La carte de la console : son nom, puis « CocoOS · 82 % · 41 Go libres ».
     property string deviceName
     property string deviceInfo
@@ -41,6 +44,7 @@ FocusScope {
         var at = pages.findIndex(function(p) { return p.key === key })
         menu.reset()
         menu.current = Math.max(0, at)
+        showPage()
         content.reset()
         contentFocused = false
         opened = true
@@ -49,6 +53,7 @@ FocusScope {
     }
     function close() {
         if (!opened) return
+        showPage()
         content.stopAll()
         opened = false
         Sounds.play("close")
@@ -58,6 +63,7 @@ FocusScope {
     function focusContent(on) {
         // (une page vide, ou de lignes d'information seulement — « Aucun réseau trouvé », Batterie —,
         // ne prend pas la main)
+        if (on) showPage()
         if (on && !content.anySelectable()) {
             Sounds.play("edge")
             return
@@ -68,10 +74,32 @@ FocusScope {
         Sounds.play("move")
     }
 
-    // Autre rubrique : sa page remplace la précédente sans animer ses valeurs, en fondu.
+    // Autre rubrique : sa page remplace la précédente sans animer ses valeurs, en fondu
+    // (setPageFade) ; l'ancienne, photographiée une fois, s'efface par-dessus (setPageOut). La
+    // photo se prend à l'image qui suit le choix, la nouvelle page s'affiche à l'image d'après ; au
+    // menu tenu (page encore en fondu), réduire les animations ou réglages fermés : pas de photo.
     onPageChanged: {
+        if (opened && !Theme.reducedMotion && !pageOut.active && pageArea.opacity === 1) {
+            pageOut.active = true
+            pageSwap.frames = 0
+            pageSwap.start()
+        } else if (!pageSwap.running) {
+            showPage()
+        }
+    }
+    function showPage() {
+        pageSwap.stop()
+        if (shownPage === page) return
+        shownPage = page
         content.reset()
         pageFade.restart()
+        if (pageOut.item) pageOut.item.leave()
+    }
+    FrameAnimation {
+        id: pageSwap
+        property int frames: 0
+        // (1re image : la photo est prise au rendu qui suit ; 2e : la nouvelle page peut venir)
+        onTriggered: if (++frames >= 2) root.showPage()
     }
     NumberAnimation {
         id: pageFade
@@ -226,7 +254,7 @@ FocusScope {
             y: Theme.setTop
             height: Theme.setLineHeight
             verticalAlignment: Text.AlignVCenter
-            text: root.pages[root.page] ? root.pages[root.page].label : ""
+            text: root.pages[root.shownPage] ? root.pages[root.shownPage].label : ""
             color: Theme.ink
             font.family: Theme.fontUi; font.pixelSize: Theme.setPageTitleSize; font.weight: Font.DemiBold
             font.letterSpacing: -0.025 * Theme.setPageTitleSize
@@ -235,14 +263,41 @@ FocusScope {
             id: content
             y: Theme.setContentTop
             width: parent.width; height: Theme.setContentHeight
-            rows: root.rows
-            metrics: root.pages[root.page] && root.pages[root.page].metrics || Theme.listSettings
+            rows: root.pages[root.shownPage] ? root.pages[root.shownPage].rows : []
+            metrics: root.pages[root.shownPage] && root.pages[root.shownPage].metrics || Theme.listSettings
             highlighted: root.contentFocused
             live: root.opened
             focus: root.contentFocused
             onChanged: function(key, value) { root.changed(key, value) }
             onActionRequested: function(key) { root.actionRequested(key) }
             onHoldCompleted: function(key) { root.holdCompleted(key) }
+        }
+    }
+
+    // L'ancienne page, figée (une seule passe de rendu), le temps de s'effacer ; sa texture est
+    // libérée ensuite (Loader). Texture à la taille de l'écran : le canevas est mis à l'échelle.
+    Loader {
+        id: pageOut
+        active: false
+        x: pageArea.x; y: pageArea.y
+        width: pageArea.width; height: pageArea.height
+        sourceComponent: ShaderEffectSource {
+            sourceItem: pageArea
+            live: false
+            // (en attendant la nouvelle page, la photo la remplace : superposées, les cartes
+            // translucides se doublaient)
+            hideSource: pageSwap.running
+            smooth: true
+            textureSize: Qt.size(Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio)),
+                                 Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio)))
+            function leave() { fadeOut.start() }
+            NumberAnimation on opacity {
+                id: fadeOut
+                running: false
+                to: 0; duration: Theme.setPageOut
+                easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveExit
+                onFinished: pageOut.active = false
+            }
         }
     }
 
