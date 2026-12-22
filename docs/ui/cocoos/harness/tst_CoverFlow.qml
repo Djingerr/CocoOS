@@ -104,6 +104,26 @@ Item {
             tryCompare(flow, "bump", 0, Theme.coverBumpOut + Theme.coverBumpBack + 200)
         }
 
+        // Autre catégorie (RB / LB) sans changement de sélection : la position, libre en boucle
+        // (un tour, des catégories en boucle : 10 pour la jaquette 0), retombe sur la jaquette
+        // choisie. Sinon, en liste, toutes restaient hors de vue jusqu'au cran suivant ; en
+        // boucle, une autre se mettait au centre (signalé par Marco).
+        function test_otherListKeepsTheSelectionInView() {
+            fill(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"])
+            wait(Theme.coverMove + 100)                 // (le glissement de fill fini)
+            flow.position = 10
+            compare(Math.round(flow.offset(0)), 0)
+            games.remove(9)                             // 9 jeux, toujours en boucle
+            wait(0)
+            compare(flow.currentIndex, 0)
+            compare(flow.offset(0), 0)
+            flow.position = 9
+            games.remove(3, 6)                          // 3 jeux : une liste
+            wait(0)
+            compare(flow.currentIndex, 0)
+            compare(flow.offset(0), 0)
+        }
+
         // 8 jeux ou plus : en boucle (autant de jeux de chaque côté), par le chemin le plus court.
         function test_loopsFromEightCovers() {
             verify(!flow.looping)                       // 7 jeux : une liste

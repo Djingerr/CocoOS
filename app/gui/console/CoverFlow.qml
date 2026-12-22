@@ -148,7 +148,19 @@ FocusScope {
     // (count vaut 0 tant que le modèle n'est pas chargé : ne pas y perdre la sélection.)
     // Un Repeater compte ses éléments un à un pendant qu'on remplit le modèle : attendre la
     // fin du remplissage avant de ramener la sélection dans la liste.
-    onCountChanged: Qt.callLater(function() { if (count > 0 && currentIndex >= count) currentIndex = count - 1 })
+    // Puis la position retombe sur la sélection : libre en boucle (un tour : 10 pour la jaquette
+    // 0), elle ne vaut plus rien dans une autre liste (RB / LB) quand la sélection ne change pas.
+    // Toutes restaient alors hors de vue jusqu'au cran suivant, ou une autre se mettait au centre
+    // (signalé par Marco). (Sous un changement de catégorie, le saut ne se voit pas : slideIn.)
+    onCountChanged: Qt.callLater(function() {
+        if (count > 0 && currentIndex >= count) currentIndex = count - 1
+        // (là où va le carrousel ; juste, un glissement en cours continue : pas de saut)
+        var o = currentIndex - (slide.running ? slide.to : position)
+        if (looping) o = ((o % count) + count + count / 2) % count - count / 2
+        if (Math.abs(o) < 0.001) return
+        slide.stop()
+        position = currentIndex
+    })
 
     // Déplace la sélection d'un cran ; en bout de liste, le carrousel bute (sauf en boucle).
     function move(dir) {
