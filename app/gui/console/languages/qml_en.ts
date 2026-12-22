@@ -438,6 +438,21 @@ From my phone</translation>
         <translation>PC: %1 free</translation>
     </message>
     <message>
+        <location filename="../ConsoleHome.qml" line="4459"/>
+        <source>Code oublié</source>
+        <translation>Forgot code</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="4460"/>
+        <source>Saisissez les 6 chiffres affichés sur %1, puis choisissez un nouveau code.</source>
+        <translation>Enter the 6 digits shown on %1, then choose a new code.</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="4461"/>
+        <source>Retour</source>
+        <translation>Back</translation>
+    </message>
+    <message>
         <location filename="../ConsoleHome.qml" line="4398"/>
         <source>Votre micro est partagé</source>
         <translation>Your mic is shared</translation>
@@ -1333,6 +1348,16 @@ The game is still running on the PC.</translation>
         <translation>The same 4 digits</translation>
     </message>
     <message>
+        <location filename="../ConsoleHome.qml" line="3391"/>
+        <source>Il faut d&apos;abord lier cette console à HostCompanion, sur votre PC.</source>
+        <translation>First, link this console to HostCompanion on your PC.</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="3400"/>
+        <source>%1 ne répond pas. Il doit être allumé pour choisir un nouveau code.</source>
+        <translation>%1 isn&apos;t responding. It must be on to choose a new code.</translation>
+    </message>
+    <message>
         <location filename="../ConsoleHome.qml" line="3325"/>
         <source>Code de %1</source>
         <translation>%1&apos;s code</translation>
@@ -2000,6 +2025,11 @@ The game is still running on the PC.</translation>
         <location filename="../ConsoleHome.qml" line="4263"/>
         <source>Scannez pour coller votre clé SteamGridDB</source>
         <translation>Scan to paste your SteamGridDB key</translation>
+    </message>
+    <message>
+        <location filename="../ConsoleHome.qml" line="4869"/>
+        <source>Ce code n&apos;est plus valable. Y : en afficher un autre sur le PC.</source>
+        <translation>This code is no longer valid. Press Y to show another one on the PC.</translation>
     </message>
     <message>
         <location filename="../ConsoleHome.qml" line="4756"/>
@@ -3873,6 +3903,11 @@ or wake it remotely.</translation>
         <location filename="../PinPad.qml" line="139"/>
         <source>Annuler</source>
         <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="../PinPad.qml" line="160"/>
+        <source>Code oublié</source>
+        <translation>Forgot code</translation>
     </message>
 </context>
 <context>

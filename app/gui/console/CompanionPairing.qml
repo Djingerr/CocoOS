@@ -12,6 +12,7 @@ MessageScreen {
 
     property string hostName: ""
     property string errorText: ""
+    property string backLabel: qsTr("Plus tard")
 
     signal submitted(string code)
     signal cancelled()                      // B : plus tard (l'accueil reprend la main)
@@ -29,7 +30,7 @@ MessageScreen {
     hints: [ { glyph: "↕", label: qsTr("Chiffre") },
              { glyph: "↔", label: qsTr("Case") },
              { glyph: "A", label: qsTr("Valider") },
-             { glyph: "B", label: qsTr("Plus tard") } ]
+             { glyph: "B", label: backLabel } ]
 
     function reset() {
         digits = [0, 0, 0, 0, 0, 0]
@@ -56,6 +57,7 @@ MessageScreen {
     function submit() {
         if (busy) return
         busy = true
+        errorText = ""                      // (le même refus deux fois de suite se redit)
         Sounds.play("select")
         root.submitted(code)
     }

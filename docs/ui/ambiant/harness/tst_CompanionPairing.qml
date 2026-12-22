@@ -34,6 +34,14 @@ Item {
             compare(pairing.active, 0)
         }
 
+        // Le même refus deux fois de suite se redit (secousse, son) : la validation efface le premier.
+        function test_sameRefusalTwice() {
+            pairing.errorText = "Code incorrect"
+            keyClick(Qt.Key_Return)
+            verify(pairing.busy)
+            compare(pairing.errorText, "")
+        }
+
         // LOG-05 : B quitte la liaison (plus tard), même pendant la vérification.
         function test_bLeaves() {
             pairing.busy = true

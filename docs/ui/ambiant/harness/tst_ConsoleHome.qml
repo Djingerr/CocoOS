@@ -3530,6 +3530,100 @@ Item {
             profileReset()
         }
 
+        // Code oublié : le code que le PC affiche (liaison du Companion refaite) en fait choisir un
+        // nouveau, puis ce qui attendait le code reprend. PC absent : c'est dit, rien ne change.
+        function test_9lda_forgottenProfileCodeIsReplacedFromThePc() {
+            profileReset()
+            var me = home.activeProfileInfo.id
+            home.addProfile("Léa", "1234")
+            var lea = home.activeProfileInfo.id, old = home.activeProfileInfo.pin
+            home.switchProfile(me)
+            var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
+            var link = findItem(function(c) { return c.submitted !== undefined && c.opened !== undefined && c.codeFocus !== undefined })
+            var starts = CompanionClient.pairingStarts
+            home.requestProfile(lea)
+            verify(pad.forgettable)
+            keyClick(Qt.Key_Hangup)                             // Y, console jamais liée au Companion
+            verify(pad.opened && !link.opened)
+            verify(pad.notice.indexOf("HostCompanion") >= 0)
+            CompanionClient.paired = true
+            keyClick(Qt.Key_Hangup)                             // lié, mais éteint
+            verify(pad.opened && !link.opened)
+            verify(pad.notice.indexOf("Djinger ne répond pas") === 0)
+            compare(CompanionClient.pairingStarts, starts)
+            compare(home.profileById(lea).pin, old)
+
+            CompanionClient.eventsConnected = true
+            keyClick(Qt.Key_Hangup)
+            verify(link.opened && !pad.opened)
+            verify(link.activeFocus)
+            verify(home.homeBlocked)
+            compare(CompanionClient.pairingStarts, starts + 1)
+            for (var d = 1; d <= 6; d++) keyClick(Qt.Key_0 + d)
+            keyClick(Qt.Key_Return)
+            compare(CompanionClient.confirmedCode, "123456")
+            CompanionClient.pairingFailed("PAIR_CODE_INVALID", 0)
+            verify(link.opened && link.error && !link.busy)     // on réessaie
+            keyClick(Qt.Key_Return)
+            CompanionClient.pairingSucceeded()
+            verify(!link.opened)
+            verify(pad.opened && !pad.forgettable)              // un nouveau code, deux fois
+            compare(home.profileById(lea).pin, old)
+            compare(home.activeProfileInfo.id, me)
+            for (var k = 0; k < 2; k++) {
+                keyClick(Qt.Key_5); keyClick(Qt.Key_6); keyClick(Qt.Key_7); keyClick(Qt.Key_8); keyClick(Qt.Key_Return)
+            }
+            verify(!pad.opened)
+            compare(home.activeProfileInfo.id, lea)
+            verify(home.activeProfileInfo.pin !== old && home.activeProfileInfo.pin !== "")
+            profileReset()
+        }
+
+        // Abandon ou échec : l'ancien code et l'attente après 5 erreurs restent ; « Code oublié »
+        // s'ouvre pendant cette attente. Une liaison qui aboutit après l'abandon n'ouvre rien.
+        function test_9ldb_forgottenCodeFailureKeepsCodeAndWait() {
+            profileReset()
+            var me = home.activeProfileInfo.id
+            home.addProfile("Léa", "1234")
+            var lea = home.activeProfileInfo.id, old = home.activeProfileInfo.pin
+            home.switchProfile(me)
+            CompanionClient.paired = CompanionClient.eventsConnected = true
+            var pad = findItem(function(c) { return c.digits !== undefined && c.entered !== undefined })
+            var link = findItem(function(c) { return c.submitted !== undefined && c.opened !== undefined && c.codeFocus !== undefined })
+            home.requestProfile(lea)
+            for (var k = 0; k < 5; k++) {
+                keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_0); keyClick(Qt.Key_Return)
+            }
+            compare(pad.waitSeconds, 30)
+            var fails = [ function() { keyClick(Qt.Key_Escape) },                                   // B
+                          function() { CompanionClient.pairingFailed("PAIR_EXPIRED", 0) },
+                          function() { CompanionClient.pairingFailed("PAIR_RATE_LIMITED", 300) },
+                          function() { CompanionClient.pairingFailed("PAIR_FAILED", 0) },
+                          function() { CompanionClient.errorOccurred("pair/start: délai dépassé") } ]
+            for (var f = 0; f < fails.length; f++) {
+                keyClick(Qt.Key_Hangup)
+                verify(link.opened, "essai " + f)
+                fails[f]()
+                verify(!link.opened && pad.opened && pad.activeFocus, "essai " + f)
+                compare(pad.notice !== "", f > 0)
+                verify(pad.waitSeconds > 20)
+                compare(home.pinFailures, 5)
+            }
+            CompanionClient.pairingSucceeded()                  // trop tard
+            verify(pad.forgettable)
+            compare(home.profileById(lea).pin, old)
+            home.pinLockedUntil = 0
+            keyClick(Qt.Key_1); keyClick(Qt.Key_2); keyClick(Qt.Key_3); keyClick(Qt.Key_4); keyClick(Qt.Key_Return)
+            compare(home.activeProfileInfo.id, lea)
+            home.choosePin("Léa", function() {})                // choisir un code : pas de « Code oublié »
+            verify(!pad.forgettable)
+            keyClick(Qt.Key_Hangup)
+            verify(pad.opened && !link.opened)
+            keyClick(Qt.Key_Escape)
+            verify(!pad.opened)
+            profileReset()
+        }
+
         function test_9lc2_profileNameAndPhoto() {
             var id = home.activeProfileInfo.id
             home.profileAction("name")

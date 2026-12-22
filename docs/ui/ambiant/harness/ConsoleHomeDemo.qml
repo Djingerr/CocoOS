@@ -18,6 +18,8 @@ import "../../../../app/gui/console"
 //          wifi (liste des réseaux), net:<réseau> (le choisir), hosts (« Jouer depuis »), launch (bouton A),
 //          details (bas sur l'étagère : la fiche du jeu ; Elden Ring en a une de démo),
 //          rb / lb (catégorie suivante / précédente : Favoris, Récents, Apps…),
+//          forgot (avec profiles=1 : le code de Léa, puis « Code oublié », PC éteint ; après
+//          linked, PC allumé : son code à 6 chiffres), badcode (ce code refusé),
 //          manage (sur la fiche : le menu « Gérer le jeu »),
 //          art:cover / art:bg (sur la fiche : le choix de la jaquette ou du fond)
 //   at     instant de `do`, en ms (300 par défaut)
@@ -163,6 +165,15 @@ Item {
             else if (action === "hosts") home.openHostPicker()
             else if (action === "who") home.openWhoPlays()
             else if (action === "code") home.newProfileNamed("Zoé")   // le code d'un nouveau profil (PinPad)
+            else if (action === "linked") CompanionClient.eventsConnected = CompanionClient.paired = true
+            else if (action === "badcode") CompanionClient.pairingFailed("PAIR_CODE_INVALID", 0)
+            else if (action === "forgot") {
+                CompanionClient.paired = true
+                var lea = home.profileList[1].id
+                home.setProfilePin(lea, "1234")
+                home.requestProfile(lea)
+                home.forgotPin()
+            }
             else if (action === "steam") home.pickSteamAccount(home.activeProfileInfo.id)   // le menu des comptes Steam
             else if (action === "steamstep") home.enterSteamStep()   // configuration : « Votre compte Steam » (avec setup=1)
             else if (action === "steamkey") home.openSteamKeyPrompt()   // le code QR de la clé d'API Steam
