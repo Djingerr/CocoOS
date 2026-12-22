@@ -278,7 +278,7 @@ Item {
             distance: (root.axis === "x" ? Theme.categorySlide : Theme.homeTitleTravel) * Theme.move
             duration: root.fast ? Theme.homeTitleFast : Theme.homeTitleMove
             // L'ancien titre part vite, le nouveau entre ensuite : jamais l'un sur l'autre.
-            exitDuration: root.fast ? Theme.homeTitleFast / 2 : Theme.homeTitleExit
+            exitDuration: Theme.homeTitleExit
             sequential: true
             enterCurve: Theme.curveMain; exitCurve: Theme.curveExit
             blur: Theme.homeTitleBlur

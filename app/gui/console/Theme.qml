@@ -297,7 +297,8 @@ QtObject {
     readonly property real coverEdgeFadeAlpha: 0.75  // …à 75 % contre le bord
     // Déplacement d'un cran : ressort léger ; maintenu (pas de navFastStep), plus vif et sans rebond.
     readonly property int coverMove: 640
-    readonly property var curveCoverMove: [0.3, 1.12, 0.4, 1, 1, 1]
+    // Départ franc : 14 % de la course dès la 1re image, 26 % à la 2e (9 et 19 % avec 0,3).
+    readonly property var curveCoverMove: [0.2, 1.12, 0.4, 1, 1, 1]
     readonly property int coverMoveFast: 230
     readonly property var curveCoverFast: [0.25, 0.1, 0.25, 1, 1, 1]
     readonly property int navFastStep: 190           // flèche maintenue : une jaquette toutes les 190 ms
@@ -385,7 +386,9 @@ QtObject {
     readonly property int homeTitleTravel: 12        // le nouveau titre monte (ou descend) de 12 px…
     readonly property int homeTitleMove: 520         // …en 520 ms (curveMain), en fondu…
     readonly property int homeTitleFast: 200         // …ou 200 ms, flèche maintenue
-    readonly property int homeTitleExit: 180         // l'ancien titre part d'abord (curveExit), dans ces 520 ms
+    // L'ancien titre part d'abord (curveExit), dans ces 520 ms (ou 200) : en 3 images, le nouveau
+    // suit aussitôt (180 ms avant : le titre arrivait en retard sur l'appui, ressenti par Marco).
+    readonly property int homeTitleExit: 50
     // Flou du titre en transition (6 px dans la maquette) : retiré à la demande de Coco (2026-11-04),
     // le texte reste net pendant qu'il glisse.
     readonly property real homeTitleBlur: 0
