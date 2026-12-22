@@ -12,7 +12,8 @@ import QtQuick.Effects
 // groupe partagent une carte), `section` (intitulé au-dessus de la carte, pris à sa première
 // ligne ; `sectionBusy` : une roue tourne à côté), `footnote` (note sous la carte).
 // Sortes de ligne :
-// - réglage { options: [libellés], index } : « valeur › » ; `choice: true` : les options en
+// - réglage { options: [libellés], index } : la valeur, qui défile sur place (sans chevron :
+//   il promet un sous-écran) ; `choice: true` (2 ou 3 options courtes) : les options en
 //   contrôle segmenté à droite ; `toggle: true` (deux options [désactivé, activé]) : un
 //   interrupteur (→ active, ← désactive) ; une valeur numérique roule chiffre par chiffre.
 // - action { action: true, value } : A la déclenche ; `value` à droite.
@@ -26,13 +27,17 @@ import QtQuick.Effects
 // - information { info: true, sub, stats: [{ label, value }] } : grande tuile, titre,
 //   sous-titre et chiffres à droite (réseau connecté).
 // - niveau { meter: MicController, height } : le vu-mètre du micro (VuMeter), sans valeur.
-// - message { inert: true } : une ligne qui dit seulement (« Aucun réseau trouvé ») ; une page
-//   des Réglages qui n'a que ça ne prend pas la manette.
+// - message { inert: true } : une ligne qui dit seulement (« Aucun réseau trouvé »).
 // - `inline` (curseur) : libellé, piste épaisse et valeur sur une ligne.
-// Ornements : `tile: { color, icon }` (tuile de couleur, icône blanche), `sub` (sous-titre :
+// Une ligne sans rien à faire (ni action, ni options, ni curseur, ni appui maintenu : information,
+// niveau, message, « Nom », « Version ») ne se choisit pas : la manette, le clavier et la souris la
+// sautent (`selectable`). Une page des Réglages qui n'a que de ces lignes ne prend pas la manette.
+// Ornements : `tile: { color, icon }` (tuile de couleur, icône blanche), `avatar: { name, photo,
+// color }` (la photo d'un profil en rond, ou son initiale : ProfileAvatar), `sub` (sous-titre :
 // ligne à deux étages), `lock` (cadenas), `bars` (0 à 4 : signal d'un réseau), `badge`
 // (pastille rouge), `valueAccent` (valeur en orange), `battery` (0 à 100, après la valeur),
-// `auto` (valeur grisée : choisie ailleurs), `chevron: false` (pas de › après la valeur),
+// `auto` (valeur grisée : choisie ailleurs), `chevron: false` (pas de › après une action qui
+// n'ouvre pas de sous-écran),
 // `check` (coche à l'accent, à droite : la langue choisie), `pill: { text, accent }` (pastille
 // d'état : « Prêt » en orange, « Sans jaquettes » en gris), `swatches: [couleurs]` (réglage
 // dont les options sont des couleurs : des pastilles, la choisie cerclée), `height` (hauteur
@@ -65,6 +70,11 @@ FocusScope {
     // La clé de la ligne en focus : la liste peut être retriée sous elle (relevé Wi-Fi), la
     // sélection la suit (onRowsChanged) au lieu de rester sur un rang.
     property string focusKey: ""
+    // Faux tant que la sélection est celle par défaut (première ligne choisissable, depuis reset()) :
+    // elle y reste quand les lignes changent, même si une nouvelle arrive au-dessus (le PC trouvé,
+    // les comptes Steam, la mesure finie : avant, sur « Recherche… », qui ne se choisit plus).
+    property bool moved: false
+    property bool following: false       // (la sélection suit les lignes : ce n'est pas un déplacement)
     property int direction: 1            // sens du dernier changement de valeur
     // A enfoncé : la ligne d'action, d'interrupteur ou d'appui maintenu s'écrase (Pressable) ;
     // A agit au relâché.
@@ -95,6 +105,7 @@ FocusScope {
         stopAll()
         settling = true
         current = firstShown(0, 1)
+        moved = false
         syncFocusKey()
         scroll = 0
         settling = false
@@ -121,11 +132,17 @@ FocusScope {
         var r = rows[i]
         return r !== undefined && (r.hidden === true || r.advanced === true && !showAdvanced)
     }
+    function selectable(i) {
+        var r = rows[i]
+        return r !== undefined && !isHidden(i)
+            && (r.action === true || r.options !== undefined || r.slider === true || r.hold === true)
+    }
     function firstShown(from, dir) {
         for (var i = from; i >= 0 && i < rows.length; i += dir)
-            if (!isHidden(i)) return i
+            if (selectable(i)) return i
         return 0
     }
+    function anySelectable() { return rows.some(function(r, i) { return selectable(i) }) }
     readonly property int advancedCount: rows.filter(function(r) { return r.advanced === true }).length
     // Délai avant que les lignes ne glissent à leur nouvelle place : nul quand on ouvre les
     // réglages avancés (le dessous fait d'abord la place), le temps que les lignes repliées
@@ -202,6 +219,13 @@ FocusScope {
         // (la première ligne d'une carte montre aussi son intitulé)
         if (layout.items[current] && layout.items[current].first)
             top -= Theme.listSectionHeight + Theme.listSectionBelow
+        // (les lignes d'information au-dessus de la première ligne choisissable, ou sous la
+        // dernière, se voient aussi : en remontant tout en haut, on voit le début de la page)
+        var above = false, below = false
+        for (var i = 0; i < rows.length; i++)
+            if (i !== current && selectable(i)) { if (i < current) above = true; else below = true }
+        if (!above) top = 0
+        if (!below) bottom = Math.max(bottom, layout.height)
         var next = scroll
         if (bottom > next + height) next = bottom - height
         if (top < next) next = top
@@ -212,8 +236,14 @@ FocusScope {
         focusKey = row && row.key !== undefined ? String(row.key) : ""
     }
     onCurrentChanged: {
+        if (!settling && !following) moved = true
         syncFocusKey()
         revealCurrent()
+    }
+    Component.onCompleted: {
+        following = true
+        current = firstShown(0, 1)
+        following = false
     }
     // À la souris ou au pavé tactile : la liste défile aussi (la manette, elle, suit la ligne en focus).
     WheelHandler {
@@ -227,20 +257,28 @@ FocusScope {
     }
     onHeightChanged: revealCurrent()
     onRowsChanged: {
-        // Les lignes sont remplacées : la ligne en focus, retrouvée par sa clé, garde la sélection ;
-        // si elle a disparu, l'appui en cours (A enfoncé sur elle) est annulé.
+        // Les lignes sont remplacées : la ligne en focus, retrouvée par sa clé, garde la sélection
+        // (celle par défaut reste sur la première ligne choisissable) ; si elle a disparu, l'appui en
+        // cours (A enfoncé sur elle) est annulé.
+        following = true
         if (focusKey !== "") {
             var at = -1
             for (var i = 0; i < rows.length; i++)
                 if (rows[i].key !== undefined && String(rows[i].key) === focusKey) { at = i; break }
-            if (at >= 0) current = at
-            else pressing = false
+            if (at < 0) pressing = false
+            else if (moved) current = at
         }
+        if (!moved) current = firstShown(0, 1)
         syncFocusKey()
+        following = false
         Qt.callLater(function() {
-            // La ligne en focus vient d'être repliée : on remonte à la ligne visible au-dessus.
-            while (root.current > 0 && root.isHidden(root.current)) root.current--
-            if (root.current >= root.rows.length) root.current = Math.max(0, root.rows.length - 1)
+            // La ligne en focus vient d'être repliée (ou ne se choisit plus) : on remonte à la ligne
+            // choisissable au-dessus, sinon à la première.
+            root.following = true
+            var at = Math.min(root.current, root.rows.length - 1)
+            while (at > 0 && !root.selectable(at)) at--
+            root.current = root.selectable(at) ? at : root.firstShown(0, 1)
+            root.following = false
             root.revealCurrent()
         })
     }
@@ -248,7 +286,7 @@ FocusScope {
     // --- Navigation ---
     function step(dir) {
         var next = current + dir
-        while (next >= 0 && next < rows.length && isHidden(next)) next += dir
+        while (next >= 0 && next < rows.length && !selectable(next)) next += dir
         if (next < 0 || next >= rows.length) {
             Sounds.play("edge")
             return
@@ -265,7 +303,7 @@ FocusScope {
     // La souris bouge sur la ligne `i` : la sélection y vient (pas pendant un appui, ni en
     // tirant un curseur).
     function pointRow(i) {
-        if (i !== current && !pressing && !dragging && !isHidden(i)) moveTo(i)
+        if (i !== current && !pressing && !dragging && selectable(i)) moveTo(i)
     }
     function refuse(row) {
         var line = lineRepeater.itemAt(current)
@@ -767,7 +805,7 @@ FocusScope {
                 readonly property var row: root.rows[index] || ({ label: "", options: [""], index: 0 })
                 readonly property var place: root.layout.items[index] || ({ y: 0, height: 0, first: false, last: false })
                 readonly property bool focused: root.current === index
-                readonly property bool lit: focused && root.highlighted
+                readonly property bool lit: focused && root.highlighted && root.selectable(index)
                 readonly property var m: root.metrics
                 readonly property color ink: Theme.ink
                 readonly property color valueInk: row.auto === true ? Theme.ink3
@@ -813,7 +851,9 @@ FocusScope {
                 liftY: (fold.shown - 1) * Theme.foldShift
                 y: place.y
                 Behavior on y {
-                    enabled: line.live
+                    // (invisible, elle se pose d'emblée à sa place : en glissant depuis le pli, les
+                    // lignes dépliées s'empilaient et ne pouvaient apparaître qu'après la carte)
+                    enabled: line.live && fold.shown > 0
                     SequentialAnimation {
                         PauseAnimation { duration: root.glideDelay }
                         NumberAnimation {
@@ -834,21 +874,6 @@ FocusScope {
                     // (sans la manette, la ligne gardée en focus s'atténue : le menu des Réglages
                     // quand la page a la main ; on voit qui a la main)
                     opacity: line.lit ? (root.activeFocus ? 1 : Theme.listIdleFocus) : 0
-                    Behavior on opacity { NumberAnimation { duration: Theme.listFocusFade } }
-                }
-                // Anneau de focus (`focusRing` des métriques), en plus ou à la place du fond.
-                Rectangle {
-                    anchors.fill: parent
-                    visible: line.m.focusRing !== undefined
-                    color: "transparent"
-                    border.width: Theme.listFocusRingWidth
-                    border.color: line.m.focusRing || "transparent"
-                    topLeftRadius: line.place.first ? line.m.radius : 0
-                    topRightRadius: line.place.first ? line.m.radius : 0
-                    bottomLeftRadius: line.place.last ? line.m.radius : 0
-                    bottomRightRadius: line.place.last ? line.m.radius : 0
-                    opacity: line.lit ? 1 : 0
-                    z: 2
                     Behavior on opacity { NumberAnimation { duration: Theme.listFocusFade } }
                 }
                 // Séparateur, au-dessus de toute ligne qui n'ouvre pas sa carte.
@@ -874,8 +899,9 @@ FocusScope {
                 Rectangle {
                     id: tile
                     readonly property bool big: line.row.info === true
-                    readonly property real size: big ? Theme.infoTile : line.m.tile
-                    visible: line.row.tile !== undefined
+                    readonly property bool avatar: line.row.avatar !== undefined
+                    readonly property real size: big ? Theme.infoTile : avatar ? Theme.listAvatar : line.m.tile
+                    visible: line.row.tile !== undefined || avatar
                     x: line.m.padH
                     anchors.verticalCenter: parent.verticalCenter
                     width: visible ? size : 0; height: size
@@ -887,6 +913,19 @@ FocusScope {
                         tinted: !!line.row.tile && Qt.colorEqual(line.row.tile.color, "transparent")
                         name: line.row.tile ? line.row.tile.icon : ""
                         size: line.row.tile && line.row.tile.size ? line.row.tile.size : tile.big ? 22 : 16
+                    }
+                    Loader {
+                        anchors.fill: parent
+                        active: tile.avatar
+                        sourceComponent: Component {
+                            ProfileAvatar {
+                                readonly property var face: line.row.avatar || ({})   // (la ligne peut changer avant le Loader)
+                                size: tile.size
+                                name: face.name || ""
+                                photo: face.photo || ""
+                                color: face.color || Theme.accent
+                            }
+                        }
                     }
                 }
                 Column {
@@ -1109,8 +1148,8 @@ FocusScope {
                     }
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: line.m.chevron !== false && line.row.chevron !== false && (line.row.action === true && !line.row.info
-                                 || line.row.options !== undefined && !line.row.toggle && !line.row.choice && !line.row.swatches)
+                        // (seulement sur une action, qui ouvre un sous-écran ; une valeur défile sur place)
+                    visible: line.m.chevron !== false && line.row.chevron !== false && line.row.action === true && !line.row.info
                         name: "chevron"
                         width: Theme.listChevron.width; height: Theme.listChevron.height
                         size: Theme.listChevron.height
@@ -1300,6 +1339,7 @@ FocusScope {
 
                 HoverArea {
                     anchors.fill: parent
+                    enabled: root.selectable(line.index)    // (une ligne d'information ne s'éclaire pas au survol)
                     onPointed: root.pointRow(line.index)
                     onPressed: if (line.row.hold && line.focused) root.pressing = true
                     onReleased: if (line.row.hold) root.pressing = false

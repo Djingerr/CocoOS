@@ -3007,6 +3007,41 @@ Item {
             home.refreshSettings()
             verify(rowsOf().every(function(r) { return r.key !== "none" }))
         }
+        // Les lignes d'information (Nom, Version, Batterie) ne prennent pas le focus ; une page qui
+        // n'a que ça (Batterie) ne prend pas la manette.
+        function test_9y_q3_infoRowsNotFocused() {
+            var settings = find(home, "contentFocused")
+            home.openSettings("battery")
+            settings.focusContent(true)
+            verify(!settings.contentFocused)
+            home.openSettings("general")
+            settings.focusContent(true)
+            verify(settings.contentFocused)
+            var seen = [settings.content.currentRow.key]
+            for (var i = 0; i < 8; i++) {
+                keyClick(Qt.Key_Down)
+                seen.push(settings.content.currentRow.key)
+            }
+            verify(seen.indexOf("about:name") < 0 && seen.indexOf("about:version") < 0)
+            compare(seen[seen.length - 1], "reset")
+            settings.close()
+        }
+        // Autre rubrique : l'ancienne page reste le temps d'être photographiée (puis s'efface), la
+        // nouvelle suit ; entrer dans la page la fait venir aussitôt.
+        function test_9y_q4_pageChangeWaitsForThePhoto() {
+            var settings = find(home, "contentFocused")
+            home.openSettings("general")
+            wait(Theme.setPageFade + 100)                   // (la page est entrée)
+            settings.menu.current = settings.menu.current - 1
+            verify(settings.shownPage !== settings.page)    // l'ancienne, le temps de la photo
+            tryCompare(settings, "shownPage", settings.page)
+            wait(Theme.setPageFade + 100)
+            settings.menu.current = settings.menu.current + 1
+            settings.focusContent(true)
+            compare(settings.shownPage, settings.page)      // entrer : la page est là
+            compare(settings.content.currentRow.key, "appearance")
+            settings.close()
+        }
 
         // --- Lot SUITE-Q1 (avant test_9z, qui supprime le PC) ---
         // Le PC du faux modèle remis seul, actif.

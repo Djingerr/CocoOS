@@ -2368,7 +2368,9 @@ FocusScope {
                              Math.max(0, sleep.findIndex(function(c) { return c.value === consoleConfig.idleSeconds }))))
         consoleRows.push(row("sounds", qsTr("Sons"), consoleConfig.sounds ? 1 : 0, true))
         consoleRows.push(row("motion", qsTr("Réduire les animations"), consoleConfig.reduceMotion ? 1 : 0, true))
-        consoleRows.push(row("language", qsTr("Langue"), english ? 1 : 0))
+        var languageRow = row("language", qsTr("Langue"), english ? 1 : 0)
+        languageRow.choice = true                   // (deux valeurs : toutes visibles, en segments)
+        consoleRows.push(languageRow)
         consoleRows.push({ key: "settings", label: qsTr("Tous les réglages"), action: true })
 
         // (le reste de l'onglet : une carte « Console »)
@@ -3758,13 +3760,13 @@ FocusScope {
                            index: indexOf(c.rumble, consoleConfig.haptics), group: "controls" } ]) })
 
         if (activeHostName !== "")
-            pages.push({ key: "pc", label: qsTr("PC et streaming"), tile: { color: Theme.accent, icon: "monitor" },
+            pages.push({ key: "pc", label: qsTr("PC et streaming"), tile: { color: Theme.setTilePc, icon: "monitor" },
                          value: activeHostName, group: "pc",
                          rows: [ { key: "pc:host", label: activeHostName, group: "pc",
                                    sub: activeHostOnline ? [qsTr("Connecté")].concat(SystemStatus.latencyMs >= 0
                                                           ? [qsTr("%1 ms").arg(SystemStatus.latencyMs)] : []).join(" · ")
                                                        : qsTr("Hors ligne"),
-                                   tile: { color: Theme.accent, icon: "monitor" } },
+                                   tile: { color: Theme.setTilePc, icon: "monitor" } },
                                  { key: "forget", label: qsTr("Oublier ce PC"), hold: true, doneLabel: qsTr("PC oublié"), group: "pc" } ] })
 
         var screenRows = []
@@ -3841,15 +3843,17 @@ FocusScope {
         var hiddenCount = Library.parse(consoleConfig.hiddenGames, []).length
         var profileRows = profileList.map(function(p, i) {
             var active = p.id === consoleConfig.activeProfile
+            // (A ouvre ses options : la légende le dit, « A Modifier »)
             return { key: "profile:" + p.id, label: p.name, check: active, action: true, chevron: false, group: "profiles",
-                     sub: active ? qsTr("Profil actuel · A : options") : qsTr("A : options"),
+                     avatar: { name: p.name, photo: p.photo || "", color: p.color },
+                     sub: active ? qsTr("Profil actuel") : undefined,
                      section: i === 0 ? qsTr("Qui utilise la console") : undefined }
         }).concat([ { key: "profile:add", label: qsTr("Ajouter un profil"), action: true, group: "profileAdd" } ])
         pages.push({ key: "profiles", label: qsTr("Profils"), tile: { color: Theme.setTileProfiles, icon: "person" },
                      value: activeProfileInfo ? activeProfileInfo.name : "", group: "system", rows: profileRows })
         pages.push({ key: "general", label: qsTr("Général"), tile: { color: Theme.setTileGeneral, icon: "general" },
                      group: "system",
-                     rows: [ { key: "appearance", label: qsTr("Apparence"), options: [qsTr("Sombre"), qsTr("Clair")],
+                     rows: [ { key: "appearance", label: qsTr("Apparence"), choice: true, options: [qsTr("Sombre"), qsTr("Clair")],
                                index: consoleConfig.appearance === "light" ? 1 : 0, group: "look",
                                section: qsTr("Personnalisation") },
                              { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentSwatches,
@@ -3867,7 +3871,7 @@ FocusScope {
                              { key: "reset", label: qsTr("Réinitialiser la console"), hold: true,
                                doneLabel: qsTr("Réinitialisation"), group: "reset",
                                footnote: qsTr("Oublie les PC et les préférences, puis relance la première configuration.") } ]) })
-        pages.push({ key: "accessibility", label: qsTr("Accessibilité"), tile: { color: Theme.setTileScreen, icon: "accessibility" },
+        pages.push({ key: "accessibility", label: qsTr("Accessibilité"), tile: { color: Theme.setTileAccessibility, icon: "accessibility" },
                      group: "system",
                      rows: [ { key: "motion", label: qsTr("Réduire les animations"), toggle: true, options: labels(c.motion),
                                index: consoleConfig.reduceMotion ? 1 : 0, group: "motion" } ] })

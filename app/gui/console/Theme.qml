@@ -847,14 +847,14 @@ QtObject {
         valueInk: ink2, sepInset: 18, sep: hairline,
         focusFill: focusRow, focusWeight: Font.DemiBold, valueFocusInk: false,
         sectionInset: 18, cardGap: 22, tile: 30, tileRadius: 8, gap: 12 })
-    // Réglages › Micro (captures R) : le filet des cartes compte dans leurs marges.
+    // Réglages › Micro (captures R) : le filet des cartes compte dans leurs marges ; le focus,
+    // un fond plein comme les autres pages (plus d'anneau, 22/12).
     readonly property var listMicro: ({
         row: 52, slider: 76, iconSlider: 56, twoLine: 64, info: 80, padH: 19, radius: 20,
         fill: glassGroup, stroke: wash(0.06), label: 16, value: 14,
         valueInk: ink2, sepInset: 19, sep: hairline,
-        focusFill: "transparent", focusRing: micFocusRing, focusWeight: Font.Medium, valueFocusInk: false,
+        focusFill: focusRow, focusWeight: Font.DemiBold, valueFocusInk: false,
         sectionInset: 18, cardGap: 26, tile: 30, tileRadius: 8, gap: 12, rowShift: 1 })
-    readonly property int listFocusRingWidth: 3
     // Carte centrée de ConsoleDialog (E1).
     readonly property int dialogCardWidth: 460
     readonly property int dialogCardRadius: 32
@@ -952,6 +952,7 @@ QtObject {
     readonly property int profileHeight: 112
     // Carte d'information (réseau connecté) : tuile de 44, chiffres à droite.
     readonly property int infoTile: 44
+    readonly property int listAvatar: 36             // photo (ou initiale) d'un profil, à gauche de sa ligne (Réglages › Profils)
     readonly property int infoTileRadius: 12
     readonly property int infoTitleSize: 17
     readonly property int infoSubSize: 13
@@ -1172,12 +1173,17 @@ QtObject {
     readonly property int setContentHeight: 640      // la page défile au-delà, fondue en bas
     readonly property int setFade: 260               // ouverture / fermeture, en fondu
     readonly property int setPageFade: 200           // une autre rubrique : sa page en fondu
+    readonly property int setPageOut: foldOut        // …et l'ancienne s'efface (140 ms, comme une ligne repliée)
     readonly property int confWriteDelay: 700        // Settings (QtCore) écrit la conf un peu après (500 ms)
-    // Tuiles du menu (couleurs des maquettes).
-    readonly property color setTileWifi: "#2F7CF6"
-    readonly property color setTilePads: "#5E5CE6"
-    readonly property color setTileScreen: "#0A84FF"
-    readonly property color setTileMic: "#FF9F0A"
+    // Tuiles du menu : une couleur par rubrique, en clair comme en sombre (22/12 : Écran, Micro, Veille,
+    // Profils et Accessibilité doublaient Wi-Fi, PC ou Bluetooth ; le PC suivait l'accent choisi).
+    // Icône blanche dessus : contraste ≥ 3,2 pour les couleurs changées.
+    readonly property color setTileWifi: "#2F7CF6"          // bleu
+    readonly property color setTilePads: "#5E5CE6"          // indigo
+    readonly property color setTilePc: "#F2802A"            // orange (l'accent par défaut, fixe)
+    readonly property color setTileScreen: "#1E9BB4"        // bleu canard
+    readonly property color setTileMic: "#E5372C"           // rouge
+    readonly property color setTileAccessibility: "#0F8A6E" // vert sapin
     // Micro (docs/design/micro/tokens.json) : vu-mètre des Réglages.
     readonly property int micScaleDb: 60
     readonly property int micFloorDb: -90
@@ -1219,10 +1225,10 @@ QtObject {
     readonly property int setMicZoneLabelGap: 3
     readonly property int setMicZoneSize: 11
     readonly property color setMicRowFill: light ? "#E4E4E9" : "#151516"
-    readonly property color setTileBattery: "#30D158"
-    readonly property color setTileSleep: "#5856D6"
-    readonly property color setTileProfiles: "#FF375F"   // (pas le violet de la veille)
-    readonly property color setTileGeneral: "#8E8E93"
+    readonly property color setTileBattery: "#30D158"       // vert
+    readonly property color setTileSleep: "#AF52DE"         // violet
+    readonly property color setTileProfiles: "#E0409A"      // magenta
+    readonly property color setTileGeneral: "#8E8E93"       // gris
     readonly property color setBadge: "#FF453A"
 
     // --- Panneau d'options (OptionsSheet), bouton Y ---
@@ -1251,14 +1257,15 @@ QtObject {
     readonly property int sheetViewportBleed: 12
     readonly property int sheetEdgeFade: 28          // fondu au bord de la liste, s'il reste à voir
     // Réglages avancés (lignes `advanced`) et lignes repliées (`hidden`) : à l'ouverture, les
-    // lignes du dessous glissent faire la place (springGentle), puis les nouvelles apparaissent
-    // en cascade, du haut vers le bas (unfoldDelay, puis unfoldStagger d'écart, unfoldIn ms en
-    // curveOut, en descendant de foldShift px) ; à la fermeture, elles s'effacent du bas vers le
-    // haut (foldStaggerOut d'écart, foldOut ms) et les lignes du dessous remontent foldGlideDelay
-    // après. Le texte du profil et ses chiffres se relaient de la même façon.
-    readonly property int unfoldDelay: 90
-    readonly property int unfoldStagger: 40
-    readonly property int unfoldIn: 300
+    // lignes du dessous glissent faire la place (springGentle) et les nouvelles, posées d'emblée à
+    // leur place, apparaissent en cascade à mesure que la carte grandit (unfoldDelay, puis
+    // unfoldStagger d'écart, unfoldIn ms en curveOut, en descendant de foldShift px ; 22/12 : à
+    // 90 + 40 ms par ligne, la carte s'ouvrait d'abord vide) ; à la fermeture, elles s'effacent du
+    // bas vers le haut (foldStaggerOut d'écart, foldOut ms) et les lignes du dessous remontent
+    // foldGlideDelay après. Le texte du profil et ses chiffres se relaient de la même façon.
+    readonly property int unfoldDelay: 0
+    readonly property int unfoldStagger: 30
+    readonly property int unfoldIn: 220
     readonly property int foldShift: 12
     readonly property int foldStaggerOut: 18
     readonly property int foldOut: 140
