@@ -2078,7 +2078,7 @@ void setFrozen(bool frozen, Uint32 now)
 
 // Le bouton micro, sans ouvrir le menu (touche du clavier, manette) : coupe ou rouvre. micWatchTick
 // (micStep, menu ouvert) voit le changement et le montre, comme pour une touche du système.
-// Sans s_lock : SDL appelle micKeyWatch sous son propre verrou.
+// Sans s_lock : SDL appelle micKeyWatch et micPadWatch sous son propre verrou.
 void micButton()
 {
     if (Session::get() != nullptr) {
@@ -2110,8 +2110,32 @@ bool SDLCALL micKeyWatch(void*, Sdl3KeyEvent* event)
     return true;
 }
 
-void watchMicKey()
+// Le bouton MISC1 est le micro sur une DualSense ou une Luna, Partager / Capture ailleurs. La couture
+// (StreamMenu::screenshot) ne dit pas quelle manette l'a envoyé ; l'événement, si : le micro ne bascule
+// qu'ici, sur la manette même. Deviner pourrait le rouvrir à l'insu du joueur.
+std::atomic<int> s_micPresses { 0 };    // appuis pris pour le micro, que screenshot() doit sauter
+
+int SDLCALL micPadWatch(void*, SDL_Event* event)
 {
+    if (event->type != SDL_CONTROLLERBUTTONDOWN || event->cbutton.button != SDL_CONTROLLER_BUTTON_MISC1
+            || Session::get() == nullptr) {
+        return 0;
+    }
+    const SDL_GameControllerType type =
+        SDL_GameControllerGetType(SDL_GameControllerFromInstanceID(event->cbutton.which));
+    if (type == SDL_CONTROLLER_TYPE_PS5 || type == SDL_CONTROLLER_TYPE_AMAZON_LUNA) {
+        ++s_micPresses;
+        micButton();
+    }
+    return 0;
+}
+
+// Retirer puis ajouter : SDL oublie ses observateurs d'un flux à l'autre, ou pas.
+void watchMicButtons()
+{
+    s_micPresses = 0;
+    SDL_DelEventWatch(micPadWatch, nullptr);
+    SDL_AddEventWatch(micPadWatch, nullptr);
     const char* driver = SDL_GetCurrentVideoDriver();
     void* sdl3 = dlopen("libSDL3.so.0", RTLD_LAZY | RTLD_NOLOAD);   // seulement s'il est déjà chargé
     if (sdl3 == nullptr) {
@@ -2122,7 +2146,7 @@ void watchMicKey()
     const auto remove = reinterpret_cast<Watch>(dlsym(sdl3, "SDL_RemoveEventWatch"));
     // (X11 décale les codes de 8 et s'arrête à 255 : la touche n'y passe pas)
     if (add != nullptr && remove != nullptr && qstrcmp(driver, "x11") != 0) {
-        remove(micKeyWatch, nullptr);   // SDL oublie ses observateurs d'un flux à l'autre, ou pas
+        remove(micKeyWatch, nullptr);
         add(micKeyWatch, nullptr);
     }
     dlclose(sdl3);
@@ -2133,7 +2157,7 @@ Uint32 micWatchTick(Uint32, void* param)
     static quintptr watched = 0;        // (fil des minuteurs SDL seulement)
     if (watched != reinterpret_cast<quintptr>(param)) {
         watched = reinterpret_cast<quintptr>(param);
-        watchMicKey();                  // une fois par flux, avant s_lock (l'ordre des verrous de SDL)
+        watchMicButtons();              // une fois par flux, avant s_lock (l'ordre des verrous de SDL)
     }
     QMutexLocker locker(&s_lock);
     if (reinterpret_cast<quintptr>(param) != s_micWatchGen) {
@@ -2991,20 +3015,6 @@ void forEachGameController(Fn fn)
     SDL_UnlockJoysticks();
 }
 
-// Le bouton MISC1 est le micro sur une DualSense ou une Luna, Partager / Capture ailleurs. La couture ne
-// dit pas quelle manette : celle qui le tient ; déjà relâché, la manette à bouton micro l'emporte.
-bool micButtonPressed()
-{
-    bool mic = false, share = false;
-    forEachGameController([&](SDL_GameController* gc) {
-        const SDL_GameControllerType type = SDL_GameControllerGetType(gc);
-        const bool micPad = type == SDL_CONTROLLER_TYPE_PS5 || type == SDL_CONTROLLER_TYPE_AMAZON_LUNA;
-        mic |= micPad;
-        share |= !micPad && SDL_GameControllerGetButton(gc, SDL_CONTROLLER_BUTTON_MISC1);
-    });
-    return mic && !share;
-}
-
 // Chaque seconde (fil du décodeur) : le réseau, mauvais depuis POOR_SECONDS, et la manette,
 // presque vide, valent un avis ; une fois par épisode.
 void checkHealth(const VIDEO_STATS& stats)
@@ -3604,8 +3614,8 @@ void StreamMenu::volumeKey(int direction)
 
 void StreamMenu::screenshot()
 {
-    if (micButtonPressed()) {
-        micButton();
+    if (s_micPresses > 0) {
+        --s_micPresses;     // le bouton micro d'une DualSense : déjà fait (micPadWatch)
         return;
     }
     QMutexLocker locker(&s_lock);

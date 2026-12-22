@@ -56,7 +56,24 @@ struct Pad {
         SDL_JoystickSetVirtualButton(SDL_GameControllerGetJoystick(controller), SDL_CONTROLLER_BUTTON_MISC1, down);
         SDL_GameControllerUpdate();
     }
+    void tap()
+    {
+        hold(true);
+        hold(false);
+    }
 };
+
+// La boucle du flux : la couture (gamepad.cpp) appelle screenshot() pour chaque MISC1 de la file,
+// parfois après le relâché.
+void runStreamLoop()
+{
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        if (event.type == SDL_CONTROLLERBUTTONDOWN && event.cbutton.button == SDL_CONTROLLER_BUTTON_MISC1) {
+            StreamMenu::screenshot();
+        }
+    }
+}
 
 }
 
@@ -75,6 +92,8 @@ private slots:
         MicController::instance()->setMuted(false);
         StreamMenu::prepare(QStringLiteral("Jeu"), {}, QString());
         Session::s_current = &m_session;
+        StreamMenu::toggleStats();      // le flux s'attache : la surveillance du micro démarre
+        QTest::qWait(300);
     }
     void cleanup()
     {
@@ -88,10 +107,11 @@ private slots:
         Pad pad(SONY, DUALSENSE);
         QVERIFY2(pad.controller != nullptr, SDL_GetError());
         pad.hold(true);
-        StreamMenu::screenshot();       // ce que la couture appelle sur MISC1
+        runStreamLoop();
         QVERIFY(MicController::instance()->muted());
-        pad.hold(false);                // déjà relâché quand la couture traite l'appui
-        StreamMenu::screenshot();
+        pad.hold(false);
+        pad.tap();                      // déjà relâché quand la couture traite l'appui
+        runStreamLoop();
         QVERIFY(!MicController::instance()->muted());
     }
 
@@ -99,13 +119,39 @@ private slots:
     {
         Pad pad(MICROSOFT, SERIES_X);
         QVERIFY2(pad.controller != nullptr, SDL_GetError());
-        pad.hold(true);
-        StreamMenu::screenshot();
+        pad.tap();
+        runStreamLoop();
         QVERIFY(!MicController::instance()->muted());
-        // Une DualSense branchée à côté ne change pas le bouton de l'autre manette.
-        Pad other(SONY, DUALSENSE);
-        StreamMenu::screenshot();
-        QVERIFY(!MicController::instance()->muted());
+    }
+
+    // Deux manettes : le Partager de l'une ne rouvre jamais le micro coupé par l'autre.
+    void deuxManettes_lePartageNeRouvrePasLeMicro()
+    {
+        MicController* mic = MicController::instance();
+        Pad sony(SONY, DUALSENSE), xbox(MICROSOFT, SERIES_X);
+        QVERIFY2(sony.controller != nullptr && xbox.controller != nullptr, SDL_GetError());
+        mic->setMuted(true);
+        xbox.tap();                     // appui bref, relâché avant d'être traité
+        runStreamLoop();
+        QVERIFY(mic->muted());
+        xbox.hold(true);                // tenu
+        runStreamLoop();
+        QVERIFY(mic->muted());
+        xbox.hold(false);
+
+        sony.hold(true);                // le bouton micro rouvre, et reste enfoncé…
+        runStreamLoop();
+        QVERIFY(!mic->muted());
+        mic->setMuted(true);
+        xbox.tap();                     // …pendant un Partager bref
+        runStreamLoop();
+        QVERIFY(mic->muted());
+        sony.hold(false);
+
+        sony.tap();                     // les deux dans la même file : le micro seul bascule, une fois
+        xbox.tap();
+        runStreamLoop();
+        QVERIFY(!mic->muted());
     }
 
     void clavier_laToucheMicroCoupeEtRouvre()
@@ -132,8 +178,6 @@ private slots:
             key.down = key.repeat = false;
             push(&key);
         };
-        StreamMenu::toggleStats();      // le flux s'attache : la surveillance du micro démarre
-        QTest::qWait(300);
         press(30);
         press(248, true);
         QVERIFY(!MicController::instance()->muted());

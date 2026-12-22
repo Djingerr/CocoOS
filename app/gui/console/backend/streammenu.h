@@ -72,7 +72,7 @@ void toggleStats();
 void volumeKey(int direction);
 // Le bouton MISC1 de la manette : Partager / Capture enregistre l'image du jeu dans Images/CocoOS
 // (un avis, ou la ligne du menu, dit si elle l'est) ; le bouton micro d'une DualSense coupe ou
-// rouvre le micro, comme la touche micro du clavier (micKeyWatch).
+// rouvre le micro (micPadWatch), comme la touche micro du clavier (micKeyWatch).
 void screenshot();
 // SDL_QUIT reçu par la boucle du flux (session.cpp). Un flux qui se ferme autrement que par
 // le menu (connexion perdue, combinaison de la manette, Ctrl+Alt+Maj+Q, fenêtre fermée)
