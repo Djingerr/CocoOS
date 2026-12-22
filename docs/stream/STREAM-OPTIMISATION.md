@@ -166,6 +166,20 @@ décodage V4L2 (NV12, DMA-BUF) → texture EGL (zéro copie) → YUV→RGB
   Comparer coût, contrôle (RCAS piloté ?) et nombre de coutures.
 - Rester en zéro copie : une copie CPU coûterait bien plus que FSR.
 
+### Choix de l'upscaler : à comparer avant de figer FSR1 (ajout du 2026-12-16, non décidé)
+
+FSR 2 et suivants demandent les vecteurs de mouvement et la profondeur du moteur de jeu : la
+console ne reçoit qu'une vidéo. Seuls les upscalers spatiaux (image par image) conviennent.
+
+| Candidat | Intérêt | Réserve |
+|---|---|---|
+| FSR1 (EASU + RCAS) | Référence prévue ici | Deux passes |
+| [SGSR1](https://github.com/SnapdragonStudios/snapdragon-gsr) | Une seule passe | Optimisé pour Adreno ; gain sur Mali non vérifié |
+| [MWSR](https://moonlightweb.top/mwsr/) (MIT) | Une passe, pensé pour le streaming, source GLSL ES 3.00 | Chiffres de l'auteur : navigateur, images non encodées. Qualité partagée avec FSR1 selon la mesure |
+
+À mesurer sur l'Orange Pi avec un vrai flux compressé : temps GPU, vsync ratées, qualité visuelle.
+Le gate de la phase 5 (§7) s'applique au candidat retenu.
+
 ---
 
 ## 7. Phases (chacune se termine par un gate validé par Coco)
@@ -235,3 +249,139 @@ Si les tests réels en 4G/5G montrent que le choix au démarrage + l'anti-gigue 
 pas (saccades ou dérive de latence plusieurs fois par session), la question d'un patch Apollo
 minimal (version pinnée + patch queue, upstream-first, compatibilité dans les deux sens) sera
 rouverte, **chiffres de la télémétrie à l'appui**. Ce n'est pas à Claude Code de la trancher.
+
+---
+
+## 9. Pistes d'expérimentation (ajout du 2026-12-16)
+
+> Idées à tester, **rien n'est décidé**. Cette section ne change pas la règle no-fork (§2).
+> Priorité : le **jitter et les lag spikes**, puis la latence, puis le débit.
+> Les gains sont des **estimations**, à remplacer par des mesures.
+
+Point de départ mesuré (`docs/perf/diagnostic.md`, 2026-12-11, PC Fedora et non la console) :
+vidéo ≈ 32 ms hors jeu et écran (RTT 25 ms), encodage hôte 4,0 ms en 1080p et environ 10 ms en
+3414×2134. Le Wi-Fi était alors inutilisable : **les spikes ne sont pas encore caractérisés**.
+
+### 9.1 Sans modifier Apollo
+
+| Piste | Ce qu'on teste | Gain attendu (estimation) | Effort |
+|---|---|---|---|
+| Référence | Journal CSV (déjà en place) sur 10 min en Wi-Fi puis 4G/5G ; H2 (10 contre 40 Mb/s) et H6 (coupures) | Aucun : dit d'où viennent les spikes | Faible |
+| Wi-Fi console | Économie d'énergie coupée, pas de scan de fond pendant le flux, `rmem_max` à 4 Mo (action 9) | Supprime les spikes périodiques, s'ils viennent de là | Faible |
+| Affichage | EGLFS/KMS direct, 120 Hz (action 13) | 0 à 16 ms | Moyen |
+| Anti-gigue client | Phase 3 (§7) : tampon adaptatif, frame en retard | Moins de saccades, au prix d'un peu de latence | Élevé (coutures) |
+| Jeter les frames redondantes | Vider la file d'affichage (idée PASync) | Moins d'attente en file, surtout à haute cadence | Moyen à élevé (coutures) |
+| Pertes | `DECODER_CAPS=4` pour l'invalidation d'images de référence en HEVC (action 14) | Moins d'images clés après une perte ; risque d'artefacts | Une ligne |
+| Réglages Apollo | Un par un (action 10), limite de fps du jeu, `fec_percentage` | 1 à 3 ms | Faible |
+| AV1 | Si le GPU de l'hôte sait l'encoder | Débit −20 à −30 % à qualité égale | Faible |
+
+### 9.2 Avec notre propre Apollo (déployé par HostCompanion)
+
+Ces pistes demandent un hôte modifié, donc la réouverture du no-fork (§8). **À évaluer d'abord :
+[Vibepollo](https://github.com/Nonary/Vibepollo)**, qui expose déjà un changement de débit à chaud.
+Plan de portage et points à adapter : HostCompanion `docs/portage-vibepollo.md`
+(branche `docs/portage-vibepollo`).
+
+| Ordre | Piste | Ce qu'on teste | Gain attendu (estimation) | Effort |
+|---|---|---|---|---|
+| 1 | Bitrate adaptatif en direct | Gradient de délai côté console, débit changé côté hôte (`HostLevers`, §5) | Le plus utile en 4G/5G : évite les files d'attente qui gonflent | Élevé |
+| 2 | FEC adaptatif par frame | Redondance selon la taille de la frame et les pertes récentes (idée Tooth) | Moins de gels, moins de débit gaspillé | Élevé |
+| 3 | Frames bornées et envoi lissé | Intra refresh, plafond VBV, packet pacing | Moins de pics de taille, donc moins de pertes en rafale | Moyen à élevé |
+| 4 | Wi-Fi et 4G/5G en parallèle | Duplication ou répartition des paquets (idée AUGUR) | Masque les trous d'un des liens ; consomme de la data | Très élevé |
+| 5 | PyroWave (mode salon, LAN) | Codec à ondelettes intra, Vulkan à vérifier sur Mali | Quelques ms, contre des centaines de Mb/s | Élevé |
+| 6 | Format maison | Recherche seulement | Incertain : sans décodeur matériel, risque de faire pire que HEVC | Très élevé |
+
+### 9.4 Fluidité côté console (ajout du 2026-12-16)
+
+FSR (§6) n'améliore pas la fluidité par lui-même : il permet un flux de plus basse résolution,
+donc moins de débit, au prix d'un peu de GPU. Les pistes ci-dessous sont à mesurer sur la vraie
+console par la part des images en retard ou répétées, avant et après.
+
+| Ordre | Piste | Ce qu'on teste | Limite | Effort |
+|---|---|---|---|---|
+| 1 | Rythme d'affichage en KMSDRM | Source de vsync / pacer KMS : le frame pacing y est aujourd'hui sans effet (`docs/perf/diagnostic.md`) | Code upstream, risque élevé : seulement si la mesure le justifie | Élevé |
+| 2 | Réglages système | Au-delà du Wi-Fi (§9.1) : fréquence CPU fixée pendant le flux, priorité des fils de décodage et d'affichage, suivi de la chauffe | Consommation, chaleur | Faible |
+| 3 | Cadence du jeu | Limiter le jeu à la fréquence du flux sur le PC (§9.1) | Réglage par jeu ou côté hôte | Faible |
+| 4 | Écran 120 Hz, flux 60 images/s | Attente d'une image en retard (§9.1) | Choix de la dalle | Matériel |
+| 5 | VRR | Afficher chaque image dès qu'elle est prête ; étudier le [fork moonlight-qt de Nonary](https://gamestreampro.com/clients) | Prise en charge par la dalle et le pilote RK3588 **non vérifiée** ; pas d'async flip en mainline (VOP2) | Élevé |
+| 6 | Frame warp | Déformer la dernière image selon le stick quand la suivante tarde (idée vue côté hôte chez [Rubylight](https://github.com/RamazanKara/Rubylight)) | HUD déformé, réglage propre à chaque jeu ; recherche seulement | Très élevé |
+
+**Génération d'images (frame generation)**
+
+| Variante | Effet | Verdict |
+|---|---|---|
+| Interpolation sur la console | Attend l'image suivante : ajoute de la latence | Écartée |
+| Extrapolation sur la console | Pas d'attente, mais les méthodes repérées ([GFFE](https://dl.acm.org/doi/10.1145/3687923), [Mob-FGSR](https://sites.cs.ucsb.edu/~lingqi/publications/paper_sig24mobfgsr.pdf)) visent un moteur de rendu, pas une vidéo reçue ; artefacts et coût GPU | Recherche seulement |
+| Génération sur le PC hôte | Mouvement plus fluide sur écran 120 Hz, réactivité inchangée ; deux fois plus d'images à encoder, transmettre et décoder | Option à essayer pour les jeux calmes |
+
+### 9.3 Cibles par rapport à aujourd'hui (hypothèses)
+
+| Situation (hors jeu et écran) | Aujourd'hui | Cible sans modifier Apollo | Cible avec notre Apollo |
+|---|---|---|---|
+| Wi-Fi, PC distant, latence typique | ≈ 32 ms (mesure sur PC Fedora) | 25 à 30 ms | 25 à 30 ms |
+| 4G/5G, latence typique | non mesuré (supposé 60 à 100 ms) | 55 à 90 ms | 45 à 75 ms |
+| Mode salon local | non mesuré (supposé 25 à 35 ms) | 18 à 28 ms | 12 à 20 ms |
+| Pires spikes (1 % des frames), à distance | non mesuré (supposé 100 à 300 ms) | à fixer après la référence | moins de 100 ms |
+
+Banc de comparaison : scénarios `netem` (phase 2, §7), jugés sur les percentiles 99 et 99,9 du
+délai par frame plutôt que sur la moyenne.
+
+### Références
+
+- [Tooth, FEC par frame (NSDI 2025)](https://www.usenix.org/system/files/nsdi25-an.pdf)
+- [LADR, pertes en cloud gaming (NSDI 2026)](https://www.usenix.org/system/files/nsdi26-wang-jing.pdf)
+- [AUGUR, multipath (NSDI 2024)](https://www.usenix.org/conference/nsdi24/presentation/zhou-yuhan)
+- [PASync, ordonnancement d'affichage (NOSSDAV 2026)](https://dl.acm.org/doi/10.1145/3798065.3798067)
+- [ACE, rafales d'envoi (SIGCOMM 2025)](https://datatracker.ietf.org/doc/slides-123-iccrg-ace-sending-burstiness-control-for-high-quality-real-time-communication/)
+- [GRACE, codec neuronal résistant aux pertes (NSDI 2024)](https://arxiv.org/abs/2305.12333)
+- [PyroWave](https://themaister.net/blog/2025/06/16/i-designed-my-own-ridiculously-fast-game-streaming-video-codec-pyrowave/)
+
+---
+
+## 10. Profils automatiques et changements en direct (ajout du 2026-12-16)
+
+### 10.1 Règle retenue par Coco
+
+**Aucune coupure volontaire en pleine partie.** Tant qu'un réglage ne peut pas changer en direct,
+il reste tel quel jusqu'à la prochaine session. Si le flux s'effondre, la coupure est subie : figer
+la dernière image, reprendre seul, et profiter de la reprise pour repartir sur de meilleurs réglages.
+
+### 10.2 Trois étapes
+
+| Étape | Ce qui change en direct | Prérequis |
+|---|---|---|
+| Aujourd'hui | Rien côté hôte : bien choisir au lancement, la console absorbe les variations | Aucun |
+| Vibepollo | Débit (`GET /bitrate`) | Portage (HostCompanion `docs/portage-vibepollo.md`, branche `docs/portage-vibepollo`) |
+| Notre fork hôte | Images par seconde, puis résolution | Réouverture du no-fork (§8), message « changer de réglages » avec repli si un côté l'ignore |
+
+Résolution en direct : le jeu et l'écran virtuel gardent leur taille ; l'hôte réduit l'image avant
+l'encodage et la console l'agrandit (§6). L'encodeur repart sur une image clé. **À prouver d'abord
+par un prototype : le décodeur du RK3588 suit-il sans réinitialisation visible ?** Le codec, lui,
+reste choisi au lancement.
+
+### 10.3 Arbre de décision des profils auto (proposition, non validée)
+
+Le réseau fixe ce qui est possible, le type de jeu ce qu'on privilégie.
+
+```
+AVANT le lancement
+├─ Jeu nerveux (tir, combat, course) → réactivité
+├─ Jeu posé (RPG, stratégie, récit)  → image
+├─ Inconnu                           → équilibré
+└─ Réseau (mesure + mémoire des parties précédentes)
+     ├─ Très bon → résolution native, haut débit
+     ├─ Moyen    → nerveux : moins de résolution, mêmes images/s ; posé : l'inverse au besoin
+     └─ Mauvais  → 720p ou moins + upscaling
+PENDANT la partie (baisser vite, remonter lentement)
+├─ Arrivée irrégulière → tampon plus grand (surtout jeu posé)
+├─ Saturation          → baisser le débit (Vibepollo)
+├─ Pertes              → plus de correction d'erreurs (hôte modifié)
+└─ Coupure             → figer la dernière image, reprendre seul
+APRÈS la partie
+└─ Retenir ce qui a tenu, par jeu et par réseau
+```
+
+Type de jeu : genres détaillés (IGDB), petite liste corrigée à la main, mémoire des parties.
+
+Ordre de construction : mesurer en jeu ; type de jeu au lancement ; tampon adaptatif ; débit en
+direct. « Zéro lag spike » ne peut pas être garanti : on vise des saccades rares et courtes.
