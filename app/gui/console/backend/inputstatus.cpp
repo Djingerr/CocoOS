@@ -11,6 +11,7 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QQmlEngine>
+#include <QtMath>
 
 #include <cmath>
 

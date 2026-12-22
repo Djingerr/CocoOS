@@ -455,6 +455,15 @@ embedded {
     # Sons de la console (57 Mo) et motifs de vibration : hors de qml.qrc, que le build
     # vanilla embarque aussi.
     RESOURCES += gui/console/console.qrc
+    # Ce qui depend du systeme : un fichier par systeme, le reste est commun (docs/ai/PORTAGE.md).
+    win32 {
+        QT -= dbus
+        SOURCES -= gui/console/backend/wifisetup.cpp
+        SOURCES += gui/console/backend/systemstatus_win.cpp gui/console/backend/wifisetup_win.cpp
+        LIBS += -lpowrprof -ladvapi32
+    } else {
+        SOURCES += gui/console/backend/systemstatus_linux.cpp
+    }
 }
 glslow {
     message(GL slow build)

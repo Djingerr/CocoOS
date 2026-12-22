@@ -35,7 +35,9 @@
 #include <atomic>
 #include <climits>
 #include <cmath>
+#ifdef Q_OS_LINUX
 #include <dlfcn.h>
+#endif
 
 extern "C" {
 #include <libavutil/frame.h>
@@ -2106,6 +2108,7 @@ void micButton()
     }
 }
 
+#ifdef Q_OS_LINUX
 // La touche micro du clavier. Pendant le flux, Moonlight prend tout le clavier : le bureau ne la voit
 // pas (aucune double bascule), /dev/input est fermé à un utilisateur normal, et SDL2 la livre sans
 // code (scancode 0). Mais sdl2-compat tourne sur SDL3, dont l'événement garde le code du noyau.
@@ -2129,6 +2132,7 @@ bool SDLCALL micKeyWatch(void*, Sdl3KeyEvent* event)
     }
     return true;
 }
+#endif
 
 // Le bouton MISC1 est le micro sur une DualSense ou une Luna, Partager / Capture ailleurs. La couture
 // (StreamMenu::screenshot) ne dit pas quelle manette l'a envoyé ; l'événement, si : le micro ne bascule
@@ -2156,6 +2160,7 @@ void watchMicButtons()
     s_micPresses = 0;
     SDL_DelEventWatch(micPadWatch, nullptr);
     SDL_AddEventWatch(micPadWatch, nullptr);
+#ifdef Q_OS_LINUX
     const char* driver = SDL_GetCurrentVideoDriver();
     void* sdl3 = dlopen("libSDL3.so.0", RTLD_LAZY | RTLD_NOLOAD);   // seulement s'il est déjà chargé
     if (sdl3 == nullptr) {
@@ -2170,6 +2175,7 @@ void watchMicButtons()
         add(micKeyWatch, nullptr);
     }
     dlclose(sdl3);
+#endif
 }
 
 Uint32 micWatchTick(Uint32, void* param)

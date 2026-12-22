@@ -1,0 +1,124 @@
+---
+# CocoOS (CONFIG+=embedded) sur Windows et Linux. build.yml, qui vient de moonlight-qt, ne fabrique
+# que Moonlight. Rien n'est modifié en amont : QMAKEFLAGS passe l'option à qmake, et le script
+# Windows de moonlight-qt fait le reste. Voir docs/ai/PORTAGE.md.
+name: CocoOS
+
+on:
+  push:
+    branches:
+      - console-ui
+      - 'portage/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cocoos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      QT_VERSION: 6.12.1
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: 'recursive'
+          persist-credentials: false
+
+      - name: Version
+        shell: bash
+        run: echo "CI_VERSION=${GITHUB_SHA::6}" >> "$GITHUB_ENV"
+
+      - name: Dépendances de Moonlight
+        run: powershell ./setup-deps.ps1
+
+      - name: Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          cache: true
+          set-env: false
+          add-tools-to-path: false
+          tools: tools_qtcreator_gui
+          version: ${{ env.QT_VERSION }}
+          modules: qtmultimedia qtwebsockets
+          # (la même version d'aqt que build-win-mac.yml)
+          aqtsource: 'git+https://github.com/miurahr/aqtinstall.git@073e34d7c2ab4ae6961ed7cca690b3abd5ba5a7e'
+
+      - name: Fabrication
+        shell: cmd
+        run: |
+          set "PATH=%QT_BIN%;%PATH%"
+          scripts\build-arch.bat Release
+        env:
+          QT_BIN: ${{ runner.workspace }}\Qt\${{ env.QT_VERSION }}\msvc2022_64\bin
+          QMAKEFLAGS: CONFIG+=embedded
+
+      - name: CocoOS.exe
+        shell: pwsh
+        run: Rename-Item build/deploy-x64-release/Moonlight.exe CocoOS.exe
+
+      - name: Essai de démarrage
+        shell: pwsh
+        run: ./scripts/dev/smoke-windows.ps1 build/deploy-x64-release/CocoOS.exe
+
+      - name: Journal et capture de l'essai
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: essai-windows-${{ env.CI_VERSION }}
+          path: smoke/
+          if-no-files-found: ignore
+
+      - name: CocoOS pour Windows
+        uses: actions/upload-artifact@v6
+        with:
+          name: CocoOS-windows-x64-${{ env.CI_VERSION }}
+          path: build/deploy-x64-release/*
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    # Fedora, comme le poste de développement : mêmes versions de Qt et de SDL.
+    container: fedora:43
+    timeout-minutes: 60
+    steps:
+      - name: Paquets
+        run: |
+          dnf install -y --setopt=install_weak_deps=False git gcc-c++ make procps-ng which findutils diffutils openssl \
+            openssl-devel expat-devel sdl2-compat-devel SDL2_ttf-devel ffmpeg-free-devel libva-devel libvdpau-devel \
+            opus-devel libdrm-devel libglvnd-devel libX11-devel wayland-devel libplacebo-devel \
+            qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtsvg-devel qt6-qtdeclarative-devel qt6-qtwebsockets-devel \
+            qt6-qtmultimedia google-noto-sans-fonts
+
+      - uses: actions/checkout@v5
+        with:
+          submodules: 'recursive'
+          persist-credentials: false
+
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Fabrication
+        run: scripts/dev/build.sh embedded
+
+      - name: Tests de l'interface
+        run: scripts/dev/test.sh
+
+      - name: Tests C++
+        if: ${{ !cancelled() }}
+        run: scripts/dev/test-backend.sh
+
+      - name: Journaux
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: journaux-linux
+          path: |
+            .dev/*.log
+            .dev/tests/*.log
+            .dev/test-backend/*/*.log
+          include-hidden-files: true

@@ -4,7 +4,8 @@
 // Wi-Fi (barre haute), actions d'alimentation (menu Home). Compilé dans le build
 // `embedded` seulement, comme le reste de app/gui/console/ (singleton QML `SystemStatus`).
 //
-// Sources, toutes génériques Linux (rien de propre à une carte) :
+// Un fichier par système, le reste en commun (systemstatus.cpp) : systemstatus_linux.cpp et
+// systemstatus_win.cpp. Sources sous Linux, toutes génériques (rien de propre à une carte) :
 //   - batterie : /sys/class/power_supply (première batterie du système) ;
 //   - Wi-Fi    : NetworkManager, par D-Bus (point d'accès actif du premier adaptateur) ;
 //   - alimentation : systemd-logind, par D-Bus (veille, redémarrage, extinction, et
@@ -19,7 +20,6 @@
 
 #include <QElapsedTimer>
 #include <QList>
-#include <QDBusUnixFileDescriptor>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -29,6 +29,9 @@
 #include <QSet>
 #include <QThread>
 #include <QVector>
+#ifdef Q_OS_LINUX
+#include <QDBusUnixFileDescriptor>
+#endif
 
 #include <atomic>
 
@@ -153,8 +156,13 @@ private slots:
     void onPrepareForSleep(bool start);
 
 private:
+    // Ce que chaque système fournit (systemstatus_linux.cpp, systemstatus_win.cpp).
+    QObject* createCommands();                  // remplit m_commands
+    void watchSystem();                         // sortie de veille, touche power
     static QVariantMap readWifi();
     static QStringList readPowerActions();
+    static int readSystemBattery(bool* charging, QVariantMap* details);
+    static int readBrightness();
     static QString backlightDir();
     void bindPrimaryScreen(QScreen* screen);
     void updateRefreshRate(qreal rate);
@@ -165,8 +173,10 @@ private:
     void volumeRead(int volume, bool muted, quint64 gen);
     void brightnessDone(const QString& backlight, quint64 gen, const QString& error);
     friend class SystemCommands;
+#ifdef Q_OS_LINUX
     void holdPowerKey();
     QDBusUnixFileDescriptor m_powerKeyLock;
+#endif
     QMetaObject::Connection m_refreshConn;
     qreal m_refreshRate = 0.0;
 
@@ -185,7 +195,7 @@ private:
     std::atomic<bool> m_muted { false };
     std::atomic<quint64> m_volumeGen { 0 };     // une lecture plus ancienne qu'un réglage est ignorée
     QThread m_commandsThread;
-    SystemCommands* m_commands = nullptr;       // wpctl et SetBrightness, dans m_commandsThread
+    SystemCommands* m_commands = nullptr;       // volume et luminosité, dans m_commandsThread
 
     void finishProbe(int rttMs);
     void recordProbeFailure();

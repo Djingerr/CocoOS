@@ -7,6 +7,7 @@ PKGCONFIG += sdl2
 INCLUDEPATH += stub_inc ../.. ../../../../..
 SOURCES += tst_system.cpp \
            ../../systemstatus.cpp \
+           ../../systemstatus_linux.cpp \
            ../../wifisetup.cpp \
            ../../inputstatus.cpp \
            ../../qrcodegen/qrcodegen.cpp

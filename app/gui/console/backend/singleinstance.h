@@ -12,7 +12,11 @@
 
 namespace SingleInstance {
 
-inline QString name() { return QStringLiteral("cocoos-console-") + QString::fromLocal8Bit(qgetenv("USER")); }
+// (USERNAME : Windows)
+inline QString name()
+{
+    return QStringLiteral("cocoos-console-") + qEnvironmentVariable("USER", qEnvironmentVariable("USERNAME"));
+}
 
 // false : une autre console tourne déjà (prévenue) ; l'appelant s'arrête.
 inline bool claim(QGuiApplication& app)
