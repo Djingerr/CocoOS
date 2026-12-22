@@ -2,10 +2,10 @@ import QtQuick
 import QtQuick.Effects
 
 // Sortie du démarrage CocoOS (Demarrage) : relais de BootSplash, arrêté sur le logo au repos.
-// « Coco » et « S » s'effacent, le O devient un anneau qui glisse au centre, puis se déplie en
-// jaquette du jeu sélectionné (`origin`, `cover`) pendant que le noir se lève sur l'accueil ;
+// « Coco » et « S » s'effacent pendant que le O va droit à la jaquette du jeu sélectionné
+// (`origin`, `cover`) et s'y déplie, sans passer par le centre ; le noir se lève sur l'accueil ;
 // `unfolding` dit à l'accueil de revenir (en éventail, HomeScreen returnStyle « boot »). Sans
-// jaquette (pas de jeu), l'anneau s'efface. Remplit la fenêtre ; aucune dépendance Moonlight.
+// jaquette (pas de jeu), le O s'efface sur place. Remplit la fenêtre ; aucune dépendance Moonlight.
 Item {
     id: root
 
@@ -30,6 +30,7 @@ Item {
         hero.width = 2 * g.rxo * k; hero.height = 2 * g.ryo * k
         hero.radius = Math.min(hero.width, hero.height) / 2
         hero.border.width = Theme.ringStroke / Theme.ringSize * hero.width
+        oCenter = Qt.point(hero.x + hero.width / 2, hero.y + hero.height / 2)
         hero.opacity = 1
         art.opacity = 0
         word.opacity = 1
@@ -109,7 +110,7 @@ Item {
     }
 
     readonly property bool hasCover: origin.width > 0
-    readonly property real cx: content.width / 2
+    property point oCenter                       // sans jaquette, le O s'efface là où il est
 
     component Go: NumberAnimation {
         target: hero
@@ -119,21 +120,12 @@ Item {
 
     SequentialAnimation {
         id: sequence
-        // Le mot s'efface ; le O devient l'anneau, au centre.
+        // Le mot s'efface ; le O va droit à la jaquette et s'y déplie ; l'accueil revient, le
+        // noir se lève.
         ParallelAnimation {
             NumberAnimation { target: word; property: "opacity"; to: 0; duration: Theme.bootWordFade }
-            Go { property: "x"; to: root.cx - Theme.ringSize / 2 }
-            Go { property: "y"; to: Theme.shutdownRingY - Theme.ringSize / 2 }
-            Go { property: "width"; to: Theme.ringSize }
-            Go { property: "height"; to: Theme.ringSize }
-            Go { property: "radius"; to: Theme.ringSize / 2 }
-            Go { property: "border.width"; to: Theme.ringStroke }
-        }
-        ScriptAction { script: { root.unfolded = true; root.unfolding() } }
-        // Il se déplie en jaquette ; le noir se lève.
-        ParallelAnimation {
-            Go { property: "x"; to: root.hasCover ? root.origin.x : root.cx }
-            Go { property: "y"; to: root.hasCover ? root.origin.y : Theme.shutdownRingY }
+            Go { property: "x"; to: root.hasCover ? root.origin.x : root.oCenter.x }
+            Go { property: "y"; to: root.hasCover ? root.origin.y : root.oCenter.y }
             Go { property: "width"; to: root.hasCover ? root.origin.width : 0 }
             Go { property: "height"; to: root.hasCover ? root.origin.height : 0 }
             Go { property: "radius"; to: root.hasCover ? (root.round ? root.origin.width / 2 : Theme.radiusCover) : 0 }
@@ -141,6 +133,7 @@ Item {
             NumberAnimation { target: art; property: "opacity"; to: 1; duration: Theme.bootUnfoldMove }
             SequentialAnimation {
                 PauseAnimation { duration: Theme.bootBlackDelay }
+                ScriptAction { script: { root.unfolded = true; root.unfolding() } }
                 NumberAnimation { target: black; property: "opacity"; to: 0; duration: Theme.bootBlackFade; easing.type: Easing.InOutQuad }
             }
         }

@@ -71,6 +71,7 @@ Item {
         property real vignetteStop: 0.72
         property real grainOpacity: IdleTheme.grainOpacity
         property real grainTile: 256 / IdleTheme.textureScale   // un texel du grain par pixel de l'écran
+        property color base: IdleTheme.background
         fragmentShader: "../shaders/backdrop.frag.qsb"
     }
 }

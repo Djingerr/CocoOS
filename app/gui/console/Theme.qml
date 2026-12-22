@@ -49,8 +49,9 @@ QtObject {
     readonly property color inkOnAccent: (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b) > 0.45 ? "#1B0E04" : "#FFFFFF"
     // Thème clair (Réglages › Général › Apparence ; posé par ConsoleHome). Tout ce qui suit dérive de
     // `light` : l'encre, les voiles et les surfaces s'inversent, l'accent reste celui choisi.
-    // Le menu en jeu (C++), l'animation de démarrage et l'écran de veille restent sombres.
+    // Le menu en jeu (C++) et l'animation de démarrage restent sombres.
     property bool light: false
+    readonly property int themeFade: 200             // changement de thème : l'ancien s'efface sur le nouveau
     // L'encre de base : clair sur fond sombre, sombre sur fond clair.
     readonly property color ink: light ? "#1C1C1E" : "#F5F5F7"
     // Encre translucide ; en clair l'opacité monte un peu (le noir se lit moins que le blanc).
@@ -857,7 +858,6 @@ QtObject {
         sectionInset: 18, cardGap: 26, tile: 30, tileRadius: 8, gap: 12, rowShift: 1 })
     // Carte centrée de ConsoleDialog (E1).
     readonly property int dialogCardWidth: 460
-    readonly property int dialogCardRadius: 32
     readonly property color dialogCardFill: surf(44, 0.84)
     readonly property color dialogCardEdge: wash(0.1)
     readonly property real dialogCardScale: 0.96
@@ -1037,7 +1037,8 @@ QtObject {
     readonly property var kbFull: ({
         height: 428, radius: 36, fill: surf(28, 0.78), chipsTop: 22, chipHeight: 34,
         rowsTop: 72, rowStep: 74, keyHeight: 62, keyRadius: radiusKey, charSize: 26, fnSize: 16, space: 380,
-        legendBottom: 22 })
+        legendBottom: 22,
+        atSize: 20 })   // « @ » : à 26, il dépassait les lettres ; à 20, il est haut comme un « b »
     readonly property var kbCompact: ({
         height: 344, radius: 32, fill: surf(28, 0.8), chipsTop: 18, chipHeight: 32,
         rowsTop: 62, rowStep: 60, keyHeight: 52, keyRadius: 13, charSize: 24, fnSize: 15, space: 604,
@@ -1634,9 +1635,9 @@ QtObject {
     readonly property int updateNoteSize: 12
     readonly property color updateNoteInk: inkA(0.4)
 
-    // --- Sortie du démarrage (Demarrage) : le O devient l'anneau, se déplie en jaquette ---
+    // --- Sortie du démarrage (Demarrage) : le O va droit à la jaquette et s'y déplie ---
     readonly property int bootWordFade: 600          // « Coco » et « S » s'effacent…
-    readonly property int bootUnfoldMove: 800        // …le O glisse au centre, puis se déplie (curveMain)
+    readonly property int bootUnfoldMove: 800        // …le O va à la jaquette en se dépliant (curveMain)
     readonly property int bootBlackDelay: 400        // le noir se lève sur l'accueil
     readonly property int bootBlackFade: 1800
     readonly property int bootHandover: 150          // la jaquette du carrousel, dessous, prend le relais

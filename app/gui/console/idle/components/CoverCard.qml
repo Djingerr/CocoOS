@@ -189,7 +189,7 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 18
                 text: root.label
-                color: IdleTheme.textTertiary
+                color: IdleTheme.coverLabelInk
                 textStyle: IdleTheme.coverLabel
             }
         }

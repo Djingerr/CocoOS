@@ -11,6 +11,11 @@ TestCase {
     ButtonGlyph { id: y; label: "Y" }
     ButtonGlyph { id: lr; label: "←→" }
     ButtonGlyph { id: menu; label: "≡" }
+    ControllerLegend {
+        id: legend
+        hints: [ { glyph: "B", label: "b" }, { glyph: "Y", label: "y" }, { glyph: "R3", label: "r3" },
+                 { glyph: "A", label: "a" }, { glyph: "←→", label: "lr" }, { glyph: "X", label: "x" } ]
+    }
 
     function cleanup() { Theme.buttonLayout = "xbox" }
 
@@ -29,5 +34,10 @@ TestCase {
         verify(menu.isMenu)
         compare(menu.width, menu.height)
         compare(a.arrows, null)
+    }
+
+    // Légendes : un seul ordre, quel que soit celui donné ; B en dernier, un glyphe inconnu juste avant.
+    function test_legendOrder() {
+        compare(legend.sorted.map(function(h) { return h.glyph }), ["←→", "A", "X", "Y", "R3", "B"])
     }
 }
