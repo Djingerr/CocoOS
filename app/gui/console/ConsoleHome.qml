@@ -114,6 +114,9 @@ FocusScope {
         property string hiddenGames: "[]"      // jeux masqués (« Gérer le jeu » de la fiche), par nom (JSON)
         property string volumeHud: "left"      // indicateur du volume : left, center, right
         property string preferredHost: ""      // PC choisi (ChoixPC) ; vide : le premier trouvé
+        // Le relais d'alimentation (PowerRelay) : { address, machine, host, proven }, JSON. `host` : le PC qu'il
+        // allume ; `proven` : il l'a déjà allumé pour de bon, la console peut donc proposer de l'éteindre.
+        property string powerRelay: "{}"
         // Profils (« Qui joue ? », Profiles.js) : la liste [{ id, name, color }], l'actif, et les
         // réglages rangés des autres (JSON).
         property string profiles: "[]"
@@ -664,13 +667,15 @@ FocusScope {
         updateActiveHostView(sel)
     }
 
+    // Réveillable : par son adresse MAC, ou par le relais d'alimentation.
+    function canWake(it) { return it.isWakeable || powerRelay.ready && relayInfo.host === it.hostName }
     function updateActiveHostView(it) {
         if (it) {
             activeHostName = it.hostName
             activeHostOnline = it.isOnline
             activeHostPaired = it.isPaired
             activeHostStatusUnknown = it.isUnknown
-            activeHostWakeable = it.isWakeable
+            activeHostWakeable = canWake(it)
         } else {
             activeHostName = ""
             activeHostOnline = false
@@ -1239,7 +1244,7 @@ FocusScope {
         // comme par B ; un écran (Réglages, recherche, fiche…) reste dessous et reprend la manette à
         // la fermeture du menu (refocus).
         [homeScreen.options, confirmDialog, gameMenu, profileMenu, accountMenu, micSourceMenu,
-         downloadMenu, accountDialog, powerGameDialog, whoPlays].forEach(function(d) { d.close() })
+         downloadMenu, accountDialog, relayMenu, powerGameDialog, whoPlays].forEach(function(d) { d.close() })
         openHomeMenu()
     }
     // Ni menu Home ni menu d'alimentation : pendant la première configuration, un lancement, le
@@ -1291,20 +1296,27 @@ FocusScope {
         if (SystemStatus.powerActions.indexOf(key) < 0) return
         console.info("[console-ui] Alimentation : " + key)
         if (key === "suspend") return sleepConsole()
+        if (!powerAsks(key)) return shutDown(key)
         // Un jeu reste ouvert sur le PC : le fermer aussi ? (la console éteinte, il tournerait pour rien)
+        // Le PC lui-même, si le relais sait le rallumer. Le premier choix n'éteint jamais le PC.
         var game = runningName()
-        if (game !== "" && CompanionClient.paired && CompanionClient.eventsConnected) {
-            powerGameDialog.powerKey = key
-            powerGameDialog.title = key === "reboot" ? qsTr("Redémarrer la console") : qsTr("Éteindre la console")
-            powerGameDialog.message = qsTr("%1 est encore ouvert sur %2. Toute progression non sauvegardée du jeu sera perdue si vous le fermez.")
-                                          .arg(game).arg(activeHostName)
-            powerGameDialog.actions = [ { label: qsTr("Fermer %1 aussi").arg(game), key: "close" },
-                                        { label: qsTr("Le laisser ouvert"), key: "keep" } ]
-            powerGameDialog.open()
-            return
-        }
-        shutDown(key)
+        var off = key === "poweroff" && canPowerOffPc
+        powerGameDialog.powerKey = key
+        powerGameDialog.title = key === "reboot" ? qsTr("Redémarrer la console") : qsTr("Éteindre la console")
+        powerGameDialog.message = game !== "" ? qsTr("%1 est encore ouvert sur %2. Toute progression non sauvegardée du jeu sera perdue si vous le fermez.")
+                                                    .arg(game).arg(activeHostName)
+                                              : qsTr("%1 est encore allumé.").arg(activeHostName)
+        powerGameDialog.actions = [].concat(
+            game !== "" && companionLive ? [ { label: qsTr("Fermer %1 aussi").arg(game), key: "close" } ] : [],
+            game !== "" ? [ { label: qsTr("Le laisser ouvert"), key: "keep" } ] : [ { label: qsTr("Éteindre la console seule"), key: "keep" } ],
+            off ? [ { label: game !== "" ? qsTr("Fermer %1 et éteindre le PC").arg(game) : qsTr("Éteindre aussi le PC"), key: "pc" } ] : [])
+        powerGameDialog.open()
     }
+    readonly property bool companionLive: CompanionClient.paired && CompanionClient.eventsConnected
+    // Cette action pose une question (jeu ouvert, PC à éteindre) avant d'agir.
+    function powerAsks(key) { return runningName() !== "" && companionLive || key === "poweroff" && canPowerOffPc }
+    // « Éteindre le PC » avec un jeu ouvert : il est fermé d'abord, proprement (onGameQuitDone).
+    property var afterGameQuit: null
 
     // --- Extinction et redémarrage (MotionExtinction) : l'animation, puis logind ---
     property bool bootHidden: true       // jusqu'au dépliement du O (BootUnfold)
@@ -1432,7 +1444,7 @@ FocusScope {
         } else if (key === "reboot" || key === "poweroff") {
             // Comme le menu d'alimentation : l'animation d'extinction, et un jeu encore ouvert sur
             // le PC fait poser la question (qui sert alors de confirmation).
-            if (runningName() !== "" && CompanionClient.paired && CompanionClient.eventsConnected)
+            if (powerAsks(key))
                 Qt.callLater(function() { home.powerAction(key) })
             else if (key === "reboot")
                 confirmDialog.ask(qsTr("Redémarrer la console ?"), "", qsTr("Redémarrer"),
@@ -1523,10 +1535,94 @@ FocusScope {
             Sounds.play("host_wake_send")
             if (!launchScreen.active) Sounds.play("connecting_loop")
         }
-        computerModel.wakeComputer(activeComputerIndex)
+        var again = wakeFailed
         waking = true
         wakeFailed = false
         wakeTimeout.restart()
+        sendWake(byUser === true, again)
+    }
+    // Le relais d'abord s'il y en a un, sinon (ou s'il ne répond pas) le paquet de la console. `again` : le
+    // réveil d'avant n'a rien donné, les deux.
+    function sendWake(byUser, again) {
+        relayWaking = false
+        if (!relayActive) return computerModel.wakeComputer(activeComputerIndex)
+        var host = activeHostName
+        powerRelay.wake(function(ok) {
+            if (host !== activeHostName || activeHostOnline) return
+            if (!ok || again) computerModel.wakeComputer(activeComputerIndex)
+            if (!ok && byUser) homeScreen.toast(qsTr("Le relais ne répond pas : réveil envoyé par la console seule."))
+            // Éteint, puis en ligne après sa seule demande : le relais sait allumer ce PC.
+            if (ok && !again && !relayInfo.proven) powerRelay.machines(powerRelay.address, function(list) {
+                relayWaking = waking && !!list && list.some(function(m) { return m.name === powerRelay.machine && !m.on })
+            })
+        })
+    }
+
+    // --- Relais d'alimentation (Réglages › PC et streaming) ---
+    readonly property var relayInfo: Library.parse(consoleConfig.powerRelay, {})
+    readonly property bool relayActive: powerRelay.ready && activeHostName !== "" && relayInfo.host === activeHostName
+    // Éteindre le PC d'ici : seulement si le relais l'a déjà rallumé (loin de la maison, il resterait éteint).
+    readonly property bool canPowerOffPc: relayActive && relayInfo.proven === true && activeHostOnline
+    property bool relayWaking: false     // le réveil en cours ne tient qu'au relais
+    property PowerRelay powerRelay: PowerRelay {
+        address: home.relayInfo.address || ""
+        machine: home.relayInfo.machine || ""
+    }
+    function saveRelay(info) {
+        consoleConfig.powerRelay = JSON.stringify(info)
+        pickActiveComputer()                // (réveillable ou non : l'accueil le dit)
+        if (settingsScreen.opened) refreshSettings()
+    }
+    // Ce que devient une demande au relais : sous sa ligne dans les Réglages (ils couvrent l'accueil), sinon en toast.
+    property string relayNotice: ""
+    function relaySays(text) {
+        if (!settingsScreen.opened) return homeScreen.toast(text)
+        relayNotice = text
+        refreshSettings()
+    }
+    // L'adresse saisie ; vide : plus de relais.
+    function setRelayAddress(text) {
+        if (text.trim() === "") {
+            saveRelay({})
+            relaySays(qsTr("Relais retiré."))
+            return
+        }
+        var address = powerRelay.clean(text)
+        if (address === "") {
+            relaySays(qsTr("Cette adresse n'est pas valable."))
+            Sounds.play("deny")
+            return
+        }
+        relaySays(qsTr("Recherche du relais…"))
+        powerRelay.machines(address, function(list) {
+            if (!list || list.length === 0) {
+                relaySays(list ? qsTr("Ce relais ne connaît aucune machine : ajoutez d'abord le PC dans LAN Panel.")
+                               : qsTr("Aucun relais ne répond à cette adresse."))
+                Sounds.play("deny")
+                return
+            }
+            relayMenu.address = address
+            if (list.length === 1) return chooseRelayMachine(list[0].name)
+            relayMenu.actions = list.map(function(m) { return { label: m.name, key: m.name } })
+            relayMenu.open()
+        })
+    }
+    function chooseRelayMachine(name) {
+        var same = relayInfo.address === relayMenu.address && relayInfo.machine === name && relayInfo.host === activeHostName
+        saveRelay({ address: relayMenu.address, machine: name, host: activeHostName, proven: same && relayInfo.proven === true })
+        relaySays(qsTr("Relais prêt : il allumera %1.").arg(activeHostName))
+        Sounds.play("select")
+    }
+    // Éteint le PC, puis `then()` ; refusé ou sans réponse : rien d'autre ne se passe, et la console le dit.
+    function powerOffPc(then) {
+        var host = activeHostName
+        console.info("[console-ui] Extinction de \"" + host + "\" par le relais")
+        relaySays(qsTr("Extinction de %1…").arg(host))
+        powerRelay.shutdown(function(ok) {
+            if (ok) { if (then) then(); return }
+            relaySays(qsTr("%1 est resté allumé : le relais ne répond pas.").arg(host))
+            Sounds.play("deny")
+        })
     }
 
     Timer {
@@ -1563,6 +1659,7 @@ FocusScope {
         autoWakeDone = true
         // Il vient de se réveiller : « PC-Salon est en ligne », un instant (MotionReveilPC).
         if (waking) {
+            if (relayWaking) saveRelay(Object.assign({}, relayInfo, { proven: true }))
             hostJustWoke = true
             justWoke.restart()
             if (!launchScreen.active) {
@@ -1571,6 +1668,7 @@ FocusScope {
             }
         }
         waking = false
+        relayWaking = false
         wakeFailed = false
         wakeTimeout.stop()
         if (launchWaking)
@@ -3694,6 +3792,7 @@ FocusScope {
         for (var i = hostScanner.count - 1; i >= 0; i--)
             computerModel.deleteComputer(i)
         consoleConfig.preferredHost = ""
+        consoleConfig.powerRelay = "{}"
         consoleConfig.favorites = "[]"
         consoleConfig.recentGames = "{}"
         consoleConfig.lastGame = ""
@@ -3753,6 +3852,7 @@ FocusScope {
     function openSettings(key) {
         // Un hôte découvert pendant la revue visuelle ne doit pas démarrer une capture réelle.
         micPreviewOnly = !mic || !mic.supported
+        relayNotice = ""
         refreshSettings()
         CompanionClient.refreshStorage()
         settingsScreen.open(key)
@@ -3813,7 +3913,14 @@ FocusScope {
                                                           ? [qsTr("%1 ms").arg(SystemStatus.latencyMs)] : []).join(" · ")
                                                        : qsTr("Hors ligne"),
                                    tile: { color: Theme.setTilePc, icon: "monitor" } },
-                                 { key: "forget", label: qsTr("Oublier ce PC"), hold: true, doneLabel: qsTr("PC oublié"), group: "pc" } ] })
+                                 { key: "relay", label: qsTr("Relais d'alimentation"), action: true, group: "relay",
+                                   value: relayActive ? relayInfo.address : qsTr("Aucun"),
+                                   footnote: relayNotice !== "" ? relayNotice
+                                           : !relayActive ? qsTr("Un Raspberry Pi avec LAN Panel, chez vous, allume le PC même quand vous êtes ailleurs.")
+                                           : relayInfo.proven ? "" : qsTr("Dès qu'il aura allumé %1 une fois, vous pourrez aussi l'éteindre d'ici.").arg(activeHostName) } ].concat(
+                                 canPowerOffPc ? [ { key: "pcoff", label: qsTr("Éteindre %1").arg(activeHostName), hold: true,
+                                                     doneLabel: qsTr("Extinction demandée"), group: "relay" } ] : [],
+                                 [ { key: "forget", label: qsTr("Oublier ce PC"), hold: true, doneLabel: qsTr("PC oublié"), group: "pc" } ]) })
 
         var screenRows = []
         if (SystemStatus.brightness >= 0)
@@ -3989,6 +4096,7 @@ FocusScope {
             forgetHost()
             return
         }
+        if (key === "pcoff") return powerOffPc()
         applyOption(key, value)
         refreshSettings()
     }
@@ -3997,6 +4105,11 @@ FocusScope {
         else if (key.indexOf("profile:") === 0) openProfileMenu(key.slice(8))
         else if (key === "mic:preview") micPreview.open()
         else if (key === "mic:source") openMicSource()
+        else if (key === "relay") {
+            relayNotice = ""
+            openKeyboard("relay", qsTr("Adresse du relais"), relayInfo.address || "")
+            keyboard.minLength = 0                  // vide : plus de relais
+        }
         else if (key.indexOf("wifi:") === 0) chooseNetwork(key.slice(5))
     }
 
@@ -4022,7 +4135,7 @@ FocusScope {
             var games = current && allTiles.length > 0
                       ? (allTiles.length === 1 ? qsTr("1 jeu") : qsTr("%1 jeux").arg(allTiles.length)) : ""
             var state = it.isOnline ? (current ? "connected" : "online")
-                      : it.isWakeable ? "asleep" : "missing"
+                      : canWake(it) ? "asleep" : "missing"
             var detail = state === "connected" ? [qsTr("Connecté")].concat(SystemStatus.latencyMs >= 0 ? [qsTr("%1 ms").arg(SystemStatus.latencyMs)] : [])
                        : state === "online" ? [qsTr("En ligne")]
                        : state === "asleep" ? [qsTr("En veille")] : [qsTr("Introuvable sur ce réseau")]
@@ -4073,7 +4186,7 @@ FocusScope {
         else homeScreen.toast(qsTr("Connexion à %1…").arg(wifiTarget))
         WifiSetup.connectTo(wifiTarget, password)
     }
-    // Le clavier à l'écran, pour : "password" (Wi-Fi), "ssid" (réseau masqué), "address" (IP d'un PC).
+    // Le clavier à l'écran, pour : "password" (Wi-Fi), "ssid" (réseau masqué), "address" (IP d'un PC), "relay"…
     property string keyboardFor: "password"
     function openKeyboard(purpose, prompt, initial) {
         keyboardFor = purpose
@@ -4092,7 +4205,7 @@ FocusScope {
     // La manette revient à la couche ouverte la plus haute (fermeture d'un menu, d'un écran, du
     // menu Home…) ; aucune : la première configuration, ou l'accueil.
     function refocus() {
-        var top = [micPreview, confirmDialog, accountDialog, downloadMenu, micSourceMenu, micIntro, powerGameDialog,
+        var top = [micPreview, confirmDialog, accountDialog, relayMenu, downloadMenu, micSourceMenu, micIntro, powerGameDialog,
                    homeMenu, powerMenu, gameMenu, accountMenu, profileMenu, pinPad, keyboard, whoPlays,
                    hostPicker, artPicker, findScreen, setupPhone, settingsScreen].find(function(l) { return l.opened })
         if (top) top.forceActiveFocus()
@@ -4386,6 +4499,7 @@ FocusScope {
             else if (home.keyboardFor === "keyArt") { home.typedArtKey = true; CompanionClient.setArtProviderKey(text.trim()) }
             else if (home.keyboardFor === "ssid") home.askWifiPassword(text)
             else if (home.keyboardFor === "address") home.addHostAt(text)
+            else if (home.keyboardFor === "relay") home.setRelayAddress(text)
             else home.connectWifi(text)
         }
         onCancelled: settingsScreen.opened || setupFlow.shown
@@ -4455,14 +4569,19 @@ FocusScope {
         id: powerGameDialog
         anchors.fill: parent
         centered: true
+        icon: "power-off"
         property string powerKey: ""
         onChosen: function(key) {
-            if (key === "close") {
+            var power = powerKey
+            var stop = function() { home.shutDown(power) }
+            var closing = home.runningName() !== "" && home.companionLive && key !== "keep"
+            if (key === "pc" && closing) home.afterGameQuit = function() { home.powerOffPc(stop) }
+            if (closing) {
                 home.launchLog("fermeture du jeu avant l'extinction")
                 CompanionClient.quitGame()
             }
-            var power = powerKey
-            Qt.callLater(function() { home.shutDown(power) })
+            if (key !== "pc") Qt.callLater(stop)
+            else if (!closing) home.powerOffPc(stop)
         }
         onClosed: if (!shutdownScreen.active) home.refocus()
     }
@@ -4477,6 +4596,16 @@ FocusScope {
             home.micIntroIndex = -1
             if (!launchScreen.active) home.refocus()
         }
+    }
+
+    // Relais d'alimentation : laquelle de ses machines est ce PC (s'il en connaît plusieurs).
+    ConsoleDialog {
+        id: relayMenu
+        property string address: ""
+        anchors.fill: parent
+        title: qsTr("Lequel est votre PC ?")
+        onChosen: function(key) { home.chooseRelayMachine(key) }
+        onClosed: home.refocus()
     }
 
     // « Source » de Réglages › Micro : un choix, jamais une capture en plus.
@@ -4804,6 +4933,9 @@ FocusScope {
         function onGameQuitDone(closed) {
             home.launchLog(closed ? "jeu fermé par le Companion" : "fermeture non faite par le Companion : Moonlight")
             if (home.appModel) home.appModel.quitRunningApp()
+            var then = home.afterGameQuit
+            home.afterGameQuit = null
+            if (then) then()
         }
 
         function onPairingFailed(code, retryAfterSec) {

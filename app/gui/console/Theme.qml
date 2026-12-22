@@ -820,6 +820,7 @@ QtObject {
 
     // --- Réveil du PC (Wake-on-LAN) ---
     readonly property int autoWakeDelay: 4000        // PC hors ligne au démarrage : réveil d'office après…
+    readonly property int relayTimeout: 8000         // relais d'alimentation (un Raspberry Pi 1) sans réponse : abandon
     readonly property int wakeTimeout: 90000         // …puis abandon s'il ne répond pas (démarrage à froid)
     readonly property int companionWait: 8000        // PC réveillé : délai laissé au Companion pour se reconnecter
     readonly property int forgetPollInterval: 50     // PC oublié : sondage de son retrait par ComputerManager…

@@ -20,6 +20,7 @@ import "../../../../app/gui/console"
 //          rb / lb (catégorie suivante / précédente : Favoris, Récents, Apps…),
 //          manage (sur la fiche : le menu « Gérer le jeu »),
 //          art:cover / art:bg (sur la fiche : le choix de la jaquette ou du fond)
+//          relay (relais d'alimentation réglé et éprouvé), poweroff (« Éteindre la console »), settings:<page> (pc, screen…)
 //   at     instant de `do`, en ms (300 par défaut)
 //   profiles=1  trois profils (Marco, Léa avec photo, Sam), pour le bouton de profil et « Qui joue ? »
 //   noart  noms de jeux (séparés par des virgules) privés de jaquette
@@ -172,6 +173,9 @@ Item {
             else if (action.indexOf("dl:") === 0) CompanionClient.downloadStateChanged("dl-1", "DOWNLOADING", Number(action.slice(3)) * 7.4e7, 7.4e9, "")
             else if (action.indexOf("dlerror:") === 0) CompanionClient.downloadStateChanged("dl-1", "CANCELLED", 0, 0, action.slice(8))
             else if (action.indexOf("uninstallfail:") === 0) CompanionClient.uninstallFailed("game-1", action.slice(14))
+            else if (action === "relay") home.saveRelay({ address: "dietpi", machine: "PC", host: home.activeHostName, proven: true })
+            else if (action === "poweroff") home.powerAction("poweroff")   // (avec relay : le PC aussi ?)
+            else if (action.indexOf("settings:") === 0) home.openSettings(action.slice(9))
             else if (action === "options") screen.options.open()
             else if (action === "tab") screen.options.switchTab(1)
             else if (action.indexOf("settings:") === 0) home.openSettings(action.slice(9))   // Réglages, sur cette rubrique

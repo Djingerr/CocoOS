@@ -702,6 +702,112 @@ Item {
             CompanionClient.paired = false; CompanionClient.eventsConnected = false
         }
 
+        // Le relais d'alimentation (PowerRelay) : `sent`, ce qui lui est demandé ; `relayOk`, `relayOn`, ses réponses.
+        property var sent: []
+        property bool relayOk: true
+        property bool relayOn: false
+        function fakeRelay(info) {
+            sent = []; relayOk = true; relayOn = false
+            home.powerRelay.send = function(method, address, path, done) {
+                sent.push(method + " " + address + path)
+                done(relayOk, JSON.stringify({ machines: [ { name: "PC", status: relayOn ? "ON" : "OFF" } ] }))
+            }
+            home.saveRelay(info)
+        }
+
+        // Réglages › PC et streaming › Relais : l'adresse suffit s'il ne connaît qu'une machine ; vide, il est retiré.
+        function test_5i4_relaySetup() {
+            fakeRelay({})
+            verify(!home.relayActive)
+            home.setRelayAddress("http://DietPi/")
+            verify(home.relayActive && !home.canPowerOffPc)     // pas encore vu rallumer le PC
+            compare(home.relayInfo, { address: "dietpi", machine: "PC", host: "Djinger", proven: false })
+            relayOk = false
+            home.setRelayAddress("ailleurs")
+            compare(home.relayInfo.address, "dietpi")           // personne là-bas : l'ancien reste
+            home.openSettings("pc")                             // …et les Réglages, qui couvrent l'accueil, le disent
+            home.setRelayAddress("ailleurs")
+            var note = home.settingsPages.find(function(p) { return p.key === "pc" }).rows.find(function(r) { return r.key === "relay" }).footnote
+            compare(note, "Aucun relais ne répond à cette adresse.")
+            find(home, "contentFocused").close()
+            home.setRelayAddress("")
+            verify(!home.relayActive)
+        }
+
+        // PC éteint : le relais l'allume, même sans adresse MAC connue. Vu éteint puis en ligne, il est éprouvé.
+        function test_5i5_relayWakesThePc() {
+            var pc = home.computerModel, wakes = pc.wakes
+            fakeRelay({ address: "dietpi", machine: "PC", host: "Djinger" })
+            pc.setProperty(0, "wakeable", false)
+            pc.setProperty(0, "online", false)
+            compare(screen.hostState, "asleep")
+            relayOn = true                                      // le PC tourne (réseau lent) : ne prouve rien
+            home.wakeHost(true)
+            compare(sent, ["POST dietpi/wake/PC", "GET dietpi/api/status"])
+            compare(pc.wakes, wakes)                            // rien de la console : le relais suffit
+            pc.setProperty(0, "online", true)
+            verify(!home.relayInfo.proven)
+            relayOn = false
+            pc.setProperty(0, "online", false)
+            home.wakeHost(true)
+            pc.setProperty(0, "online", true)
+            verify(home.relayInfo.proven && home.canPowerOffPc)
+
+            relayOk = false                                     // relais muet : la console envoie son paquet
+            pc.setProperty(0, "online", false)
+            home.wakeHost(true)
+            compare(pc.wakes, wakes + 1)
+            home.saveRelay({})
+            pc.setProperty(0, "wakeable", true)
+            pc.setProperty(0, "online", true)
+        }
+
+        // Extinction : « Éteindre aussi le PC » si le relais est éprouvé ; jamais en premier choix.
+        function test_5i6_powerOffThePcToo() {
+            fakeRelay({ address: "dietpi", machine: "PC", host: "Djinger" })
+            verify(!home.powerAsks("poweroff"))                 // pas éprouvé : rien n'est proposé
+            home.saveRelay({ address: "dietpi", machine: "PC", host: "Djinger", proven: true })
+            verify(!home.powerAsks("reboot"))
+            home.powerAction("poweroff")
+            var d = dialog("Éteindre la console")
+            compare(d.actions.map(function(a) { return a.key }), ["keep", "pc"])
+            relayOk = false                                     // le relais ne répond pas : la console reste allumée
+            d.focusedButton = 1
+            d.activate()
+            compare(sent, ["POST dietpi/shutdown/PC"])
+            wait(100)
+            compare(home.shutdownAction, "")
+            relayOk = true
+            home.powerAction("poweroff")
+            d.focusedButton = 1
+            d.activate()
+            tryCompare(home, "shutdownAction", "poweroff", 1000)
+            home.cancelShutdown()
+            home.shutdownAction = ""
+
+            // Un jeu ouvert : il est fermé d'abord, le PC s'éteint ensuite.
+            var apps = home.appModel
+            CompanionClient.paired = true; CompanionClient.eventsConnected = true
+            apps.runningAppId = 101; apps.runningName = "Elden Ring"
+            sent = []
+            home.powerAction("poweroff")
+            compare(d.actions.map(function(a) { return a.key }), ["close", "keep", "pc"])
+            var quits = CompanionClient.companionQuits
+            d.focusedButton = 2
+            d.activate()
+            compare(CompanionClient.companionQuits, quits + 1)
+            wait(100)
+            compare(sent, [])                                   // le jeu se ferme encore
+            CompanionClient.gameQuitDone(true)
+            compare(sent, ["POST dietpi/shutdown/PC"])
+            tryCompare(home, "shutdownAction", "poweroff", 1000)
+            home.cancelShutdown()
+            home.shutdownAction = ""
+            apps.runningAppId = 0; apps.runningName = ""
+            CompanionClient.paired = false; CompanionClient.eventsConnected = false
+            home.saveRelay({})
+        }
+
         // Reprise rapide : au réveil de la console, l'accueil se place sur le jeu qui tourne encore
         // sur le PC, même si son état n'arrive qu'après le réveil ; pas au-delà de companionWait.
         function test_5i2_wakeFocusesTheRunningGame() {

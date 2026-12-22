@@ -23,6 +23,7 @@
         <file>gui/console/StatusBar.qml</file>
         <file>gui/console/ControllerLegend.qml</file>
         <file>gui/console/ConsoleDialog.qml</file>
+        <file>gui/console/PowerRelay.qml</file>
         <file>gui/console/CompanionPairing.qml</file>
         <file>gui/console/MessageScreen.qml</file>
         <file>gui/console/GamePage.qml</file>
