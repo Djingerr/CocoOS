@@ -19,6 +19,10 @@ Item {
     property bool drift: false
 
     readonly property bool fromThumb: origin.width > 0
+    // La jaquette EST l'image du jeu (pas de fond 16:9 : elle en tient lieu) : pas de fondu entre
+    // deux cadrages de la même image (on voyait deux soleils) ; l'image suit le cadre dès le départ
+    // (sa dérive aussi, au rythme de `art`), la jaquette reste dessous le temps qu'elle se charge.
+    readonly property bool sameImage: fromThumb && thumbnail.toString() !== "" && thumbnail.toString() === image.toString()
     readonly property real g: fromThumb ? grow : 1
     readonly property real radius: Theme.radiusCover * (1 - g)
 
@@ -48,7 +52,7 @@ Item {
         Image {
             anchors.fill: parent
             visible: root.fromThumb && root.art < 1
-            opacity: 1 - root.art
+            opacity: root.sameImage ? 1 : 1 - root.art
             source: root.thumbnail
             fillMode: Image.PreserveAspectCrop
             asynchronous: false         // déjà en cache : la jaquette est à l'écran
@@ -57,21 +61,24 @@ Item {
 
         Item {
             anchors.fill: parent
-            opacity: root.art
+            opacity: root.sameImage ? 1 : root.art
             visible: opacity > 0
 
             Image {
                 id: picture
-                // (à la taille de l'écran, pas du cadre qui grandit : elle ne se recharge pas en route)
-                width: root.parent.width; height: root.parent.height
+                // (à la taille de l'écran, pas du cadre qui grandit : elle ne se recharge pas en route ;
+                // sa taille de source est fixe : suivre le cadre ne la recharge pas non plus)
+                width: root.sameImage ? parent.width : root.parent.width
+                height: root.sameImage ? parent.height : root.parent.height
                 x: (parent.width - width) / 2; y: (parent.height - height) / 2
                 source: root.image
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 sourceSize.height: Math.round(Theme.canvasHeight * Theme.scale)
                 property real t: 0
-                scale: Theme.launchDriftFrom + (Theme.launchDriftTo - Theme.launchDriftFrom) * t
-                transform: Translate { x: Theme.launchDriftShift.x * picture.t; y: Theme.launchDriftShift.y * picture.t }
+                readonly property real settle: root.sameImage ? root.art : 1
+                scale: 1 + (Theme.launchDriftFrom - 1 + (Theme.launchDriftTo - Theme.launchDriftFrom) * t) * settle
+                transform: Translate { x: Theme.launchDriftShift.x * picture.t * picture.settle; y: Theme.launchDriftShift.y * picture.t * picture.settle }
                 SequentialAnimation on t {
                     running: root.drift && !Theme.reducedMotion && root.visible
                     loops: Animation.Infinite
@@ -85,7 +92,7 @@ Item {
                     blur: Math.min(1, root.blur / 64)
                 }
             }
-            Rectangle { anchors.fill: parent; color: Theme.background; opacity: root.dim }
+            Rectangle { anchors.fill: parent; color: Theme.background; opacity: root.dim * (root.sameImage ? root.art : 1) }
         }
     }
 }
