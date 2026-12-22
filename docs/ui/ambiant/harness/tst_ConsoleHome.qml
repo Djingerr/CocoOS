@@ -127,6 +127,7 @@ Item {
             home.autoWakeDone = true                // pas de réveil d'office hors des tests qui le veulent
             home.closedGame = ""                    // un jeu quitté par le test d'avant ne compte plus pour fermé
             home.setupDone = true                   // premier démarrage : cf. test_9l
+            home.addingProfile = false              // l'assistant d'un profil créé par un test d'avant suspend l'appairage
             SystemStatus.removing = []              // un PC oublié par un test précédent
             ComputerManager.hostModel = home.computerModel   // (le faux gestionnaire le perd quand un test en recrée un)
             home.forceActiveFocus()
