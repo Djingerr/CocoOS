@@ -3,11 +3,11 @@
 Updated: 2026-12-23
 Project: CocoOS
 Branch: console-ui
-Base: 091c2364231e646f0aac7fd4c0d06260dcce94f8
+Base: dd2cf591331786192409f7307c98a3ae7a2d8eba
 
 Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 
-## 23/12 — synchro moonlight-qt, 153 commits jusqu'à `552bc3b5` (branche `synchro/moonlight-2026-12-23`, pas fusionnée)
+## 23/12 — synchro moonlight-qt, 153 commits jusqu'à `552bc3b5` (dans `console-ui` le 23/12)
 
 - Un PC est désigné par son `uuid`, plus par son rang (`AppModel.initialize`, `deleteComputer`) ; `createSessionForApp` peut rendre `null` ; la session est libérée par le C++ (`readyForDeletion` a disparu). La suppression d'un PC est immédiate en amont : notre attente (`beginRemoval`, `removalPending`) est retirée.
 - Identité stable (`serverId`) : un PC déjà appairé est migré sans réseau et garde son `uuid`. Apollo réinstallé devient un autre PC, à réappairer (`pickActiveComputer`).
@@ -35,30 +35,21 @@ Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 - **Premier essai réel (22/12, 14 h)** : extinction et réveil par le relais OK. Lancer un jeu sur le PC éteint montrait le bureau, puis le flux était coupé 46 s après. Deux causes : la console n'attendait le Companion que 8 s (il arrive 10 à 20 s après Apollo) et partait en direct, sans rideau (`companionDue`, 90 s ; une connexion sans réponse est refaite après 15 s) ; côté PC, la synchro des apps faisait fermer la session par Apollo (HostCompanion `d984bde`). Rejoué à 16 h 28 : le jeu démarre et le flux tient, mais 10 s de bureau avant lui : le rideau se levait seul dès que le Companion se taisait 2 s (PC tout juste démarré), ou au bout de 45 s. Il ne se lève plus que sur la preuve : le PC voit le jeu couvrir l'écran **et** une image du flux n'est ni noire ni unie (5 s au plus) ; sinon « A : voir l'écran du PC » après 8 s, seule porte vers Windows avec une demande de Steam. Le menu ouvert pendant l'attente se pose sur l'image du jeu (`tst_streammenu`, `rideau_*`). Reste : sans Companion du tout, un lancement direct montre le bureau.
 - **Epic par profil : rien d'écrit.** Relevé sur DJINGER en lecture seule : ancien lanceur (20.3), session dans `GameUserSettings.ini` réécrite à chaque connexion (une copie périme) ; lanceur, Legendary et extension Playnite ont chacun leur session. Piste : un dossier Legendary par compte (`LEGENDARY_CONFIG_PATH`) et `legendary launch` au lieu de l'URI Epic ; à essayer d'abord à la main. Ne pas accepter le nouveau lanceur Epic d'ici là : l'extension Playnite installée ne le lit pas.
 
-## 22/12 — suggestions de design (dans `console-ui` le 22/12)
-
-- Coco a retenu les 22 suggestions restantes. Trois branches en parallèle, un commit par suggestion avec captures avant / après : `design/accueil` (1-7, 23), `design/reglages` (8, 11, 12, 14-16, 18), `design/commun-demarrage` (9, 10, 13, 17, 19, 21, 22). Réunies dans `design/suggestions` (seul conflit : `qml_en.qm`, régénéré). Détail par numéro : fin de `docs/ui/suggestions-design-2026-12-21.md`. Essayé par Coco avec le raccourci du bureau (« c'est génial »), puis fusionné en avance rapide dans `console-ui` et publié sur GitHub avec le reste du 22/12 (accord de Coco).
-- Choix faits sans Coco : texte du téléchargement aligné à gauche sous la barre (centré, il bougeait) ; segments seulement pour Apparence et Langue ; fondu des rubriques au prix d'une image d'attente (~16 ms) ; veille claire en gris #CDCDD3. La 10 était déjà faite le 21/12, la 22 n'était pas un défaut.
-- Nouveautés : un seul point de bascule du thème dans `ConsoleHome` (`appliedAppearance`, copie de l'écran) ; tri des légendes dans `ControllerLegend` ; lignes d'information non focalisables (`tst_SettingsListInfo`) ; harnais `do=dl:<n>`, `badart=`, `idle=`.
-
 ## 21-22/12 — bugs graphiques, manettes, dépôt public (dans `console-ui` le 22/12)
 
 - **Fusion (22/12, accord de Coco) :** `revue/graphisme` (revue de fiabilité ci-dessous + correctifs graphiques + correctifs des 21-22/12) fusionnée en avance rapide dans `console-ui`, puis les 6 commits `docs(stream)` écrits le 16/12 sur GitHub (`docs/stream/STREAM-OPTIMISATION.md`). Vérifié sur la branche : build embedded OK, `scripts/dev/test.sh` 48/48, `tst_system` 22/22. Coco : « les bugs ont bien été corrigés ».
 - **Chasse aux bugs graphiques** (captures et vidéos du harnais, 1920x1080) : 46 défauts relevés, 44 corrigés (un commit par défaut) — accueil, fiche et menus ; Options et Réglages ; démarrage, configuration, lancement, menu en jeu. Un défaut venait du harnais ; la double image au lancement devient la suggestion 23. Bug signalé par Coco : en défilant pendant le dépliage du démarrage, la jaquette restait figée au premier plan (`BootUnfold.release()`, `test_9o_moveDuringUnfoldReleasesTheCopy`).
-- **Suggestions de design** (goût, pas bugs) : `docs/ui/suggestions-design-2026-12-21.md`, en attente du choix de Coco.
-- **Sons :** un même fichier ne repart pas plus de 11 fois par seconde (`SoundBank.lastStart`, `Theme.navFastInterval`) ; il grésillait et saturait à la molette et au pavé tactile (`tst_Sounds`).
 - **Roulette au stick droit :** `InputStatus::StickWheel`, un cran tous les 30° (12 par tour), sur le carrousel seulement (`CoverFlow.spin`, signal `stickTurned`).
 - **Manettes :**
   - stick bloqué dès la connexion (`InputStatus::StuckSticks`) : sa navigation synthétique est avalée ; plus de « Haut » en boucle ni de bip ;
   - lecture de la navigation toutes les 10 ms au lieu de 50 : InputStatus accélère la minuterie de `SdlGamepadKeyNavigation` (fichier upstream intact ; journal « navigation des manettes lue toutes les 10 ms », avertissement si la minuterie n'est plus trouvée). Coût CPU NON MESURÉ (fenêtre sans focus pendant l'essai) : à faire avec l'audit Orange Pi ;
   - titre de l'accueil qui suit l'appui (`Theme.homeTitleExit` 180 → 50 ms) et départ plus franc des jaquettes (`curveCoverMove` [0.2, 1.12, 0.4, 1]). Coco : « ça marche mieux ».
-- **Carrousel après RB / LB :** en boucle (8 jeux ou plus), `CoverFlow.position` n'est pas bornée ; dans une autre catégorie sans changement de sélection, les jaquettes restaient hors de vue (ou une autre au centre) jusqu'au cran suivant. La position retombe sur la sélection quand le nombre de jeux change (`tst_CoverFlow::test_otherListKeepsTheSelectionInView`). Confirmé par Coco.
 - **Harnais :** `film.sh` (MP4 + planche), `size=` donne un moniteur à la bonne taille, actions `do=rb/lb/manage/art:…`. mutter tourne sur un bus de session privé : sur celui du bureau, il écrivait son `WAYLAND_DISPLAY` dans l'environnement de systemd --user, et KDE Connect relancé a planté. Les horodatages de `film.sh` sont optimistes (une capture dure plus que `every`) : comparer avant / après à image égale.
 - **Manette Bluetooth de Coco** (clone de DualShock 4) : parfois créée en `hid-generic 0005:0005:FFFF`, axes morts. BlueZ 5.88 donne au noyau l'identité qu'il garde : stockage, fiche SDP PnP relue à la première connexion après son démarrage, ou EIR entendu pendant une recherche d'appareils. KDE Connect 26.04 cherchait des appareils Bluetooth en boucle (40 s sur 60) : `disabled_providers=AsyncLinkProvider` dans `~/.config/kdeconnect/config` (22/12, accord de Coco). Lien avec la mauvaise identité probable, pas prouvé. `UserspaceHID=false` posé dans `/etc/bluetooth/input.conf` (ce n'était pas la cause). Orange Pi : aucune recherche Bluetooth en tâche de fond ; un futur écran d'appairage l'arrête une fois la manette appairée.
 - **Dépôt public (22/12, accord de Coco) :** historique réécrit (`git filter-branch`) sur toutes les branches locales et publiées : auteur « Marco Cirou » avec l'adresse GitHub masquée (réglée dans la config du dépôt), lignes de co-signature automatiques retirées des messages, IP Tailscale et 2e compte Steam remplacés dans les fichiers. Les commits upstream gardent leurs identifiants. Branches publiées remplacées par leur version nettoyée ; une ancienne branche d'outillage (déjà dans `console-ui`) supprimée de GitHub. Sauvegarde d'avant : `CONSOLE DIY/sauvegardes/CocoOS-avant-nettoyage-2026-12-22.bundle` ; `refs/original/*` gardées en local. **Les identifiants de commit cités dans les sections plus anciennes et dans l'historique de `next_steps.md` sont ceux d'avant la réécriture.**
 - **À vérifier en vrai :** roulette (12 par tour, seuil aux trois quarts), légende « RB Page », glyphes ←→, vitesse du titre, couleur de la coche ; reconnexions de la manette Bluetooth ; Orange Pi.
 
-Harnais : garder les lots (un état fuit d'un test à l'autre). Sections plus anciennes (revue de fiabilité du 21/12, 15-16/12, nuit du 14/12, 13/12) : `git log -p -- docs/ai/HANDOFF.md`.
+Harnais : garder les lots (un état fuit d'un test à l'autre). Sections plus anciennes (suggestions de design, sons et carrousel du 22/12, revue de fiabilité du 21/12, 15-16/12, nuit du 14/12, 13/12) : `git log -p -- docs/ai/HANDOFF.md`.
 
 ## Objectif
 
@@ -83,6 +74,7 @@ Console « j'allume, je joue » fiable et lisible à la manette ; flux stable et
 
 22/12, `integration/2026-12-22` : builds embedded et vanilla PASS, `test.sh` 51/51, `test-mic.sh` (54 + 6), `tst_system` 23/23, `tst_companionclient` 24/24, `i18n.sh --check` PASS. NON EXÉCUTÉ : application réelle, vrai flux, réveil et extinction réels.
 23/12, `correctif/desappairage` : build embedded PASS, `tst_companionclient` 28/28 PASS, `test.sh` 51/51 PASS, `smoke.sh` et `i18n.sh --check` PASS.
+23/12, synchro moonlight-qt : builds embedded et vanilla PASS, `test.sh` 51/51, `test-backend.sh` PASS, `smoke.sh` PASS.
 Essayer la première configuration sans toucher à la console : copier `Moonlight.conf` dans un dossier, y mettre `setupDone=false`, lancer `XDG_CONFIG_HOME=<dossier> app/moonlight` ; pas « Réinitialiser la console » (elle oublie DJINGER).
 
 ## Problemes
