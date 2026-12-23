@@ -123,6 +123,7 @@ FocusScope {
         property string activeProfile: ""
         property string profileData: "{}"
         property bool steamHintShown: false       // l'île « Liez votre compte Steam » a déjà été montrée
+        property string reconnectShown: "[]"      // magasins à reconnecter déjà annoncés (JSON)
     }
 
     Component.onCompleted: {
@@ -3287,6 +3288,55 @@ FocusScope {
         steamFetchFor = "hint"
         CompanionClient.fetchAccounts()
     }
+    // Un magasin dont le compte s'est déconnecté sur le PC (Steam…) : ses jeux achetés mais pas installés
+    // manquent. Dit une fois par déconnexion, l'accueil au repos (jamais pendant un lancement ou un jeu) ;
+    // la ligne reste dans Réglages › PC et streaming tant qu'il n'est pas reconnecté.
+    readonly property string reconnectStores: (CompanionClient.reconnect || []).join("\n")
+    readonly property string reconnectNews: {
+        if (!setupDone || setupFlow.shown || homeBlocked || homeScreen.launching || settingsScreen.opened
+                || !homeScreen.toastAllowed || reconnectStores === "") return ""
+        var shown = Library.parse(consoleConfig.reconnectShown, [])
+        return reconnectStores.split("\n").filter(function(s) { return shown.indexOf(s) < 0 }).join(", ")
+    }
+    onReconnectStoresChanged: {
+        // Reconnecté : une prochaine déconnexion se redira.
+        var now = reconnectStores.split("\n"), shown = Library.parse(consoleConfig.reconnectShown, [])
+        var kept = shown.filter(function(s) { return now.indexOf(s) >= 0 })
+        if (kept.length !== shown.length) consoleConfig.reconnectShown = JSON.stringify(kept)
+        if (settingsScreen.opened) refreshSettings()
+    }
+    onReconnectNewsChanged: if (reconnectNews !== "") Qt.callLater(announceReconnect)
+    function announceReconnect() {
+        if (reconnectNews === "") return
+        homeScreen.toast(qsTr("%1 à reconnecter : vos derniers achats n'apparaissent plus. Réglages › PC et streaming.").arg(reconnectNews))
+        consoleConfig.reconnectShown = JSON.stringify(reconnectStores.split("\n"))
+    }
+    // A sur la ligne des Réglages : la connexion s'ouvre sur l'écran du PC (l'id du magasin vient de sa liste).
+    // Les Réglages couvrent l'accueil et ses bulles : la ligne dit elle-même où l'on en est.
+    property string reconnectWanted: ""
+    property bool reconnectPending: false
+    property string reconnectNotice: ""         // sous la ligne de `reconnectWanted`
+    onReconnectNoticeChanged: if (settingsScreen.opened) refreshSettings()
+    function reconnectStore(name) {
+        reconnectWanted = name
+        reconnectPending = true
+        reconnectNotice = qsTr("Ouverture sur l'écran de %1…").arg(activeHostName)
+        CompanionClient.fetchLibraries()
+    }
+    Connections {
+        target: CompanionClient
+        enabled: home.reconnectPending
+        function onLibraries(list, ok) {
+            var store = list.find(function(l) { return l.name === home.reconnectWanted })
+            if (ok && store) return CompanionClient.connectLibrary(store.pluginId)
+            onLibraryConnect("", false)
+        }
+        function onLibraryConnect(pluginId, ok) {
+            home.reconnectPending = false
+            home.reconnectNotice = ok ? qsTr("Connexion ouverte sur l'écran de %1").arg(home.activeHostName)
+                                      : qsTr("Le PC n'a pas pu ouvrir la connexion.")
+        }
+    }
     function enterSteamStep() {
         setupSteamMissing = false
         refreshSetupSteam()
@@ -3832,6 +3882,7 @@ FocusScope {
     function resetConsole() {
         console.info("[console-ui] Réinitialisation de la console")
         CompanionClient.forgetHost()
+        CompanionClient.renewIdentity()                     // la clé que ce PC connaît ne vaut plus rien
         for (var r = 0; r < hostScanner.count; r++) {       // (tous marqués avant la première suppression)
             var h = hostScanner.objectAt(r)
             SystemStatus.beginRemoval(ComputerManager, r, h ? h.hostName : "")
@@ -3899,7 +3950,7 @@ FocusScope {
     function openSettings(key) {
         // Un hôte découvert pendant la revue visuelle ne doit pas démarrer une capture réelle.
         micPreviewOnly = !mic || !mic.supported
-        relayNotice = ""
+        relayNotice = reconnectNotice = ""
         refreshSettings()
         CompanionClient.refreshStorage()
         settingsScreen.open(key)
@@ -3959,12 +4010,16 @@ FocusScope {
                                    sub: activeHostOnline ? [qsTr("Connecté")].concat(SystemStatus.latencyMs >= 0
                                                           ? [qsTr("%1 ms").arg(SystemStatus.latencyMs)] : []).join(" · ")
                                                        : qsTr("Hors ligne"),
-                                   tile: { color: Theme.setTilePc, icon: "monitor" } },
+                                   tile: { color: Theme.setTilePc, icon: "monitor" } } ].concat(
+                                 (reconnectStores === "" ? [] : reconnectStores.split("\n")).map(function(s) {
+                                     return { key: "reconnect:" + s, label: qsTr("Reconnecter %1").arg(s), action: true, group: "reconnect",
+                                              sub: s === reconnectWanted && reconnectNotice || qsTr("Vos jeux achetés mais pas installés n'apparaissent plus") }
+                                 }), [
                                  { key: "relay", label: qsTr("Relais d'alimentation"), action: true, group: "relay",
                                    value: relayActive ? relayInfo.address : qsTr("Aucun"),
                                    footnote: relayNotice !== "" ? relayNotice
                                            : !relayActive ? qsTr("Un Raspberry Pi avec LAN Panel, chez vous, allume le PC même quand vous êtes ailleurs.")
-                                           : relayInfo.proven ? "" : qsTr("Dès qu'il aura allumé %1 une fois, vous pourrez aussi l'éteindre d'ici.").arg(activeHostName) } ].concat(
+                                           : relayInfo.proven ? "" : qsTr("Dès qu'il aura allumé %1 une fois, vous pourrez aussi l'éteindre d'ici.").arg(activeHostName) } ],
                                  canPowerOffPc ? [ { key: "pcoff", label: qsTr("Éteindre %1").arg(activeHostName), hold: true,
                                                      doneLabel: qsTr("Extinction demandée"), group: "relay" } ] : [],
                                  [ { key: "forget", label: qsTr("Oublier ce PC"), hold: true, doneLabel: qsTr("PC oublié"), group: "pc" } ]) })
@@ -4150,6 +4205,7 @@ FocusScope {
     function settingAction(key) {
         if (key === "profile:add") startAddProfile()
         else if (key.indexOf("profile:") === 0) openProfileMenu(key.slice(8))
+        else if (key.indexOf("reconnect:") === 0) reconnectStore(key.slice(10))
         else if (key === "mic:preview") micPreview.open()
         else if (key === "mic:source") openMicSource()
         else if (key === "relay") {

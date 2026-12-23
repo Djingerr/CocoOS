@@ -741,6 +741,43 @@ Item {
             verify(!home.relayActive)
         }
 
+        // Steam déconnecté sur le PC : dit une fois, l'accueil au repos ; la ligne des Réglages reste et ouvre
+        // la connexion sur le PC. Reconnecté puis perdu de nouveau : redit.
+        function test_5i6_storeToReconnect() {
+            home.openSettings("pc")
+            CompanionClient.reconnect = ["Steam"]
+            var row = function() {
+                return home.settingsPages.find(function(p) { return p.key === "pc" }).rows.find(function(r) { return r.key === "reconnect:Steam" })
+            }
+            verify(row() !== undefined && row().action)
+            wait(50)
+            compare(toastSaid().indexOf("reconnecter"), -1)           // les Réglages couvrent l'accueil : la bulle attend
+            var fetches = CompanionClient.libraryFetches, connects = CompanionClient.libraryConnects.length
+            home.settingAction("reconnect:Steam")
+            compare(CompanionClient.libraryFetches, fetches + 1)
+            CompanionClient.libraries([ { pluginId: "gog", name: "GOG" }, { pluginId: "steam-id", name: "Steam" } ], true)
+            compare(CompanionClient.libraryConnects.slice(connects), ["steam-id"])
+            CompanionClient.libraryConnect("steam-id", true)
+            compare(row().sub, "Connexion ouverte sur l'écran de Djinger")
+            home.settingAction("reconnect:Steam")
+            CompanionClient.libraries([], false)                // PC muet
+            compare(row().sub, "Le PC n'a pas pu ouvrir la connexion.")
+            compare(CompanionClient.libraryConnects.length, connects + 1)
+            find(home, "contentFocused").close()
+            tryVerify(function() { return toastSaid().indexOf("Steam à reconnecter") === 0 }, 3000)
+            toast().shown = false
+            CompanionClient.reconnect = ["Steam"]               // bibliothèque relue, même liste
+            wait(100)
+            compare(toastSaid(), "")
+            CompanionClient.reconnect = []
+            home.refreshSettings()
+            compare(row(), undefined)
+            CompanionClient.reconnect = ["Steam"]
+            tryVerify(function() { return toastSaid().indexOf("Steam à reconnecter") === 0 }, 3000)
+            toast().shown = false
+            CompanionClient.reconnect = []
+        }
+
         // PC éteint : le relais l'allume, même sans adresse MAC connue. Vu éteint puis en ligne, il est éprouvé.
         function test_5i5_relayWakesThePc() {
             var pc = home.computerModel, wakes = pc.wakes
@@ -2072,10 +2109,11 @@ Item {
             home.refreshSettings()
             var general = home.settingsPages.find(function(p) { return p.key === "general" })
             verify(general.rows.some(function(r) { return r.key === "reset" && r.hold }))
-            var forgets = CompanionClient.forgets, removals = SystemStatus.removals.length
+            var forgets = CompanionClient.forgets, renewals = CompanionClient.renewals, removals = SystemStatus.removals.length
             home.toggleFavorite()
             home.applySetting("reset", 0)
             compare(CompanionClient.forgets, forgets + 1)
+            compare(CompanionClient.renewals, renewals + 1)
             // LOG-01 : chaque PC est marqué pour SystemStatus avant sa suppression.
             compare(SystemStatus.removals.length, removals + 1)
             compare(JSON.stringify(SystemStatus.removals[removals]), JSON.stringify({ row: 0, name: "Djinger", rows: 1 }))

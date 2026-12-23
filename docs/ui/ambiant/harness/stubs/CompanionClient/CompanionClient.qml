@@ -166,7 +166,11 @@ QtObject {
     property int speedTests: 0
     property var libraryConnects: []
     function speedTest() { speedTests++ }
-    function fetchLibraries() {}
+    property int libraryFetches: 0
+    function fetchLibraries() { libraryFetches++ }
+    property var reconnect: []          // magasins à reconnecter sur le PC (/v1/library)
+    property int renewals: 0            // renewIdentity() : nouvelle identité Moonlight
+    function renewIdentity() { renewals++ }
     function connectLibrary(pluginId) { libraryConnects = libraryConnects.concat([pluginId]) }
     function removeArt(gameId, kind, index) { artCalls = artCalls.concat(["remove:" + gameId + ":" + kind + ":" + index]) }
     signal artProvider(bool configured)
