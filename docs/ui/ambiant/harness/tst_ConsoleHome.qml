@@ -761,6 +761,42 @@ Item {
             CompanionClient.reconnect = []
         }
 
+        // Mise à jour du PC : dite une fois par version, lancée depuis les Réglages, finie quand le PC revient à jour.
+        function test_5i7_hostUpdate() {
+            var row = function() {
+                return home.settingsPages.find(function(p) { return p.key === "pc" }).rows.find(function(r) { return r.key === "hostupdate" })
+            }
+            var update = function(state, current) { CompanionClient.hostUpdate = { current: current, available: state === "current" ? null : "0.3.0", notes: "", automatic: true, state: state } }
+            update("unmanaged", "1.0.0")                       // PC déployé autrement : rien à proposer
+            home.openSettings("pc")
+            compare(row(), undefined)
+            update("available", "0.2.0")
+            verify(row().action)
+            compare(row().value, "0.3.0")
+            var asks = CompanionClient.hostUpdates
+            home.settingAction("hostupdate")
+            home.settingAction("hostupdate")                    // double appui
+            compare(CompanionClient.hostUpdates, asks + 1)
+            verify(!row().action)
+            CompanionClient.hostUpdateRefused("SESSION_ACTIVE")
+            compare(row().sub, "Un jeu est ouvert sur le PC. Fermez-le, puis réessayez.")
+            find(home, "contentFocused").close()
+            tryVerify(function() { return toastSaid().indexOf("Mise à jour disponible pour Djinger") === 0 }, 3000)
+            toast().shown = false
+            update("available", "0.2.0")
+            wait(100)
+            compare(toastSaid(), "")                            // déjà dit
+            home.settingAction("hostupdate")
+            update("installing", "0.2.0")
+            verify(home.hostUpdateRow.length === 1 && !home.hostUpdateRow[0].action)
+            update("current", "0.3.0")                          // le PC est revenu
+            compare(home.hostUpdateRow.length, 0)
+            tryCompare(toast(), "shown", true, 3000)
+            compare(toastSaid(), "Djinger est à jour")
+            toast().shown = false
+            CompanionClient.hostUpdate = {}
+        }
+
         // PC éteint : le relais l'allume, même sans adresse MAC connue. Vu éteint puis en ligne, il est éprouvé.
         function test_5i5_relayWakesThePc() {
             var pc = home.computerModel, wakes = pc.wakes

@@ -168,6 +168,10 @@ QtObject {
     function speedTest() { speedTests++ }
     property int libraryFetches: 0
     function fetchLibraries() { libraryFetches++ }
+    property var hostUpdate: ({})       // mise à jour de HostCompanion sur le PC (/v1/update)
+    property int hostUpdates: 0
+    signal hostUpdateRefused(string code)
+    function installHostUpdate() { hostUpdates++ }
     property var reconnect: []          // magasins à reconnecter sur le PC (/v1/library)
     property int renewals: 0            // renewIdentity() : nouvelle identité Moonlight
     function renewIdentity() { renewals++ }

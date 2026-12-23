@@ -612,6 +612,34 @@ private slots:
         QVERIFY(client.reconnect().isEmpty());
         client.forgetHost();
     }
+    // La mise à jour du PC : lue à la connexion, suivie en WS, refusée avec son code ; un ancien Companion (404) n'en
+    // propose aucune.
+    void miseAJourDuPc() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        int status = 200;
+        host.answer = [&](const QByteArray& r) {
+            if (r.contains("POST /v1/update")) return http(409, R"({"error":{"code":"SESSION_ACTIVE"}})");
+            return r.contains("GET /v1/update") ? http(status, R"({"current":"0.2.0","available":"0.3.0","state":"available"})")
+                                                : QByteArray();
+        };
+        CompanionClient client;
+        host.pair(client);
+        QSignalSpy changed(&client, &CompanionClient::hostUpdateChanged);
+        client.onWsConnected();
+        QTRY_COMPARE_WITH_TIMEOUT(changed.size(), 1, 10000);
+        QCOMPARE(client.hostUpdate().value(QStringLiteral("available")).toString(), QStringLiteral("0.3.0"));
+        client.onWsTextMessage(QStringLiteral(R"({"v":1,"type":"UPDATE_STATE","payload":{"state":"installing"}})"));
+        QCOMPARE(client.hostUpdate().value(QStringLiteral("state")).toString(), QStringLiteral("installing"));
+        QSignalSpy refused(&client, &CompanionClient::hostUpdateRefused);
+        client.installHostUpdate();
+        QTRY_COMPARE_WITH_TIMEOUT(refused.size(), 1, 10000);
+        QCOMPARE(refused[0][0].toString(), QStringLiteral("SESSION_ACTIVE"));
+        status = 404;
+        client.fetchHostUpdate();
+        QTRY_VERIFY_WITH_TIMEOUT(client.hostUpdate().isEmpty(), 10000);
+        client.forgetHost();
+    }
     // PC qui démarre : la connexion acceptée par le système mais sans réponse (Companion pas encore là) est
     // abandonnée puis refaite, au lieu de bloquer les suivantes.
     void connexionSansReponse_estRefaite() {

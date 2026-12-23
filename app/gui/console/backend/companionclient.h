@@ -61,6 +61,9 @@ class CompanionClient : public QObject
     Q_PROPERTY(QString libraryEtag READ libraryEtag NOTIFY libraryChanged)
     // Magasins dont le compte était connecté sur le PC et ne l'est plus (« Steam »…), selon /v1/library.
     Q_PROPERTY(QStringList reconnect READ reconnect NOTIFY libraryChanged)
+    // Mise à jour de HostCompanion sur le PC (GET /v1/update : current, available, notes, automatic, state) ;
+    // vide : le PC ne sait pas se mettre à jour.
+    Q_PROPERTY(QVariantMap hostUpdate READ hostUpdate NOTIFY hostUpdateChanged)
     // Langue de la console (fr, en) : les fiches de /v1/library dans cette langue (protocol.md §3).
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(qint64 hostFreeBytes READ hostFreeBytes NOTIFY hostStorageChanged)   // -1 : inconnue
@@ -87,6 +90,7 @@ public:
     bool paired() const { return !m_token.isEmpty(); }
     QString libraryEtag() const { return m_libraryEtag; }
     QStringList reconnect() const { return m_reconnect; }
+    QVariantMap hostUpdate() const { return m_hostUpdate; }
     QString language() const { return m_language; }
     void setLanguage(const QString& language);
     bool eventsConnected() const { return m_eventsConnected; }
@@ -197,6 +201,8 @@ public:
     // (`code` : INVALID_KEY, STEAM_UNAVAILABLE, ou vide).
     Q_INVOKABLE void setSteamApiKey(const QString& key);
     Q_INVOKABLE void connectLibrary(const QString& pluginId);
+    // POST /v1/update : l'installer maintenant → hostUpdateRefused, ou la suite dans hostUpdate (UPDATE_STATE).
+    Q_INVOKABLE void installHostUpdate();
     Q_INVOKABLE void setArtProviderKey(const QString& key); // → artProviderSet
 
 signals:
@@ -224,6 +230,8 @@ signals:
     void languageChanged();
     void hostStorageChanged();
     void eventsConnectedChanged();
+    void hostUpdateChanged();
+    void hostUpdateRefused(const QString& code);   // SESSION_ACTIVE, DOWNLOAD_BUSY, NO_UPDATE, UNREACHABLE
 
     // Événements poussés par /v1/events (payloads de protocol.md §3).
     void launchStateChanged(const QString& sessionId, const QString& gameId, const QString& state);
@@ -265,6 +273,8 @@ private slots:
 private:
     void setState(State s);
     void fetchInfo();                         // GET /v1/info
+    void fetchHostUpdate();                   // GET /v1/update
+    void setHostUpdate(const QVariantMap& update);
     QString baseUrl() const;                  // https://<host>:<port>
     bool targetLocked() const;                // adresse non modifiable par mDNS / connectToHost
     QNetworkRequest authedRequest(const QString& path) const; // + Authorization: Bearer
@@ -284,6 +294,7 @@ private:
     QNetworkAccessManager* m_nam = nullptr;
     QSslCertificate m_peerCertificate;
     bool m_infoInFlight = false;
+    QVariantMap m_hostUpdate;
     bool m_infoVerified = false;
     bool m_libraryInFlight = false;
     qint64 m_hostFreeBytes = -1;

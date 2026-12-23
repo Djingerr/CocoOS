@@ -573,6 +573,7 @@ void CompanionClient::forgetHost()
     m_libraryGames = QJsonArray();
     m_libraryEtag.clear();
     m_reconnect.clear();
+    setHostUpdate({});
     QFile::remove(m_cacheDir + QLatin1String(kLibraryFile));
     emit libraryChanged();
     persist();
@@ -1014,6 +1015,40 @@ void CompanionClient::fetchLibraries()
     });
 }
 
+void CompanionClient::fetchHostUpdate()
+{
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/update"));
+    req.setTransferTimeout(8000);
+    QNetworkReply* reply = m_nam->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 200) setHostUpdate(QJsonDocument::fromJson(reply->readAll()).object().toVariantMap());
+        else if (status == 404) setHostUpdate({});      // HostCompanion d'avant les mises à jour
+    });
+}
+
+void CompanionClient::setHostUpdate(const QVariantMap& update)
+{
+    if (m_hostUpdate == update) return;
+    m_hostUpdate = update;
+    emit hostUpdateChanged();
+}
+
+void CompanionClient::installHostUpdate()
+{
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/update"));
+    req.setTransferTimeout(8000);
+    QNetworkReply* reply = m_nam->post(req, QByteArray());
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 202) return;   // la suite en WS
+        const QString code = QJsonDocument::fromJson(reply->readAll()).object().value(QStringLiteral("error"))
+                                 .toObject().value(QStringLiteral("code")).toString();
+        emit hostUpdateRefused(code.isEmpty() ? QStringLiteral("UNREACHABLE") : code);
+    });
+}
+
 void CompanionClient::fetchAccounts()
 {
     if (m_token.isEmpty()) {
@@ -1205,6 +1240,7 @@ void CompanionClient::onWsConnected()
     m_libraryTimer->start();
     emit eventsConnectedChanged();
     qInfo() << "CompanionClient: events connected";
+    fetchHostUpdate();          // (aussi au retour du PC, une fois mis à jour)
 }
 
 void CompanionClient::onWsDisconnected()
@@ -1305,6 +1341,8 @@ void CompanionClient::onWsTextMessage(const QString& message)
     } else if (type == QLatin1String("ACCOUNT_SWITCH")) {
         emit accountSwitch(p.value("store").toString(), p.value("id").toString(),
                            p.value("state").toString(), p.value("error").toString());
+    } else if (type == QLatin1String("UPDATE_STATE")) {
+        setHostUpdate(p.toVariantMap());
     } else if (type == QLatin1String("LIBRARY_UPDATED")) {
         // Le GET conditionnel (If-None-Match) déduplique : refetch systématique sûr.
         refreshLibrary();

@@ -124,6 +124,7 @@ FocusScope {
         property string profileData: "{}"
         property bool steamHintShown: false       // l'île « Liez votre compte Steam » a déjà été montrée
         property string reconnectShown: "[]"      // magasins à reconnecter déjà annoncés (JSON)
+        property string hostUpdateShown: ""       // version de HostCompanion déjà annoncée
     }
 
     Component.onCompleted: {
@@ -3349,6 +3350,61 @@ FocusScope {
                                       : qsTr("Le PC n'a pas pu ouvrir la connexion.")
         }
     }
+    // Mise à jour de HostCompanion sur le PC. Il l'installe seul quand personne ne joue ; ici on peut la lancer, car un
+    // PC allumé seulement pour jouer n'est jamais tranquille. Dite une fois par version, l'accueil au repos.
+    readonly property var hostUpdate: CompanionClient.hostUpdate || ({})
+    property string hostUpdateNotice: ""        // sous la ligne des Réglages
+    property string hostUpdateWanted: ""        // la version demandée d'ici, jusqu'au retour du PC
+    readonly property string hostUpdateNews: hostUpdate.state !== "available" || hostUpdate.available === consoleConfig.hostUpdateShown
+            || !setupDone || setupFlow.shown || homeBlocked || homeScreen.launching || settingsScreen.opened
+            || !homeScreen.toastAllowed || reconnectNews !== "" ? "" : hostUpdate.available
+    onHostUpdateNewsChanged: if (hostUpdateNews !== "") Qt.callLater(announceHostUpdate)
+    function announceHostUpdate() {
+        if (hostUpdateNews === "") return
+        homeScreen.toast(qsTr("Mise à jour disponible pour %1. Réglages › PC et streaming.").arg(activeHostName))
+        consoleConfig.hostUpdateShown = hostUpdateNews
+    }
+    readonly property var hostUpdateRow: {
+        var s = hostUpdate.state
+        if (hostUpdateWanted === "" && s !== "available" && s !== "installing" && s !== "failed") return []
+        var busy = hostUpdateWanted !== "" || s === "installing"
+        return [ { key: "hostupdate", label: qsTr("Mettre à jour %1").arg(activeHostName), action: !busy, group: "hostupdate",
+                   value: hostUpdateWanted || hostUpdate.available,
+                   sub: busy ? qsTr("Installation… %1 revient dans quelques minutes").arg(activeHostName)
+                      : hostUpdateNotice !== "" ? hostUpdateNotice
+                      : s === "failed" ? qsTr("L'installation a échoué. Le PC réessaiera plus tard.")
+                      : hostUpdate.notes || qsTr("Les jeux seront indisponibles pendant une à deux minutes") } ]
+    }
+    onHostUpdateRowChanged: if (settingsScreen.opened) refreshSettings()
+    onHostUpdateChanged: {
+        if (hostUpdateWanted === "" || hostUpdate.current !== hostUpdateWanted) return
+        hostUpdateWanted = ""
+        homeScreen.toast(qsTr("%1 est à jour").arg(activeHostName))
+    }
+    function installHostUpdate() {
+        if (hostUpdateWanted !== "" || hostUpdate.state !== "available") return
+        hostUpdateNotice = ""
+        hostUpdateWanted = hostUpdate.available
+        hostUpdateTimeout.restart()
+        CompanionClient.installHostUpdate()
+    }
+    function hostUpdateStopped(text) {
+        hostUpdateWanted = ""
+        hostUpdateNotice = text
+    }
+    Timer {
+        id: hostUpdateTimeout
+        interval: 15 * 60000
+        onTriggered: if (home.hostUpdateWanted !== "") home.hostUpdateStopped(qsTr("L'installation prend plus de temps que prévu. Regardez l'écran du PC."))
+    }
+    Connections {
+        target: CompanionClient
+        function onHostUpdateRefused(code) {
+            home.hostUpdateStopped(code === "SESSION_ACTIVE" ? qsTr("Un jeu est ouvert sur le PC. Fermez-le, puis réessayez.")
+                                 : code === "DOWNLOAD_BUSY" ? qsTr("Un jeu se télécharge. Réessayez quand ce sera fini.")
+                                 : qsTr("Le PC n'a pas pu lancer la mise à jour."))
+        }
+    }
     function enterSteamStep() {
         setupSteamMissing = false
         refreshSetupSteam()
@@ -3937,7 +3993,7 @@ FocusScope {
     function openSettings(key) {
         // Un hôte découvert pendant la revue visuelle ne doit pas démarrer une capture réelle.
         micPreviewOnly = !mic || !mic.supported
-        relayNotice = reconnectNotice = ""
+        relayNotice = reconnectNotice = hostUpdateNotice = ""
         refreshSettings()
         CompanionClient.refreshStorage()
         settingsScreen.open(key)
@@ -4001,7 +4057,7 @@ FocusScope {
                                  (reconnectStores === "" ? [] : reconnectStores.split("\n")).map(function(s) {
                                      return { key: "reconnect:" + s, label: qsTr("Reconnecter %1").arg(s), action: true, group: "reconnect",
                                               sub: s === reconnectWanted && reconnectNotice || qsTr("Vos jeux achetés mais pas installés n'apparaissent plus") }
-                                 }), [
+                                 }), hostUpdateRow, [
                                  { key: "relay", label: qsTr("Relais d'alimentation"), action: true, group: "relay",
                                    value: relayActive ? relayInfo.address : qsTr("Aucun"),
                                    footnote: relayNotice !== "" ? relayNotice
@@ -4193,6 +4249,7 @@ FocusScope {
         if (key === "profile:add") startAddProfile()
         else if (key.indexOf("profile:") === 0) openProfileMenu(key.slice(8))
         else if (key.indexOf("reconnect:") === 0) reconnectStore(key.slice(10))
+        else if (key === "hostupdate") installHostUpdate()
         else if (key === "mic:preview") micPreview.open()
         else if (key === "mic:source") openMicSource()
         else if (key === "relay") {

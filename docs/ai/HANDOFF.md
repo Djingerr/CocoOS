@@ -7,13 +7,15 @@ Base: dd2cf591331786192409f7307c98a3ae7a2d8eba
 
 Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 
+## 23/12 — mise à jour du PC depuis la console (dans `console-ui` le 24/12)
+
+- HostCompanion se met à jour seul quand personne ne joue ; `GET / POST /v1/update` et `UPDATE_STATE` (`CompanionClient.hostUpdate`) le montrent ici : une bulle à l'accueil, une fois par version (`consoleConfig.hostUpdateShown`), et « Mettre à jour <PC> » dans Réglages › PC et streaming, avec les nouveautés. `unmanaged` ou ancien Companion (404) : rien. Harnais : `do=hostupdate`. **NON EXÉCUTÉ :** une vraie mise à jour vue depuis la console.
 ## 23/12 — synchro moonlight-qt, 153 commits jusqu'à `552bc3b5` (dans `console-ui` le 23/12)
 
 - Un PC est désigné par son `uuid`, plus par son rang (`AppModel.initialize`, `deleteComputer`) ; `createSessionForApp` peut rendre `null` ; la session est libérée par le C++ (`readyForDeletion` a disparu). La suppression d'un PC est immédiate en amont : notre attente (`beginRemoval`, `removalPending`) est retirée.
 - Identité stable (`serverId`) : un PC déjà appairé est migré sans réseau et garde son `uuid`. Apollo réinstallé devient un autre PC, à réappairer (`pickActiveComputer`).
 - Connexion coupée : l'événement SDL 106 d'amont passe par le rideau de CocoOS ; nos codes sont désormais 1000 et 1001 (106 était pris).
 - Preuves : builds embedded et vanilla, `test.sh` 51/51, tests C++, vrai PC resté appairé ; un vrai jeu (Brawlhalla) lancé, affiché puis fermé, rideau levé sur une image du jeu, fin de flux propre. **NON EXÉCUTÉ :** manette et son jugés par quelqu'un, une coupure en jeu, Windows.
-- Le hook `pre-commit` refuse une fusion d'amont avec conflit : `--no-verify` accordé par Coco pour celle-là seulement.
 
 ## 23/12 — désappairage et magasins à reconnecter (dans `console-ui` le 23/12)
 
@@ -26,7 +28,6 @@ Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
   - Réglages › PC et streaming › Relais d'alimentation : l'adresse (vide : retiré) ; une seule machine connue est prise d'office. `consoleConfig.powerRelay` : `{ address, machine, host, proven }`.
   - `proven` : le relais a vu le PC éteint, puis le PC est venu en ligne après sa seule demande. Sans lui, « Éteindre le PC » n'est proposé nulle part (loin de la maison, le PC resterait éteint).
   - Un relais qui accepte ne dit pas que Windows s'est éteint (la commande SSH finit après) : un document non enregistré peut bloquer l'arrêt, LAN Panel propose alors de forcer.
-  - Corrigé au passage : le réveil d'office du démarrage se déclenchait aussi des heures après ; un PC éteint depuis un téléphone aurait été rallumé 4 s plus tard.
   - Pas fait : « Éteindre » du menu en jeu n'éteint que la console.
 - **Code de profil oublié** : Y sur le pavé (même pendant l'attente) ; la liaison Companion refaite fait foi, l'ancien jeton reste jusqu'au succès. Sans HostCompanion : pas de solution. Chaque remise à zéro ajoute une ligne « Console » au menu du PC.
 - **Son `jeu_reconnexion`** : au retour du flux après une reconnexion automatique, joué par StreamMenu. `salon_bascule_tv` : aucun événement TV n'existe, pas branché.
@@ -73,8 +74,7 @@ Console « j'allume, je joue » fiable et lisible à la manette ; flux stable et
 ## Tests
 
 22/12, `integration/2026-12-22` : builds embedded et vanilla PASS, `test.sh` 51/51, `test-mic.sh` (54 + 6), `tst_system` 23/23, `tst_companionclient` 24/24, `i18n.sh --check` PASS. NON EXÉCUTÉ : application réelle, vrai flux, réveil et extinction réels.
-23/12, `correctif/desappairage` : build embedded PASS, `tst_companionclient` 28/28 PASS, `test.sh` 51/51 PASS, `smoke.sh` et `i18n.sh --check` PASS.
-23/12, synchro moonlight-qt : builds embedded et vanilla PASS, `test.sh` 51/51, `test-backend.sh` PASS, `smoke.sh` PASS.
+23/12, `correctif/desappairage` : build embedded PASS, `tst_companionclient` 28/28 PASS, `test.sh` 51/51 PASS, `smoke.sh` et `i18n.sh --check` PASS. 23/12, synchro moonlight-qt : builds embedded et vanilla PASS, `test.sh` 51/51, `test-backend.sh` PASS, `smoke.sh` PASS. `maj/pc-client` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 7/7, `smoke.sh` et `i18n.sh --check` PASS.
 Essayer la première configuration sans toucher à la console : copier `Moonlight.conf` dans un dossier, y mettre `setupDone=false`, lancer `XDG_CONFIG_HOME=<dossier> app/moonlight` ; pas « Réinitialiser la console » (elle oublie DJINGER).
 
 ## Problemes
