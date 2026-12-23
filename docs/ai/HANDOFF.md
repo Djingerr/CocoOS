@@ -7,7 +7,15 @@ Base: 091c2364231e646f0aac7fd4c0d06260dcce94f8
 
 Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 
-## 23/12 — désappairage et magasins à reconnecter (branche `correctif/desappairage`, pas fusionnée)
+## 23/12 — synchro moonlight-qt, 153 commits jusqu'à `552bc3b5` (branche `synchro/moonlight-2026-12-23`, pas fusionnée)
+
+- Un PC est désigné par son `uuid`, plus par son rang (`AppModel.initialize`, `deleteComputer`) ; `createSessionForApp` peut rendre `null` ; la session est libérée par le C++ (`readyForDeletion` a disparu). La suppression d'un PC est immédiate en amont : notre attente (`beginRemoval`, `removalPending`) est retirée.
+- Identité stable (`serverId`) : un PC déjà appairé est migré sans réseau et garde son `uuid`. Apollo réinstallé devient un autre PC, à réappairer (`pickActiveComputer`).
+- Connexion coupée : l'événement SDL 106 d'amont passe par le rideau de CocoOS ; nos codes sont désormais 1000 et 1001 (106 était pris).
+- Preuves : builds embedded et vanilla, `test.sh` 51/51, tests C++, vrai PC resté appairé. **NON EXÉCUTÉ :** un vrai flux, une coupure en jeu, Windows.
+- Le hook `pre-commit` refuse une fusion d'amont avec conflit : `--no-verify` accordé par Coco pour celle-là seulement.
+
+## 23/12 — désappairage et magasins à reconnecter (dans `console-ui` le 23/12)
 
 - « Oublier ce PC » et la remise à zéro préviennent le PC (`DELETE /v1/pair`) : le désappairage retire aussi l'accès au flux. PC éteint : l'oubli local se fait quand même.
 - Chaque requête authentifiée porte `X-Console-Cert`, l'empreinte du certificat Moonlight (`backend/consoleidentity.h`). La remise à zéro donne une identité Moonlight neuve à la console, sans toucher `identitymanager.*` (upstream). `reconnect` de `/v1/library` : les magasins déconnectés sur le PC. Une bulle à l'accueil, une fois par déconnexion (`consoleConfig.reconnectShown`), et une ligne « Reconnecter Steam » dans Réglages › PC et streaming.
