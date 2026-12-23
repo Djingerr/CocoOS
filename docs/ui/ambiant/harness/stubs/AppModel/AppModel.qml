@@ -11,8 +11,7 @@ ListModel {
     property string runningName: ""
     property int quits: 0
     property var lastSession: null
-    property int freed: 0               // sessions détruites
-    property int computerIndex: -1      // index reçu par initialize() (dans getComputers())
+    property string computerUuid: ""    // PC reçu par initialize()
     property Component session: Component {
         QtObject {
             signal stageStarting(string stage)
@@ -20,12 +19,11 @@ ListModel {
             signal displayLaunchError(string text)
             signal connectionStarted()
             signal sessionFinished(int portTestResult)
-            signal readyForDeletion()
         }
     }
 
-    function initialize(manager, index, showHidden) {
-        computerIndex = index
+    function initialize(manager, uuid, showHidden) {
+        computerUuid = uuid
         for (var i = 0; i < demo.count; i++)
             append({ name: demo.get(i).name, running: false, appid: 100 + i, boxart: demo.get(i).boxart })
         append({ name: "Desktop", running: false, appid: 99, boxart: "qrc:/res/no_app_image.png" })
@@ -33,11 +31,10 @@ ListModel {
     function getDirectLaunchAppIndex() { return -1 }
     function getRunningAppId() { return runningAppId }
     function getRunningAppName() { return runningName }
-    function createSessionForApp(index) {
-        lastSession = session.createObject(null)
-        var model = this
-        lastSession.Component.destruction.connect(function() { model.freed++ })
-        return lastSession
+    function createSessionForApp(appId) {
+        for (var i = 0; i < count; i++)
+            if (get(i).appid === appId) return lastSession = session.createObject(null)
+        return null
     }
     function quitRunningApp() { quits++ }
 }

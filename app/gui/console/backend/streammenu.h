@@ -33,8 +33,9 @@ class Session;
 
 namespace StreamMenu {
 
-// SDL_USEREVENT émis après la pose du premier rideau, traité sur le fil de la fenêtre.
-constexpr int LaunchPainted = 106;
+// Codes SDL_USEREVENT de la console, loin de ceux de moonlight-qt (100 à 200 : session.cpp, input.h).
+// LaunchPainted : émis après la pose du premier rideau, traité sur le fil de la fenêtre.
+constexpr int LaunchPainted = 1000;
 bool waitingForFirstFrame();
 void startHiddenDecoder(SDL_Window* window);
 

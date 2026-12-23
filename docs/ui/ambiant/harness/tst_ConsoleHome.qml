@@ -128,8 +128,6 @@ Item {
             home.closedGame = ""                    // un jeu quitté par le test d'avant ne compte plus pour fermé
             home.setupDone = true                   // premier démarrage : cf. test_9l
             home.addingProfile = false              // l'assistant d'un profil créé par un test d'avant suspend l'appairage
-            SystemStatus.removing = []              // un PC oublié par un test précédent
-            ComputerManager.hostModel = home.computerModel   // (le faux gestionnaire le perd quand un test en recrée un)
             home.forceActiveFocus()
             tryCompare(screen, "count", 10)
             tryCompare(launchScreen, "active", false, 2000)
@@ -490,21 +488,6 @@ Item {
             SystemProperties.panel = Qt.rect(0, 0, 0, 0)
         }
 
-        // Une partie finie ne laisse pas sa session derrière elle.
-        function test_5c8_finishedSessionIsFreed() {
-            var before = stackView.pushes, freed = home.appModel.freed
-            ignoreWarning(/.*/)
-            keyClick(Qt.Key_Return)
-            tryCompare(stackView, "pushes", before + 1, 3000)
-            var session = home.appModel.lastSession
-            session.connectionStarted()
-            session.sessionFinished(0)
-            session.readyForDeletion()
-            home.returnedHome()
-            tryCompare(home.appModel, "freed", freed + 1, 2000)
-            tryCompare(curtain, "active", false, 3000)
-        }
-
         // L'avertissement texte de Moonlight doublerait la bannière « Réseau instable ».
         function test_5c9_noDuplicateNetworkWarning() {
             verify(!StreamingPreferences.connectionWarnings)
@@ -602,7 +585,7 @@ Item {
         // sur un PC endormi (retenu dans la conf) et le réveille.
         function test_5f_hostPicker() {
             var pc = home.computerModel, wakes = pc.wakes
-            pc.append({ name: "Bureau", online: false, paired: true, statusUnknown: false, wakeable: true })
+            pc.append({ uuid: "uuid-Bureau", name: "Bureau", online: false, paired: true, statusUnknown: false, wakeable: true })
             var picker = null
             keyClick(Qt.Key_Up)                         // la barre haute…
             var bar = screen.statusBar
@@ -2109,20 +2092,17 @@ Item {
             home.refreshSettings()
             var general = home.settingsPages.find(function(p) { return p.key === "general" })
             verify(general.rows.some(function(r) { return r.key === "reset" && r.hold }))
-            var forgets = CompanionClient.forgets, renewals = CompanionClient.renewals, removals = SystemStatus.removals.length
+            var forgets = CompanionClient.forgets, renewals = CompanionClient.renewals
             home.toggleFavorite()
             home.applySetting("reset", 0)
             compare(CompanionClient.forgets, forgets + 1)
             compare(CompanionClient.renewals, renewals + 1)
-            // LOG-01 : chaque PC est marqué pour SystemStatus avant sa suppression.
-            compare(SystemStatus.removals.length, removals + 1)
-            compare(JSON.stringify(SystemStatus.removals[removals]), JSON.stringify({ row: 0, name: "Djinger", rows: 1 }))
+            compare(home.computerModel.count, 0)
             verify(!home.setupDone)
             compare(home.favoriteNames().length, 0)
             var setup = find(home, "firstStep")
             tryVerify(function() { return setup.shown && setup.step === "hello" && setup.activeFocus })
             verify(screen.launching)
-            verify(!SystemStatus.removalPending(ComputerManager))   // PC retirés : plus rien en attente
             // (le PC de démo revient, pour la suite)
             home.computerModel.initialize(ComputerManager)
             home.setupDone = true
@@ -3263,7 +3243,7 @@ Item {
         // Le PC du faux modèle remis seul, actif.
         function q1RestoreDjinger() {
             var pc = home.computerModel
-            pc.insert(0, { name: "Djinger", online: true, paired: true, statusUnknown: false, wakeable: true })
+            pc.insert(0, { uuid: "uuid-Djinger", name: "Djinger", online: true, paired: true, statusUnknown: false, wakeable: true })
             while (pc.count > 1) pc.remove(1)
             home.pickActiveComputer()
             compare(home.activeHostName, "Djinger")
@@ -3274,7 +3254,7 @@ Item {
         // et le lancement suivant passent par un modèle reconstruit pour lui.
         function test_9y_q1ForgetActivePcRebuildsTheShelf() {
             var pc = home.computerModel
-            pc.append({ name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
+            pc.append({ uuid: "uuid-Salon", name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
             home.pickActiveComputer()
             compare(home.activeHostName, "Djinger")
             var oldModel = home.appModel
@@ -3296,7 +3276,7 @@ Item {
         // aucun flux, l'échec se ferme par B.
         function test_9y_q1PcForgottenDuringALaunch() {
             var pc = home.computerModel, before = stackView.pushes
-            pc.append({ name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
+            pc.append({ uuid: "uuid-Salon", name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
             home.pickActiveComputer()
             CompanionClient.paired = true; CompanionClient.eventsConnected = true
             home.launchApp(home.currentTile().appIndex)
@@ -3901,35 +3881,33 @@ Item {
             compare(home.profileList.length, 1)
         }
 
-        // LOG-01 (suite) : ComputerManager retire l'hôte oublié de sa liste dans un fil de travail,
-        // parfois après Qt.callLater. Tant qu'il y figure, aucun modèle ; ensuite, celui du PC restant.
-        function test_9y_q1bForgetWaitsForTheManager() {
+        // LOG-01 : l'AppModel et la session reçoivent l'identité du PC et de l'app, pas leur rang.
+        function test_9y_q1bAppModelFollowsTheHostIdentity() {
             var pc = home.computerModel
-            pc.append({ name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
-            home.pickActiveComputer()
-            compare(home.activeHostName, "Djinger")
-            ComputerManager.lingering = ["Djinger"]     // le fil de travail est en retard
-            home.forgetHost()
-            wait(300)                                   // bien après Qt.callLater
-            compare(home.appModel, null)                // pas de modèle sur l'hôte oublié
-            ComputerManager.lingering = []
-            tryCompare(home, "activeHostName", "Salon")
-            verify(home.appModel !== null)
-            compare(home.appModel.computerIndex, 0)     // getComputers() = [Salon]
-            tryCompare(screen, "count", 10)
-            q1RestoreDjinger()
-        }
-
-        // LOG-01 (suite) : l'AppModel reçoit l'index du PC dans getComputers() (trié par nom), pas
-        // celui du ComputerModel.
-        function test_9y_q1bAppModelUsesTheManagerIndex() {
-            var pc = home.computerModel
-            pc.append({ name: "Bureau", online: true, paired: true, statusUnknown: false, wakeable: true })
+            pc.append({ uuid: "uuid-Bureau", name: "Bureau", online: true, paired: true, statusUnknown: false, wakeable: true })
             pc.setProperty(0, "online", false)          // Djinger hors ligne : Bureau choisi
             home.pickActiveComputer()
             compare(home.activeHostName, "Bureau")
-            compare(home.activeComputerIndex, 1)        // ComputerModel : [Djinger, Bureau]
-            compare(home.appModel.computerIndex, 0)     // getComputers() : [Bureau, Djinger]
+            compare(home.appModel.computerUuid, "uuid-Bureau")
+            pc.setProperty(0, "online", true)
+            q1RestoreDjinger()
+            compare(home.appModel.computerUuid, "uuid-Djinger")
+        }
+
+        // Apollo réinstallé : le PC choisi revient en ligne sous une autre identité, à réappairer ;
+        // l'ancienne reste hors ligne. C'est le PC en ligne qui compte, pas l'ancien « éteint ».
+        function test_9y_apolloReinstalleEstReappaire() {
+            var pc = home.computerModel, preference = home.preferredHost
+            home.preferredHost = "Djinger"
+            pc.append({ uuid: "uuid-neuf", name: "Djinger", online: true, paired: false, statusUnknown: false, wakeable: true })
+            home.pickActiveComputer()
+            compare(home.activeComputerIndex, 0)        // les deux répondent : l'appairé
+            pc.setProperty(0, "online", false)
+            tryCompare(home, "activeComputerIndex", 1)
+            verify(home.activeHostOnline && !home.activeHostPaired && home.pairingNeeded())
+            pc.setProperty(1, "online", false)          // PC éteint : l'appairé, à réveiller
+            tryCompare(home, "activeComputerIndex", 0)
+            home.preferredHost = preference
             pc.setProperty(0, "online", true)
             q1RestoreDjinger()
         }
@@ -3994,25 +3972,6 @@ Item {
                 CompanionClient.hostAddress = ""
                 home.preferredHost = preference
             }
-        }
-
-        // LOG-01 : « Oublier ce PC » marque l'hôte pour SystemStatus (qui ne le lira plus) avant de
-        // supprimer sa ligne ; le PC actif n'est choisi à nouveau qu'une fois l'hôte retiré.
-        function test_9y_oubliMarqueLHoteAvantSaSuppression() {
-            var pc = home.computerModel, removals = SystemStatus.removals.length
-            pc.append({ name: "Salon", online: true, paired: true, statusUnknown: false, wakeable: true })
-            home.pickActiveComputer()
-            compare(home.activeHostName, "Djinger")
-            ComputerManager.lingering = ["Djinger"]     // le fil de travail ne l'a pas encore retiré
-            home.forgetHost()
-            compare(SystemStatus.removals.length, removals + 1)
-            compare(JSON.stringify(SystemStatus.removals[removals]), JSON.stringify({ row: 0, name: "Djinger", rows: 2 }))
-            wait(300)
-            compare(home.appModel, null)
-            ComputerManager.lingering = []
-            tryCompare(home, "activeHostName", "Salon")
-            verify(home.appModel !== null)
-            q1RestoreDjinger()
         }
     }
 }

@@ -825,8 +825,6 @@ QtObject {
     readonly property int wakeTimeout: 90000         // …puis abandon s'il ne répond pas (démarrage à froid)
     readonly property int companionWait: 8000        // console réveillée : délai laissé au Companion pour se reconnecter
     readonly property int companionBoot: 90000       // PC réveillé : le Companion démarre 10 à 20 s après Apollo (DJINGER), plus sur un PC lent
-    readonly property int forgetPollInterval: 50     // PC oublié : sondage de son retrait par ComputerManager…
-    readonly property int forgetMaxWait: 5000        // …abandonné (sans PC actif) au-delà
     readonly property int reachRetry: 1300           // PC injoignable : « Nouvelle tentative… », puis l'échec
     // --- Reconnexion après une coupure en pleine partie ---
     readonly property int reconnectDelay: 4000       // entre deux tentatives

@@ -366,7 +366,7 @@ quintptr s_hudGen = 0;
 std::atomic<bool> s_shotWanted { false };   // une capture d'écran attend la prochaine image
 QString s_shotSub;                      // sous-titre de la tuile Capture (« Capture… »…) ; vide : l'habituel
 std::atomic<quintptr> s_streamGen { 0 }; // lu aussi par le fil réseau à la fermeture
-constexpr int StreamEnd = 107;          // code SDL_USEREVENT, voisin de LaunchPainted
+constexpr int StreamEnd = 1001;         // code SDL_USEREVENT, voisin de LaunchPainted
 quint64 s_shotReqId = 0;                // identifiant de la dernière demande de capture
 int s_poorSeconds = 0;                  // réseau mauvais depuis… (s), bon depuis…
 int s_goodSeconds = 0;

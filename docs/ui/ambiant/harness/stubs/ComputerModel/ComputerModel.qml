@@ -7,11 +7,13 @@ ListModel {
     signal pairingCompleted(var error)
 
     function initialize(manager) {
-        manager.hostModel = this
-        append({ name: "Djinger", online: true, paired: true, statusUnknown: false, wakeable: true })
+        append({ uuid: "uuid-Djinger", name: "Djinger", online: true, paired: true, statusUnknown: false, wakeable: true })
     }
     function generatePinString() { return "1234" }
     function pairComputer(index, pin) {}
-    function deleteComputer(index) { remove(index) }
+    function deleteComputer(uuid) {
+        for (var i = 0; i < count; i++)
+            if (get(i).uuid === uuid) return remove(i)
+    }
     function wakeComputer(index) { wakes++ }
 }

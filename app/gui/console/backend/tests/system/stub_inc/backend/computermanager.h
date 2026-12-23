@@ -3,6 +3,7 @@
 #include <QList>
 #include <QObject>
 #include <QReadWriteLock>
+#include <QSharedPointer>
 #include <QString>
 #include <QVector>
 
@@ -32,6 +33,6 @@ class ComputerManager : public QObject
     Q_OBJECT
 public:
     explicit ComputerManager(QObject* parent = nullptr) : QObject(parent) {}
-    QVector<NvComputer*> getComputers() { return m_computers; }
-    QVector<NvComputer*> m_computers;
+    QVector<QSharedPointer<NvComputer>> getComputers() { return m_computers; }
+    QVector<QSharedPointer<NvComputer>> m_computers;
 };

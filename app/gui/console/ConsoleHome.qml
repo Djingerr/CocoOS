@@ -307,16 +307,13 @@ FocusScope {
     function rebuildAppModel() {
         afterQuitAppId = -1
         var previous = appModel
-        // AppModel.initialize() indexe ComputerManager.getComputers() (trié par nom), pas le
-        // ComputerModel : l'index y est retrouvé par le nom du PC (LOG-01).
         var host = activeComputerIndex >= 0 ? hostScanner.objectAt(activeComputerIndex) : null
-        var index = host ? SystemStatus.computerIndex(ComputerManager, host.hostName) : -1
-        if (index >= 0) {
+        if (host) {
             // Même contrainte que pour computerModel : initialiser AVANT
             // d'assigner, sinon les vues se lient à un modèle "vide".
             var m = Qt.createQmlObject(
                 'import AppModel 1.0; AppModel {}', home, '')
-            m.initialize(ComputerManager, index, false)
+            m.initialize(ComputerManager, host.hostUuid, false)
             appModel = m
         } else {
             appModel = null
@@ -618,6 +615,7 @@ FocusScope {
             readonly property bool isUnknown: model.statusUnknown
             readonly property bool isWakeable: model.wakeable
             readonly property string hostName: model.name
+            readonly property string hostUuid: model.uuid
             // Chaque changement de rôle relance la sélection : un host qui
             // passe online (même non appairé) doit rafraîchir l'affichage.
             onIsOnlineChanged: home.pickActiveComputer()
@@ -630,7 +628,7 @@ FocusScope {
     }
 
     function pickActiveComputer() {
-        if (forgettingHost) return          // forgetHost() choisit au tour suivant
+        if (forgettingHost) return          // forgetHost() choisit juste après
         // Premier candidat online+paired, sinon premier online, sinon 0, sinon -1.
         var fallback = hostScanner.count > 0 ? 0 : -1
         var firstOnline = -1
@@ -643,14 +641,21 @@ FocusScope {
                 return
             }
         }
-        // Le PC choisi (ChoixPC), même hors ligne : l'accueil dit alors qu'il l'est.
+        // Le PC choisi (ChoixPC), même hors ligne : l'accueil dit alors qu'il l'est. Apollo réinstallé, le
+        // PC revient à côté sous le même nom, en ligne et à réappairer : lui plutôt que l'ancien, éteint.
+        var chosenRow = -1
         for (var p = 0; p < hostScanner.count && consoleConfig.preferredHost !== ""; p++) {
             var pref = hostScanner.objectAt(p)
-            if (pref && pref.hostName === consoleConfig.preferredHost && pref.isPaired) {
-                if (activeComputerIndex !== p) activeComputerIndex = p
-                updateActiveHostView(pref)
-                return
-            }
+            if (!pref || pref.hostName !== consoleConfig.preferredHost) continue
+            var best = chosenRow >= 0 ? hostScanner.objectAt(chosenRow) : null
+            if (!best || pref.isOnline && !best.isOnline
+                    || pref.isOnline === best.isOnline && pref.isPaired && !best.isPaired) chosenRow = p
+        }
+        var chosenPc = chosenRow >= 0 ? hostScanner.objectAt(chosenRow) : null
+        if (chosenPc && (chosenPc.isPaired || knownPaired(chosenPc.hostName))) {
+            if (activeComputerIndex !== chosenRow) activeComputerIndex = chosenRow
+            updateActiveHostView(chosenPc)
+            return
         }
         for (var i = 0; i < hostScanner.count; i++) {
             var it = hostScanner.objectAt(i)
@@ -666,6 +671,15 @@ FocusScope {
         if (activeComputerIndex !== pick) activeComputerIndex = pick
         var sel = pick >= 0 ? hostScanner.objectAt(pick) : null
         updateActiveHostView(sel)
+    }
+
+    // Un PC de ce nom a déjà été appairé (peut-être sous une ancienne identité).
+    function knownPaired(name) {
+        for (var i = 0; i < hostScanner.count; i++) {
+            var it = hostScanner.objectAt(i)
+            if (it && it.hostName === name && it.isPaired) return true
+        }
+        return false
     }
 
     // Réveillable : par son adresse MAC, ou par le relais d'alimentation.
@@ -2104,7 +2118,8 @@ FocusScope {
             applyGameProfile(item.name)     // (remis par endLaunch)
         var streamHost = activeHostName
         var streamAddress = SystemStatus.hostAddress(ComputerManager, streamHost)
-        var session = appModel.createSessionForApp(index)
+        var session = appModel.createSessionForApp(launchAppId)
+        if (!session) return launchFailed("")     // (l'app vient de disparaître du PC)
         prepareStreamMenu(item ? item.name : "")
         if (item)
             markPlayed(item.name)
@@ -2133,9 +2148,6 @@ FocusScope {
         var streamAddress = SystemStatus.hostAddress(ComputerManager, streamHost)
         var failure = ""
         var startedAt = 0
-        // Les gestionnaires ci-dessous retiennent la session : sans cela, elle ne serait jamais
-        // libérée (une de plus par partie, avec son overlay et SDL_ttf).
-        session.readyForDeletion.connect(function() { session.destroy() })
         session.stageStarting.connect(function() { launchScreen.frozen = false })
         session.stageFailed.connect(function(stage, errorCode) {
             failure = qsTr("La connexion au flux a échoué (%1, erreur %2).").arg(stage).arg(errorCode)
@@ -3883,12 +3895,8 @@ FocusScope {
         console.info("[console-ui] Réinitialisation de la console")
         CompanionClient.forgetHost()
         CompanionClient.renewIdentity()                     // la clé que ce PC connaît ne vaut plus rien
-        for (var r = 0; r < hostScanner.count; r++) {       // (tous marqués avant la première suppression)
-            var h = hostScanner.objectAt(r)
-            SystemStatus.beginRemoval(ComputerManager, r, h ? h.hostName : "")
-        }
         for (var i = hostScanner.count - 1; i >= 0; i--)
-            computerModel.deleteComputer(i)
+            computerModel.deleteComputer(hostScanner.objectAt(i).hostUuid)
         consoleConfig.preferredHost = ""
         consoleConfig.powerRelay = "{}"
         consoleConfig.favorites = "[]"
@@ -3909,40 +3917,19 @@ FocusScope {
     }
 
     // Oublier ce PC : son appairage Moonlight ET celui du Companion.
-    // LOG-01 : l'AppModel pointe sur l'hôte que deleteComputer() détruit. Le modèle est lâché
-    // AVANT (index -1) ; deleteComputer() retire la ligne tout de suite, mais ComputerManager ne
-    // retire et ne détruit l'hôte que dans un fil de travail (DeferredHostDeletionTask) : marqué
-    // d'abord (SystemStatus ne le lit plus), le PC actif n'est choisi à nouveau qu'une fois l'hôte
-    // sorti de getComputers() (forgetPoll), quand les index ne bougent plus.
+    // LOG-01 : l'AppModel est lâché avant (index -1), et le PC actif n'est choisi à nouveau qu'une
+    // fois la ligne retirée, quand les index ne bougent plus.
     property bool forgettingHost: false
-    property string forgottenHost: ""
     function forgetHost() {
         CompanionClient.forgetHost()
-        var index = home.activeComputerIndex
-        if (index < 0) return
-        var host = hostScanner.objectAt(index)
-        forgottenHost = host ? host.hostName : ""
-        SystemStatus.beginRemoval(ComputerManager, index, forgottenHost)
+        var host = activeComputerIndex >= 0 ? hostScanner.objectAt(activeComputerIndex) : null
+        if (!host) return
+        var uuid = host.hostUuid
         forgettingHost = true
         activeComputerIndex = -1            // rebuildAppModel() : plus de modèle sur cet hôte
-        home.computerModel.deleteComputer(index)
-        forgetPoll.waited = 0
-        forgetPoll.restart()
-    }
-    Timer {
-        id: forgetPoll
-        property int waited: 0
-        interval: Theme.forgetPollInterval
-        repeat: true
-        onTriggered: {
-            waited += interval
-            var gone = !SystemStatus.removalPending(ComputerManager)
-            if (!gone && waited < Theme.forgetMaxWait) return
-            stop()
-            home.forgettingHost = false
-            if (gone) home.pickActiveComputer()
-            else console.warn("[console-ui] \"" + home.forgottenHost + "\" toujours connu de ComputerManager : aucun PC actif")
-        }
+        computerModel.deleteComputer(uuid)
+        forgettingHost = false
+        pickActiveComputer()
     }
 
     // --- Réglages plein écran (« Tous les réglages » des options) ---
