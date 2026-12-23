@@ -47,6 +47,7 @@ extern "C" int chmod(const char* path, mode_t mode) noexcept
     return int(::syscall(SYS_fchmodat, AT_FDCWD, path, mode));
 }
 
+#include "backend/identitymanager.h"
 #define private public
 #include "companionclient.h"
 #undef private
@@ -108,6 +109,7 @@ class CompanionSecurityTest : public QObject
     Q_OBJECT
 private slots:
     void initTestCase() {
+        qputenv("CLIENT_KEY_ALGORITHM", "EC");              // identité de la console : sans l'attente d'une clé RSA
         QCoreApplication::setOrganizationName(QStringLiteral("CocoTest"));
         QCoreApplication::setApplicationName(QStringLiteral("CompanionSecurityTest"));
         QSettings().clear();
@@ -542,6 +544,73 @@ private slots:
         client.connectEvents();
         QTest::qWait(300);
         QVERIFY(host.received.isEmpty());                // plus aucune requête authentifiée
+    }
+    static QByteArray identity() {
+        return IdentityManager::get()->getSslConfig().localCertificate().digest(QCryptographicHash::Sha256).toHex();
+    }
+    // « Oublier ce PC » : le PC le sait (DELETE /v1/pair, jeton et empreinte du certificat Moonlight), sans
+    // que la console attende ; un autre certificat que celui épinglé ne reçoit jamais le jeton.
+    void oubliDitAuPc() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        host.answer = [](const QByteArray& r) { return r.contains("DELETE /v1/pair ") ? http(204, "") : QByteArray(); };
+        CompanionClient client;
+        host.pair(client);
+        client.refreshLibrary();                            // requête ordinaire : la même empreinte
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("GET /v1/library"), 10000);
+        QVERIFY(host.received.toLower().contains("x-console-cert: " + identity() + "\r\n"));
+        host.received.clear();
+        client.forgetHost();
+        QVERIFY(!client.paired());                          // oublié ici tout de suite
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("\r\n\r\n"), 10000);
+        QVERIFY(host.received.startsWith("DELETE /v1/pair "));
+        QVERIFY(host.received.contains("Bearer jeton\r\n"));
+        QVERIFY(host.received.toLower().contains("x-console-cert: " + identity() + "\r\n"));
+        QTRY_COMPARE_WITH_TIMEOUT(client.findChildren<QNetworkAccessManager*>().size(), 1, 5000);
+        QVERIFY(client.m_pinnedFingerprint.isEmpty() && client.m_certFingerprint.isEmpty());
+
+        host.received.clear();
+        host.pair(client);
+        client.m_pinnedFingerprint = QString(64, QLatin1Char('a'));
+        client.forgetHost();
+        QTRY_COMPARE_WITH_TIMEOUT(client.findChildren<QNetworkAccessManager*>().size(), 1, 10000);
+        QVERIFY2(host.received.isEmpty(), "jeton envoyé à un certificat inattendu");
+    }
+    // Remise à zéro : l'ancienne identité quitte le disque aussitôt, la neuve la remplace et y est gardée.
+    void remiseAZeroChangeDIdentite() {
+        const QByteArray before = identity(), key = IdentityManager::get()->getPrivateKey();
+        const QString id = IdentityManager::get()->getUniqueId();
+        QCOMPARE(QSettings().value(QStringLiteral("key")).toByteArray(), key);
+        CompanionClient client;
+        client.renewIdentity();
+        QVERIFY(QSettings().value(QStringLiteral("key")).toByteArray() != key);
+        QTRY_VERIFY_WITH_TIMEOUT(identity() != before, 20000);
+        auto* now = IdentityManager::get();
+        QVERIFY(now->getPrivateKey() != key && now->getUniqueId() != id && !now->getUniqueId().isEmpty());
+        QCOMPARE(QSettings().value(QStringLiteral("certificate")).toByteArray(), now->getCertificate());
+        QCOMPARE(QSettings().value(QStringLiteral("key")).toByteArray(), now->getPrivateKey());
+        QCOMPARE(QSettings().value(QStringLiteral("uniqueid")).toString(), now->getUniqueId());
+    }
+    // Les magasins à reconnecter viennent avec la bibliothèque, restent dans son cache, et un Companion
+    // qui ne les connaît pas n'en annonce aucun.
+    void magasinsAReconnecter() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        QByteArray body = R"({"etag":"a","games":[],"reconnect":["Steam"]})";
+        host.answer = [&](const QByteArray& r) { return r.contains("GET /v1/library") ? http(200, body) : QByteArray(); };
+        CompanionClient client;
+        host.pair(client);
+        QSignalSpy changed(&client, &CompanionClient::libraryChanged);
+        client.refreshLibrary();
+        QTRY_COMPARE_WITH_TIMEOUT(changed.size(), 1, 10000);
+        QCOMPARE(client.reconnect(), QStringList{ QStringLiteral("Steam") });
+        client.persist();
+        QCOMPARE(CompanionClient().reconnect(), QStringList{ QStringLiteral("Steam") });
+        body = R"({"etag":"b","games":[]})";
+        client.refreshLibrary();
+        QTRY_COMPARE_WITH_TIMEOUT(changed.size(), 2, 10000);
+        QVERIFY(client.reconnect().isEmpty());
+        client.forgetHost();
     }
     // PC qui démarre : la connexion acceptée par le système mais sans réponse (Companion pas encore là) est
     // abandonnée puis refaite, au lieu de bloquer les suivantes.

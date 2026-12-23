@@ -4,6 +4,7 @@
 #include <QUuid>
 #include "micstreamer.h"
 #include "audiomixerclient.h"
+#include "consoleidentity.h"
 #include "downloadprotocol.h"
 #include "wskeepalive.h"
 
@@ -76,6 +77,9 @@ static const char* kServiceType     = "_hostcompanion._tcp.local.";
 
 // Dans le dossier de cache : la dernière bibliothèque reçue, et les images de fond.
 static const char* kLibraryFile     = "/library.json";
+
+// En-tête des requêtes authentifiées : qui est cette console pour Apollo (protocol.md §2).
+static const char* kCertHeader      = "X-Console-Cert";
 
 CompanionClient::CompanionClient(QObject* parent)
     : QObject(parent),
@@ -224,6 +228,7 @@ void CompanionClient::loadPersisted()
             const QJsonObject saved = QJsonDocument::fromJson(file.readAll()).object();
             m_libraryGames = saved.value(QStringLiteral("games")).toArray();
             m_libraryEtag = saved.value(QStringLiteral("etag")).toString();
+            m_reconnect = saved.value(QStringLiteral("reconnect")).toVariant().toStringList();
             cacheMedia();
         }
     }
@@ -492,8 +497,44 @@ void CompanionClient::updateMic()
     }
 }
 
+// DELETE /v1/pair : le PC oublie la console, et Apollo aussi. Sans attendre : éteint, il le saura au menu
+// « Désappairer » de HostCompanion. À part de m_nam, dont forgetHost() coupe les requêtes et oublie le
+// certificat épinglé : le jeton ne part qu'au certificat attendu, retenu ici.
+void CompanionClient::unpairFromHost()
+{
+    if (m_token.isEmpty() || m_hostAddress.isNull() || m_pinnedFingerprint.isEmpty()) {
+        return;
+    }
+    auto* nam = new QNetworkAccessManager(this);
+    const auto expected = [pin = m_pinnedFingerprint](QNetworkReply* reply) {
+        const auto cert = reply->sslConfiguration().peerCertificate();
+        return !cert.isNull() && pin.compare(QString::fromLatin1(cert.digest(QCryptographicHash::Sha256).toHex()), Qt::CaseInsensitive) == 0;
+    };
+    connect(nam, &QNetworkAccessManager::sslErrors, nam, [expected](QNetworkReply* reply) {
+        if (expected(reply)) reply->ignoreSslErrors();
+    });
+    connect(nam, &QNetworkAccessManager::encrypted, nam, [expected](QNetworkReply* reply) {
+        if (!expected(reply)) reply->abort();
+    });
+    connect(nam, &QNetworkAccessManager::finished, nam, [nam](QNetworkReply* reply) {
+        qInfo() << "CompanionClient: oubli demandé au PC :"
+                << reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() << reply->error();
+        nam->deleteLater();
+    });
+    QNetworkRequest req = authedRequest(QStringLiteral("/v1/pair"));
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    req.setTransferTimeout(10000);
+    nam->deleteResource(req);
+}
+
+void CompanionClient::renewIdentity()
+{
+    ConsoleIdentity::renew();
+}
+
 void CompanionClient::forgetHost()
 {
+    unpairFromHost();
     disconnectEvents();
     if (m_ws) {
         m_ws->disconnect(this);
@@ -531,6 +572,7 @@ void CompanionClient::forgetHost()
     m_pairingId.clear();
     m_libraryGames = QJsonArray();
     m_libraryEtag.clear();
+    m_reconnect.clear();
     QFile::remove(m_cacheDir + QLatin1String(kLibraryFile));
     emit libraryChanged();
     persist();
@@ -609,6 +651,7 @@ QNetworkRequest CompanionClient::authedRequest(const QString& path) const
     QNetworkRequest req(QUrl(baseUrl() + path));
     if (!m_token.isEmpty()) {
         req.setRawHeader("Authorization", QByteArray("Bearer ") + m_token.toUtf8());
+        req.setRawHeader(kCertHeader, ConsoleIdentity::fingerprint());
     }
     return req;
 }
@@ -657,6 +700,7 @@ void CompanionClient::refreshLibrary()
         const QJsonObject obj = doc.object();
         if (http != 200 || !doc.isObject() || !obj.value(QStringLiteral("games")).isArray()) return;
         m_libraryGames = obj.value(QStringLiteral("games")).toArray();
+        m_reconnect = obj.value(QStringLiteral("reconnect")).toVariant().toStringList();
         // L'en-tête ETag (avec guillemets) sert le If-None-Match ; repli sur le corps.
         const QByteArray etagHeader = reply->rawHeader("ETag");
         m_libraryEtag = etagHeader.isEmpty()
@@ -669,6 +713,7 @@ void CompanionClient::refreshLibrary()
             file.write(QJsonDocument(QJsonObject{
                 { QStringLiteral("etag"), m_libraryEtag },
                 { QStringLiteral("games"), m_libraryGames },
+                { QStringLiteral("reconnect"), QJsonArray::fromStringList(m_reconnect) },
             }).toJson(QJsonDocument::Compact));
             file.commit();
         }
@@ -1128,6 +1173,7 @@ void CompanionClient::connectEvents()
     url.setPath(QStringLiteral("/v1/events"));
     QNetworkRequest request(url);
     request.setRawHeader("Authorization", QByteArray("Bearer ") + m_token.toUtf8());
+    request.setRawHeader(kCertHeader, ConsoleIdentity::fingerprint());
     m_ws->open(request);
     m_connectTimer->start(m_connectTimeoutMs);
 }

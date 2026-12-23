@@ -59,6 +59,8 @@ class CompanionClient : public QObject
     Q_PROPERTY(QString certFingerprint READ certFingerprint NOTIFY stateChanged)
     Q_PROPERTY(bool paired READ paired NOTIFY stateChanged)
     Q_PROPERTY(QString libraryEtag READ libraryEtag NOTIFY libraryChanged)
+    // Magasins dont le compte était connecté sur le PC et ne l'est plus (« Steam »…), selon /v1/library.
+    Q_PROPERTY(QStringList reconnect READ reconnect NOTIFY libraryChanged)
     // Langue de la console (fr, en) : les fiches de /v1/library dans cette langue (protocol.md §3).
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(qint64 hostFreeBytes READ hostFreeBytes NOTIFY hostStorageChanged)   // -1 : inconnue
@@ -84,6 +86,7 @@ public:
     QString certFingerprint() const { return m_certFingerprint; }
     bool paired() const { return !m_token.isEmpty(); }
     QString libraryEtag() const { return m_libraryEtag; }
+    QStringList reconnect() const { return m_reconnect; }
     QString language() const { return m_language; }
     void setLanguage(const QString& language);
     bool eventsConnected() const { return m_eventsConnected; }
@@ -105,8 +108,11 @@ public:
     // POST /v1/pair/confirm { pairingId, code }. Succès → token persisté + paired().
     Q_INVOKABLE void confirmPairing(const QString& code);
 
-    // Oublie le host appairé (token, fingerprint, adresse) — « Oublier ce PC ».
+    // Oublie le host appairé (token, fingerprint, adresse) — « Oublier ce PC » — et le lui dit
+    // (DELETE /v1/pair), sans attendre sa réponse.
     Q_INVOKABLE void forgetHost();
+    // Remise à zéro de la console : nouvelle identité Moonlight (ConsoleIdentity::renew). Après forgetHost().
+    Q_INVOKABLE void renewIdentity();
 
     // --- Tranche 2 : bibliothèque + événements ---
 
@@ -268,6 +274,7 @@ private:
     void persist();
     void sendLaunchCancel(const QString& sessionId);
     void revokePairing();
+    void unpairFromHost();
     void emitReady(const QString& sessionId, const QString& apolloAppId);   // une fois par session
     void cacheMedia();                        // indexe le cache, télécharge ce qui manque
     bool storeImage(const QByteArray& bytes, const QString& file); // image valide, cache sous 256 Mo
@@ -331,6 +338,7 @@ private:
     // Bibliothèque (snapshot + etag), gardée sur disque pour être là dès le démarrage
     QJsonArray m_libraryGames;
     QString m_libraryEtag;
+    QStringList m_reconnect;
     QString m_language = QStringLiteral("fr");
 
     // Cache disque : bibliothèque et images de fond (QStandardPaths::CacheLocation)
