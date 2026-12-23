@@ -1,11 +1,17 @@
 # Passation — console-ui : fiabilité, bugs graphiques, manettes, dépôt public
 
-Updated: 2026-12-22
+Updated: 2026-12-23
 Project: CocoOS
 Branch: console-ui
 Base: 091c2364231e646f0aac7fd4c0d06260dcce94f8
 
 Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
+
+## 23/12 — désappairage et magasins à reconnecter (branche `correctif/desappairage`, pas fusionnée)
+
+- « Oublier ce PC » et la remise à zéro préviennent le PC (`DELETE /v1/pair`) : le désappairage retire aussi l'accès au flux. PC éteint : l'oubli local se fait quand même.
+- Chaque requête authentifiée porte `X-Console-Cert`, l'empreinte du certificat Moonlight (`backend/consoleidentity.h`). La remise à zéro donne une identité Moonlight neuve à la console, sans toucher `identitymanager.*` (upstream). `reconnect` de `/v1/library` : les magasins déconnectés sur le PC. Une bulle à l'accueil, une fois par déconnexion (`consoleConfig.reconnectShown`), et une ligne « Reconnecter Steam » dans Réglages › PC et streaming.
+- Va avec la branche du même nom de HostCompanion ; avec un ancien Companion, rien ne change. **NON EXÉCUTÉ :** un vrai PC, une vraie remise à zéro, Windows.
 ## 22/12 — relais d'alimentation, code oublié, micro en jeu (dans `console-ui` le 22/12)
 
 - **Relais** (`PowerRelay.qml`) : LAN Panel (dépôt frère de Coco, sur un Raspberry Pi 1) allume le PC par Wake-on-LAN local et l'éteint par SSH (`shutdown /s`). La console lui parle en HTTP (`POST /wake/<nom>`, `POST /shutdown/<nom>`, `GET /api/status`) : rien de neuf côté HostCompanion. LAN Panel n'a pas d'authentification : réseau local ou Tailscale seulement.
@@ -44,11 +50,7 @@ Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 - **Dépôt public (22/12, accord de Coco) :** historique réécrit (`git filter-branch`) sur toutes les branches locales et publiées : auteur « Marco Cirou » avec l'adresse GitHub masquée (réglée dans la config du dépôt), lignes de co-signature automatiques retirées des messages, IP Tailscale et 2e compte Steam remplacés dans les fichiers. Les commits upstream gardent leurs identifiants. Branches publiées remplacées par leur version nettoyée ; une ancienne branche d'outillage (déjà dans `console-ui`) supprimée de GitHub. Sauvegarde d'avant : `CONSOLE DIY/sauvegardes/CocoOS-avant-nettoyage-2026-12-22.bundle` ; `refs/original/*` gardées en local. **Les identifiants de commit cités dans les sections plus anciennes et dans l'historique de `next_steps.md` sont ceux d'avant la réécriture.**
 - **À vérifier en vrai :** roulette (12 par tour, seuil aux trois quarts), légende « RB Page », glyphes ←→, vitesse du titre, couleur de la coche ; reconnexions de la manette Bluetooth ; Orange Pi.
 
-## 21/12 — revue de fiabilité (dans `console-ui` le 22/12)
-
-- Client, accueil, téléchargements, harnais, HostCompanion `4380574` déployé sur DJINGER : détail dans `git show f0909f5c:docs/ai/HANDOFF.md`. Harnais : garder les lots (un état fuit d'un test à l'autre). Essais réels toujours à faire.
-
-Sections plus anciennes (15-16/12, nuit du 14/12, 13/12) : `git log -p -- docs/ai/HANDOFF.md`.
+Harnais : garder les lots (un état fuit d'un test à l'autre). Sections plus anciennes (revue de fiabilité du 21/12, 15-16/12, nuit du 14/12, 13/12) : `git log -p -- docs/ai/HANDOFF.md`.
 
 ## Objectif
 
@@ -56,7 +58,6 @@ Console « j'allume, je joue » fiable et lisible à la manette ; flux stable et
 
 ## Termine
 
-- 22/12 : 22 suggestions de design.
 - 21-22/12 : revue de fiabilité, 44 défauts graphiques, manettes (lecture 10 ms, stick bloqué, roulette), carrousel après RB / LB, sons, harnais (vidéos, bus privé) ; fusion dans `console-ui` ; dépôt public nettoyé.
 - Avant (historique Git de ce fichier) : coupures et gel du flux, latence phase 1, accueil, thème clair, profils niveaux 1 et 2, première configuration, lancement plus rapide (GMod 5,5-6,2 s), accueil au repos à 2 % d'un cœur.
 
@@ -73,8 +74,7 @@ Console « j'allume, je joue » fiable et lisible à la manette ; flux stable et
 ## Tests
 
 22/12, `integration/2026-12-22` : builds embedded et vanilla PASS, `test.sh` 51/51, `test-mic.sh` (54 + 6), `tst_system` 23/23, `tst_companionclient` 24/24, `i18n.sh --check` PASS. NON EXÉCUTÉ : application réelle, vrai flux, réveil et extinction réels.
-22/12, `design/suggestions` réunie : build embedded PASS, `test.sh` 49/49 PASS, `i18n.sh --check` PASS.
-22/12, Fedora 43, `revue/graphisme` (= `console-ui` à la fusion) : build embedded PASS, `scripts/dev/test.sh` 48/48 PASS, `tst_system` 22/22 PASS ; harnais 371-379 Mo au pic. NON EXÉCUTÉ : build vanilla depuis le 16/12, Orange Pi, coût CPU de la lecture 10 ms, vrai flux depuis la revue.
+23/12, `correctif/desappairage` : build embedded PASS, `tst_companionclient` 28/28 PASS, `test.sh` 51/51 PASS, `smoke.sh` et `i18n.sh --check` PASS.
 Essayer la première configuration sans toucher à la console : copier `Moonlight.conf` dans un dossier, y mettre `setupDone=false`, lancer `XDG_CONFIG_HOME=<dossier> app/moonlight` ; pas « Réinitialiser la console » (elle oublie DJINGER).
 
 ## Problemes
