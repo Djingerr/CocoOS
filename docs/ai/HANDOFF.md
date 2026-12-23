@@ -12,7 +12,7 @@ Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 - Un PC est désigné par son `uuid`, plus par son rang (`AppModel.initialize`, `deleteComputer`) ; `createSessionForApp` peut rendre `null` ; la session est libérée par le C++ (`readyForDeletion` a disparu). La suppression d'un PC est immédiate en amont : notre attente (`beginRemoval`, `removalPending`) est retirée.
 - Identité stable (`serverId`) : un PC déjà appairé est migré sans réseau et garde son `uuid`. Apollo réinstallé devient un autre PC, à réappairer (`pickActiveComputer`).
 - Connexion coupée : l'événement SDL 106 d'amont passe par le rideau de CocoOS ; nos codes sont désormais 1000 et 1001 (106 était pris).
-- Preuves : builds embedded et vanilla, `test.sh` 51/51, tests C++, vrai PC resté appairé. **NON EXÉCUTÉ :** un vrai flux, une coupure en jeu, Windows.
+- Preuves : builds embedded et vanilla, `test.sh` 51/51, tests C++, vrai PC resté appairé ; un vrai jeu (Brawlhalla) lancé, affiché puis fermé, rideau levé sur une image du jeu, fin de flux propre. **NON EXÉCUTÉ :** manette et son jugés par quelqu'un, une coupure en jeu, Windows.
 - Le hook `pre-commit` refuse une fusion d'amont avec conflit : `--no-verify` accordé par Coco pour celle-là seulement.
 
 ## 23/12 — désappairage et magasins à reconnecter (dans `console-ui` le 23/12)
