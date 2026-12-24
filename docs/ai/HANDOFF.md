@@ -7,7 +7,7 @@ Base: dd2cf591331786192409f7307c98a3ae7a2d8eba
 
 Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 
-## 24/12 — versions et rapport de dépannage (branche `depannage/versions-journaux`, pas fusionnée)
+## 24/12 — versions et rapport de dépannage (dans `console-ui` le 24/12)
 
 - **Versions** (`backend/version.h` : version de CocoOS, protocoles compris) : `/v1/info` donne `v` et `vMin`. Sans version en commun, `CompanionClient.tooOld` (`host` ou `console`) : ni bibliothèque ni événements, les jeux partent en direct ; l'île de la barre du haut, Réglages › PC et streaming et l'écran d'appairage disent lequel mettre à jour. Nouvel essai toutes les 5 s.
 - **Journal** (`backend/consolelog.h`) : `~/.local/share/<organisation>/<application>/journaux/`, un fichier par démarrage, 10 gardés, 2 Mo chacun ; la sortie d'erreur reste. « Fermeture normale » en dernière ligne, sinon arrêt brutal.

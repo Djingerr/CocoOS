@@ -1960,8 +1960,8 @@ The game is still running on the PC.</translation>
     </message>
     <message>
         <location filename="../ConsoleHome.qml" line="3926"/>
-        <source>Téléchargez-le, puis envoyez-le à la personne qui vous aide, par message ou par e-mail. Mots de passe et comptes en sont retirés.</source>
-        <translation>Download it, then send it to the person helping you, by message or email. Passwords and accounts are removed from it.</translation>
+        <source>Téléchargez-le, puis envoyez-le à la personne qui vous aide. Il cite vos jeux et vos appareils ; mots de passe et adresses e-mail en sont retirés.</source>
+        <translation>Download it, then send it to the person helping you. It names your games and devices; passwords and email addresses are removed.</translation>
     </message>
     <message>
         <location filename="../ConsoleHome.qml" line="3927"/>

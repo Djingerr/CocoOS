@@ -3923,7 +3923,7 @@ FocusScope {
             if (!settingsScreen.opened) return          // parti entre-temps
             if (path === "") return homeScreen.toast(qsTr("Le rapport n'a pas pu être écrit."))
             if (!PhoneUpload.offer(qsTr("Rapport de dépannage"),
-                                   qsTr("Téléchargez-le, puis envoyez-le à la personne qui vous aide, par message ou par e-mail. Mots de passe et comptes en sont retirés."),
+                                   qsTr("Téléchargez-le, puis envoyez-le à la personne qui vous aide. Il cite vos jeux et vos appareils ; mots de passe et adresses e-mail en sont retirés."),
                                    qsTr("Télécharger le rapport"), path, "rapport-cocoos-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmm") + ".txt"))
                 return homeScreen.toast(qsTr("Pas de réseau : impossible d'afficher le code."))
             home.phoneReport = true
