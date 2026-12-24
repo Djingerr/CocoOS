@@ -43,6 +43,7 @@ FocusScope {
     property alias hostName: status.hostName
     property alias connected: status.connected
     property alias companionMissing: status.companionMissing   // PC joignable, Companion non (StatusBar)
+    property alias companionTooOld: status.companionTooOld
     property alias hostState: status.hostState       // "asleep", "offline", "waking", "online" (StatusBar)
     property alias waking: hero.waking               // le bouton Jouer suit le réveil du PC
     // PC hors ligne (EtatHorsLigne) : carrousel grisé, et son message à la place du bloc titre.

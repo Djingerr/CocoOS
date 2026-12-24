@@ -761,6 +761,50 @@ Item {
             CompanionClient.reconnect = []
         }
 
+        // Versions incompatibles : dit lequel mettre à jour, dans les Réglages et à la place du code d'appairage.
+        function test_5i8_tooOld() {
+            var row = function() {
+                return home.settingsPages.find(function(p) { return p.key === "pc" }).rows.find(function(r) { return r.key === "tooold" })
+            }
+            home.openSettings("pc")
+            compare(row(), undefined)
+            CompanionClient.tooOld = "host"
+            verify(row().sub.indexOf("HostCompanion est trop ancien sur Djinger") === 0 && row().inert)
+            compare(home.pcSilentText, row().sub)
+            CompanionClient.tooOld = "console"
+            verify(row().sub.indexOf("Cette console est trop ancienne pour Djinger") === 0)
+            CompanionClient.tooOld = ""
+            compare(row(), undefined)
+            find(home, "contentFocused").close()
+        }
+
+        // Rapport de dépannage : demandé une fois, puis son code QR, sans la saisie à la manette des clés ; B le referme.
+        function test_5i9_report() {
+            var row = function() {
+                return home.settingsPages.find(function(p) { return p.key === "general" }).rows.find(function(r) { return r.key === "report" })
+            }
+            home.openSettings("general")
+            var asked = CompanionClient.reports
+            home.settingAction("report")
+            home.settingAction("report")                        // double appui
+            compare(CompanionClient.reports, asked + 1)
+            verify(!row().action)
+            CompanionClient.reportReady("/x/rapport.txt")
+            verify(row().action)
+            compare(PhoneUpload.offered, "/x/rapport.txt")
+            var phone = find(home, "typeable")
+            verify(phone.opened && !phone.typeable)
+            keyClick(Qt.Key_Escape)
+            verify(!phone.opened && phone.typeable)
+            compare(PhoneUpload.url, "")
+            home.settingAction("report")
+            CompanionClient.reportReady("")                     // disque plein
+            verify(!phone.opened)
+            tryVerify(function() { return toastSaid().indexOf("Le rapport n'a pas pu") === 0 }, 3000)
+            toast().shown = false
+            find(home, "contentFocused").close()
+        }
+
         // Mise à jour du PC : dite une fois par version, lancée depuis les Réglages, finie quand le PC revient à jour.
         function test_5i7_hostUpdate() {
             var row = function() {

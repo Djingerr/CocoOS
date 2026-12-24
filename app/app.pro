@@ -446,6 +446,8 @@ embedded {
     HEADERS += gui/console/backend/wifisetup.h
     SOURCES += gui/console/backend/phoneupload.cpp
     HEADERS += gui/console/backend/phoneupload.h
+    SOURCES += gui/console/backend/supportreport.cpp
+    HEADERS += gui/console/backend/supportreport.h gui/console/backend/consolelog.h gui/console/backend/version.h
     SOURCES += gui/console/backend/micstreamer.cpp gui/console/backend/miccontroller.cpp gui/console/backend/micsystem.cpp
     HEADERS += gui/console/backend/micstreamer.h gui/console/backend/miccontroller.h gui/console/backend/micsystem.h
     SOURCES += gui/console/backend/audiomixerclient.cpp

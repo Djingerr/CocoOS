@@ -74,6 +74,7 @@
 #include "gui/console/backend/wifisetup.h"
 #include "gui/console/backend/phoneupload.h"
 #include "gui/console/backend/singleinstance.h"
+#include "gui/console/backend/consolelog.h"
 #endif
 
 #if defined(Q_OS_WIN32)
@@ -113,6 +114,10 @@ static QFile* s_LoggerFile;
 extern "C" bool g_DisableDrmHooks;
 #endif
 
+#ifdef CONSOLE_UI
+static ConsoleLog::Writer s_ConsoleLog;
+#endif
+
 class LoggerTask : public QRunnable
 {
 public:
@@ -130,6 +135,9 @@ public:
         QMutexLocker locker(&s_SyncLoggerMutex);
         s_LoggerStream << m_Msg;
         s_LoggerStream.flush();
+#ifdef CONSOLE_UI
+        s_ConsoleLog.write(m_Msg);
+#endif
     }
 
 private:
@@ -536,6 +544,9 @@ int main(int argc, char *argv[])
     // Serialize log messages on a single thread
     s_LoggerThread.setMaxThreadCount(1);
     s_LoggerTime.start();
+#ifdef CONSOLE_UI
+    s_ConsoleLog.open(ConsoleLog::folder());
+#endif
 
     // Register our logger with all libraries
 #if SDL_VERSION_ATLEAST(3, 0, 0)
@@ -1178,6 +1189,9 @@ int main(int argc, char *argv[])
 
     // Wait for pending log messages to be printed
     s_LoggerThread.waitForDone();
+#ifdef CONSOLE_UI
+    s_ConsoleLog.write(QStringLiteral("Fermeture normale\n"));    // absente : arrêt brutal
+#endif
 
 #ifdef Q_OS_WIN32
     // Without an explicit flush, console redirection for the list command

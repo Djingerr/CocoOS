@@ -10,6 +10,7 @@ QtObject {
     property var batteryDetails: ({ minutes: 194, watts: 6.8, status: "Discharging" })
     property var wifi: ({ ssid: "Maison-5G", strength: 86, secured: true, frequency: 5180, bitrate: 866 })
     property string deviceName: "Console de Coco"
+    property string version: "0.2.0"
     property var powerActions: ["suspend", "reboot", "poweroff"]
     property string lastPower: ""
     property bool desktopApp: false       // vrai sur Windows

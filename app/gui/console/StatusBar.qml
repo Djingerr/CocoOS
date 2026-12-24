@@ -237,10 +237,14 @@ Item {
     // Le PC répond mais pas son Companion (session Windows fermée…) : jaquettes seules,
     // ni temps de jeu ni téléchargements. Dit une fois par épisode, après le délai de reconnexion.
     property bool companionMissing: false
+    // …ou les deux ne se comprennent pas : "host" ou "console", celui qu'il faut mettre à jour (CompanionClient.tooOld).
+    property string companionTooOld: ""
     Timer {
         interval: Theme.companionWait
         running: root.connected && root.companionMissing && root.notificationsAllowed
-        onTriggered: root.notify({ icon: "host", accent: true, title: qsTr("Informations du PC indisponibles"),
+        onTriggered: root.notify({ icon: "host", accent: true, title: root.companionTooOld === "host" ? qsTr("Mettez à jour HostCompanion sur le PC")
+                                        : root.companionTooOld === "console" ? qsTr("Mettez à jour la console")
+                                        : qsTr("Informations du PC indisponibles"),
                                    text: qsTr("Les jeux se lancent quand même") })
     }
 

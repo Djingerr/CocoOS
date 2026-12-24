@@ -31,6 +31,10 @@ public:
     Q_INVOKABLE bool start(const QString& title, const QString& hint, const QString& button,
                            const QString& done, int maxWidth, int maxHeight,
                            const QString& smallWarning = QString());
+    // Dans l'autre sens : une page qui donne le fichier texte `path` à télécharger, sous le nom `fileName` (ASCII).
+    // Ouverte jusqu'à stop() ou 10 minutes : un téléphone le demande parfois deux fois. false : pas de réseau, ou illisible.
+    Q_INVOKABLE bool offer(const QString& title, const QString& hint, const QString& button,
+                           const QString& path, const QString& fileName);
     Q_INVOKABLE void stop();
 
     // Range une image reçue (`path`, fichier temporaire) dans les données de la console, sous le nom
@@ -46,13 +50,17 @@ signals:
 
 private:
     void readRequest(QTcpSocket* socket);
-    void reply(QTcpSocket* socket, const QByteArray& status, const QByteArray& body = QByteArray());
+    void reply(QTcpSocket* socket, const QByteArray& status, const QByteArray& body = QByteArray(),
+               const QByteArray& headers = "Content-Type: text/html; charset=utf-8\r\n");
+    bool listen();
 
     QTcpServer m_server;
     QTimer m_expiry;
     QHash<QTcpSocket*, QByteArray> m_requests;
     QByteArray m_path;                          // "/<jeton>"
     QByteArray m_page;
+    QByteArray m_file;                          // offer() : servi à "/<jeton>/<m_fileName>"
+    QByteArray m_fileName;
     QString m_url;
     bool m_text = false;
 };

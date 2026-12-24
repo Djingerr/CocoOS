@@ -1,12 +1,17 @@
 # Passation — console-ui : fiabilité, bugs graphiques, manettes, dépôt public
 
-Updated: 2026-12-23
+Updated: 2026-12-24
 Project: CocoOS
 Branch: console-ui
 Base: dd2cf591331786192409f7307c98a3ae7a2d8eba
 
 Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 
+## 24/12 — versions et rapport de dépannage (branche `depannage/versions-journaux`, pas fusionnée)
+
+- **Versions** (`backend/version.h` : version de CocoOS, protocoles compris) : `/v1/info` donne `v` et `vMin`. Sans version en commun, `CompanionClient.tooOld` (`host` ou `console`) : ni bibliothèque ni événements, les jeux partent en direct ; l'île de la barre du haut, Réglages › PC et streaming et l'écran d'appairage disent lequel mettre à jour. Nouvel essai toutes les 5 s.
+- **Journal** (`backend/consolelog.h`) : `~/.local/share/<organisation>/<application>/journaux/`, un fichier par démarrage, 10 gardés, 2 Mo chacun ; la sortie d'erreur reste. « Fermeture normale » en dernière ligne, sinon arrêt brutal.
+- **Rapport** (Réglages › Général) : `SupportReport` + celui du PC (`GET /v1/report`), nettoyé (mêmes règles que HostCompanion `ReportText.cs`, à changer ensemble), donné au téléphone par code QR (`PhoneUpload.offer`). Harnais : `do=tooold:host`, `do=settings:general,report`. **NON EXÉCUTÉ :** un vrai téléphone, un vrai PC trop ancien, Windows.
 ## 23/12 — mise à jour du PC depuis la console (dans `console-ui` le 24/12)
 
 - HostCompanion se met à jour seul quand personne ne joue ; `GET / POST /v1/update` et `UPDATE_STATE` (`CompanionClient.hostUpdate`) le montrent ici : une bulle à l'accueil, une fois par version (`consoleConfig.hostUpdateShown`), et « Mettre à jour <PC> » dans Réglages › PC et streaming, avec les nouveautés. `unmanaged` ou ancien Companion (404) : rien. Harnais : `do=hostupdate`. **NON EXÉCUTÉ :** une vraie mise à jour vue depuis la console.
@@ -16,7 +21,6 @@ Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 - Identité stable (`serverId`) : un PC déjà appairé est migré sans réseau et garde son `uuid`. Apollo réinstallé devient un autre PC, à réappairer (`pickActiveComputer`).
 - Connexion coupée : l'événement SDL 106 d'amont passe par le rideau de CocoOS ; nos codes sont désormais 1000 et 1001 (106 était pris).
 - Preuves : builds embedded et vanilla, `test.sh` 51/51, tests C++, vrai PC resté appairé ; un vrai jeu (Brawlhalla) lancé, affiché puis fermé, rideau levé sur une image du jeu, fin de flux propre. **NON EXÉCUTÉ :** manette et son jugés par quelqu'un, une coupure en jeu, Windows.
-
 ## 23/12 — désappairage et magasins à reconnecter (dans `console-ui` le 23/12)
 
 - « Oublier ce PC » et la remise à zéro préviennent le PC (`DELETE /v1/pair`) : le désappairage retire aussi l'accès au flux. PC éteint : l'oubli local se fait quand même.
@@ -25,12 +29,8 @@ Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 ## 22/12 — relais d'alimentation, code oublié, micro en jeu (dans `console-ui` le 22/12)
 
 - **Relais** (`PowerRelay.qml`) : LAN Panel (dépôt frère de Coco, sur un Raspberry Pi 1) allume le PC par Wake-on-LAN local et l'éteint par SSH (`shutdown /s`). La console lui parle en HTTP (`POST /wake/<nom>`, `POST /shutdown/<nom>`, `GET /api/status`) : rien de neuf côté HostCompanion. LAN Panel n'a pas d'authentification : réseau local ou Tailscale seulement.
-  - Réglages › PC et streaming › Relais d'alimentation : l'adresse (vide : retiré) ; une seule machine connue est prise d'office. `consoleConfig.powerRelay` : `{ address, machine, host, proven }`.
-  - `proven` : le relais a vu le PC éteint, puis le PC est venu en ligne après sa seule demande. Sans lui, « Éteindre le PC » n'est proposé nulle part (loin de la maison, le PC resterait éteint).
-  - Un relais qui accepte ne dit pas que Windows s'est éteint (la commande SSH finit après) : un document non enregistré peut bloquer l'arrêt, LAN Panel propose alors de forcer.
-  - Pas fait : « Éteindre » du menu en jeu n'éteint que la console.
+  - Réglages › PC et streaming › Relais d'alimentation : l'adresse (vide : retiré) ; une seule machine connue est prise d'office. `consoleConfig.powerRelay` : `{ address, machine, host, proven }`. `proven` : le relais a vu le PC éteint, puis le PC est venu en ligne après sa seule demande. Sans lui, « Éteindre le PC » n'est proposé nulle part (loin de la maison, le PC resterait éteint). Un relais qui accepte ne dit pas que Windows s'est éteint (la commande SSH finit après) : un document non enregistré peut bloquer l'arrêt, LAN Panel propose alors de forcer. Pas fait : « Éteindre » du menu en jeu n'éteint que la console.
 - **Code de profil oublié** : Y sur le pavé (même pendant l'attente) ; la liaison Companion refaite fait foi, l'ancien jeton reste jusqu'au succès. Sans HostCompanion : pas de solution. Chaque remise à zéro ajoute une ligne « Console » au menu du PC.
-- **Son `jeu_reconnexion`** : au retour du flux après une reconnexion automatique, joué par StreamMenu. `salon_bascule_tv` : aucun événement TV n'existe, pas branché.
 - **Micro en jeu** : `KEY_MICMUTE` lue dans l'événement SDL3 sous sdl2-compat (Wayland seulement ; rien avec un vrai SDL2) ; bouton micro d'une DualSense / Luna, décidé sur la manette qui l'envoie (ailleurs MISC1 reste la capture). La DualSense demande l'accès à `/dev/hidraw*` : règle udev à prévoir dans l'image. Une manette sans ce bouton (celle de Coco) : il faudrait un combiné, donc la couture `gamepad.cpp`.
 - **Volume, muet, luminosité réglés en jeu** : commandes dans un fil à elles (`SystemCommands`), Qt étant suspendu pendant le flux.
 - **Premier essai réel (22/12, 14 h)** : extinction et réveil par le relais OK. Lancer un jeu sur le PC éteint montrait le bureau, puis le flux était coupé 46 s après. Deux causes : la console n'attendait le Companion que 8 s (il arrive 10 à 20 s après Apollo) et partait en direct, sans rideau (`companionDue`, 90 s ; une connexion sans réponse est refaite après 15 s) ; côté PC, la synchro des apps faisait fermer la session par Apollo (HostCompanion `d984bde`). Rejoué à 16 h 28 : le jeu démarre et le flux tient, mais 10 s de bureau avant lui : le rideau se levait seul dès que le Companion se taisait 2 s (PC tout juste démarré), ou au bout de 45 s. Il ne se lève plus que sur la preuve : le PC voit le jeu couvrir l'écran **et** une image du flux n'est ni noire ni unie (5 s au plus) ; sinon « A : voir l'écran du PC » après 8 s, seule porte vers Windows avec une demande de Steam. Le menu ouvert pendant l'attente se pose sur l'image du jeu (`tst_streammenu`, `rideau_*`). Reste : sans Companion du tout, un lancement direct montre le bureau.
@@ -74,7 +74,7 @@ Console « j'allume, je joue » fiable et lisible à la manette ; flux stable et
 ## Tests
 
 22/12, `integration/2026-12-22` : builds embedded et vanilla PASS, `test.sh` 51/51, `test-mic.sh` (54 + 6), `tst_system` 23/23, `tst_companionclient` 24/24, `i18n.sh --check` PASS. NON EXÉCUTÉ : application réelle, vrai flux, réveil et extinction réels.
-23/12, `correctif/desappairage` : build embedded PASS, `tst_companionclient` 28/28 PASS, `test.sh` 51/51 PASS, `smoke.sh` et `i18n.sh --check` PASS. 23/12, synchro moonlight-qt : builds embedded et vanilla PASS, `test.sh` 51/51, `test-backend.sh` PASS, `smoke.sh` PASS. `maj/pc-client` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 7/7, `smoke.sh` et `i18n.sh --check` PASS.
+23/12, `correctif/desappairage` : build embedded PASS, `tst_companionclient` 28/28 PASS, `test.sh` 51/51 PASS, `smoke.sh` et `i18n.sh --check` PASS. 23/12, synchro moonlight-qt : builds embedded et vanilla PASS, `test.sh` 51/51, `test-backend.sh` PASS, `smoke.sh` PASS. `maj/pc-client` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 7/7, `smoke.sh` et `i18n.sh --check` PASS. 24/12, `depannage/versions-journaux` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 8/8, `smoke.sh` et `i18n.sh --check` PASS ; build vanilla entier NON EXÉCUTÉ (`main.cpp` seul compilé sans `CONSOLE_UI`).
 Essayer la première configuration sans toucher à la console : copier `Moonlight.conf` dans un dossier, y mettre `setupDone=false`, lancer `XDG_CONFIG_HOME=<dossier> app/moonlight` ; pas « Réinitialiser la console » (elle oublie DJINGER).
 
 ## Problemes
@@ -93,7 +93,7 @@ Essais réels par Coco (relais d'abord, chez lui) ; audit Orange Pi quand la car
 
 ## Commits
 
-Identifiants d'après la réécriture du 22/12 : `f808a992`…`9ee380c0` (revue), `faf45369`…`4d50f43b` (graphisme, manettes, carrousel, harnais), `71ad0792` (notes du flux).
+Depuis la réécriture du 22/12 : `f808a992`…`9ee380c0` (revue), `faf45369`…`4d50f43b` (graphisme, manettes, carrousel, harnais), `71ad0792` (notes du flux).
 
 ## Dependances croisees
 

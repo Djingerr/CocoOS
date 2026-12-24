@@ -170,6 +170,11 @@ QtObject {
     function fetchLibraries() { libraryFetches++ }
     property var hostUpdate: ({})       // mise à jour de HostCompanion sur le PC (/v1/update)
     property int hostUpdates: 0
+    property string hostVersion: ""
+    property string tooOld: ""          // "host" ou "console" : versions incompatibles
+    property int reports: 0
+    signal reportReady(string path)
+    function fetchReport() { reports++ }
     signal hostUpdateRefused(string code)
     function installHostUpdate() { hostUpdates++ }
     property var reconnect: []          // magasins à reconnecter sur le PC (/v1/library)

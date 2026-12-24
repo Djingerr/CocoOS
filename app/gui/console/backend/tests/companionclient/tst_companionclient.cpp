@@ -640,6 +640,75 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(client.hostUpdate().isEmpty(), 10000);
         client.forgetHost();
     }
+    // Une version du protocole en commun, ou l'une des deux est trop ancienne : le Companion n'est alors plus utilisé, sauf
+    // pour proposer sa mise à jour, et un appairage dit pourquoi il est refusé.
+    void versionsIncompatibles_data() {
+        QTest::addColumn<QByteArray>("versions");
+        QTest::addColumn<QString>("tooOld");
+        QTest::newRow("la même") << QByteArray(R"("v":1,"vMin":1)") << QString();
+        QTest::newRow("PC d'avant vMin") << QByteArray(R"("v":1)") << QString();
+        QTest::newRow("PC plus récent, compatible") << QByteArray(R"("v":3,"vMin":1)") << QString();
+        QTest::newRow("console trop ancienne") << QByteArray(R"("v":3,"vMin":2)") << QStringLiteral("console");
+        QTest::newRow("PC plus récent, sans vMin") << QByteArray(R"("v":2)") << QStringLiteral("console");
+        QTest::newRow("PC trop ancien") << QByteArray(R"("v":0,"vMin":0)") << QStringLiteral("host");
+    }
+    void versionsIncompatibles() {
+        QFETCH(QByteArray, versions);
+        QFETCH(QString, tooOld);
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        host.answer = [&](const QByteArray& r) {
+            return r.contains("/v1/info ") ? http(200, "{" + versions + R"(,"hostName":"PC","companionVersion":"9.8.7+abc"})")
+                 : r.contains("/v1/update ") ? http(200, R"({"state":"available","available":"9.9.9"})") : http(404);
+        };
+        CompanionClient client;
+        host.pair(client);
+        client.fetchInfo();
+        QTRY_COMPARE_WITH_TIMEOUT(client.hostVersion(), QStringLiteral("9.8.7+abc"), 10000);
+        QCOMPARE(client.tooOld(), tooOld);
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains(tooOld.isEmpty() ? "/v1/library" : "/v1/update"), 10000);
+        QCOMPARE(host.received.contains("/v1/library"), tooOld.isEmpty());
+        QCOMPARE(client.m_wantEvents, tooOld.isEmpty());
+        QVERIFY(client.paired());                           // l'association reste, pour après la mise à jour
+        if (tooOld.isEmpty()) { client.forgetHost(); return; }
+        QTRY_COMPARE_WITH_TIMEOUT(client.hostUpdate().value(QStringLiteral("available")).toString(), QStringLiteral("9.9.9"), 10000);
+        QSignalSpy refused(&client, &CompanionClient::pairingFailed);
+        versions = R"("v":1,"vMin":1)";                     // mis à jour : tout revient
+        client.startPairing(QStringLiteral("Console"));
+        QCOMPARE(refused.value(0).value(0).toString(), tooOld.toUpper() + QStringLiteral("_TOO_OLD"));
+        QTRY_VERIFY_WITH_TIMEOUT(client.tooOld().isEmpty() && client.m_wantEvents, 10000);
+        client.forgetHost();
+        QVERIFY(client.hostVersion().isEmpty());
+    }
+    // Rapport de dépannage : celui du PC à la suite de celui de la console, ou la raison de son absence.
+    void rapport() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        int status = 200;
+        host.answer = [&](const QByteArray& r) { return r.contains("GET /v1/report ") ? http(status, "JOURNAUX DU PC é") : QByteArray(); };
+        CompanionClient client;
+        QSignalSpy ready(&client, &CompanionClient::reportReady);
+        const auto written = [&]() {
+            if (ready.isEmpty() && !ready.wait(20000)) return QString();
+            QFile file(ready.takeFirst().at(0).toString());
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+        };
+        client.fetchReport();                               // jamais associée
+        QVERIFY(written().contains(QStringLiteral("Aucun HostCompanion associé")));
+        host.pair(client);
+        client.fetchReport();
+        const QString both = written();
+        QVERIFY(both.startsWith(QStringLiteral("RAPPORT DE DÉPANNAGE, CONSOLE")) && both.contains(QStringLiteral("JOURNAUX DU PC é")));
+        QVERIFY(!both.contains(QStringLiteral("jeton")));
+        status = 404;
+        client.fetchReport();
+        QVERIFY(written().contains(QStringLiteral("trop ancien pour en faire un")));
+        host.server.close();
+        client.m_port = 1;                                  // PC injoignable
+        client.fetchReport();
+        QVERIFY(written().contains(QStringLiteral("Rapport du PC absent")));
+        client.forgetHost();
+    }
     // PC qui démarre : la connexion acceptée par le système mais sans réponse (Companion pas encore là) est
     // abandonnée puis refaite, au lieu de bloquer les suivantes.
     void connexionSansReponse_estRefaite() {

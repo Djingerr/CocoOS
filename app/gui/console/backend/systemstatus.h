@@ -56,6 +56,7 @@ class SystemStatus : public QObject
     Q_PROPERTY(QVariantMap wifi READ wifi NOTIFY changed)
     // Nom de la console (celui de la machine), pour les Réglages.
     Q_PROPERTY(QString deviceName READ deviceName CONSTANT)
+    Q_PROPERTY(QString version READ version CONSTANT)       // de CocoOS (version.h)
     // Actions d'alimentation que logind autorise sans mot de passe, parmi
     // "suspend", "reboot", "poweroff" (lues une fois, par start()).
     Q_PROPERTY(QStringList powerActions READ powerActions NOTIFY changed)
@@ -86,6 +87,7 @@ public:
     QVariantMap batteryDetails() const { return m_batteryDetails; }
     QVariantMap wifi() const { return m_wifi; }
     QString deviceName() const;
+    QString version() const;
     // Place libre sur le disque du système, en octets (-1 si inconnue) : lue à la demande.
     QStringList powerActions() const { return m_powerActions; }
 #ifdef Q_OS_WIN

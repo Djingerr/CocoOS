@@ -93,6 +93,13 @@ b.onclick=function(){b.disabled=true;if(!W)return send(f.value.trim());
  c.toBlob(function(x){x?send(x):fail("image")},"image/jpeg",.92)};
 </script>)";
 
+// La page de offer().
+const char FileHtml[] = R"(<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>CocoOS</title>
+<style>body{font:17px system-ui,sans-serif;background:#111;color:#f5f5f7;margin:0;padding:32px 20px;text-align:center}
+a{display:block;margin:24px 0;padding:16px;border-radius:12px;background:#f2802a;color:#111;font-weight:600;text-decoration:none}p{color:#aaa}</style>
+<h2>%TITLE%</h2><p>%HINT%</p><a href="%HREF%" download>%BUTTON%</a>)";
+
 // Une chaîne JavaScript sûre, y compris dans <script>.
 QString jsString(const QString& text)
 {
@@ -134,13 +141,7 @@ PhoneUpload::PhoneUpload(QObject* parent) : QObject(parent)
 bool PhoneUpload::start(const QString& title, const QString& hint, const QString& button,
                         const QString& done, int maxWidth, int maxHeight, const QString& smallWarning)
 {
-    stop();
-    const QHostAddress address = lanAddress();
-    if (address.isNull() || !m_server.listen(address)) return false;
-
-    quint32 words[4];
-    QRandomGenerator::system()->fillRange(words);
-    m_path = "/" + QByteArray(reinterpret_cast<const char*>(words), sizeof words).toHex();
+    if (!listen()) return false;
     m_text = maxWidth <= 0;
 
     QString page = QString::fromUtf8(PageHtml);
@@ -153,10 +154,35 @@ bool PhoneUpload::start(const QString& title, const QString& hint, const QString
     page.replace("%BUTTON%", button.toHtmlEscaped()).replace("%HINT%", linkify(hint.toHtmlEscaped()))
         .replace("%TITLE%", title.toHtmlEscaped());
     m_page = page.toUtf8();
+    emit urlChanged();
+    return true;
+}
 
+bool PhoneUpload::offer(const QString& title, const QString& hint, const QString& button,
+                        const QString& path, const QString& fileName)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly) || !listen()) return false;
+    m_file = file.readAll();
+    m_fileName = fileName.toLatin1();
+    m_page = QString::fromUtf8(FileHtml).replace("%HREF%", QString::fromLatin1(m_path + "/" + m_fileName))
+        .replace("%BUTTON%", button.toHtmlEscaped()).replace("%HINT%", hint.toHtmlEscaped())
+        .replace("%TITLE%", title.toHtmlEscaped()).toUtf8();
+    emit urlChanged();
+    return true;
+}
+
+// Ouvre le serveur sur une adresse neuve ; urlChanged() revient à l'appelant, sa page prête.
+bool PhoneUpload::listen()
+{
+    stop();
+    const QHostAddress address = lanAddress();
+    if (address.isNull() || !m_server.listen(address)) return false;
+    quint32 words[4];
+    QRandomGenerator::system()->fillRange(words);
+    m_path = "/" + QByteArray(reinterpret_cast<const char*>(words), sizeof words).toHex();
     m_url = QString("http://%1:%2%3").arg(address.toString()).arg(m_server.serverPort()).arg(QString::fromLatin1(m_path));
     m_expiry.start();
-    emit urlChanged();
     return true;
 }
 
@@ -166,14 +192,16 @@ void PhoneUpload::stop()
     m_server.close();
     // Les réponses en cours partent encore ; le reste est coupé par la minuterie de chaque socket.
     m_path.clear();
+    m_file.clear();
+    m_fileName.clear();
     if (m_url.isEmpty()) return;
     m_url.clear();
     emit urlChanged();
 }
 
-void PhoneUpload::reply(QTcpSocket* socket, const QByteArray& status, const QByteArray& body)
+void PhoneUpload::reply(QTcpSocket* socket, const QByteArray& status, const QByteArray& body, const QByteArray& headers)
 {
-    socket->write("HTTP/1.1 " + status + "\r\nContent-Type: text/html; charset=utf-8\r\n"
+    socket->write("HTTP/1.1 " + status + "\r\n" + headers +
                   "Cache-Control: no-store\r\nConnection: close\r\nContent-Length: "
                   + QByteArray::number(body.size()) + "\r\n\r\n" + body);
     socket->disconnectFromHost();
@@ -192,9 +220,12 @@ void PhoneUpload::readRequest(QTcpSocket* socket)
     }
     const QList<QByteArray> lines = data.left(end).split('\n');
     const QList<QByteArray> request = lines.first().trimmed().split(' ');
+    if (request.size() >= 2 && !m_fileName.isEmpty() && request.first() == "GET" && request.at(1) == m_path + "/" + m_fileName)
+        return reply(socket, "200 OK", m_file, "Content-Type: text/plain; charset=utf-8\r\n"
+                     "Content-Disposition: attachment; filename=\"" + m_fileName + "\"\r\n");
     if (request.size() < 2 || m_path.isEmpty() || request.at(1) != m_path) return reply(socket, "404 Not Found");
     if (request.first() == "GET") return reply(socket, "200 OK", m_page);
-    if (request.first() != "POST") return reply(socket, "405 Method Not Allowed");
+    if (request.first() != "POST" || !m_fileName.isEmpty()) return reply(socket, "405 Method Not Allowed");
 
     qint64 length = -1;
     for (const QByteArray& line : lines) {

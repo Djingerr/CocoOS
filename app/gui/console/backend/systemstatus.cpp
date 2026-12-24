@@ -1,4 +1,5 @@
 #include "systemstatus.h"
+#include "version.h"
 #include "qrcodegen/qrcodegen.hpp"
 
 #include "backend/computermanager.h"
@@ -152,6 +153,11 @@ int SystemStatus::barsForStrength(int percent)
     if (percent > 30) return 2;
     if (percent > 5) return 1;
     return 0;
+}
+
+QString SystemStatus::version() const
+{
+    return QStringLiteral(COCOOS_VERSION);
 }
 
 QString SystemStatus::deviceName() const

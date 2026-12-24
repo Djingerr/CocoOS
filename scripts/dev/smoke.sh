@@ -27,7 +27,7 @@ fi
 cfg=$(mktemp -d "$tmpbase/cocoos-smoke.XXXXXX") || exit 2
 trap 'rm -rf -- "$cfg"' EXIT
 # Sortie redirigée vers un fichier : à travers un pipe, moonlight n'écrit rien (skill cocoos-build).
-XDG_CONFIG_HOME="$cfg" QT_QPA_PLATFORM=offscreen COCOOS_BOOT_SPEED=4 \
+XDG_CONFIG_HOME="$cfg" XDG_DATA_HOME="$cfg/data" QT_QPA_PLATFORM=offscreen COCOOS_BOOT_SPEED=4 \
   timeout -k 3 "$secs" unshare -rn ./app/moonlight >"$log" 2>&1
 rc=$?
 rm -rf "$cfg"

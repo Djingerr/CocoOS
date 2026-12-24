@@ -64,6 +64,10 @@ class CompanionClient : public QObject
     // Mise à jour de HostCompanion sur le PC (GET /v1/update : current, available, notes, automatic, state) ;
     // vide : le PC ne sait pas se mettre à jour.
     Q_PROPERTY(QVariantMap hostUpdate READ hostUpdate NOTIFY hostUpdateChanged)
+    // Versions (GET /v1/info, protocol.md §0). `tooOld` : "host" ou "console", celle des deux qu'il faut mettre à jour
+    // pour qu'elles se comprennent ; vide : tout va bien. Tant qu'il n'est pas vide, le Companion n'est pas utilisé.
+    Q_PROPERTY(QString hostVersion READ hostVersion NOTIFY versionChanged)
+    Q_PROPERTY(QString tooOld READ tooOld NOTIFY versionChanged)
     // Langue de la console (fr, en) : les fiches de /v1/library dans cette langue (protocol.md §3).
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     Q_PROPERTY(qint64 hostFreeBytes READ hostFreeBytes NOTIFY hostStorageChanged)   // -1 : inconnue
@@ -91,6 +95,8 @@ public:
     QString libraryEtag() const { return m_libraryEtag; }
     QStringList reconnect() const { return m_reconnect; }
     QVariantMap hostUpdate() const { return m_hostUpdate; }
+    QString hostVersion() const { return m_hostVersion; }
+    QString tooOld() const { return m_tooOld; }
     QString language() const { return m_language; }
     void setLanguage(const QString& language);
     bool eventsConnected() const { return m_eventsConnected; }
@@ -204,6 +210,8 @@ public:
     // POST /v1/update : l'installer maintenant → hostUpdateRefused, ou la suite dans hostUpdate (UPDATE_STATE).
     Q_INVOKABLE void installHostUpdate();
     Q_INVOKABLE void setArtProviderKey(const QString& key); // → artProviderSet
+    // Rapport de dépannage (SupportReport) : celui de la console et, s'il répond, celui du PC (GET /v1/report) → reportReady.
+    Q_INVOKABLE void fetchReport();
 
 signals:
     void stateChanged();
@@ -212,7 +220,7 @@ signals:
     void pairingSucceeded();                  // confirm réussi (≠ propriété `paired`)
     void pairingRevoked();                    // 401 : le PC ne connaît plus notre jeton (oublié ici)
     void moonlightPinFailed(const QString& pin);
-    // PAIR_CODE_INVALID | PAIR_EXPIRED | PAIR_RATE_LIMITED (retryAfterSec : délai du host, 429)
+    // HOST_TOO_OLD | CONSOLE_TOO_OLD (tooOld) | PAIR_CODE_INVALID | PAIR_EXPIRED | PAIR_RATE_LIMITED (retryAfterSec : délai du host, 429)
     void pairingFailed(const QString& code, int retryAfterSec = 0);
     void errorOccurred(const QString& message);
 
@@ -231,6 +239,8 @@ signals:
     void hostStorageChanged();
     void eventsConnectedChanged();
     void hostUpdateChanged();
+    void versionChanged();
+    void reportReady(const QString& path);         // vide : pas écrit
     void hostUpdateRefused(const QString& code);   // SESSION_ACTIVE, DOWNLOAD_BUSY, NO_UPDATE, UNREACHABLE
 
     // Événements poussés par /v1/events (payloads de protocol.md §3).
@@ -275,6 +285,7 @@ private:
     void fetchInfo();                         // GET /v1/info
     void fetchHostUpdate();                   // GET /v1/update
     void setHostUpdate(const QVariantMap& update);
+    void setVersion(const QString& hostVersion, const QString& tooOld);
     QString baseUrl() const;                  // https://<host>:<port>
     bool targetLocked() const;                // adresse non modifiable par mDNS / connectToHost
     QNetworkRequest authedRequest(const QString& path) const; // + Authorization: Bearer
@@ -295,6 +306,8 @@ private:
     QSslCertificate m_peerCertificate;
     bool m_infoInFlight = false;
     QVariantMap m_hostUpdate;
+    QString m_hostVersion;
+    QString m_tooOld;
     bool m_infoVerified = false;
     bool m_libraryInFlight = false;
     qint64 m_hostFreeBytes = -1;

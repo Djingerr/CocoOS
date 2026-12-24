@@ -6,6 +6,8 @@
 #include "audiomixerclient.h"
 #include "consoleidentity.h"
 #include "downloadprotocol.h"
+#include "supportreport.h"
+#include "version.h"
 #include "wskeepalive.h"
 
 #include <QNetworkAccessManager>
@@ -366,13 +368,23 @@ void CompanionClient::fetchInfo()
         if (m_certFingerprint.isEmpty()) return;
         m_infoVerified = true;
         m_hostName = obj.value(QStringLiteral("hostName")).toString(m_hostName);
-        MicController::instance()->setSupported(
-            obj.value(QStringLiteral("capabilities")).toArray().contains(QStringLiteral("mic")));
+        // Une version du protocole en commun ? Le PC parle de vMin à v.
+        const int newest = obj.value(QStringLiteral("v")).toInt(1);
+        const int oldest = obj.value(QStringLiteral("vMin")).toInt(newest);
+        setVersion(obj.value(QStringLiteral("companionVersion")).toString(),
+                   newest < COMPANION_PROTOCOL_MIN ? QStringLiteral("host")
+                   : oldest > COMPANION_PROTOCOL_MAX ? QStringLiteral("console") : QString());
+        MicController::instance()->setSupported(m_tooOld.isEmpty()
+            && obj.value(QStringLiteral("capabilities")).toArray().contains(QStringLiteral("mic")));
         setState(paired() ? Paired : Found);
         emit discovered(m_hostName, m_hostAddress.toString());
         qInfo() << "CompanionClient: host" << m_hostName << "ready, fp=" << m_certFingerprint;
 
-        if (paired()) {
+        if (!m_tooOld.isEmpty()) {
+            // Ses réponses ne seraient pas comprises. L'accueil, sans événements, redemande /v1/info toutes les 5 s.
+            disconnectEvents();
+            if (paired()) fetchHostUpdate();        // (cette adresse-là ne change jamais) : proposer de le mettre à jour
+        } else if (paired()) {
             // Host connu + joignable → on (re)branche le flux temps réel et on resynchronise.
             refreshLibrary();
             connectEvents();
@@ -380,11 +392,25 @@ void CompanionClient::fetchInfo()
     });
 }
 
+void CompanionClient::setVersion(const QString& hostVersion, const QString& tooOld)
+{
+    if (m_hostVersion == hostVersion && m_tooOld == tooOld) return;
+    if (!tooOld.isEmpty()) qWarning() << "CompanionClient: versions incompatibles, à mettre à jour :" << tooOld << hostVersion;
+    m_hostVersion = hostVersion;
+    m_tooOld = tooOld;
+    emit versionChanged();
+}
+
 void CompanionClient::startPairing(const QString& deviceName)
 {
     if (m_hostAddress.isNull() || !m_infoVerified) {
         emit pairingFailed(QStringLiteral("PAIR_FAILED"));
         emit errorOccurred(QStringLiteral("Aucun host joignable"));
+        return;
+    }
+    if (!m_tooOld.isEmpty()) {
+        fetchInfo();                                // mis à jour entre-temps : le prochain essai passera
+        emit pairingFailed(m_tooOld == QLatin1String("host") ? QStringLiteral("HOST_TOO_OLD") : QStringLiteral("CONSOLE_TOO_OLD"));
         return;
     }
     m_pendingDeviceName = deviceName;
@@ -574,6 +600,7 @@ void CompanionClient::forgetHost()
     m_libraryEtag.clear();
     m_reconnect.clear();
     setHostUpdate({});
+    setVersion(QString(), QString());
     QFile::remove(m_cacheDir + QLatin1String(kLibraryFile));
     emit libraryChanged();
     persist();
@@ -1033,6 +1060,25 @@ void CompanionClient::setHostUpdate(const QVariantMap& update)
     if (m_hostUpdate == update) return;
     m_hostUpdate = update;
     emit hostUpdateChanged();
+}
+
+void CompanionClient::fetchReport()
+{
+    const auto done = [this](const QString& pc) {
+        emit reportReady(SupportReport::write(QStringLiteral("PC %1, HostCompanion %2\n").arg(m_hostName, m_hostVersion) + pc));
+    };
+    if (m_token.isEmpty() || m_hostAddress.isNull()) {
+        QTimer::singleShot(0, this, [done]() { done(QStringLiteral("Aucun HostCompanion associé à cette console.")); });
+        return;
+    }
+    QNetworkReply* reply = m_nam->get(authedRequest(QStringLiteral("/v1/report")));
+    connect(reply, &QNetworkReply::finished, this, [reply, done]() {
+        reply->deleteLater();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        done(status == 200 ? QString::fromUtf8(reply->readAll())
+             : QStringLiteral("Rapport du PC absent : %1").arg(status == 404 ? QStringLiteral("HostCompanion trop ancien pour en faire un")
+                                                                              : reply->errorString()));
+    });
 }
 
 void CompanionClient::installHostUpdate()

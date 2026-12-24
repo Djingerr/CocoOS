@@ -2830,6 +2830,7 @@ FocusScope {
         hostName: home.activeHostName !== "" ? home.activeHostName : qsTr("Recherche…")
         connected: home.activeHostOnline && home.activeHostPaired
         companionMissing: CompanionClient.paired && !CompanionClient.eventsConnected
+        companionTooOld: CompanionClient.tooOld
         hostState: home.hostState
         hostOffline: home.hostOffline
         // (« Qui joue ? » et le code ont leur légende en bas : l'aide de l'accueil s'efface aussi)
@@ -3350,6 +3351,12 @@ FocusScope {
                                       : qsTr("Le PC n'a pas pu ouvrir la connexion.")
         }
     }
+    // Console et HostCompanion sans version du protocole en commun (CompanionClient.tooOld) : dit par l'île de la barre du haut,
+    // ici en toutes lettres, et à la place du code d'appairage.
+    readonly property string tooOldText: CompanionClient.tooOld === "host"
+        ? qsTr("HostCompanion est trop ancien sur %1 pour cette console. Mettez-le à jour sur le PC.").arg(CompanionClient.hostName)
+        : CompanionClient.tooOld === "console" ? qsTr("Cette console est trop ancienne pour %1. Mettez-la à jour.").arg(CompanionClient.hostName) : ""
+    onTooOldTextChanged: if (settingsScreen.opened) refreshSettings()
     // Mise à jour de HostCompanion sur le PC. Il l'installe seul quand personne ne joue ; ici on peut la lancer, car un
     // PC allumé seulement pour jouer n'est jamais tranquille. Dite une fois par version, l'accueil au repos.
     readonly property var hostUpdate: CompanionClient.hostUpdate || ({})
@@ -3629,7 +3636,7 @@ FocusScope {
         Sounds.play("open")
         CompanionClient.startPairing(qsTr("Console"))
     }
-    readonly property string pcSilentText: qsTr("%1 ne répond pas. Il doit être allumé pour choisir un nouveau code.").arg(CompanionClient.hostName)
+    readonly property string pcSilentText: tooOldText !== "" ? tooOldText : qsTr("%1 ne répond pas. Il doit être allumé pour choisir un nouveau code.").arg(CompanionClient.hostName)
     // Retour au pavé ; `notice` vide : on a renoncé (B).
     function pinForgottenFailed(notice) {
         pinPairing.opened = false
@@ -3899,7 +3906,36 @@ FocusScope {
         setupPhone.url = PhoneUpload.url
         setupPhone.forceActiveFocus()
     }
+    // Rapport de dépannage (Réglages › Général) : la console l'écrit, avec celui du PC, et le téléphone le prend par le code QR.
+    property bool reportPending: false
+    property bool phoneReport: false            // le code QR affiché est celui du rapport
+    onReportPendingChanged: if (settingsScreen.opened) refreshSettings()
+    function openReport() {
+        if (reportPending) return
+        reportPending = true
+        CompanionClient.fetchReport()
+    }
+    Connections {
+        target: CompanionClient
+        function onReportReady(path) {
+            if (!home.reportPending) return
+            home.reportPending = false
+            if (!settingsScreen.opened) return          // parti entre-temps
+            if (path === "") return homeScreen.toast(qsTr("Le rapport n'a pas pu être écrit."))
+            if (!PhoneUpload.offer(qsTr("Rapport de dépannage"),
+                                   qsTr("Téléchargez-le, puis envoyez-le à la personne qui vous aide, par message ou par e-mail. Mots de passe et comptes en sont retirés."),
+                                   qsTr("Télécharger le rapport"), path, "rapport-cocoos-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmm") + ".txt"))
+                return homeScreen.toast(qsTr("Pas de réseau : impossible d'afficher le code."))
+            home.phoneReport = true
+            setupPhone.title = qsTr("Scannez pour récupérer le rapport")
+            setupPhone.rows = SystemStatus.qrRows(PhoneUpload.url)
+            setupPhone.busy = false
+            setupPhone.url = PhoneUpload.url
+            setupPhone.forceActiveFocus()
+        }
+    }
     function closeSetupPhone() {
+        phoneReport = false
         PhoneUpload.stop()
         setupPhone.url = ""
         setupPhone.busy = false
@@ -4057,7 +4093,9 @@ FocusScope {
                                  (reconnectStores === "" ? [] : reconnectStores.split("\n")).map(function(s) {
                                      return { key: "reconnect:" + s, label: qsTr("Reconnecter %1").arg(s), action: true, group: "reconnect",
                                               sub: s === reconnectWanted && reconnectNotice || qsTr("Vos jeux achetés mais pas installés n'apparaissent plus") }
-                                 }), hostUpdateRow, [
+                                 }), tooOldText === "" ? [] : [ { key: "tooold", inert: true, group: "hostupdate", sub: tooOldText,
+                                                                  label: CompanionClient.tooOld === "host" ? qsTr("HostCompanion à mettre à jour") : qsTr("Console à mettre à jour") } ],
+                                 hostUpdateRow, [
                                  { key: "relay", label: qsTr("Relais d'alimentation"), action: true, group: "relay",
                                    value: relayActive ? relayInfo.address : qsTr("Aucun"),
                                    footnote: relayNotice !== "" ? relayNotice
@@ -4165,7 +4203,13 @@ FocusScope {
                              { key: "about:name", label: qsTr("Nom"), value: SystemStatus.deviceName, group: "about",
                                section: qsTr("À propos") },
                              { key: "about:version", label: qsTr("Version"), group: "about",
-                               value: qsTr("CocoOS Alpha · moonlight-qt %1").arg(Qt.application.version) },
+                               value: qsTr("CocoOS %1 · moonlight-qt %2").arg(SystemStatus.version).arg(Qt.application.version) } ])
+                           .concat(CompanionClient.hostVersion === "" ? [] : [
+                             { key: "about:host", label: qsTr("HostCompanion sur %1").arg(CompanionClient.hostName), group: "about",
+                               value: CompanionClient.hostVersion.split("+")[0] } ])
+                           .concat([
+                             { key: "report", label: qsTr("Rapport de dépannage"), action: !reportPending, group: "about",
+                               sub: reportPending ? qsTr("Préparation…") : qsTr("Un fichier à envoyer à la personne qui vous aide") },
                              { key: "reset", label: qsTr("Réinitialiser la console"), hold: true,
                                doneLabel: qsTr("Réinitialisation"), group: "reset",
                                footnote: qsTr("Oublie les PC et les préférences, puis relance la première configuration.") } ]) })
@@ -4250,6 +4294,7 @@ FocusScope {
         else if (key.indexOf("profile:") === 0) openProfileMenu(key.slice(8))
         else if (key.indexOf("reconnect:") === 0) reconnectStore(key.slice(10))
         else if (key === "hostupdate") installHostUpdate()
+        else if (key === "report") openReport()
         else if (key === "mic:preview") micPreview.open()
         else if (key === "mic:source") openMicSource()
         else if (key === "relay") {
@@ -4529,7 +4574,7 @@ FocusScope {
             anchors.fill: parent
             z: setupFlow.z + 1
             onCancelled: { home.photoFor = ""; home.phoneTextFor = ""; home.closeSetupPhone() }
-            typeable: home.photoFor === ""          // une clé : aussi à la manette (téléphone sur un autre réseau)
+            typeable: home.photoFor === "" && !home.phoneReport     // une clé : aussi à la manette (téléphone sur un autre réseau)
             onTypeRequested: home.typeKeyInstead()
         }
 
@@ -5122,7 +5167,8 @@ FocusScope {
                 return
             }
             companionPairing.busy = false
-            companionPairing.errorText = code === "PAIR_EXPIRED" ? qsTr("Code expiré — relancez la liaison depuis le PC.")
+            companionPairing.errorText = home.tooOldText !== "" ? home.tooOldText
+                : code === "PAIR_EXPIRED" ? qsTr("Code expiré — relancez la liaison depuis le PC.")
                 : code === "PAIR_RATE_LIMITED" ? qsTr("Trop de tentatives. Réessayez dans %1 min.")
                                                  .arg(Math.max(1, Math.ceil(retryAfterSec / 60)))
                 : qsTr("Code incorrect — réessayez.")

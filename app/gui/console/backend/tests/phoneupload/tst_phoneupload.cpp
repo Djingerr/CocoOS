@@ -81,6 +81,32 @@ private slots:
         upload.stop();
     }
 
+    // Le rapport de dépannage : donné au téléphone autant de fois qu'il le demande, à la seule bonne adresse.
+    void offer()
+    {
+        PhoneUpload upload;
+        QTemporaryDir tmp;
+        QFile f(tmp.filePath("rapport.txt"));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("journal\n");
+        f.close();
+        QVERIFY(!upload.offer("t", "h", "ok", tmp.filePath("absent.txt"), "r.txt") && upload.url().isEmpty());
+        if (!upload.offer("<t>", "h", "Télécharger", f.fileName(), "r.txt")) QSKIP("aucun réseau local");
+        const QUrl url(upload.url());
+        const QByteArray path = url.path().toLatin1();
+        const QByteArray page = send(url, "GET " + path + " HTTP/1.1\r\n\r\n");
+        QVERIFY(page.contains("&lt;t&gt;") && page.contains("<a href=\"" + path + "/r.txt\" download>"));
+        for (int i = 0; i < 2; i++) {
+            const QByteArray file = send(url, "GET " + path + "/r.txt HTTP/1.1\r\n\r\n");
+            QVERIFY(file.startsWith("HTTP/1.1 200") && file.contains("attachment; filename=\"r.txt\"") && file.endsWith("\r\n\r\njournal\n"));
+        }
+        QVERIFY(send(url, "GET /r.txt HTTP/1.1\r\n\r\n").startsWith("HTTP/1.1 404"));
+        QVERIFY(send(url, "POST " + path + " HTTP/1.1\r\nContent-Length: 4\r\n\r\nabcd").startsWith("HTTP/1.1 405"));
+        upload.stop();
+        if (upload.start("t", "h", "ok", "fait", 0, 0))     // une autre page ne le donne plus
+            QVERIFY(send(QUrl(upload.url()), "GET " + QUrl(upload.url()).path().toLatin1() + "/r.txt HTTP/1.1\r\n\r\n").startsWith("HTTP/1.1 404"));
+    }
+
     void text()
     {
         PhoneUpload upload;

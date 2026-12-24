@@ -110,7 +110,16 @@ Item {
                                    && bar.notification.title === "Informations du PC indisponibles" },
                       Theme.companionWait + 1000)
             bar.dismiss()
-            bar.companionMissing = false                        // reconnecté avant le délai : rien
+            bar.companionMissing = false
+            for (const [tooOld, title] of [["host", "Mettez à jour HostCompanion sur le PC"], ["console", "Mettez à jour la console"]]) {
+                tryCompare(bar, "islandOpen", false, 1000)
+                bar.companionTooOld = tooOld
+                bar.companionMissing = true
+                tryVerify(function() { return bar.islandContentShown && bar.notification.title === title }, Theme.companionWait + 1000)
+                bar.dismiss()
+                bar.companionMissing = false
+            }
+            bar.companionTooOld = ""                            // reconnecté avant le délai : rien
             bar.companionMissing = true
             wait(Theme.companionWait / 2)
             bar.companionMissing = false
