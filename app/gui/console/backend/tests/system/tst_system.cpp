@@ -137,13 +137,14 @@ private slots:
         QTemporaryDir root;
         const QString dir = root.filePath(QStringLiteral("CocoOS"));
         for (const char* name : { "/Elden Ring 2026-12-25 18.12.03.png", "/Elden Ring 2026-12-25 18.12.03-1.png",
+                                  "/.hack 2026-12-25 18.12.03.png", "/Deux\nlignes 2026-12-25 18.12.03.png",
                                   "/vacances.png", "/2026-12-25.png", "/Elden Ring 2026-12-25 18.12.03.png.txt" }) {
             touch(dir + QLatin1String(name));
         }
-        QCOMPARE(SystemStatus::shotsIn(dir).size(), 2);
+        QCOMPARE(SystemStatus::shotsIn(dir).size(), 4);
         SystemStatus::eraseShotsIn(dir);
         QVERIFY(SystemStatus::shotsIn(dir).isEmpty());
-        QCOMPARE(QDir(dir).entryList(QDir::Files).size(), 3);
+        QCOMPARE(QDir(dir).entryList(QDir::Files | QDir::Hidden).size(), 3);
         QVERIFY(QDir(dir).removeRecursively());
         touch(dir + QStringLiteral("/CocoOS 2026-12-25 18.12.03.png"));
         SystemStatus::eraseShotsIn(dir);

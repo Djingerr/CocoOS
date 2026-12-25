@@ -461,8 +461,10 @@ QStringList SystemStatus::shotsIn(const QString& folder)
     if (folder.isEmpty()) {                 // QDir("") est le dossier courant
         return QStringList();
     }
-    static const QRegularExpression ours(QStringLiteral("^.+ \\d{4}-\\d\\d-\\d\\d \\d\\d\\.\\d\\d\\.\\d\\d(-\\d+)?\\.png$"));
-    return QDir(folder).entryList(QDir::Files).filter(ours);
+    static const QRegularExpression ours(QStringLiteral("^.+ \\d{4}-\\d\\d-\\d\\d \\d\\d\\.\\d\\d\\.\\d\\d(-\\d+)?\\.png$"),
+                                         QRegularExpression::DotMatchesEverythingOption);
+    // Cachés compris : le nom vient du jeu, et « .hack » commence par un point.
+    return QDir(folder).entryList(QDir::Files | QDir::Hidden | QDir::System).filter(ours);
 }
 
 void SystemStatus::eraseShotsIn(const QString& folder)
