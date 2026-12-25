@@ -2231,6 +2231,55 @@ Item {
             tryVerify(function() { return !setup.shown })
         }
 
+        // Des captures d'écran : la question d'abord ; B ou « Annuler » ne réinitialise rien.
+        function test_9lb2_resetAsksBeforeErasingShots() {
+            var dialog = Array.from(home.children).find(function(c) { return c.actions && c.actions.some(function(a) { return a.key === "erase" }) })
+            var resets = CompanionClient.renewals
+            SystemStatus.shots = true
+            home.openSettings("general")
+            home.applySetting("reset", 0)
+            tryVerify(function() { return dialog.opened && dialog.activeFocus })
+            compare(dialog.actions[dialog.focusedButton].key, "keep")
+            keyClick(Qt.Key_Escape)
+            verify(!dialog.opened)
+            home.applySetting("reset", 0)
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)
+            verify(!dialog.opened)
+            compare(CompanionClient.renewals, resets)
+            verify(home.setupDone && SystemStatus.shots)
+            // À la manette : A maintenu, B, puis de nouveau A maintenu (la ligne n'est pas restée remplie).
+            home.openSettings("general")
+            var list = null
+            keyClick(Qt.Key_Right)                          // du menu aux lignes de Général
+            tryVerify(function() {
+                list = home.Window.activeFocusItem
+                return list && list.rows !== undefined && list.rows.some(function(r) { return r.key === "reset" })
+            })
+            list.current = list.rows.findIndex(function(r) { return r.key === "reset" })
+            for (var turn = 0; turn < 2; turn++) {
+                keyPress(Qt.Key_Return)
+                tryVerify(function() { return dialog.opened }, 5000)
+                keyRelease(Qt.Key_Return)
+                verify(dialog.opened)
+                keyClick(Qt.Key_Escape)
+                tryVerify(function() { return list.activeFocus })
+            }
+            home.applySetting("reset", 0)
+            keyClick(Qt.Key_Return)                         // les garder
+            compare(CompanionClient.renewals, resets + 1)
+            verify(!home.setupDone && SystemStatus.shots)
+            home.setupDone = true
+            home.applySetting("reset", 0)
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)  // les effacer
+            compare(CompanionClient.renewals, resets + 2)
+            verify(!home.setupDone && !SystemStatus.shots)
+            var setup = find(home, "firstStep")
+            tryVerify(function() { return setup.shown && setup.activeFocus })
+            home.computerModel.initialize(ComputerManager)
+            home.setupDone = true
+            tryVerify(function() { return !setup.shown })
+        }
+
         // L'accent est celui choisi (Réglages › Général) ; il ne suit plus la jaquette.
         function test_9lc_accentIsTheChosenOne() {
             function same(a, b) { return Qt.colorEqual(a, b) }

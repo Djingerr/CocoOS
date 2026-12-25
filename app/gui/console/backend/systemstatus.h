@@ -132,6 +132,12 @@ public:
     // mesures, journaux, images), sauf qmlcache, qui ne dit rien de personne. Le journal repart de zéro.
     Q_INVOKABLE void eraseUserFiles();
     static void eraseFiles(const QString& data, const QString& cache);
+    // Les captures d'écran prises en jeu (Images/CocoOS). Jamais dans eraseUserFiles() : elles ne
+    // s'effacent que si l'utilisateur l'a demandé. Reconnues à leur nom, le reste du dossier n'est pas à nous.
+    Q_INVOKABLE bool hasShots() const;
+    Q_INVOKABLE void eraseShots();
+    static QStringList shotsIn(const QString& folder);
+    static void eraseShotsIn(const QString& folder);
     // Le vrai chemin d'un dossier qu'on peut vider ; vide s'il est absent, relatif, ou s'il contient le
     // dossier personnel (la racine aussi).
     static QString erasableFolder(const QString& folder);

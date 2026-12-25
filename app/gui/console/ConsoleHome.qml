@@ -1250,7 +1250,7 @@ FocusScope {
         // comme par B ; un écran (Réglages, recherche, fiche…) reste dessous et reprend la manette à
         // la fermeture du menu (refocus).
         [homeScreen.options, confirmDialog, gameMenu, profileMenu, accountMenu, micSourceMenu,
-         downloadMenu, accountDialog, relayMenu, powerGameDialog, whoPlays].forEach(function(d) { d.close() })
+         downloadMenu, accountDialog, relayMenu, powerGameDialog, resetDialog, whoPlays].forEach(function(d) { d.close() })
         openHomeMenu()
     }
     // Ni menu Home ni menu d'alimentation : pendant la première configuration, un lancement, le
@@ -4289,6 +4289,10 @@ FocusScope {
             return
         }
         if (key === "reset") {
+            if (SystemStatus.hasShots()) {          // elles peuvent compter : jamais effacées sans le demander
+                resetDialog.open()
+                return
+            }
             settingsScreen.close()
             resetConsole()
             return
@@ -4420,7 +4424,7 @@ FocusScope {
     // La manette revient à la couche ouverte la plus haute (fermeture d'un menu, d'un écran, du
     // menu Home…) ; aucune : la première configuration, ou l'accueil.
     function refocus() {
-        var top = [micPreview, confirmDialog, accountDialog, relayMenu, downloadMenu, micSourceMenu, micIntro, powerGameDialog,
+        var top = [micPreview, confirmDialog, accountDialog, relayMenu, downloadMenu, micSourceMenu, micIntro, powerGameDialog, resetDialog,
                    homeMenu, powerMenu, gameMenu, accountMenu, profileMenu, pinPairing, pinPad, keyboard, whoPlays,
                    hostPicker, artPicker, findScreen, setupPhone, settingsScreen].find(function(l) { return l.opened })
         if (top) top.forceActiveFocus()
@@ -4822,6 +4826,24 @@ FocusScope {
             else if (!closing) home.powerOffPc(stop)
         }
         onClosed: if (!shutdownScreen.active) home.refocus()
+    }
+    // Réinitialiser la console quand il y a des captures d'écran : les garder ou non (B : rien n'est réinitialisé).
+    ConsoleDialog {
+        id: resetDialog
+        anchors.fill: parent
+        z: 1
+        title: qsTr("Effacer aussi vos captures d'écran ?")
+        message: qsTr("Les images prises en jeu sont dans le dossier CocoOS de vos images. Une fois effacées, elles sont perdues.")
+        actions: [ { label: qsTr("Réinitialiser et les garder"), key: "keep" },
+                   { label: qsTr("Réinitialiser et les effacer"), key: "erase" },
+                   { label: qsTr("Annuler"), key: "cancel" } ]
+        onChosen: function(key) {
+            if (key === "cancel") return
+            if (key === "erase") SystemStatus.eraseShots()
+            settingsScreen.close()
+            home.resetConsole()
+        }
+        onClosed: home.refocus()
     }
     ConsoleDialog {
         id: micIntro

@@ -13,6 +13,7 @@
 #include <QQmlEngine>
 #include <QGuiApplication>
 #include <QScreen>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <QTcpSocket>
@@ -447,6 +448,38 @@ void SystemStatus::eraseFiles(const QString& data, const QString& cache)
     eraseFolder(data, keep);
     eraseFolder(cache, { QStringLiteral("qmlcache") });
 }
+
+// (le dossier et les noms de streammenu.cpp)
+static QString shotsFolder()
+{
+    const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+    return pictures.isEmpty() ? QString() : pictures + QStringLiteral("/CocoOS");
+}
+
+QStringList SystemStatus::shotsIn(const QString& folder)
+{
+    if (folder.isEmpty()) {                 // QDir("") est le dossier courant
+        return QStringList();
+    }
+    static const QRegularExpression ours(QStringLiteral("^.+ \\d{4}-\\d\\d-\\d\\d \\d\\d\\.\\d\\d\\.\\d\\d(-\\d+)?\\.png$"));
+    return QDir(folder).entryList(QDir::Files).filter(ours);
+}
+
+void SystemStatus::eraseShotsIn(const QString& folder)
+{
+    const QStringList shots = shotsIn(folder);
+    for (const QString& name : shots) {
+        if (!QFile::remove(folder + QLatin1Char('/') + name)) {
+            qWarning("SystemStatus: capture non effacée");
+        }
+    }
+    if (!shots.isEmpty()) {
+        QDir().rmdir(folder);               // refusé s'il y reste autre chose
+    }
+}
+
+bool SystemStatus::hasShots() const { return !shotsIn(shotsFolder()).isEmpty(); }
+void SystemStatus::eraseShots() { eraseShotsIn(shotsFolder()); }
 
 void SystemStatus::eraseUserFiles()
 {

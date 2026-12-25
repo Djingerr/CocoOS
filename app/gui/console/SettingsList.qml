@@ -541,7 +541,8 @@ FocusScope {
             activate()
         }
     }
-    onActiveFocusChanged: if (!activeFocus) { pad.stop(); pressing = false }
+    // De retour (question posée après l'appui maintenu, puis annulée) : la ligne n'est plus remplie.
+    onActiveFocusChanged: if (activeFocus) holdFill.reset(); else { pad.stop(); pressing = false }
 
     // --- Composants ---
     // Interrupteur CocoOS : piste orange ou grise, pouce blanc qui glisse au ressort et

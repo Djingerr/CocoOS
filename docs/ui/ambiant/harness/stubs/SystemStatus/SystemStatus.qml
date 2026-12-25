@@ -13,6 +13,9 @@ QtObject {
     property string version: "0.2.0"
     property int erasures: 0
     function eraseUserFiles() { erasures++ }
+    property bool shots: false
+    function hasShots() { return shots }
+    function eraseShots() { shots = false }
     property var powerActions: ["suspend", "reboot", "poweroff"]
     property string lastPower: ""
     property bool desktopApp: false       // vrai sur Windows

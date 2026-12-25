@@ -131,6 +131,27 @@ private slots:
         QVERIFY(SystemStatus::erasableFolder(root.filePath(QStringLiteral("maison"))).isEmpty());
     }
 
+    // Seulement dans un dossier temporaire : jamais eraseShots(), qui vise le vrai dossier Images.
+    void eraseShotsOnlyOurs()
+    {
+        QTemporaryDir root;
+        const QString dir = root.filePath(QStringLiteral("CocoOS"));
+        for (const char* name : { "/Elden Ring 2026-12-25 18.12.03.png", "/Elden Ring 2026-12-25 18.12.03-1.png",
+                                  "/vacances.png", "/2026-12-25.png", "/Elden Ring 2026-12-25 18.12.03.png.txt" }) {
+            touch(dir + QLatin1String(name));
+        }
+        QCOMPARE(SystemStatus::shotsIn(dir).size(), 2);
+        SystemStatus::eraseShotsIn(dir);
+        QVERIFY(SystemStatus::shotsIn(dir).isEmpty());
+        QCOMPARE(QDir(dir).entryList(QDir::Files).size(), 3);
+        QVERIFY(QDir(dir).removeRecursively());
+        touch(dir + QStringLiteral("/CocoOS 2026-12-25 18.12.03.png"));
+        SystemStatus::eraseShotsIn(dir);
+        QVERIFY(!QDir(dir).exists());       // vide : le dossier part aussi
+        QVERIFY(SystemStatus::shotsIn(dir).isEmpty());
+        QVERIFY(SystemStatus::shotsIn(QString()).isEmpty());
+    }
+
     void eraseUserFilesKeepsAFreshLog()
     {
         const QString data = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
