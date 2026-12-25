@@ -7,7 +7,7 @@ Base: dd2cf591331786192409f7307c98a3ae7a2d8eba
 
 Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 
-## 25/12 — remise à zéro sans traces, nom de la console (branche `vie-privee/reset-et-noms`, pas fusionnée)
+## 25/12 — remise à zéro sans traces, nom de la console (fusionnée le 25/12)
 
 - **Remise à zéro** (`resetConsole`) : tous les réglages `ConsoleUi` reprennent leur valeur d'origine sans être énumérés (`ConsoleConfig`), `SystemStatus.eraseUserFiles()` efface données et cache (sauf `qmlcache`), et `WifiSetup` oublie les seuls réseaux ajoutés depuis CocoOS (notés par `uuid`), une fois le PC prévenu (`hostForgotten`, 10 s au plus) ou au démarrage suivant. Les captures (`Images/CocoOS`) ne sont effacées que si l'utilisateur le demande (`resetDialog`). Restent : les réseaux ajoutés avant cette version (pas notés) et, sous Windows, `Moonlight-*.log` du dossier temporaire.
 - **Nom** (Réglages › Général) : `X-Console-Name` et `deviceName`, 40 caractères ; vide : le nom de la machine. **NON EXÉCUTÉ :** une vraie remise à zéro, un vrai oubli de réseau, Windows.
