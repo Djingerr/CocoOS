@@ -128,6 +128,14 @@ public:
     // Met la console en veille, la redémarre ou l'éteint ("suspend", "reboot", "poweroff").
     Q_INVOKABLE void power(const QString& action);
 
+    // Remise à zéro : tout ce que la console a écrit dans ses dossiers de données et de cache (profils,
+    // mesures, journaux, images), sauf qmlcache, qui ne dit rien de personne. Le journal repart de zéro.
+    Q_INVOKABLE void eraseUserFiles();
+    static void eraseFiles(const QString& data, const QString& cache);
+    // Le vrai chemin d'un dossier qu'on peut vider ; vide s'il est absent, relatif, ou s'il contient le
+    // dossier personnel (la racine aussi).
+    static QString erasableFolder(const QString& folder);
+
     // Niveau de la première batterie système sous `powerSupplyDir`, -1 s'il n'y en a
     // pas ; `charging` dit si elle est en charge, `details` reçoit batteryDetails.
     static int readBattery(const QString& powerSupplyDir, bool* charging, QVariantMap* details);

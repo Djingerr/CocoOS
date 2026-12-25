@@ -23,6 +23,9 @@ QtObject {
 
     property bool started: false
 
+    property string forgetting: ""      // les réseaux ajoutés ici : "marked" puis "purged"
+    function forgetAdded() { forgetting = "marked" }
+    function purgeForgotten() { forgetting = "purged" }
     function start() { started = true }
     function scan() { scans++ }
     function connectTo(ssid, password) { lastConnect = { ssid: ssid, password: password } }

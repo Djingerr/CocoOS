@@ -70,6 +70,8 @@ class CompanionClient : public QObject
     Q_PROPERTY(QString tooOld READ tooOld NOTIFY versionChanged)
     // Langue de la console (fr, en) : les fiches de /v1/library dans cette langue (protocol.md §3).
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
+    // Nom de cette console, envoyé avec chaque requête authentifiée (protocol.md §2) ; vide : pas envoyé.
+    Q_PROPERTY(QString consoleName READ consoleName WRITE setConsoleName NOTIFY consoleNameChanged)
     Q_PROPERTY(qint64 hostFreeBytes READ hostFreeBytes NOTIFY hostStorageChanged)   // -1 : inconnue
     Q_PROPERTY(bool eventsConnected READ eventsConnected NOTIFY eventsConnectedChanged)
 
@@ -99,6 +101,8 @@ public:
     QString tooOld() const { return m_tooOld; }
     QString language() const { return m_language; }
     void setLanguage(const QString& language);
+    QString consoleName() const { return m_consoleName; }
+    void setConsoleName(const QString& name);
     bool eventsConnected() const { return m_eventsConnected; }
 
     // --- Tranche 1 : découverte + appairage (invoqués depuis QML) ---
@@ -119,7 +123,7 @@ public:
     Q_INVOKABLE void confirmPairing(const QString& code);
 
     // Oublie le host appairé (token, fingerprint, adresse) — « Oublier ce PC » — et le lui dit
-    // (DELETE /v1/pair), sans attendre sa réponse.
+    // (DELETE /v1/pair), sans attendre sa réponse : hostForgotten() quand il a répondu, ou pas (10 s au plus).
     Q_INVOKABLE void forgetHost();
     // Remise à zéro de la console : nouvelle identité Moonlight (ConsoleIdentity::renew). Après forgetHost().
     Q_INVOKABLE void renewIdentity();
@@ -236,6 +240,8 @@ signals:
     void artProviderSet(bool ok);
     void artRemoved(const QString& gameId, int index, bool ok);
     void languageChanged();
+    void consoleNameChanged();
+    void hostForgotten();                     // après forgetHost() : plus rien à dire au PC, le réseau peut être coupé
     void hostStorageChanged();
     void eventsConnectedChanged();
     void hostUpdateChanged();
@@ -296,6 +302,7 @@ private:
     void sendLaunchCancel(const QString& sessionId);
     void revokePairing();
     void unpairFromHost();
+    void unpairDone();
     void emitReady(const QString& sessionId, const QString& apolloAppId);   // une fois par session
     void cacheMedia();                        // indexe le cache, télécharge ce qui manque
     bool storeImage(const QByteArray& bytes, const QString& file); // image valide, cache sous 256 Mo
@@ -364,6 +371,8 @@ private:
     QString m_libraryEtag;
     QStringList m_reconnect;
     QString m_language = QStringLiteral("fr");
+    QString m_consoleName;
+    int m_unpairing = 0;                       // forgetHost() pas encore suivis de hostForgotten()
 
     // Cache disque : bibliothèque et images de fond (QStandardPaths::CacheLocation)
     QString m_cacheDir;

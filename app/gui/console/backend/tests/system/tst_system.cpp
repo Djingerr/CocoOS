@@ -1,6 +1,7 @@
 #include "systemstatus.h"
 #include "inputstatus.h"
 #include "wifisetup.h"
+#include "consolelog.h"
 #include "streammenu.h"
 #include "streampainter.h"
 #include "backend/computermanager.h"
@@ -19,13 +20,16 @@ QImage StreamPainter::paintMicPreview(const QVariantMap&) { return QImage(); }
 #include <QKeyEvent>
 #include <QProcess>
 #include <QScreen>
+#include <QSettings>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThreadPool>
 #include <QUrl>
+#include <QUuid>
 #include <thread>
 
 #include <csignal>
@@ -54,6 +58,14 @@ void writeSysFile(const QString& dir, const QString& name, const QString& conten
     f.write("\n");
 }
 
+void touch(const QString& path)
+{
+    QVERIFY(QDir().mkpath(QFileInfo(path).path()));
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write("x");
+}
+
 } // namespace
 
 class TstSystem : public QObject
@@ -61,6 +73,122 @@ class TstSystem : public QObject
     Q_OBJECT
 
 private slots:
+    void initTestCase()
+    {
+        // Jamais les vrais dossiers ni les vrais réglages de la console.
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("CocoTest"));
+        QCoreApplication::setApplicationName(QStringLiteral("System"));
+        QSettings().clear();
+    }
+
+    void eraseFilesLayouts_data()
+    {
+        QTest::addColumn<QString>("cache");
+        QTest::newRow("Linux") << QStringLiteral("cache");
+        QTest::newRow("Windows") << QStringLiteral("data/cache");
+    }
+
+    // Tout part, sauf qmlcache et ce qui est au bout d'un lien.
+    void eraseFilesLayouts()
+    {
+        QFETCH(QString, cache);
+        QTemporaryDir root;
+        const QString data = root.filePath(QStringLiteral("data"));
+        cache = root.filePath(cache);
+        touch(root.filePath(QStringLiteral("ailleurs/garde.txt")));
+        for (int turn = 0; turn < 2; turn++) {
+            for (const char* name : { "/profiles/photo.png", "/stats/flux-1.csv", "/journaux/rapport.txt", "/.cache-secret", "/seul" }) {
+                touch(data + QLatin1String(name));
+            }
+            for (const char* name : { "/companion/library.json", "/boxart/pc/1.png", "/qmlcache/a.qmlc", "/db.txt" }) {
+                touch(cache + QLatin1String(name));
+            }
+            QVERIFY(QFile::link(root.filePath(QStringLiteral("ailleurs")), data + QStringLiteral("/lien")));
+            QVERIFY(QFile::link(root.filePath(QStringLiteral("ailleurs")), data + QStringLiteral("/profiles/lien")));
+            QVERIFY(QFile::link(root.filePath(QStringLiteral("absent")), cache + QStringLiteral("/lien-mort")));
+            SystemStatus::eraseFiles(data, cache);
+            SystemStatus::eraseFiles(data, cache);          // deux fois de suite
+            const auto all = QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot;
+            QCOMPARE(QDir(cache).entryList(all), QStringList { QStringLiteral("qmlcache") });
+            QCOMPARE(QDir(data).entryList(all), cache.startsWith(data) ? QStringList { QStringLiteral("cache") } : QStringList());
+            QVERIFY(QFile::exists(cache + QStringLiteral("/qmlcache/a.qmlc")));
+            QVERIFY(QFile::exists(root.filePath(QStringLiteral("ailleurs/garde.txt"))));
+        }
+    }
+
+    // La garde seule, sans rien effacer.
+    void erasableFolderRefusesDangerousPaths()
+    {
+        const QString home = QDir::homePath();
+        for (const QString& path : { QString(), QStringLiteral("."), QStringLiteral("journaux"), QStringLiteral("/"),
+                                     home, home + QLatin1Char('/'), QFileInfo(home).path(), home + QStringLiteral("/absent-xyz") }) {
+            QVERIFY2(SystemStatus::erasableFolder(path).isEmpty(), qPrintable(path));
+        }
+        QTemporaryDir root;
+        QCOMPARE(SystemStatus::erasableFolder(root.path()), QFileInfo(root.path()).canonicalFilePath());
+        QVERIFY(QFile::link(home, root.filePath(QStringLiteral("maison"))));
+        QVERIFY(SystemStatus::erasableFolder(root.filePath(QStringLiteral("maison"))).isEmpty());
+    }
+
+    void eraseUserFilesKeepsAFreshLog()
+    {
+        const QString data = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+        const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+        QVERIFY(data.contains(QStringLiteral("/.qttest/")) && data.endsWith(QStringLiteral("/CocoTest/System")));
+        QVERIFY(cache.contains(QStringLiteral("/.qttest/")) && cache.endsWith(QStringLiteral("/CocoTest/System")));
+        ConsoleLog::Writer log;
+        log.open(ConsoleLog::folder());
+        log.write(QStringLiteral("secret\n"));
+        touch(ConsoleLog::folder() + QStringLiteral("/rapport.txt"));
+        touch(data + QStringLiteral("/profiles/photo.png"));
+        touch(cache + QStringLiteral("/companion/library.json"));
+        SystemStatus sys;
+        sys.eraseUserFiles();
+        sys.eraseUserFiles();
+        log.write(QStringLiteral("suite\n"));
+        QCOMPARE(QDir(data).entryList(QDir::AllEntries | QDir::NoDotAndDotDot), QStringList { QStringLiteral("journaux") });
+        QVERIFY(QDir(cache).isEmpty());
+        const QStringList logs = QDir(ConsoleLog::folder()).entryList(QDir::Files);
+        QCOMPARE(logs.size(), 1);
+        QFile file(ConsoleLog::folder() + QLatin1Char('/') + logs[0]);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray text = file.readAll();
+        QVERIFY(text.endsWith("suite\n") && !text.contains("secret"));
+    }
+
+    // Sans D-Bus : les listes seulement.
+    void wifiForgetsOnlyAddedNetworks()
+    {
+        const QString added = QStringLiteral("WifiSetup/added"), toForget = QStringLiteral("WifiSetup/toForget");
+        NMSettings existing;
+        existing[QStringLiteral("connection")] = QVariantMap { { QStringLiteral("uuid"), QStringLiteral("a-l-utilisateur") } };
+        existing[QStringLiteral("802-11-wireless")] = QVariantMap { { QStringLiteral("ssid"), QByteArray("Maison") } };
+        QVERIFY(WifiSetup::applyUpdatedPassword(&existing, "Maison", QStringLiteral("wpa-psk"), QStringLiteral("secret123")));
+        QCOMPARE(existing[QStringLiteral("connection")][QStringLiteral("uuid")].toString(), QStringLiteral("a-l-utilisateur"));
+        QVERIFY(!QSettings().contains(added));
+
+        NMSettings fresh;
+        fresh[QStringLiteral("connection")] = QVariantMap { { QStringLiteral("id"), QStringLiteral("Maison") } };
+        const QString first = WifiSetup::noteAdded(&fresh);
+        QCOMPARE(fresh[QStringLiteral("connection")][QStringLiteral("uuid")].toString(), first);
+        QCOMPARE(fresh[QStringLiteral("connection")][QStringLiteral("id")].toString(), QStringLiteral("Maison"));
+        const QString second = WifiSetup::noteAdded(&fresh);
+        QVERIFY(first != second && !QUuid(second).isNull());
+        QCOMPARE(QSettings().value(added).toStringList(), QStringList({ first, second }));
+
+        WifiSetup wifi;
+        wifi.forgetAdded();
+        wifi.forgetAdded();                                 // deux fois : rien de perdu ni de répété
+        QVERIFY(!QSettings().contains(added));
+        QCOMPARE(QSettings().value(toForget).toStringList(), QStringList({ first, second }));
+        const QString third = WifiSetup::noteAdded(&fresh); // ajouté depuis la remise à zéro : gardé
+        WifiSetup::dropForgotten(first);
+        QCOMPARE(QSettings().value(toForget).toStringList(), QStringList { second });
+        QCOMPARE(QSettings().value(added).toStringList(), QStringList { third });
+        QSettings().clear();
+    }
+
     void batteryMissingRateNotTreatedAsOne()
     {
         QTemporaryDir root;

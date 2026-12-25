@@ -778,6 +778,24 @@ Item {
             find(home, "contentFocused").close()
         }
 
+        // Le nom de la console : celui de la machine, puis le sien ; le PC le reçoit, et le nom vide rend celui de la machine.
+        function test_5i8b_consoleName() {
+            compare(home.consoleName, "Console de Coco")
+            home.openSettings("general")
+            home.settingAction("name")
+            var keyboard = find(home, "masked")
+            verify(keyboard.opened)
+            keyboard.accepted("  Console du salon  ")
+            compare(home.consoleName, "Console du salon")
+            compare(CompanionClient.consoleName, "Console du salon")
+            var row = home.settingsPages.find(function(p) { return p.key === "general" }).rows.find(function(r) { return r.key === "name" })
+            compare(row.value, "Console du salon")
+            home.renameConsole("   ")
+            compare(CompanionClient.consoleName, "Console de Coco")
+            keyboard.cancel()
+            find(home, "contentFocused").close()
+        }
+
         // Rapport de dépannage : demandé une fois, puis son code QR, sans la saisie à la manette des clés ; B le referme.
         function test_5i9_report() {
             var row = function() {
@@ -2166,6 +2184,10 @@ Item {
             tryVerify(function() { return !screen.launching })
         }
 
+        // Les réglages gardés sur le disque (consoleConfig).
+        function config() {
+            for (var i = 0; i < home.data.length; i++) if (home.data[i].category === "ConsoleUi") return home.data[i]
+        }
         // Réglages › Général › « Réinitialiser la console » (appui maintenu) : PC et préférences
         // oubliés, retour à la première configuration.
         function test_9lb_resetConsoleReturnsToSetup() {
@@ -2174,7 +2196,27 @@ Item {
             verify(general.rows.some(function(r) { return r.key === "reset" && r.hold }))
             var forgets = CompanionClient.forgets, renewals = CompanionClient.renewals
             home.toggleFavorite()
+            home.renameConsole("Console du salon")
+            home.setupDone = true
+            var stored = config(), erasures = SystemStatus.erasures
+            for (var key in stored) if (typeof stored[key] === "string" && key !== "category" && key !== "objectName") stored[key] = "[\"trace\"]"
+            stored.accent = "#6E9BFF"
+            stored.reduceMotion = !stored.reduceMotion
             home.applySetting("reset", 0)
+            for (key in stored) if (typeof stored[key] === "string") verify(stored[key].indexOf("trace") < 0, key)
+            compare(String(stored.accent).toUpperCase(), "#F2802A")
+            compare(stored.reduceMotion, false)
+            compare(stored.category, "ConsoleUi")
+            compare(home.consoleName, "Console de Coco")
+            compare(home.profileList.length, 1)
+            // Le réseau n'est coupé, et les derniers fichiers effacés, qu'une fois le PC prévenu ; un simple oubli n'efface rien.
+            compare(SystemStatus.erasures, erasures + 1)
+            compare(WifiSetup.forgetting, "marked")
+            CompanionClient.hostForgotten()
+            compare(WifiSetup.forgetting, "purged")
+            compare(SystemStatus.erasures, erasures + 2)
+            CompanionClient.hostForgotten()
+            compare(SystemStatus.erasures, erasures + 2)
             compare(CompanionClient.forgets, forgets + 1)
             compare(CompanionClient.renewals, renewals + 1)
             compare(home.computerModel.count, 0)
@@ -3298,7 +3340,7 @@ Item {
                 keyClick(Qt.Key_Down)
                 seen.push(settings.content.currentRow.key)
             }
-            verify(seen.indexOf("about:name") < 0 && seen.indexOf("about:version") < 0)
+            verify(seen.indexOf("name") >= 0 && seen.indexOf("about:version") < 0)
             compare(seen[seen.length - 1], "reset")
             settings.close()
         }

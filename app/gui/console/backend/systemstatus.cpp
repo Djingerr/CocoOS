@@ -1,4 +1,5 @@
 #include "systemstatus.h"
+#include "consolelog.h"
 #include "version.h"
 #include "qrcodegen/qrcodegen.hpp"
 
@@ -12,6 +13,7 @@
 #include <QQmlEngine>
 #include <QGuiApplication>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QSysInfo>
 #include <QTcpSocket>
 
@@ -401,4 +403,53 @@ void SystemStatus::onPrepareForSleep(bool start)
     if (!start) {
         emit resumed();
     }
+}
+
+QString SystemStatus::erasableFolder(const QString& folder)
+{
+    if (QDir::isRelativePath(folder)) {     // vide compris : QDir("") est le dossier courant
+        return QString();
+    }
+    const QString path = QFileInfo(folder).canonicalFilePath();
+    const QString home = QFileInfo(QDir::homePath()).canonicalFilePath() + QLatin1Char('/');
+    if (path.isEmpty() || QDir(path).isRoot() || home.startsWith(path + QLatin1Char('/'), Qt::CaseInsensitive)) {
+        return QString();
+    }
+    return path;
+}
+
+// Vide `folder`, sauf ses entrées nommées dans `keep`. Un lien est retiré, jamais suivi.
+static void eraseFolder(const QString& folder, const QStringList& keep)
+{
+    const QString path = SystemStatus::erasableFolder(folder);
+    if (path.isEmpty()) {
+        return;
+    }
+    const auto entries = QDir(path).entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+    for (const QFileInfo& entry : entries) {
+        if (keep.contains(entry.fileName())) {
+            continue;
+        }
+        const bool folderItself = entry.isDir() && !entry.isSymLink() && !entry.isJunction();
+        if (!(folderItself ? QDir(entry.absoluteFilePath()).removeRecursively() : QFile::remove(entry.absoluteFilePath()))) {
+            qWarning("SystemStatus: %s non effacé", qPrintable(entry.fileName()));
+        }
+    }
+}
+
+void SystemStatus::eraseFiles(const QString& data, const QString& cache)
+{
+    // Sous Windows, le cache est dans le dossier des données : laissé ici, il est vidé à part (sinon « .. »).
+    QStringList keep { QDir(data).relativeFilePath(cache).section(QLatin1Char('/'), 0, 0) };
+    if (ConsoleLog::erase()) {
+        keep << QFileInfo(ConsoleLog::folder()).fileName();
+    }
+    eraseFolder(data, keep);
+    eraseFolder(cache, { QStringLiteral("qmlcache") });
+}
+
+void SystemStatus::eraseUserFiles()
+{
+    eraseFiles(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation),
+               QStandardPaths::writableLocation(QStandardPaths::CacheLocation));
 }

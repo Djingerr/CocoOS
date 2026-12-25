@@ -125,9 +125,12 @@ QtObject {
         return found.length === 1 ? found[0].id : ""
     }
     property int pairingStarts: 0       // POST /v1/pair/start demandés
-    function startPairing(deviceName) { pairingStarts++ }
+    function startPairing(deviceName) { pairingStarts++; pairingName = deviceName }
     function confirmPairing(code) { confirmedCode = code }
+    signal hostForgotten()
     function forgetHost() { forgets++ }
+    property string consoleName: ""
+    property string pairingName: ""     // le nom donné au PC à l'association
     function submitMoonlightPin(pin) {}
     function launch(gameId) { launched = gameId }
     function respondUpdate(accept) { updateAnswers = updateAnswers.concat([accept]) }

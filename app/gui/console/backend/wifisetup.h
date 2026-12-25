@@ -67,6 +67,13 @@ public:
     // Se connecte à `ssid` (ou son identifiant opaque `id`). Mot de passe vide : réseau ouvert, ou déjà connu.
     Q_INVOKABLE void connectTo(const QString& ssid, const QString& password);
 
+    // Remise à zéro : oublier les seuls réseaux ajoutés depuis CocoOS (sur un PC ordinaire, les autres
+    // sont à l'utilisateur de la machine). forgetAdded() les met de côté sans rien couper ;
+    // purgeForgotten() les supprime de NetworkManager, sans attendre. Ce qui échoue est refait au
+    // démarrage suivant.
+    Q_INVOKABLE void forgetAdded();
+    Q_INVOKABLE void purgeForgotten();
+
     // Message pour l'utilisateur d'après la raison d'échec NetworkManager.
     static QString failureMessage(uint reason);
     static bool isBadPassword(uint reason);
@@ -80,6 +87,10 @@ public:
     static bool resolveTarget(const QList<NetworkEntry>& entries, const QString& idOrSsid,
                               QByteArray* rawSsid, QString* displaySsid, QString* keyMgmt,
                               bool* secured, bool* listed);
+
+    // Donne à la connexion un uuid neuf, noté dans les réglages, et le rend ; dropForgotten : supprimé.
+    static QString noteAdded(NMSettings* settings);
+    static void dropForgotten(const QString& uuid);
 
 signals:
     void stateChanged();
@@ -101,7 +112,7 @@ private:
     void applyStateSnapshot(const QString& newDevice, bool online,
                             const QByteArray& currentRawSsid, bool deviceKnown);
     void startActivateConnection(const QString& connPath, quint64 gen);
-    void startAddAndActivate(const NMSettings& settings, quint64 gen);
+    void startAddAndActivate(NMSettings settings, quint64 gen);
 
     QString m_device;               // chemin D-Bus de l'adaptateur Wi-Fi
     bool m_online = false;

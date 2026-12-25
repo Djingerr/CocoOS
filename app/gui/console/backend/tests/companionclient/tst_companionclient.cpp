@@ -114,6 +114,74 @@ private slots:
         QCoreApplication::setApplicationName(QStringLiteral("CompanionSecurityTest"));
         QSettings().clear();
     }
+    // Le nom de la console part avec chaque requête authentifiée, REST et WebSocket ; changé, le PC l'apprend aussitôt.
+    void nomDeLaConsole() {
+        FakeHost host;
+        QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+        host.answer = [](const QByteArray& r) { return r.contains("GET /v1/library") ? http(304) : QByteArray(); };
+        CompanionClient client;
+        QSignalSpy changed(&client, &CompanionClient::consoleNameChanged);
+        host.pair(client);
+        QVERIFY(!client.authedRequest(QStringLiteral("/v1/library")).hasRawHeader("X-Console-Name"));
+        client.setConsoleName(QStringLiteral("Salon d'Élodie"));
+        client.setConsoleName(QStringLiteral("Salon d'Élodie"));
+        QCOMPARE(changed.size(), 1);
+        QTest::qWait(100);
+        QVERIFY(host.received.isEmpty());                   // PC pas encore joint : rien à lui dire
+        const QByteArray header = "x-console-name: salon%20d%27%c3%89lodie\r\n";
+        client.m_peerCertificate = host.cert;
+        client.connectEvents();
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("GET /v1/events"), 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.toLower().contains(header), 10000);
+        host.received.clear();
+        client.m_eventsConnected = true;
+        client.setConsoleName(QStringLiteral("Chambre"));
+        QTRY_VERIFY_WITH_TIMEOUT(host.received.contains("GET /v1/library"), 10000);
+        QVERIFY(host.received.toLower().contains("x-console-name: chambre\r\n"));
+        client.m_token.clear();                             // sans jeton, la console ne dit pas qui elle est
+        QVERIFY(!client.authedRequest(QStringLiteral("/v1/library")).hasRawHeader("X-Console-Name"));
+        client.forgetHost();
+    }
+    // hostForgotten : une fois, quand le PC a répondu (ou refusé), au plus 10 s après s'il se tait, et au tour
+    // de boucle suivant sans PC.
+    void oubliTermine() {
+        CompanionClient client;
+        QSignalSpy forgotten(&client, &CompanionClient::hostForgotten);
+        client.forgetHost();                                // jamais associé
+        QCOMPARE(forgotten.size(), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(forgotten.size(), 1, 1000);
+
+        for (int status : { 204, 500 }) {
+            FakeHost host;
+            QVERIFY2(host.start(), "openssl ou boucle locale indisponible (ip link set lo up)");
+            bool answered = false;
+            host.answer = [&](const QByteArray& r) { answered = r.contains("DELETE /v1/pair "); return answered ? http(status) : QByteArray(); };
+            host.pair(client);
+            forgotten.clear();
+            client.forgetHost();
+            client.forgetHost();                            // le second n'annonce rien avant la réponse au premier
+            QTRY_COMPARE_WITH_TIMEOUT(forgotten.size(), 1, 9000);
+            QVERIFY(answered);
+        }
+
+        FakeHost mute;                                      // reçoit la demande, ne répond jamais
+        QVERIFY(mute.start());
+        mute.pair(client);
+        forgotten.clear();
+        QElapsedTimer clock;
+        clock.start();
+        client.forgetHost();
+        QTRY_COMPARE_WITH_TIMEOUT(forgotten.size(), 1, 12000);
+        QVERIFY(mute.received.contains("DELETE /v1/pair ") && clock.elapsed() > 9000);
+
+        mute.pair(client);
+        mute.server.close();                                // PC éteint, port fermé
+        forgotten.clear();
+        client.forgetHost();
+        QTRY_COMPARE_WITH_TIMEOUT(forgotten.size(), 1, 11000);
+        QTest::qWait(200);
+        QCOMPARE(forgotten.size(), 1);
+    }
     // SEC-A-2 / SEC-B-2 : le serveur B présente un certificat que la PKI accepte (CA locale
     // ajoutée à la configuration par défaut, comme une CA d'entreprise du système). Le pin
     // du vrai PC (A) doit quand même refuser B avant tout envoi du Bearer (REST et WSS).

@@ -14,6 +14,8 @@
 #include <QDBusReply>
 #include <QDBusVariant>
 #include <QSet>
+#include <QSettings>
+#include <QUuid>
 
 // Réglages d'une connexion NetworkManager : a{sa{sv}}.
 Q_DECLARE_METATYPE(NMSettings)
@@ -34,6 +36,10 @@ const int DBUS_CONNECT_TIMEOUT_MS = 5000;
 const int STATE_POLL_MS = 5000;           // en plus des signaux, au cas où
 const int SCAN_SETTLE_MS = 3500;          // le temps que l'adaptateur balaie les canaux
 const int CONNECT_TIMEOUT_MS = 30000;
+
+// Uuid des connexions ajoutées par CocoOS, et de celles qui restent à supprimer (remise à zéro).
+const QString KEY_ADDED = QStringLiteral("WifiSetup/added");
+const QString KEY_TO_FORGET = QStringLiteral("WifiSetup/toForget");
 
 const uint DEVICE_TYPE_WIFI = 2;
 const uint NM_STATE_CONNECTED_LOCAL = 50;
@@ -103,6 +109,7 @@ void WifiSetup::start()
         bus().connect(NM, NM_PATH, NM, QStringLiteral("DeviceAdded"), this, SLOT(refreshState()));
         bus().connect(NM, NM_PATH, NM, QStringLiteral("DeviceRemoved"), this, SLOT(refreshState()));
     }
+    purgeForgotten();           // la console a pu être éteinte pendant une remise à zéro
     refreshState();
     readNetworks();
 }
@@ -577,8 +584,9 @@ void WifiSetup::startActivateConnection(const QString& connPath, quint64 gen)
     });
 }
 
-void WifiSetup::startAddAndActivate(const NMSettings& settings, quint64 gen)
+void WifiSetup::startAddAndActivate(NMSettings settings, quint64 gen)
 {
+    noteAdded(&settings);       // avant l'appel : un arrêt entre les deux ne laisse pas de réseau inconnu
     QDBusMessage msg = QDBusMessage::createMethodCall(NM, NM_PATH, NM, QStringLiteral("AddAndActivateConnection"));
     msg << QVariant::fromValue(settings)
         << QVariant::fromValue(QDBusObjectPath(m_device))
@@ -623,4 +631,63 @@ void WifiSetup::finishConnect(bool ok, const QString& error, bool badPassword)
     emit stateChanged();
     emit connectFinished(ok, error, badPassword);
     readNetworks();
+}
+
+QString WifiSetup::noteAdded(NMSettings* settings)
+{
+    const QString uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    (*settings)[QStringLiteral("connection")][QStringLiteral("uuid")] = uuid;
+    QSettings store;
+    store.setValue(KEY_ADDED, store.value(KEY_ADDED).toStringList() << uuid);
+    store.sync();
+    return uuid;
+}
+
+void WifiSetup::dropForgotten(const QString& uuid)
+{
+    QSettings store;
+    QStringList list = store.value(KEY_TO_FORGET).toStringList();
+    list.removeAll(uuid);
+    store.setValue(KEY_TO_FORGET, list);
+    store.sync();
+}
+
+void WifiSetup::forgetAdded()
+{
+    QSettings store;
+    store.setValue(KEY_TO_FORGET, store.value(KEY_TO_FORGET).toStringList() + store.value(KEY_ADDED).toStringList());
+    store.remove(KEY_ADDED);
+    store.sync();
+}
+
+void WifiSetup::purgeForgotten()
+{
+    const QStringList uuids = QSettings().value(KEY_TO_FORGET).toStringList();
+    for (const QString& uuid : uuids) {
+        QDBusMessage find = QDBusMessage::createMethodCall(NM, NM_SETTINGS_PATH, NM_SETTINGS_IFACE,
+                                                           QStringLiteral("GetConnectionByUuid"));
+        find << uuid;
+        auto* found = new QDBusPendingCallWatcher(bus().asyncCall(find, DBUS_CONNECT_TIMEOUT_MS), this);
+        connect(found, &QDBusPendingCallWatcher::finished, this, [this, found, uuid] {
+            const QDBusPendingReply<QDBusObjectPath> reply(*found);
+            found->deleteLater();
+            if (reply.isError()) {
+                if (reply.error().name() == NM_SETTINGS_IFACE + QLatin1String(".InvalidConnection")) {
+                    dropForgotten(uuid);        // NetworkManager ne le connaît pas : rien à supprimer
+                }
+                return;
+            }
+            const QDBusMessage erase = QDBusMessage::createMethodCall(NM, reply.value().path(), NM_SETTINGS_CONN_IFACE,
+                                                                      QStringLiteral("Delete"));
+            auto* erased = new QDBusPendingCallWatcher(bus().asyncCall(erase, DBUS_CONNECT_TIMEOUT_MS), this);
+            connect(erased, &QDBusPendingCallWatcher::finished, this, [erased, uuid] {
+                erased->deleteLater();
+                if (erased->isError()) {
+                    qWarning("WifiSetup: Delete (%s)", qPrintable(erased->error().name()));
+                    return;
+                }
+                dropForgotten(uuid);
+            });
+        });
+    }
 }

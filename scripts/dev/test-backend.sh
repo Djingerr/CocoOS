@@ -21,7 +21,9 @@ for pro in "$root"/app/gui/console/backend/tests/*/*.pro; do
   if ! { "$qmake" "$pro" && make -j"$(nproc)"; } >make.log 2>&1; then
     failed+=("$name"); echo "FAIL $name : compilation"; grep -E 'error' make.log | head -8; continue
   fi
-  QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+  # Dossier personnel factice : un test a effacé de vraies captures le 2026-12-25 (Images échappe au mode test de Qt).
+  env -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_PICTURES_DIR HOME="$config/$name" \
+    QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     XDG_CONFIG_HOME="$config/$name" timeout 180 "./tst_$name" >run.log 2>&1
   code=$?
   if [ "$code" -eq 0 ]; then echo "PASS $name : $(grep '^Totals:' run.log | tail -1)"

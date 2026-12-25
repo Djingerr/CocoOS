@@ -1,12 +1,16 @@
 # Passation — console-ui : fiabilité, bugs graphiques, manettes, dépôt public
 
-Updated: 2026-12-24
+Updated: 2026-12-25
 Project: CocoOS
 Branch: console-ui
 Base: dd2cf591331786192409f7307c98a3ae7a2d8eba
 
 Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 
+## 25/12 — remise à zéro sans traces, nom de la console (branche `vie-privee/reset-et-noms`, pas fusionnée)
+
+- **Remise à zéro** (`resetConsole`) : tous les réglages `ConsoleUi` reprennent leur valeur d'origine sans être énumérés (`ConsoleConfig`), `SystemStatus.eraseUserFiles()` efface données et cache (sauf `qmlcache`), et `WifiSetup` oublie les seuls réseaux ajoutés depuis CocoOS (notés par `uuid`), une fois le PC prévenu (`hostForgotten`, 10 s au plus) ou au démarrage suivant. Restent : les captures (`Images/CocoOS`, à décider avec Coco), les réseaux ajoutés avant cette version (pas notés) et, sous Windows, `Moonlight-*.log` du dossier temporaire.
+- **Nom** (Réglages › Général) : `X-Console-Name` et `deviceName`, 40 caractères ; vide : le nom de la machine. **NON EXÉCUTÉ :** une vraie remise à zéro, un vrai oubli de réseau, Windows.
 ## 24/12 — versions et rapport de dépannage (dans `console-ui` le 24/12)
 
 - **Versions** (`backend/version.h` : version de CocoOS, protocoles compris) : `/v1/info` donne `v` et `vMin`. Sans version en commun, `CompanionClient.tooOld` (`host` ou `console`) : ni bibliothèque ni événements, les jeux partent en direct ; l'île de la barre du haut, Réglages › PC et streaming et l'écran d'appairage disent lequel mettre à jour. Nouvel essai toutes les 5 s.
@@ -41,14 +45,10 @@ Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 - **Fusion (22/12, accord de Coco) :** `revue/graphisme` (revue de fiabilité ci-dessous + correctifs graphiques + correctifs des 21-22/12) fusionnée en avance rapide dans `console-ui`, puis les 6 commits `docs(stream)` écrits le 16/12 sur GitHub (`docs/stream/STREAM-OPTIMISATION.md`). Vérifié sur la branche : build embedded OK, `scripts/dev/test.sh` 48/48, `tst_system` 22/22. Coco : « les bugs ont bien été corrigés ».
 - **Chasse aux bugs graphiques** (captures et vidéos du harnais, 1920x1080) : 46 défauts relevés, 44 corrigés (un commit par défaut) — accueil, fiche et menus ; Options et Réglages ; démarrage, configuration, lancement, menu en jeu. Un défaut venait du harnais ; la double image au lancement devient la suggestion 23. Bug signalé par Coco : en défilant pendant le dépliage du démarrage, la jaquette restait figée au premier plan (`BootUnfold.release()`, `test_9o_moveDuringUnfoldReleasesTheCopy`).
 - **Roulette au stick droit :** `InputStatus::StickWheel`, un cran tous les 30° (12 par tour), sur le carrousel seulement (`CoverFlow.spin`, signal `stickTurned`).
-- **Manettes :**
-  - stick bloqué dès la connexion (`InputStatus::StuckSticks`) : sa navigation synthétique est avalée ; plus de « Haut » en boucle ni de bip ;
-  - lecture de la navigation toutes les 10 ms au lieu de 50 : InputStatus accélère la minuterie de `SdlGamepadKeyNavigation` (fichier upstream intact ; journal « navigation des manettes lue toutes les 10 ms », avertissement si la minuterie n'est plus trouvée). Coût CPU NON MESURÉ (fenêtre sans focus pendant l'essai) : à faire avec l'audit Orange Pi ;
-  - titre de l'accueil qui suit l'appui (`Theme.homeTitleExit` 180 → 50 ms) et départ plus franc des jaquettes (`curveCoverMove` [0.2, 1.12, 0.4, 1]). Coco : « ça marche mieux ».
+- **Manettes :** stick bloqué dès la connexion (`InputStatus::StuckSticks`) : sa navigation synthétique est avalée ; plus de « Haut » en boucle ni de bip ; lecture de la navigation toutes les 10 ms au lieu de 50 : InputStatus accélère la minuterie de `SdlGamepadKeyNavigation` (fichier upstream intact ; journal « navigation des manettes lue toutes les 10 ms », avertissement si la minuterie n'est plus trouvée). Coût CPU NON MESURÉ (fenêtre sans focus pendant l'essai) : à faire avec l'audit Orange Pi ; titre de l'accueil qui suit l'appui (`Theme.homeTitleExit` 180 → 50 ms) et départ plus franc des jaquettes (`curveCoverMove` [0.2, 1.12, 0.4, 1]). Coco : « ça marche mieux ».
 - **Harnais :** `film.sh` (MP4 + planche), `size=` donne un moniteur à la bonne taille, actions `do=rb/lb/manage/art:…`. mutter tourne sur un bus de session privé : sur celui du bureau, il écrivait son `WAYLAND_DISPLAY` dans l'environnement de systemd --user, et KDE Connect relancé a planté. Les horodatages de `film.sh` sont optimistes (une capture dure plus que `every`) : comparer avant / après à image égale.
 - **Manette Bluetooth de Coco** (clone de DualShock 4) : parfois créée en `hid-generic 0005:0005:FFFF`, axes morts. BlueZ 5.88 donne au noyau l'identité qu'il garde : stockage, fiche SDP PnP relue à la première connexion après son démarrage, ou EIR entendu pendant une recherche d'appareils. KDE Connect 26.04 cherchait des appareils Bluetooth en boucle (40 s sur 60) : `disabled_providers=AsyncLinkProvider` dans `~/.config/kdeconnect/config` (22/12, accord de Coco). Lien avec la mauvaise identité probable, pas prouvé. `UserspaceHID=false` posé dans `/etc/bluetooth/input.conf` (ce n'était pas la cause). Orange Pi : aucune recherche Bluetooth en tâche de fond ; un futur écran d'appairage l'arrête une fois la manette appairée.
 - **Dépôt public (22/12, accord de Coco) :** historique réécrit (`git filter-branch`) sur toutes les branches locales et publiées : auteur « Marco Cirou » avec l'adresse GitHub masquée (réglée dans la config du dépôt), lignes de co-signature automatiques retirées des messages, IP Tailscale et 2e compte Steam remplacés dans les fichiers. Les commits upstream gardent leurs identifiants. Branches publiées remplacées par leur version nettoyée ; une ancienne branche d'outillage (déjà dans `console-ui`) supprimée de GitHub. Sauvegarde d'avant : `CONSOLE DIY/sauvegardes/CocoOS-avant-nettoyage-2026-12-22.bundle` ; `refs/original/*` gardées en local. **Les identifiants de commit cités dans les sections plus anciennes et dans l'historique de `next_steps.md` sont ceux d'avant la réécriture.**
-- **À vérifier en vrai :** roulette (12 par tour, seuil aux trois quarts), légende « RB Page », glyphes ←→, vitesse du titre, couleur de la coche ; reconnexions de la manette Bluetooth ; Orange Pi.
 
 Harnais : garder les lots (un état fuit d'un test à l'autre). Sections plus anciennes (suggestions de design, sons et carrousel du 22/12, revue de fiabilité du 21/12, 15-16/12, nuit du 14/12, 13/12) : `git log -p -- docs/ai/HANDOFF.md`.
 
@@ -74,7 +74,7 @@ Console « j'allume, je joue » fiable et lisible à la manette ; flux stable et
 ## Tests
 
 22/12, `integration/2026-12-22` : builds embedded et vanilla PASS, `test.sh` 51/51, `test-mic.sh` (54 + 6), `tst_system` 23/23, `tst_companionclient` 24/24, `i18n.sh --check` PASS. NON EXÉCUTÉ : application réelle, vrai flux, réveil et extinction réels.
-23/12, `correctif/desappairage` : build embedded PASS, `tst_companionclient` 28/28 PASS, `test.sh` 51/51 PASS, `smoke.sh` et `i18n.sh --check` PASS. 23/12, synchro moonlight-qt : builds embedded et vanilla PASS, `test.sh` 51/51, `test-backend.sh` PASS, `smoke.sh` PASS. `maj/pc-client` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 7/7, `smoke.sh` et `i18n.sh --check` PASS. 24/12, `depannage/versions-journaux` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 8/8, `smoke.sh` et `i18n.sh --check` PASS ; build vanilla entier NON EXÉCUTÉ (`main.cpp` seul compilé sans `CONSOLE_UI`).
+23/12, `correctif/desappairage` : build embedded PASS, `tst_companionclient` 28/28 PASS, `test.sh` 51/51 PASS, `smoke.sh` et `i18n.sh --check` PASS. 23/12, synchro moonlight-qt : builds embedded et vanilla PASS, `test.sh` 51/51, `test-backend.sh` PASS, `smoke.sh` PASS. `maj/pc-client` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 7/7, `smoke.sh` et `i18n.sh --check` PASS. 24/12, `depannage/versions-journaux` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 8/8, `smoke.sh` et `i18n.sh --check` PASS ; build vanilla entier NON EXÉCUTÉ (`main.cpp` seul compilé sans `CONSOLE_UI`). 25/12, `vie-privee/reset-et-noms` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 8/8, `smoke.sh` et `i18n.sh --check` PASS.
 Essayer la première configuration sans toucher à la console : copier `Moonlight.conf` dans un dossier, y mettre `setupDone=false`, lancer `XDG_CONFIG_HOME=<dossier> app/moonlight` ; pas « Réinitialiser la console » (elle oublie DJINGER).
 
 ## Problemes

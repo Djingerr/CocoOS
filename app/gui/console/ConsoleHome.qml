@@ -79,9 +79,8 @@ FocusScope {
     property bool addingHost: false
     property string setupHost: ""
 
-    Settings {
-        id: consoleConfig
-        category: "ConsoleUi"
+    ConsoleConfig { id: consoleConfig; category: "ConsoleUi" }
+    component ConsoleConfig: Settings {
         // Le profil de stream par défaut n'est appliqué qu'au premier démarrage
         // console ; ensuite le panneau d'options (bouton Y) fait foi.
         property bool streamProfileInitialized: false
@@ -117,6 +116,7 @@ FocusScope {
         // Le relais d'alimentation (PowerRelay) : { address, machine, host, proven }, JSON. `host` : le PC qu'il
         // allume ; `proven` : il l'a déjà allumé pour de bon, la console peut donc proposer de l'éteindre.
         property string powerRelay: "{}"
+        property string consoleName: ""        // le nom choisi (Réglages › Général) ; vide : celui de la machine
         // Profils (« Qui joue ? », Profiles.js) : la liste [{ id, name, color }], l'actif, et les
         // réglages rangés des autres (JSON).
         property string profiles: "[]"
@@ -160,17 +160,7 @@ FocusScope {
         // 30–50 Mbps stables ; le défaut Moonlight pour du 1080p60 est en
         // dessous). Appliqué une seule fois — modifiable ensuite via le
         // bouton Y (options du flux).
-        if (!consoleConfig.streamProfileInitialized) {
-            StreamingPreferences.width = 1920
-            StreamingPreferences.height = 1080
-            StreamingPreferences.fps = 60
-            StreamingPreferences.bitrateKbps = Math.max(
-                StreamingPreferences.getDefaultBitrate(1920, 1080, 60,
-                                                       StreamingPreferences.enableYUV444),
-                30000)
-            StreamingPreferences.save()
-            consoleConfig.streamProfileInitialized = true
-        }
+        firstStreamProfile()
         refreshOptions()
 
         var m = Qt.createQmlObject(
@@ -3100,7 +3090,7 @@ FocusScope {
         setupFlow.pair.hostName = host.name
         setupFlow.go("pair")
         maybeStartPairing()
-        if (companionPairing) CompanionClient.startPairing(qsTr("Console"))
+        if (companionPairing) CompanionClient.startPairing(consoleName)
         else if (setupPaired) setupFlow.pair.done = true        // déjà associé : la coche, tout de suite
     }
     function cancelSetupPairing() {
@@ -3168,6 +3158,16 @@ FocusScope {
     readonly property var profileList: Library.parse(consoleConfig.profiles, [])
     readonly property var activeProfileInfo: profileList.filter(function(p) { return p.id === consoleConfig.activeProfile })[0] || null
     // Le premier profil, celui de toujours : « Joueur 1 », avec les réglages déjà là.
+    function firstStreamProfile() {
+        if (consoleConfig.streamProfileInitialized) return
+        StreamingPreferences.width = 1920
+        StreamingPreferences.height = 1080
+        StreamingPreferences.fps = 60
+        StreamingPreferences.bitrateKbps = Math.max(
+            StreamingPreferences.getDefaultBitrate(1920, 1080, 60, StreamingPreferences.enableYUV444), 30000)
+        StreamingPreferences.save()
+        consoleConfig.streamProfileInitialized = true
+    }
     function ensureProfiles() {
         if (profileList.length > 0) return
         consoleConfig.profiles = JSON.stringify([ { id: "p1", name: qsTr("Joueur 1"), color: Theme.accentChoices[0] } ])
@@ -3634,7 +3634,7 @@ FocusScope {
         pinPairing.opened = true
         pinPairing.forceActiveFocus()
         Sounds.play("open")
-        CompanionClient.startPairing(qsTr("Console"))
+        CompanionClient.startPairing(consoleName)
     }
     readonly property string pcSilentText: tooOldText !== "" ? tooOldText : qsTr("%1 ne répond pas. Il doit être allumé pour choisir un nouveau code.").arg(CompanionClient.hostName)
     // Retour au pavé ; `notice` vide : on a renoncé (B).
@@ -3736,6 +3736,14 @@ FocusScope {
         PhoneUpload.removeImage(id)
         consoleConfig.profileData = JSON.stringify(r.store)
         consoleConfig.profiles = JSON.stringify(r.list)
+        if (settingsScreen.opened) refreshSettings()
+    }
+    // Le nom de la console : celui que montre le PC (« Désappairer une console »), 40 caractères comme lui.
+    readonly property string consoleName: consoleConfig.consoleName !== "" ? consoleConfig.consoleName
+        : /^(localhost.*)?$/.test(SystemStatus.deviceName) ? qsTr("Console") : SystemStatus.deviceName
+    Binding { target: CompanionClient; property: "consoleName"; value: home.consoleName }
+    function renameConsole(name) {
+        consoleConfig.consoleName = name.trim().slice(0, 40)        // vide : le nom de la machine
         if (settingsScreen.opened) refreshSettings()
     }
     // Renommer un profil, lui donner sa photo (depuis le téléphone, par code QR).
@@ -3981,28 +3989,39 @@ FocusScope {
         setupHost = ""
         pickActiveComputer()
     }
-    // Réinitialiser la console : PC (Moonlight et Companion) et préférences oubliés, puis la
-    // première configuration. (Les réseaux Wi-Fi restent connus du système.)
+    // Réinitialiser la console, pour la donner ou la vendre : PC (Moonlight et Companion), réglages, profils, photos,
+    // journaux, images des jeux et réseaux Wi-Fi ajoutés ici, puis la première configuration. Le Wi-Fi part en dernier :
+    // le PC doit d'abord apprendre que la console s'en va (hostForgotten, 10 s au plus).
+    property bool erasing: false
+    Component { id: freshConfig; ConsoleConfig { category: "ConsoleUiFresh" } }     // jamais écrite : les valeurs d'origine
+    Connections {
+        target: CompanionClient
+        function onHostForgotten() {
+            if (!home.erasing) return
+            home.erasing = false
+            WifiSetup.purgeForgotten()
+            SystemStatus.eraseUserFiles()                   // ce que l'oubli du PC a encore écrit
+        }
+    }
     function resetConsole() {
         console.info("[console-ui] Réinitialisation de la console")
+        erasing = true
         CompanionClient.forgetHost()
         CompanionClient.renewIdentity()                     // la clé que ce PC connaît ne vaut plus rien
         for (var i = hostScanner.count - 1; i >= 0; i--)
             computerModel.deleteComputer(hostScanner.objectAt(i).hostUuid)
-        consoleConfig.preferredHost = ""
-        consoleConfig.powerRelay = "{}"
-        consoleConfig.favorites = "[]"
-        consoleConfig.recentGames = "{}"
-        consoleConfig.lastGame = ""
-        consoleConfig.gameProfiles = "{}"
-        consoleConfig.recentSearches = "[]"
-        consoleConfig.hiddenGames = "[]"
-        consoleConfig.accent = Theme.accentChoices[0]
-        consoleConfig.appearance = "dark"
-        consoleConfig.showUninstalled = true
-        consoleConfig.profiles = "[]"                       // un seul profil, « Joueur 1 », de nouveau
-        consoleConfig.profileData = "{}"
-        ensureProfiles()
+        // Tous les réglages, sans les énumérer : un nouveau ne peut pas être oublié ici.
+        var fresh = freshConfig.createObject(home)
+        for (var key in fresh)
+            if (typeof fresh[key] !== "function" && ["objectName", "category", "location", "setupDone"].indexOf(key) < 0)
+                consoleConfig[key] = fresh[key]
+        fresh.destroy()
+        firstStreamProfile()
+        Sounds.enabled = consoleConfig.sounds
+        Theme.reducedMotion = consoleConfig.reduceMotion
+        ensureProfiles()                                    // un seul profil, « Joueur 1 », de nouveau
+        WifiSetup.forgetAdded()
+        SystemStatus.eraseUserFiles()
         setupFlow.firstStep = "hello"
         setupFlow.go("hello")
         setupDone = false
@@ -4200,7 +4219,7 @@ FocusScope {
                                doneLabel: qsTr("Jeux réaffichés"), group: "hidden", section: qsTr("Bibliothèque"),
                                footnote: Library.parse(consoleConfig.hiddenGames, []).join(" · ") } ] : [])
                            .concat([
-                             { key: "about:name", label: qsTr("Nom"), value: SystemStatus.deviceName, group: "about",
+                             { key: "name", label: qsTr("Nom de la console"), value: consoleName, action: true, group: "about",
                                section: qsTr("À propos") },
                              { key: "about:version", label: qsTr("Version"), group: "about",
                                value: qsTr("CocoOS %1 · moonlight-qt %2").arg(SystemStatus.version).arg(Qt.application.version) } ])
@@ -4212,7 +4231,7 @@ FocusScope {
                                sub: reportPending ? qsTr("Préparation…") : qsTr("Un fichier à envoyer à la personne qui vous aide") },
                              { key: "reset", label: qsTr("Réinitialiser la console"), hold: true,
                                doneLabel: qsTr("Réinitialisation"), group: "reset",
-                               footnote: qsTr("Oublie les PC et les préférences, puis relance la première configuration.") } ]) })
+                               footnote: qsTr("À faire avant de donner la console : PC, profils, photos, réglages et Wi-Fi ajoutés ici sont effacés.") } ]) })
         pages.push({ key: "accessibility", label: qsTr("Accessibilité"), tile: { color: Theme.setTileAccessibility, icon: "accessibility" },
                      group: "system",
                      rows: [ { key: "motion", label: qsTr("Réduire les animations"), toggle: true, options: labels(c.motion),
@@ -4295,6 +4314,10 @@ FocusScope {
         else if (key.indexOf("reconnect:") === 0) reconnectStore(key.slice(10))
         else if (key === "hostupdate") installHostUpdate()
         else if (key === "report") openReport()
+        else if (key === "name") {
+            openKeyboard("consoleName", qsTr("Nom de la console"), consoleName)
+            keyboard.minLength = 0                  // vide : le nom de la machine
+        }
         else if (key === "mic:preview") micPreview.open()
         else if (key === "mic:source") openMicSource()
         else if (key === "relay") {
@@ -4582,7 +4605,7 @@ FocusScope {
             id: settingsScreen
             anchors.fill: parent
             pages: home.settingsPages
-            deviceName: SystemStatus.deviceName
+            deviceName: home.consoleName
             deviceInfo: {
                 // La place qui compte est celle du PC : c'est là que les jeux s'installent.
                 var free = opened && CompanionClient.paired ? CompanionClient.hostFreeBytes : -1
@@ -4687,6 +4710,7 @@ FocusScope {
             home.refocus()                  // le clavier fermé ne doit plus rien avaler
             if (home.keyboardFor === "profileName") home.newProfileNamed(text)
             else if (home.keyboardFor === "profileRename") home.renameProfile(home.renameFor, text)
+            else if (home.keyboardFor === "consoleName") home.renameConsole(text)
             else if (home.keyboardFor === "keySteam") CompanionClient.setSteamApiKey(text.trim())
             else if (home.keyboardFor === "keyArt") { home.typedArtKey = true; CompanionClient.setArtProviderKey(text.trim()) }
             else if (home.keyboardFor === "ssid") home.askWifiPassword(text)
@@ -5129,7 +5153,7 @@ FocusScope {
         // L'utilisateur le lit sur le PC et le saisit ici ; la validation = pair/confirm.
         onShownChanged: if (shown) {
             reset()
-            CompanionClient.startPairing(qsTr("Console"))
+            CompanionClient.startPairing(consoleName)
         }
         onSubmitted: function(code) { CompanionClient.confirmPairing(code) }
         onCancelled: {

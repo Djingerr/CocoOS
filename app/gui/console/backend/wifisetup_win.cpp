@@ -71,3 +71,11 @@ void WifiSetup::readNetworks()
 void WifiSetup::onDeviceStateChanged(uint, uint, uint)
 {
 }
+
+void WifiSetup::forgetAdded()           // (CocoOS n'ajoute jamais de réseau à Windows)
+{
+}
+
+void WifiSetup::purgeForgotten()
+{
+}

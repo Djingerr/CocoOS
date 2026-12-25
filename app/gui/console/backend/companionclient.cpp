@@ -82,6 +82,7 @@ static const char* kLibraryFile     = "/library.json";
 
 // En-tête des requêtes authentifiées : qui est cette console pour Apollo (protocol.md §2).
 static const char* kCertHeader      = "X-Console-Cert";
+static const char* kNameHeader      = "X-Console-Name";    // UTF-8 encodé en pourcentage
 
 CompanionClient::CompanionClient(QObject* parent)
     : QObject(parent),
@@ -528,7 +529,9 @@ void CompanionClient::updateMic()
 // certificat épinglé : le jeton ne part qu'au certificat attendu, retenu ici.
 void CompanionClient::unpairFromHost()
 {
+    m_unpairing++;
     if (m_token.isEmpty() || m_hostAddress.isNull() || m_pinnedFingerprint.isEmpty()) {
+        QTimer::singleShot(0, this, &CompanionClient::unpairDone);
         return;
     }
     auto* nam = new QNetworkAccessManager(this);
@@ -542,15 +545,24 @@ void CompanionClient::unpairFromHost()
     connect(nam, &QNetworkAccessManager::encrypted, nam, [expected](QNetworkReply* reply) {
         if (!expected(reply)) reply->abort();
     });
-    connect(nam, &QNetworkAccessManager::finished, nam, [nam](QNetworkReply* reply) {
+    connect(nam, &QNetworkAccessManager::finished, this, [this, nam](QNetworkReply* reply) {
         qInfo() << "CompanionClient: oubli demandé au PC :"
                 << reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() << reply->error();
         nam->deleteLater();
+        unpairDone();
     });
     QNetworkRequest req = authedRequest(QStringLiteral("/v1/pair"));
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-    req.setTransferTimeout(10000);
-    nam->deleteResource(req);
+    // Durée totale, et non depuis le dernier octet (setTransferTimeout) : la remise à zéro attend la fin.
+    QTimer::singleShot(10000, nam->deleteResource(req), &QNetworkReply::abort);
+}
+
+// Un second forgetHost() pendant que le PC répond au premier n'annonce rien avant lui.
+void CompanionClient::unpairDone()
+{
+    if (--m_unpairing == 0) {
+        emit hostForgotten();
+    }
 }
 
 void CompanionClient::renewIdentity()
@@ -680,8 +692,21 @@ QNetworkRequest CompanionClient::authedRequest(const QString& path) const
     if (!m_token.isEmpty()) {
         req.setRawHeader("Authorization", QByteArray("Bearer ") + m_token.toUtf8());
         req.setRawHeader(kCertHeader, ConsoleIdentity::fingerprint());
+        if (!m_consoleName.isEmpty()) req.setRawHeader(kNameHeader, QUrl::toPercentEncoding(m_consoleName));
     }
     return req;
+}
+
+void CompanionClient::setConsoleName(const QString& name)
+{
+    if (name == m_consoleName) {
+        return;
+    }
+    m_consoleName = name;
+    emit consoleNameChanged();
+    if (m_eventsConnected) {
+        refreshLibrary();       // le PC lit l'en-tête ; pas encore joint, il l'aura à la connexion
+    }
 }
 
 void CompanionClient::setLanguage(const QString& language)
@@ -1255,6 +1280,7 @@ void CompanionClient::connectEvents()
     QNetworkRequest request(url);
     request.setRawHeader("Authorization", QByteArray("Bearer ") + m_token.toUtf8());
     request.setRawHeader(kCertHeader, ConsoleIdentity::fingerprint());
+    if (!m_consoleName.isEmpty()) request.setRawHeader(kNameHeader, QUrl::toPercentEncoding(m_consoleName));
     m_ws->open(request);
     m_connectTimer->start(m_connectTimeoutMs);
 }

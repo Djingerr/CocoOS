@@ -1,5 +1,7 @@
 // Journal de la console et rapport de dépannage (scripts/dev/test-backend.sh supportreport).
 #include <QtTest>
+#include <atomic>
+#include <thread>
 #include "consolelog.h"
 #include "supportreport.h"
 
@@ -38,6 +40,39 @@ private slots:
             all += text;
         }
         QVERIFY(all.contains("ligne 199\n") && !all.contains("avant"));
+    }
+
+    // Remise à zéro : tous les fichiers du dossier partent, un journal neuf reste écrivable, pendant qu'un autre fil écrit.
+    void journalEfface()
+    {
+        QTemporaryDir dir, elsewhere;
+        QFile target(elsewhere.filePath("garde.txt"));
+        QVERIFY(target.open(QIODevice::WriteOnly));
+        target.close();
+        QVERIFY(QFile::link(elsewhere.path(), dir.filePath("lien")));
+        QVERIFY(QFile::copy(target.fileName(), dir.filePath("rapport.txt")));
+        {
+            ConsoleLog::Writer log;
+            log.open(dir.path(), 300);                      // petit : write() passe aussi à un fichier neuf
+            log.write("secret\n");
+            for (int turn = 0; turn < 2; turn++) {
+                std::atomic<bool> stop { false };
+                std::thread writer([&] { while (!stop) log.write("en même temps\n"); });
+                for (int i = 0; i < 20; i++) QVERIFY(ConsoleLog::erase());
+                stop = true;
+                writer.join();
+                QVERIFY(ConsoleLog::erase());               // deux fois de suite
+                log.write("après\n");
+                const QStringList files = QDir(dir.path()).entryList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot);
+                QCOMPARE(files.size(), 1);
+                QFile file(dir.filePath(files[0]));
+                QVERIFY(file.open(QIODevice::ReadOnly));
+                const QByteArray text = file.readAll();
+                QVERIFY(text.startsWith("CocoOS ") && text.endsWith("\naprès\n") && text.count('\n') == 2);
+            }
+        }
+        QVERIFY(target.exists());                           // lien retiré, cible intacte
+        QVERIFY(!ConsoleLog::erase());                      // plus de journal ouvert
     }
 
     void clean_data()
