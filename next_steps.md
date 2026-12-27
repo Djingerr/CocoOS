@@ -1,17 +1,20 @@
 # Prochaines étapes
 
 <!-- memory:current:start -->
-## État courant — 2026-12-22
+## État courant — 2026-12-27
 
 Portée : `console-ui`. La revue de fiabilité, les correctifs graphiques et les suggestions de design y sont fusionnés depuis le 22/12, et l'historique a été réécrit
 le même jour (voir `docs/ai/HANDOFF.md`). Raccourci du bureau de Coco : ce checkout. Host : DJINGER (`ssh djing@pc-djinger`) ;
-HostCompanion `revue/integration` déployé le 21/12, fusionné dans `main` le 22/12. Ancien bloc (16/12) : juste en dessous.
+HostCompanion `f7704b1` (`main`) déployé le 26/12. Ancien bloc (16/12) : juste en dessous.
 Statuts : À faire / En cours / Terminée (preuve requise) / Bloquée / À vérifier.
 
 | Chantier | Statut | Preuve / prochaine porte |
 |---|---|---|
 | Revue de fiabilité (21/12) : client, accueil, téléchargements, harnais | À vérifier | `test.sh` 48/48 ; en vrai : désinstaller puis retélécharger Delores, couper le Companion et le voir revenir, bascule Steam, désappairer puis réappairer, Wi-Fi coupé pendant un lancement |
 | Chasse aux bugs graphiques (21-22/12) | Terminée | 44 défauts sur 46 corrigés, captures 1920x1080 avant / après ; Coco : « les bugs ont bien été corrigés » (22/12) |
+| Remise à zéro sans traces, nom de la console (25/12) | À vérifier | dans `console-ui` : `test.sh` 51/51, `test-backend.sh` 8/8, GitHub Linux et Windows PASS ; captures d'écran effacées seulement après question ; jamais jouée en vrai (à faire sur une copie des réglages) |
+| Versions, rapport de dépannage, mise à jour du PC (24/12) | À vérifier | dans `console-ui` : tests PASS ; jamais essayés : rapport pris au téléphone, PC trop ancien, vraie mise à jour |
+| Comptes de jeux sur le PC (26/12) | En cours | Steam : session de nouveau lue (HostCompanion `f7704b1`) ; Battle.net : session perdue en quelques heures, cause inconnue |
 | Suggestions de design (22 retenues par Coco) | À vérifier | dans `console-ui` le 22/12 : build PASS, `test.sh` 49/49 ; essayé par Coco (« c'est génial ») ; détail en fin de `docs/ui/suggestions-design-2026-12-21.md` ; reste l'Orange Pi (fondus, gris de la veille) |
 | Manettes : latence (lecture 10 ms), titre plus vif, stick bloqué, roulette au stick droit | À vérifier | tests PASS ; Coco : « ça marche mieux » ; coût CPU de la lecture 10 ms NON MESURÉ ; roulette : 12 crans par tour à juger |
 | Carrousel après RB / LB (jaquettes hors de vue) | Terminée | `tst_CoverFlow::test_otherListKeepsTheSelectionInView` ; confirmé par Coco le 22/12 |
