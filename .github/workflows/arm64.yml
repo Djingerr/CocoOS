@@ -1,0 +1,65 @@
+---
+# CocoOS sur Linux ARM 64 bits (aarch64), dans la Debian de Raspberry Pi OS Lite 64 bits, sur une machine
+# ARM native. Les tâches x86_64 (cocoos.yml, build.yml) ne changent pas. Voir docs/arm64-journal.md.
+name: CocoOS ARM64
+
+on:
+  push:
+    branches:
+      - console-ui
+      - feature/arm64
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cocoos-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-aarch64:
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
+    timeout-minutes: 60
+    steps:
+      - name: Git
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+
+      - uses: actions/checkout@v5
+        with:
+          submodules: 'recursive'
+          persist-credentials: false
+
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Paquets
+        run: scripts/dev/debian-deps.sh
+
+      - name: Fabrication
+        run: scripts/dev/build.sh embedded
+
+      # app.pro retire un moteur de rendu sans erreur quand sa bibliothèque manque.
+      - name: Architecture, DRM et EGL présents
+        run: |
+          file app/moonlight | tee /dev/stderr | grep -q 'ARM aarch64'
+          grep -q -- '-DHAVE_DRM' app/Makefile.Release
+          grep -q -- '-DHAVE_EGL' app/Makefile.Release
+
+      - name: Tests de l'interface
+        run: scripts/dev/test.sh
+
+      - name: Tests C++
+        if: ${{ !cancelled() }}
+        run: scripts/dev/test-backend.sh
+
+      - name: Journaux
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: journaux-linux-aarch64
+          path: |
+            .dev/*.log
+            .dev/tests/*.log
+            .dev/test-backend/*/*.log
+          include-hidden-files: true

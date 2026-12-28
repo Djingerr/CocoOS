@@ -1,0 +1,49 @@
+# Journal : CocoOS sur Linux ARM 64 bits
+
+Branche `feature/arm64`, partie de `console-ui` (`693ec48e`) le 2026-12-29. Un seul code source ; x86_64 ne change pas.
+**V** = vérifié (essai, code ou source officielle), **S** = supposé.
+
+## Matériel
+- Premier essai : Raspberry Pi 3B+ (1 Go, OpenGL ES 2.0, H.264 seul), Raspberry Pi OS Lite 64 bits, interface et flux en 720p.
+  Il valide le fonctionnement, pas la fluidité.
+- Cible ensuite : module RK3576 ou Raspberry Pi CM5, choix ouvert (voir « Questions ouvertes »).
+
+## État de départ (V, GitHub, `693ec48e`)
+- `CocoOS` au vert : interface 51 lots sur 51, C++ 8 suites sur 8 (Fedora 43, Qt 6.10.3). `Build` rouge : macOS seul, sans machine attribuée.
+- Aucun paquet CocoOS pour Linux, même en x86_64 : l'AppImage de `build.yml` est Moonlight d'origine.
+
+## Décisions
+| Date | Décision | Raison |
+|---|---|---|
+| 28/12 | Cible : Debian 13 (trixie), Qt 6.8.2 | Base de Raspberry Pi OS Lite du 24/12/2026 (V). CocoOS exige Qt 6.8 (`PathRectangle`) (V) |
+| 28/12 | Compiler avec les paquets Debian, exécuter sur le Pi avec le FFmpeg de Raspberry Pi | Même version de bibliothèque ; ce FFmpeg sort les images H.264 en DRM_PRIME, sans copie (V, sources) |
+| 28/12 | Ni libva, ni libvdpau, ni libplacebo dans le paquet ARM | Le Pi ne s'en sert pas ; `app.pro` les active dès qu'il les voit (V) |
+| 28/12 | GitHub `ubuntu-24.04-arm` dans `debian:trixie` fait foi pour l'ARM | Vraie machine ARM ; l'émulation fausse les tests à délai court |
+| 29/12 | `libsdl2-dev`, pas `sdl2-compat` | C'est ce qu'emploie le paquet Moonlight pour Pi. Coût : la touche micro du clavier ne marche pas en jeu (V, code) |
+| 29/12 | Un `.deb` par architecture, même script | Accord du propriétaire ; l'AppImage ne change pas |
+| 29/12 | `session.cpp` : ajouts seulement, sous `CONSOLE_UI` | Accord du propriétaire. `main.qml` et `systemproperties.cpp` restent intacts |
+
+## Essais
+| Date | Essai | Résultat |
+|---|---|---|
+| 28/12 | 10 écrans du harnais en OpenGL ES 2.0 (puce Intel bridée) | Aucune erreur. Ne dit rien de la puce du Pi |
+| 29/12 | Fedora 43 x86_64, Qt 6.10.3, sans changement de code | Compilation en 113 s ; interface 51 sur 51, C++ 8 sur 8 |
+| 29/12 | Debian 13 x86_64, Qt 6.8.2 (conteneur) | Compilation en 179 s, du premier coup, DRM et EGL présents |
+
+## Pistes écartées
+- AppImage pour ARM : son script compile sans DRM (`disable-libdrm`) et contient un chemin x86_64.
+- Correction dans `drm.cpp` : fichier de moonlight-qt fermé par la politique du dépôt.
+- `vicodec` pour simuler le décodeur : il ne sait lire que son propre format.
+
+- Compilation croisée en local : possible (outils Debian), mais inutile tant que GitHub compile et teste sur une vraie machine ARM.
+
+## Questions ouvertes
+- Processeur final. RK3576 : carte ArmSoM CM5 dans le noyau standard depuis Linux 7.3, décodeur depuis 7.0, mais FFmpeg standard ne sait
+  pas l'utiliser (correctif encore en brouillon le 16/12/2026) (V). Raspberry Pi 4 et 5 : pris en charge officiellement par moonlight-qt (V).
+- Menu en jeu et rideau : image plein écran redessinée toutes les 16 ms par-dessus le flux ; coût réel sur Pi inconnu.
+- Fenêtre cachée au lancement du flux, sans bureau : écran noir possible (S).
+- Mémoire pendant le flux : l'interface garde ses textures (S). Reste estimé sur 1 Go : environ 200 Mo en 720p.
+
+## Améliorations notées, pas faites
+- Défilement à 214 jeux : chaque image recalcule tous les éléments, même hors écran (`CoverFlow.qml`, `Repeater`).
+- Commentaires périmés : les sons pèsent 23,6 Mo, pas 57 (`console.qrc`, `app.pro`).
