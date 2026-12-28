@@ -30,7 +30,10 @@ Branche `feature/arm64`, partie de `console-ui` (`693ec48e`) le 2026-12-29. Un s
 | 29/12 | Fedora 43 x86_64, Qt 6.10.3, sans changement de code | Compilation en 113 s ; interface 51 sur 51, C++ 8 sur 8 |
 | 29/12 | Debian 13 x86_64, Qt 6.8.2 (conteneur) | Compilation en 179 s, du premier coup, DRM et EGL présents |
 | 29/12 | Tests sous Debian 13 x86_64 | L'outil de test de Qt 6.8 s'arrête sur `Key_Hangup` (bouton Y) ; Qt 6.10 l'a corrigé. Même correction dans `debian-deps.sh`, pour l'outil seul : aucun test modifié |
-| 29/12 | `streamer_rafale_FileBornee_SeqConserve` | Un échec PC très chargé, puis 3 réussites sur 3 seul : test sensible à la charge, à surveiller |
+| 29/12 | `streamer_rafale_FileBornee_SeqConserve` | Échoue sur un PC chargé, passe au calme et sur GitHub : le tube de la capture factice (64 Ko) se vide en plusieurs fois. Test sensible à la charge, sans rapport avec Qt 6.8 ni l'ARM |
+| 29/12 | Debian 13 x86_64, tous les tests | Interface 51 sur 51, C++ 8 sur 8 (`micstreamer` rejoué au calme) |
+| 29/12 | **ARM 64 bits, machine native de GitHub** (`e359d18e`) | Compilation en 111 s, DRM et EGL présents ; interface 51 sur 51, C++ 8 sur 8. Aucun changement du code de CocoOS |
+| 29/12 | Shaders dans le vrai compilateur du Pi 3B+ (Mesa 26.2.8, `vc4`, matériel simulé) | Les 9 de CocoOS et ceux de Qt passent ; 26 écrans sans échec ; un shader trop gros échoue bien. Vitesse non mesurée |
 
 ## Pistes écartées
 - AppImage pour ARM : son script compile sans DRM (`disable-libdrm`) et contient un chemin x86_64.
@@ -47,5 +50,7 @@ Branche `feature/arm64`, partie de `console-ui` (`693ec48e`) le 2026-12-29. Un s
 - Mémoire pendant le flux : l'interface garde ses textures (S). Reste estimé sur 1 Go : environ 200 Mo en 720p.
 
 ## Améliorations notées, pas faites
+- Veille en 1080p : `idle/IdleTheme.qml:16` multiplie par `Theme.scale` en trop (couche de 1349 × 2564). Refusée par une puce limitée à 2048,
+  donc jaquette absente pendant l'entrée. Sans effet en 720p. La corriger change le rendu x86_64 : à décider à part.
 - Défilement à 214 jeux : chaque image recalcule tous les éléments, même hors écran (`CoverFlow.qml`, `Repeater`).
 - Commentaires périmés : les sons pèsent 23,6 Mo, pas 57 (`console.qrc`, `app.pro`).
