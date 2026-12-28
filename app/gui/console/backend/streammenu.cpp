@@ -116,7 +116,8 @@ const qreal HOLD_CURVE = 1.4;
 const int HOLD_SWAP = 300;
 const int HOLD_FINISH = 613;        // Theme.springBouncy.duration (le rebond de HoldFill)
 const int BANNER_LIVE_MS = 200;     // l'île « Réseau instable » relit le ping et la gigue 5 fois par seconde au plus
-const int FRAME_MS = 16;            // une image toutes les 16 ms pendant une animation
+const int FRAME_MS = 16;            // une image toutes les 16 ms pendant une animation…
+const int FRAME_LITE_MS = 33;       // …ou 33 avec les graphismes allégés : le processeur dessine tout
 // Micro (docs/design/micro/tokens.json) : appui maintenu, tuile → panneau, redessin du niveau.
 const int MIC_LEVEL_MS = 33;        // 30 Hz, tant qu'un niveau est à l'écran
 const int MIC_HOLD = 500;
@@ -425,6 +426,7 @@ QPointF s_volumePressAt;                // …à cet endroit (pixels de l'écran
 const qreal POINTER_SLOP = 10;          // au-delà (canevas), il tire le curseur au lieu d'ouvrir le mixeur
 bool s_wasAnimating = false;            // la dernière image dessinée était en mouvement
 SDL_TimerID s_timer = 0;
+int s_frameMs = FRAME_MS;               // l'intervalle de ce flux (prepare)
 bool s_dirty = false;                   // une image est demandée (requestRender)
 
 // Dernière image décodée, toujours gardée : pendant un gel, le menu et les avis n'ont
@@ -1246,7 +1248,7 @@ Uint32 tick(Uint32, void*)
         const bool moving = animating(now) || s_launchWait;   // (l'anneau du rideau tourne)
         if (!s_dirty && !moving && !s_wasAnimating) {
             if (s_repeatKey != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
-                return FRAME_MS;
+                return s_frameMs;
             }
             if (micWatched() || s_mixer) {
                 return MIC_LEVEL_MS;
@@ -1360,7 +1362,7 @@ Uint32 tick(Uint32, void*)
     if (screen != s_screen) {   // la fenêtre a changé pendant le dessin : surface à l'ancienne taille
         SDL_FreeSurface(surface);
         s_dirty = true;
-        return FRAME_MS;
+        return s_frameMs;
     }
     session->getOverlayManager().setOverlaySurface(Overlay::OverlayDebug, surface);
 
@@ -1372,7 +1374,7 @@ Uint32 tick(Uint32, void*)
     }
 
     if (animating(now) || s_launchWait || s_dirty || s_repeatKey != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
-        return FRAME_MS;
+        return s_frameMs;
     }
     if (micWatched() || s_mixer) {
         return MIC_LEVEL_MS;
@@ -3330,9 +3332,10 @@ void showHomeWindow()
 // Fin du fondu au noir, la fenêtre de l'accueil prête : on ferme le flux.
 void finishLeave()
 {
-    Uint32 painted = 3 * FRAME_MS;            // le minuteur et le fil d'affichage du flux s'en chargent
+    Uint32 painted;                           // le minuteur et le fil d'affichage du flux s'en chargent
     {
         QMutexLocker locker(&s_lock);
+        painted = 3 * s_frameMs;
         if (s_curtain.from < 1) painted += CURTAIN_FADE;   // (rideau déjà posé : pas de fondu à attendre)
     }
     SDL_Delay(painted);
@@ -3461,6 +3464,7 @@ void StreamMenu::prepare(const QString& game, const QStringList& powerActions, c
     s_soundsOn = QSettings().value(SOUNDS_SETTING, true).toBool();
     s_haptics = QSettings().value(HAPTICS_SETTING, HAPTICS_DEFAULT).toDouble();
     s_reducedMotion = QSettings().value(MOTION_SETTING, false).toBool();
+    s_frameMs = info.value(QStringLiteral("lite")).toBool() ? FRAME_LITE_MS : FRAME_MS;
     s_fadedIn = false;
     if (s_soundsOn) {
         loadSounds();

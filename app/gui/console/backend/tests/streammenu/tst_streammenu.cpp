@@ -252,6 +252,18 @@ private slots:
         QVERIFY(!StreamMenu::isOpen());
     }
 
+    // Graphismes allégés : le processeur dessine le rideau 30 fois par seconde au plus, pas 60.
+    void rideau_allegeDessineDeuxFoisMoins()
+    {
+        launch(true);
+        m_pc->answer("GET /v1/session", session("READY", false));
+        play(300, false);
+        const int before = Overlay::OverlayManager::s_images;
+        play(1000, false);
+        const int images = Overlay::OverlayManager::s_images - before;
+        QVERIFY2(m_hidden && images > 5 && images <= 33, qPrintable(QString::number(images)));
+    }
+
     void image_noireOuUnieNeMontreRien()
     {
         QImage image(240, 135, QImage::Format_RGB32);
@@ -302,12 +314,13 @@ private slots:
 
 private:
     // Un jeu lancé par le Companion, comme ConsoleHome : le rideau attend le jeu, le faux PC répond.
-    void launch()
+    void launch(bool lite = false)
     {
         Session::s_current = nullptr;
         StreamMenu::takeExit();
         StreamMenu::prepare(QStringLiteral("Jeu"), {}, QString(), nullptr,
-                            { { QStringLiteral("holdUntilGame"), true }, { QStringLiteral("watchSession"), true } });
+                            { { QStringLiteral("holdUntilGame"), true }, { QStringLiteral("watchSession"), true },
+                              { QStringLiteral("lite"), lite } });
         Session::s_current = &m_session;
         QMetaObject::invokeMethod(AudioMixerClient::instance(), "configure", Qt::BlockingQueuedConnection,
                                   Q_ARG(QString, QStringLiteral("127.0.0.1")), Q_ARG(quint16, m_pc->port), Q_ARG(QString, QStringLiteral("jeton")),
