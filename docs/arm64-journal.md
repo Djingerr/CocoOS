@@ -29,6 +29,8 @@ Branche `feature/arm64`, partie de `console-ui` (`693ec48e`) le 2026-12-29. Un s
 | 28/12 | 10 écrans du harnais en OpenGL ES 2.0 (puce Intel bridée) | Aucune erreur. Ne dit rien de la puce du Pi |
 | 29/12 | Fedora 43 x86_64, Qt 6.10.3, sans changement de code | Compilation en 113 s ; interface 51 sur 51, C++ 8 sur 8 |
 | 29/12 | Debian 13 x86_64, Qt 6.8.2 (conteneur) | Compilation en 179 s, du premier coup, DRM et EGL présents |
+| 29/12 | Tests sous Debian 13 x86_64 | L'outil de test de Qt 6.8 s'arrête sur `Key_Hangup` (bouton Y) ; Qt 6.10 l'a corrigé. Même correction dans `debian-deps.sh`, pour l'outil seul : aucun test modifié |
+| 29/12 | `streamer_rafale_FileBornee_SeqConserve` | Un échec PC très chargé, puis 3 réussites sur 3 seul : test sensible à la charge, à surveiller |
 
 ## Pistes écartées
 - AppImage pour ARM : son script compile sans DRM (`disable-libdrm`) et contient un chemin x86_64.
