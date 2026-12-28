@@ -171,10 +171,11 @@ FocusScope {
     Item {
         id: aurora
         anchors.fill: parent
+        visible: !Theme.lite
         opacity: finishPage.running && finishPage.leaving ? 0.6 : 1
         property real drift: 0
         SequentialAnimation on drift {
-            running: root.shown && !Theme.reducedMotion
+            running: root.shown && !Theme.reducedMotion && !Theme.lite
             loops: Animation.Infinite
             NumberAnimation { to: 1; duration: Theme.setupDrift; easing.type: Easing.InOutSine }
             NumberAnimation { to: 0; duration: Theme.setupDrift; easing.type: Easing.InOutSine }

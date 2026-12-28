@@ -1435,7 +1435,7 @@ FocusScope {
     property real bottomFade: layout.height - scroll > height + 1 ? 1 : 0
     Behavior on topFade { NumberAnimation { duration: Theme.sheetFocusFade } }
     Behavior on bottomFade { NumberAnimation { duration: Theme.sheetFocusFade } }
-    layer.enabled: (topFade > 0 || bottomFade > 0)
+    layer.enabled: (topFade > 0 || bottomFade > 0) && !Theme.lite
                    && GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
     // (le canevas est mis à l'échelle, et l'écran a sa propre densité (1,5 sur le portable de dev) :
     // un calque à la taille de l'élément, ou sans la densité, serait pixellisé)

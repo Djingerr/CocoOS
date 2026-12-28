@@ -8,6 +8,8 @@ import QtQuick.Effects
 // Le flou est fait une fois, sur une petite copie de l'image (Theme.backdropBlurSize) ;
 // ensuite un seul passage de shader par calque (shaders/Backdrop.frag) la cadre, la fait
 // dériver, la vignette et la graine. Aucune dépendance Moonlight.
+// Graphismes allégés (Theme.lite) : ni calque, ni masque, ni flou, ni shader, ni dérive. La photo telle
+// quelle, ou l'image réduite à quelques pixels et étirée (une nappe floue gratuite), sous un seul dégradé.
 Item {
     id: root
 
@@ -115,14 +117,14 @@ Item {
         // shader lit la sortie du MultiEffect (sa couche), pas l'image.
         Image {
             id: picture
-            width: Theme.backdropBlurSize.width
-            height: Theme.backdropBlurSize.height
-            visible: false
+            width: Theme.lite ? parent.width : Theme.backdropBlurSize.width
+            height: Theme.lite ? parent.height : Theme.backdropBlurSize.height
+            visible: Theme.lite && status === Image.Ready
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: true
             smooth: true
-            sourceSize: Qt.size(width * 2, height * 2)
+            sourceSize: Theme.lite ? Theme.backdropLiteSize : Qt.size(width * 2, height * 2)
             onStatusChanged: if (status === Image.Ready || status === Image.Error) layer.revealWhenLoaded()
         }
         MultiEffect {
@@ -132,16 +134,16 @@ Item {
             visible: false
             source: picture
             autoPaddingEnabled: false
-            blurEnabled: true
+            blurEnabled: !Theme.lite
             blurMax: Theme.backdropBlurMax
             blur: 1
-            layer.enabled: true
+            layer.enabled: !Theme.lite
             layer.smooth: true
         }
 
         ShaderEffect {
             anchors.fill: parent
-            visible: picture.status === Image.Ready
+            visible: picture.status === Image.Ready && !Theme.lite
             readonly property size size: Qt.size(width, height)
             readonly property real inset: Theme.backdropInset
             readonly property real zoom: Theme.backdropPanScaleFrom
@@ -163,15 +165,16 @@ Item {
         // La photo nette (les paysages seulement), qui se fond vers le bas dans la nappe floutée.
         Image {
             id: art
-            width: parent.width; height: parent.height * Theme.backdropArtHeight
-            visible: false
+            readonly property bool shown: status === Image.Ready && implicitWidth >= implicitHeight * Theme.backdropArtRatio
+            width: parent.width; height: parent.height * (Theme.lite ? 1 : Theme.backdropArtHeight)
+            visible: Theme.lite && shown && root.vignette > 0
             source: picture.source
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             onStatusChanged: if (status === Image.Ready || status === Image.Error) layer.revealWhenLoaded()
             smooth: true
             sourceSize.height: height * Screen.devicePixelRatio
-            layer.enabled: true
+            layer.enabled: !Theme.lite
         }
         Rectangle {
             id: artMask
@@ -185,8 +188,7 @@ Item {
         }
         MultiEffect {
             width: art.width; height: art.height
-            visible: art.status === Image.Ready
-                     && art.implicitWidth >= art.implicitHeight * Theme.backdropArtRatio
+            visible: art.shown && !Theme.lite
             opacity: root.vignette * Theme.backdropArtOpacity   // la recherche n'en veut pas
             source: art
             autoPaddingEnabled: false
@@ -199,7 +201,7 @@ Item {
         Rectangle {                         // le bas : la nappe floutée ne doit pas dominer sous la photo
             y: parent.height * Theme.backdropShadeFrom
             width: parent.width; height: parent.height - y
-            visible: picture.status === Image.Ready
+            visible: picture.status === Image.Ready && !Theme.lite
             gradient: Gradient {
                 GradientStop { position: 0; color: "transparent" }
                 GradientStop { position: 0.6; color: Theme.shade(Theme.backdropShade * 0.7 * root.vignette) }
@@ -208,10 +210,23 @@ Item {
         }
         Rectangle {                         // la barre haute reste lisible sur une image claire
             width: parent.width; height: parent.height * 0.2
-            visible: art.status === Image.Ready
+            visible: art.status === Image.Ready && !Theme.lite
             gradient: Gradient {
                 GradientStop { position: 0; color: Theme.scrim(Theme.backdropArtBar * root.vignette) }
                 GradientStop { position: 1; color: "transparent" }
+            }
+        }
+        Rectangle {                         // allégé : barre haute lisible, photo assombrie, puis fond uni
+            id: plainShade
+            readonly property real dim: art.visible ? 1 - Theme.backdropArtOpacity * (1 - Theme.backdropArtDim)
+                                                    : (root.vignetteIn + root.vignetteOut) / 2
+            anchors.fill: parent
+            visible: picture.visible
+            gradient: Gradient {
+                GradientStop { position: 0; color: Theme.scrim(1 - (1 - plainShade.dim) * (1 - Theme.backdropArtBar)) }
+                GradientStop { position: 0.2; color: Theme.scrim(plainShade.dim) }
+                GradientStop { position: Theme.backdropArtHeight * Theme.backdropArtFade; color: Theme.scrim(plainShade.dim) }
+                GradientStop { position: Theme.backdropArtHeight; color: Theme.background }
             }
         }
 
@@ -236,7 +251,7 @@ Item {
         SequentialAnimation {
             id: driftAnim
             loops: Animation.Infinite
-            paused: running && !root.driftEnabled
+            paused: running && (!root.driftEnabled || Theme.lite)
             NumberAnimation {
                 target: layer; property: "drift"; from: 0; to: 1
                 duration: Theme.driftDuration; easing.type: Easing.InOutSine

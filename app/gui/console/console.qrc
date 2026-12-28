@@ -8,6 +8,7 @@
         <file>images/grain.png</file>
         <file>shaders/Backdrop.frag.qsb</file>
         <file>shaders/Cover.frag.qsb</file>
+        <file>shaders/CoverLite.frag.qsb</file>
         <file>shadows/cover.png</file>
         <file>shadows/coverSide.png</file>
         <file>sounds/amb_appairage.wav</file>

@@ -29,7 +29,7 @@ FocusScope {
     property bool opened: false
     // Ce qui est derrière la feuille (l'accueil) : flouté sous son verre, en petit (Theme.optBlur*).
     property Item backdrop: null
-    readonly property bool blurs: backdrop !== null && GraphicsInfo.api !== GraphicsInfo.Unknown
+    readonly property bool blurs: backdrop !== null && !Theme.lite && GraphicsInfo.api !== GraphicsInfo.Unknown
                                   && GraphicsInfo.api !== GraphicsInfo.Software
     // La liste de l'onglet affiché : sa ligne en focus, son appui, ses butées.
     readonly property SettingsList list: panes.count > tab ? panes.itemAt(tab) : null
@@ -150,7 +150,7 @@ FocusScope {
         Rectangle {
             anchors.fill: parent
             radius: panel.radius
-            color: Theme.glassSheet
+            color: Theme.lite ? Qt.alpha(Theme.glassSheet, 1) : Theme.glassSheet   // (rien de flou derrière : opaque)
             border.width: 1; border.color: Theme.hairline
         }
 

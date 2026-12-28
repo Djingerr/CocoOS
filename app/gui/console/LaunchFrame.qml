@@ -32,7 +32,7 @@ Item {
     height: origin.height + (parent.height - origin.height) * g
 
     // Coins arrondis tant qu'il n'est pas plein écran.
-    layer.enabled: radius > 0.5 && GraphicsInfo.api !== GraphicsInfo.Software
+    layer.enabled: radius > 0.5 && !Theme.lite && GraphicsInfo.api !== GraphicsInfo.Software
     layer.effect: MultiEffect {
         maskEnabled: true
         maskSource: roundMask
@@ -85,7 +85,7 @@ Item {
                     NumberAnimation { to: 1; duration: Theme.launchDrift; easing.type: Easing.InOutSine }
                     NumberAnimation { to: 0; duration: Theme.launchDrift; easing.type: Easing.InOutSine }
                 }
-                layer.enabled: root.blur > 0.5 && GraphicsInfo.api !== GraphicsInfo.Software
+                layer.enabled: root.blur > 0.5 && !Theme.lite && GraphicsInfo.api !== GraphicsInfo.Software
                 layer.effect: MultiEffect {
                     blurEnabled: true
                     blurMax: 64

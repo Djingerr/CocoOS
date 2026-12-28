@@ -15,7 +15,7 @@ FocusScope {
 
     property IdleStatus status
     property bool drift: !Theme.reducedMotion
-    property bool animated: !Theme.reducedMotion
+    property bool animated: !Theme.reducedMotion && !Theme.lite     // (une seule animation redessine tout l'écran)
     signal wakeRequested()
 
     readonly property bool leaving: exitAnim.running || exited

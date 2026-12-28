@@ -77,7 +77,7 @@ FocusScope {
     // Inclinaison de la jaquette de la fiche, qui oscille lentement (cocoTilt).
     property real sway: Theme.ficheTilt[0]
     SequentialAnimation on sway {
-        running: root.detail > 0 && root.lively && !Theme.reducedMotion
+        running: root.detail > 0 && root.lively && !Theme.reducedMotion && !Theme.lite
         loops: Animation.Infinite
         NumberAnimation { to: Theme.ficheTilt[1]; duration: Theme.ficheTiltPeriod; easing.type: Easing.InOutSine }
         NumberAnimation { to: Theme.ficheTilt[0]; duration: Theme.ficheTiltPeriod; easing.type: Easing.InOutSine }
@@ -252,7 +252,7 @@ FocusScope {
     // --- Balayage de la jaquette centrale (cocoSheen) ---
     property real sheen: -2
     SequentialAnimation on sheen {
-        running: root.shown && root.visible && root.lively && !Theme.reducedMotion   // (accueil caché, veille, repos : il ne tourne pas)
+        running: root.shown && root.visible && root.lively && !Theme.reducedMotion && !Theme.lite   // (accueil caché, veille, repos : il ne tourne pas)
         loops: Animation.Infinite
         PropertyAction { value: -1.6 }
         PauseAnimation { duration: Theme.sheenPeriod * 0.55 }
@@ -361,7 +361,7 @@ FocusScope {
         property real fastBlur: root.fast && !Theme.reducedMotion ? Theme.coverFastBlur : 0
         Behavior on fastBlur { NumberAnimation { duration: Theme.coverFastBlurFade } }
         readonly property real blurPx: Math.max(root.slideBlur, letterBox.shown ? Theme.letterBlur : 0, fastBlur)
-        layer.enabled: (blurPx > 0 || root.grey > 0) && GraphicsInfo.api !== GraphicsInfo.Software
+        layer.enabled: (blurPx > 0 || root.grey > 0) && !Theme.lite && GraphicsInfo.api !== GraphicsInfo.Software
         // À la taille de l'écran, pas du canevas de 800 px que HomeScreen agrandit : sinon les
         // jaquettes floutées en défilant sont pixellisées (cf. cocoos-ui, couches et `scale`).
         layer.textureSize: Qt.size(Math.ceil(width * Theme.scale * Math.max(1, Screen.devicePixelRatio)), Math.ceil(height * Theme.scale * Math.max(1, Screen.devicePixelRatio)))
@@ -580,7 +580,7 @@ FocusScope {
                             NumberAnimation { target: cover; property: "blurPx"; from: Theme.coverRevealBlur; to: 0; duration: Theme.coverRevealFade }
                         }
                         NumberAnimation on shimmer {
-                            running: cover.reveal < 1 && root.shown && root.visible && slot.visible && !Theme.reducedMotion
+                            running: cover.reveal < 1 && root.shown && root.visible && slot.visible && !Theme.reducedMotion && !Theme.lite
                             from: -1.2; to: 2.6; loops: Animation.Infinite
                             duration: Theme.shimmerPeriod; easing.type: Easing.InOutSine
                         }
@@ -610,9 +610,10 @@ FocusScope {
                             readonly property real mirrorAlpha: Theme.coverReflectAlpha
                             readonly property real mirrorSpan: Theme.coverReflectSpan
                             readonly property var source: picture
-                            fragmentShader: "shaders/Cover.frag.qsb"
+                            fragmentShader: Theme.lite ? "shaders/CoverLite.frag.qsb" : "shaders/Cover.frag.qsb"
                         }
                         ShaderEffect {
+                            visible: !Theme.lite
                             y: parent.height + Theme.coverReflectGap
                             width: parent.width
                             height: parent.height * mirrorSpan

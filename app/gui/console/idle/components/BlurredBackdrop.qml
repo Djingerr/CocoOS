@@ -1,14 +1,17 @@
 import QtQuick
 import ".."
+import "../.."
 
 // Fond flou des écrans de veille (SPEC §2 et §3). Le contenu (`art`) est dessiné une fois,
 // en basse résolution, sur la boîte `box` entourée de vide (le `filter: blur()` CSS fond
 // les bords vers le transparent), flouté une fois ; seule sa place change ensuite
 // (`layerScale` et `layerShift` autour du centre de la boîte, `layerOpacity`). Saturation,
 // vignettage et grain « overlay » sont composés en un passage, sur 1280 × 720.
+// Graphismes allégés (Theme.lite) : rien, le fond uni de la veille.
 Item {
     id: root
 
+    visible: !Theme.lite
     property rect box: Qt.rect(IdleTheme.backdropInset, IdleTheme.backdropInset,
                                width - 2 * IdleTheme.backdropInset, height - 2 * IdleTheme.backdropInset)
     property real blurPx: IdleTheme.backdropBlurCssPx        // écart type du flou CSS

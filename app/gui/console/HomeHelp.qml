@@ -69,7 +69,7 @@ Row {
             id: nudged
             angle: 90
             SequentialAnimation on nudge {
-                running: root.visible && root.detailed && root.lively && !Theme.reducedMotion   // (effacée ou au repos : elle ne tourne pas pour rien)
+                running: root.visible && root.detailed && root.lively && !Theme.reducedMotion && !Theme.lite   // (effacée ou au repos : elle ne tourne pas pour rien)
                 loops: Animation.Infinite
                 NumberAnimation { to: Theme.helpNudge; duration: Theme.helpNudgePeriod / 2; easing.type: Easing.InOutSine }
                 NumberAnimation { to: 0; duration: Theme.helpNudgePeriod / 2; easing.type: Easing.InOutSine }

@@ -98,7 +98,7 @@ QtObject {
     // Flou d'entrée (le poste le plus coûteux) : désactivable, opacité + translation gardent
     // l'essentiel de l'effet.
     // « Réduire les animations » : ni flou, ni montée, ni zoom de sortie ; des fondus de 200 ms.
-    property bool entryBlur: !Theme.reducedMotion
+    property bool entryBlur: !Theme.reducedMotion && !Theme.lite
     readonly property int entryShift: 18 * Theme.move
     readonly property real entryBlurCssPx: 8
     readonly property int entryDuration: 1000

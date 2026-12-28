@@ -99,6 +99,17 @@ Item {
             compare(IdleTheme.entryShift, 18)
         }
 
+        // Graphismes allégés : ni animation, ni flou d'entrée, ni fond flouté.
+        function test_lite() {
+            Theme.lite = true
+            var idle = createTemporaryObject(idleComponent, window)
+            verify(!idle.animated)
+            verify(!IdleTheme.entryBlur)
+            Theme.lite = false
+            verify(idle.animated)
+            verify(IdleTheme.entryBlur)
+        }
+
         function test_anyKeyExits() {
             var idle = createTemporaryObject(idleComponent, window)
             idle.forceActiveFocus()
