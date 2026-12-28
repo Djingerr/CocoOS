@@ -42,6 +42,7 @@
 extern "C" {
 #include <libavutil/frame.h>
 #include <libavutil/hwcontext.h>
+#include <libavutil/pixdesc.h>
 #include <libswscale/swscale.h>
 }
 
@@ -4172,6 +4173,11 @@ void StreamMenu::offerFrame(const AVFrame* frame)
     if (!s_fadedIn.exchange(true)) {
         // Mesures du lancement : même horloge que les « [launch] » de ConsoleHome.
         qInfo("[launch] t=%lld : première image du flux", QDateTime::currentMSecsSinceEpoch());
+        // drm_prime, vaapi… : l'image reste dans la puce ; nv12, yuv420p… : elle passe par le processeur.
+        const AVPixFmtDescriptor* format = av_pix_fmt_desc_get(AVPixelFormat(frame->format));
+        qInfo("[flux] images %s %dx%d : %s", format ? format->name : "?", frame->width, frame->height,
+              format && (format->flags & AV_PIX_FMT_FLAG_HWACCEL) ? "décodeur matériel, sans copie"
+                                                                  : "en mémoire (décodage logiciel, ou copie)");
         QMutexLocker locker(&s_lock);
         attach();   // le minuteur qui surveille aussi les gels (micWatchTick)
         // La taille de la fenêtre du flux, en pixels : sans elle, la carte d'un gel prendrait le

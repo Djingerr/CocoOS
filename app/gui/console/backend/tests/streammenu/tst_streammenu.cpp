@@ -9,6 +9,7 @@
 
 #include <Limelight.h>
 #include <SDL.h>
+#include <QRegularExpression>
 #include <QtTest>
 
 extern "C" {
@@ -140,6 +141,13 @@ private slots:
         m_pcThread.quit();
         m_pcThread.wait();
         delete m_pc;
+    }
+
+    // Le journal dit si les images viennent du décodeur matériel ou passent par le processeur.
+    void journal_ditDOuViennentLesImages()
+    {
+        QTest::ignoreMessage(QtInfoMsg, QRegularExpression("^\\[flux\\] images yuv420p 640x360 : en mémoire"));
+        streamFrame(false);
     }
 
     void dualSense_leBoutonMicroCoupeEtRouvre()

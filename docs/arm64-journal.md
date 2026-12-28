@@ -23,6 +23,9 @@ Branche `feature/arm64`, partie de `console-ui` (`693ec48e`) le 2026-12-29. Un s
 | 29/12 | Un `.deb` par architecture, même script | Accord du propriétaire ; l'AppImage ne change pas |
 | 29/12 | `session.cpp` : ajouts seulement, sous `CONSOLE_UI` | Accord du propriétaire. `main.qml` et `systemproperties.cpp` restent intacts |
 
+| 29/12 | Décodeur : garder le choix automatique de moonlight-qt | Il essaie déjà chaque décodeur au lancement et prend le premier qui marche (V). La boîte « aucun décodeur matériel » existe déjà en français |
+| 29/12 | Aucun décodeur du tout : message maison ; journal `[flux] images …` | Le texte d'origine renvoyait aux réglages. Le journal dit si les images restent dans la puce (`drm_prime`) |
+
 ## Essais
 | Date | Essai | Résultat |
 |---|---|---|
@@ -34,6 +37,7 @@ Branche `feature/arm64`, partie de `console-ui` (`693ec48e`) le 2026-12-29. Un s
 | 29/12 | Debian 13 x86_64, tous les tests | Interface 51 sur 51, C++ 8 sur 8 (`micstreamer` rejoué au calme) |
 | 29/12 | **ARM 64 bits, machine native de GitHub** (`e359d18e`) | Compilation en 111 s, DRM et EGL présents ; interface 51 sur 51, C++ 8 sur 8. Aucun changement du code de CocoOS |
 | 29/12 | Shaders dans le vrai compilateur du Pi 3B+ (Mesa 26.2.8, `vc4`, matériel simulé) | Les 9 de CocoOS et ceux de Qt passent ; 26 écrans sans échec ; un shader trop gros échoue bien. Vitesse non mesurée |
+| 29/12 | Vraie application avec un FFmpeg factice sans décodeur | La sonde conclut « aucun décodeur » ; message testé dans le harnais (`test_5c3b`) |
 
 ## Pistes écartées
 - AppImage pour ARM : son script compile sans DRM (`disable-libdrm`) et contient un chemin x86_64.

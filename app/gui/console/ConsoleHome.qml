@@ -2361,6 +2361,9 @@ FocusScope {
         dialog.opacity = 0
         dialog.dim = false
         Qt.callLater(function() { dialog.close() })
+        // Aucun décodeur, même logiciel : la sonde de Moonlight laisse une taille invalide (-1 x -1).
+        if (dialog === streamSegueErrorDialog && SystemProperties.maximumResolution.width < 0)
+            text = qsTr("Cette console n'a aucun décodeur vidéo.\nInstallez FFmpeg avec le H.264, puis relancez CocoOS.")
         launchFailed(text)
     }
     Connections {

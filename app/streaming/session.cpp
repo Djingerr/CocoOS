@@ -416,6 +416,11 @@ void Session::getDecoderInfo(SDL_Window* window,
                              bool& isHdrSupported, QSize& maxResolution)
 {
     IVideoDecoder* decoder;
+#ifdef CONSOLE_UI
+    // Console: nothing below sets these when there is no decoder at all. maxResolution then
+    // stays invalid (-1 x -1): that is how ConsoleHome knows (swallowDialog).
+    isHardwareAccelerated = isFullScreenOnly = isHdrSupported = false;
+#endif
 
     // Since AV1 support on the host side is in its infancy, let's not consider
     // _only_ a working AV1 decoder to be acceptable and still show the warning

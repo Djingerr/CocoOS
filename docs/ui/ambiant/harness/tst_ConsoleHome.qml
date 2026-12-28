@@ -411,6 +411,17 @@ Item {
             tryCompare(launchScreen, "active", false, 3000)
         }
 
+        // Aucun décodeur sur la console, même logiciel : on dit quoi faire.
+        function test_5c3b_noVideoDecoderAtAll() {
+            SystemProperties.maximumResolution = Qt.size(-1, -1)
+            streamSegueErrorDialog.text = "Unable to initialize video decoder."
+            streamSegueErrorDialog.aboutToShow()
+            SystemProperties.maximumResolution = Qt.size(0, 0)
+            compare(launchScreen.error, "Cette console n'a aucun décodeur vidéo.\nInstallez FFmpeg avec le H.264, puis relancez CocoOS.")
+            keyClick(Qt.Key_Escape)
+            tryCompare(launchScreen, "active", false, 3000)
+        }
+
         // Un flux lancé puis perdu en pleine partie (ce que font Session puis StreamSegue).
         function loseStream() {
             var session = home.appModel.lastSession
