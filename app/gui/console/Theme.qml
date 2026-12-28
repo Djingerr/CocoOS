@@ -24,6 +24,9 @@ QtObject {
     // du fond, ni reflet des vignettes. Pour qui supporte mal le mouvement, et pour une
     // carte qui ne tiendrait pas ses 60 images par seconde.
     property bool reducedMotion: false
+    // « Graphismes allégés » (écrit par ConsoleHome), pour une puce graphique lente (Raspberry Pi 3) :
+    // ni flou, ni reflet, ni dérive, une photo et des jaquettes simples. Éteint, rien ne change.
+    property bool lite: false
     readonly property var reducedSpring: ({ curve: curveOut, duration: 200 })
     // Un mouvement CocoOS { curve, duration } ; avec « Réduire les animations » : reducedSpring.
     function motion(duration, curve) { return reducedMotion ? reducedSpring : { curve: curve, duration: duration } }
@@ -259,6 +262,7 @@ QtObject {
     // blur(100px) de la maquette y vaut une dizaine de pixels.
     readonly property size backdropBlurSize: Qt.size(148, 100)    // la nappe de couleurs, sous le texte
     readonly property int backdropBlurMax: 32
+    readonly property size backdropLiteSize: Qt.size(16, 10)      // la même, graphismes allégés
     // Dérive lente (cocoBgPan) : de backdropPanScaleFrom à To et décalage (px), aller-retour.
     readonly property real backdropPanScaleFrom: 1.25
     readonly property real backdropPanScaleTo: 1.34

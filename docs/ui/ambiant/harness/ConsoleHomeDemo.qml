@@ -3,6 +3,7 @@ import InputStatus 1.0
 import CompanionClient 1.0
 import WifiSetup 1.0
 import SystemStatus 1.0
+import SystemProperties 1.0
 import "../../../../app/gui/console"
 
 // Le VRAI ConsoleHome (logique et overlays compris), branché sur de faux modules
@@ -33,6 +34,7 @@ import "../../../../app/gui/console"
 //   logos=1    un logo pour Elden Ring (art/logo-elden.png), comme le Companion en sert
 //   setup=1    premier démarrage (bienvenue)
 //   light=1    thème clair (réglage « Apparence »)
+//   lite=1     graphismes allégés (COCOOS_LITE) ; arm=1 : un processeur ARM (leur réglage est montré)
 //   nowifi=1   aucun réseau Wi-Fi listé (Réglages › Wi-Fi : « Aucun réseau trouvé »)
 //   nonet=1    la console n'est pas en ligne (premier démarrage : le choix du réseau)
 //   do=dlerror:<CODE>  (avec download=1) Celeste : CANCELLED avec cette erreur (le toast) ;
@@ -70,6 +72,8 @@ Item {
             }
             setupDone = demo.args.setup !== "1"
             if (demo.args.light === "1") appearance = "light"
+            if (demo.args.lite === "1") SystemStatus.environment = { COCOOS_LITE: "1" }
+            if (demo.args.arm === "1") SystemProperties.friendlyNativeArchName = "ARM64"
             if (demo.args.nonet === "1") WifiSetup.online = false
             if (demo.args.nowifi === "1") { WifiSetup.currentNetwork = ""; WifiSetup.networks = [] }
             if (demo.args.pads === "1")     // deux manettes branchées (ReglagesManettes)
@@ -151,7 +155,7 @@ Item {
             else if (action === "home") InputStatus.homePressed()
             else if (action === "sleep") {
                 if (demo.args.idle) {
-                    SystemStatus.environment = { COCOOS_IDLE_MOCK: "1", COCOOS_IDLE_STATE: demo.args.idle }
+                    SystemStatus.environment = Object.assign({ COCOOS_IDLE_MOCK: "1", COCOOS_IDLE_STATE: demo.args.idle }, SystemStatus.environment)
                     home.useIdleMock()
                 }
                 demo.find(home.Window.window.contentItem, "asleep").sleep()

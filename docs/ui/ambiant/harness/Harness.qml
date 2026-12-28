@@ -16,6 +16,7 @@ import "../../../../app/gui/console"
 //   delay  attente avant la capture, en ms (1500 par défaut)
 //   size   taille de la fenêtre, « 960x600 » par exemple (1280x800 par défaut)
 //   light  1 : thème clair (Theme.light) ; ConsoleHomeDemo le pose par le réglage « Apparence »
+//   lite   1 : graphismes allégés (Theme.lite) ; ConsoleHomeDemo les pose par COCOOS_LITE
 //   frames nombre d'images à enregistrer (animation) : <out>-000.png, <out>-001.png…, la
 //          première à `delay`, puis toutes les `every` ms (33 par défaut) ; film.sh en fait une vidéo
 //
@@ -39,7 +40,10 @@ Window {
     width: Number(size[0])
     height: Number(size[1])
     visible: true
-    Component.onCompleted: if (args.light === "1") Theme.light = true
+    Component.onCompleted: {
+        if (args.light === "1") Theme.light = true
+        if (args.lite === "1") Theme.lite = true
+    }
     color: Theme.background
     // Capture : sans décoration, pour que la scène fasse exactement 1280 × 800.
     flags: args.out !== undefined ? Qt.Window | Qt.FramelessWindowHint : Qt.Window

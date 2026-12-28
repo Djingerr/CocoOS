@@ -86,6 +86,7 @@ FocusScope {
         property bool streamProfileInitialized: false
         property bool sounds: true          // réglage « Sons » du panneau d'options
         property bool reduceMotion: false   // « Réduire les animations » (Theme.reducedMotion)
+        property string lite: "auto"        // « Graphismes allégés » (Theme.lite) : auto, on, off
         // « Vibrations » : intensité des motifs de la manette (InputStatus.feedback, haptics.json) :
         // 0 coupées, 0,6 légères, 1 fortes. L'ancienne clé booléenne `rumble` est ignorée.
         property real haptics: 0.6
@@ -2215,6 +2216,7 @@ FocusScope {
             accent: String(Theme.accent),
             latency: SystemStatus.latencyMs,
             startedAt: launchResume && recent[game] ? recent[game] : Date.now(),  // (une reprise : depuis son lancement)
+            lite: Theme.lite,
             // Jeu lancé par le Companion : à la première image, le flux garde l'écran de lancement
             // (son image, l'anneau, le nom) jusqu'à ce que le PC voie le jeu à l'écran.
             holdUntilGame: holdsUntilGame(),
@@ -2986,6 +2988,20 @@ FocusScope {
 
     // --- Accent : celui choisi (Réglages › Général), fixe ; il ne suit plus la jaquette (Coco) ---
     Binding { target: Theme; property: "accent"; value: Theme.accentColor(consoleConfig.accent) }
+    // --- Graphismes allégés (Theme.lite). Automatique : un processeur ARM dont l'OpenGL est d'avant la
+    // version 3 (Raspberry Pi 3). COCOOS_LITE=0 ou 1 l'emporte sur tout, pour essayer. ---
+    readonly property bool x86: /^x(64|86)$/.test(SystemProperties.friendlyNativeArchName)
+    readonly property var liteChoices: ["auto", "on", "off"]
+    property int glMajor: 0                    // lue une fois (plus bas) ; 0 : pas encore, ou pas OpenGL
+    Binding {
+        target: Theme; property: "lite"
+        value: {
+            var forced = SystemStatus.env("COCOOS_LITE")
+            return forced !== "" ? forced === "1"
+                 : consoleConfig.lite !== "auto" ? consoleConfig.lite === "on"
+                 : !home.x86 && home.glMajor > 0 && home.glMajor < 3
+        }
+    }
     // --- Thème : Theme.light suit « Apparence ». Une fois l'écran affiché, tout changement (Réglages,
     // configuration, profil, réinitialisation) passe en fondu de 200 ms : une copie de l'écran, prise
     // avant le changement, s'efface par-dessus le nouveau thème, puis elle est libérée. ---
@@ -2994,7 +3010,11 @@ FocusScope {
     Connections {
         target: home.Window.window
         enabled: home.appliedAppearance === ""
-        function onFrameSwapped() { home.appliedAppearance = consoleConfig.appearance }
+        function onFrameSwapped() {
+            // (avant la première image, Qt annonce 2.0 partout ; il y revient quand la fenêtre perd son contexte)
+            if (home.GraphicsInfo.api === GraphicsInfo.OpenGL) home.glMajor = home.GraphicsInfo.majorVersion
+            home.appliedAppearance = consoleConfig.appearance
+        }
     }
     Connections {
         target: consoleConfig
@@ -4217,6 +4237,10 @@ FocusScope {
                              { key: "accent", label: qsTr("Couleur d’accent"), swatches: Theme.accentSwatches,
                                options: [qsTr("Orange"), Theme.light ? qsTr("Noir") : qsTr("Blanc"), qsTr("Bleu"), qsTr("Vert"), qsTr("Rose")],
                                index: Math.max(0, Theme.accentChoices.indexOf(consoleConfig.accent)), group: "look" } ]
+                           .concat(x86 ? [] : [
+                             { key: "lite", label: qsTr("Graphismes allégés"), choice: true, group: "look",
+                               options: [qsTr("Automatique"), qsTr("Oui"), qsTr("Non")],
+                               index: Math.max(0, liteChoices.indexOf(consoleConfig.lite)) } ])
                            .concat(hiddenCount > 0 ? [
                              { key: "hidden", label: qsTr("Réafficher les jeux masqués"), value: String(hiddenCount), hold: true,
                                doneLabel: qsTr("Jeux réaffichés"), group: "hidden", section: qsTr("Bibliothèque"),
@@ -4288,6 +4312,11 @@ FocusScope {
         }
         if (key === "appearance") {
             consoleConfig.appearance = value === 1 ? "light" : "dark"
+            refreshSettings()
+            return
+        }
+        if (key === "lite") {
+            consoleConfig.lite = liteChoices[value]
             refreshSettings()
             return
         }

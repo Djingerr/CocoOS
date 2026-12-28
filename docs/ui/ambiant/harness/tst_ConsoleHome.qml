@@ -2320,6 +2320,41 @@ Item {
             compare(home.appearance, "dark")
         }
 
+        // « Graphismes allégés » : éteints par défaut. Automatique attend la première image (glMajor) et
+        // demande un processeur ARM à l'OpenGL d'avant la version 3 ; Oui / Non l'emportent, COCOOS_LITE sur tout.
+        function test_9le_liteGraphics() {
+            var row = function() {
+                home.refreshSettings()
+                return home.settingsPages.find(function(p) { return p.key === "general" }).rows.find(function(r) { return r.key === "lite" })
+            }
+            compare(Theme.lite, false)
+            home.glMajor = 2
+            compare(Theme.lite, false)                      // un PC : jamais, et pas de réglage
+            compare(row(), undefined)
+            home.glMajor = 0
+            SystemProperties.friendlyNativeArchName = "ARM64"
+            compare(Theme.lite, false)                      // la première image n'est pas passée
+            home.glMajor = 2
+            compare(Theme.lite, true)
+            home.glMajor = 3
+            compare(Theme.lite, false)
+            compare(row().index, 0)
+            home.applySetting("lite", 1)
+            compare(Theme.lite, true)
+            compare(row().index, 1)
+            SystemStatus.environment = { COCOOS_LITE: "0" }
+            compare(Theme.lite, false)
+            home.applySetting("lite", 2)
+            home.glMajor = 2
+            SystemStatus.environment = { COCOOS_LITE: "1" }
+            compare(Theme.lite, true)
+            SystemStatus.environment = {}
+            compare(Theme.lite, false)
+            home.applySetting("lite", 0)
+            home.glMajor = 0
+            SystemProperties.friendlyNativeArchName = "x64"
+        }
+
         // X épingle le jeu en tête de l'étagère (la sélection le suit), puis le détache.
         // X : favori (MotionFavori) ; le jeu reste à sa place dans le carrousel, la bannière le dit.
         function test_9e_xMarksAFavoriteInPlace() {
