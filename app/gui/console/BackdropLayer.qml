@@ -137,7 +137,7 @@ Item {
             blurEnabled: !Theme.lite
             blurMax: Theme.backdropBlurMax
             blur: 1
-            layer.enabled: !Theme.lite
+            layer.enabled: true             // toujours : rallumé après coup, le shader ne s'y rebranche pas (fond noir)
             layer.smooth: true
         }
 

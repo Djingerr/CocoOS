@@ -4180,7 +4180,7 @@ void StreamMenu::offerFrame(const AVFrame* frame)
         // drm_prime, vaapi… : l'image reste dans la puce ; nv12, yuv420p… : elle passe par le processeur.
         const AVPixFmtDescriptor* format = av_pix_fmt_desc_get(AVPixelFormat(frame->format));
         qInfo("[flux] images %s %dx%d : %s", format ? format->name : "?", frame->width, frame->height,
-              format && (format->flags & AV_PIX_FMT_FLAG_HWACCEL) ? "décodeur matériel, sans copie"
+              format && (format->flags & AV_PIX_FMT_FLAG_HWACCEL) ? "décodeur matériel"
                                                                   : "en mémoire (décodage logiciel, ou copie)");
         QMutexLocker locker(&s_lock);
         attach();   // le minuteur qui surveille aussi les gels (micWatchTick)

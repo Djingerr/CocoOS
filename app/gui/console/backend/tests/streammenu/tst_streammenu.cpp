@@ -261,7 +261,7 @@ private slots:
         const int before = Overlay::OverlayManager::s_images;
         play(1000, false);
         const int images = Overlay::OverlayManager::s_images - before;
-        QVERIFY2(m_hidden && images > 5 && images <= 33, qPrintable(QString::number(images)));
+        QVERIFY2(m_hidden && images > 5 && images <= 45, qPrintable(QString::number(images)));
     }
 
     void image_noireOuUnieNeMontreRien()

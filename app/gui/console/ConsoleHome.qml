@@ -2998,8 +2998,9 @@ FocusScope {
         value: {
             var forced = SystemStatus.env("COCOOS_LITE")
             return forced !== "" ? forced === "1"
+                 : home.x86 ? false
                  : consoleConfig.lite !== "auto" ? consoleConfig.lite === "on"
-                 : !home.x86 && home.glMajor > 0 && home.glMajor < 3
+                 : home.glMajor > 0 && home.glMajor < 3
         }
     }
     // --- Thème : Theme.light suit « Apparence ». Une fois l'écran affiché, tout changement (Réglages,

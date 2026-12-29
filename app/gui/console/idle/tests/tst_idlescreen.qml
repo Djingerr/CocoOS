@@ -99,7 +99,7 @@ Item {
             compare(IdleTheme.entryShift, 18)
         }
 
-        // Graphismes allégés : ni animation, ni flou d'entrée, ni fond flouté.
+        // Graphismes allégés : ni animation, ni flou d'entrée.
         function test_lite() {
             Theme.lite = true
             var idle = createTemporaryObject(idleComponent, window)

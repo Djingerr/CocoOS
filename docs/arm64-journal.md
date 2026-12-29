@@ -39,6 +39,8 @@ Branche `feature/arm64`, partie de `console-ui` (`693ec48e`) le 2026-12-29. Un s
 | 29/12 | **ARM 64 bits, machine native de GitHub** (`e359d18e`) | Compilation en 111 s, DRM et EGL présents ; interface 51 sur 51, C++ 8 sur 8. Aucun changement du code de CocoOS |
 | 29/12 | Shaders dans le vrai compilateur du Pi 3B+ (Mesa 26.2.8, `vc4`, matériel simulé) | Les 9 de CocoOS et ceux de Qt passent ; 26 écrans sans échec ; un shader trop gros échoue bien. Vitesse non mesurée |
 | 29/12 | Fedora x86_64, message décodeur et graphismes allégés compris | Interface 51/51, C++ 8/8. Écrans avec le mode éteint : au plus 3/255 d'écart, comme entre deux passages de la même version (V) |
+| 29/12 | Relecture par un tiers des changements hors paquet | Aucune régression x86_64 trouvée. Corrigé : repasser de « Oui » à « Non » laissait le fond presque noir (25 956 pixels faux, 95 après) ; « Oui » enregistré n'agit plus sur x86 |
+| 29/12 | Version vanilla (sans l'interface CocoOS) | Compile (V) |
 | 29/12 | Vraie application avec un FFmpeg factice sans décodeur | La sonde conclut « aucun décodeur » ; message testé dans le harnais (`test_5c3b`) |
 
 ## Paquet Debian (29/12)

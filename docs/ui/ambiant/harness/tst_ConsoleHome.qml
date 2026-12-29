@@ -2350,9 +2350,11 @@ Item {
             compare(Theme.lite, true)
             SystemStatus.environment = {}
             compare(Theme.lite, false)
+            home.applySetting("lite", 1)
+            SystemProperties.friendlyNativeArchName = "x64"
+            compare(Theme.lite, false)                      // réglages venus d'un Raspberry Pi : sans effet sur un PC
             home.applySetting("lite", 0)
             home.glMajor = 0
-            SystemProperties.friendlyNativeArchName = "x64"
         }
 
         // X épingle le jeu en tête de l'étagère (la sélection le suit), puis le détache.
