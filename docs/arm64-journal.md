@@ -96,5 +96,5 @@ Sans bureau : `sudo systemctl enable --now cocoos@UTILISATEUR` (livré, jamais a
 - Défilement à 214 jeux : chaque image recalcule tous les éléments, même hors écran (`CoverFlow.qml`, `Repeater`).
 - Sous GNOME (Mutter), le flux pouvait ne jamais s'ouvrir : le module `libdecor-gtk` (cadres de fenêtre) traite les événements de Qt en boucle
   tant que l'accueil s'anime. **Corrigé** : `main.cpp` demande à SDL de ne pas le charger. Reproduit à part (scène Qt chargée, puis fenêtre SDL,
-  sous mutter) : bloqué 3 fois sur 3 avant, ouvert en 0,33 s 3 fois sur 3 après. Vrai jeu sous un vrai bureau GNOME : pas essayé.
+  sous mutter) : bloqué 3 fois sur 3 avant, ouvert en 0,33 s 3 fois sur 3 après. Brawlhalla lancé sous mutter, module installé : jeu à l'écran en 11,9 s. Vrai bureau GNOME : pas essayé.
 - Commentaires périmés : les sons pèsent 23,6 Mo, pas 57 (`console.qrc`, `app.pro`).

@@ -1,12 +1,17 @@
 # Passation — console-ui : fiabilité, bugs graphiques, manettes, dépôt public
 
-Updated: 2026-12-25
+Updated: 2026-12-29
 Project: CocoOS
 Branch: console-ui
-Base: dd2cf591331786192409f7307c98a3ae7a2d8eba
+Base: 693ec48e8283e76b33857e64c71ccfa4eeaa90bd
 
 Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 
+## 29/12 — ARM 64 bits, paquets Debian, interface allégée, GNOME (dans `console-ui` le 29/12)
+
+- **ARM 64 bits** : même code source, `.deb` aarch64 et x86_64, installation : `docs/arm64.md`, détail : `docs/arm64-journal.md`. Graphismes allégés (`Theme.lite`), automatiques sur Raspberry Pi 3. Windows : jaquettes et fonds de nouveau visibles (shaders Direct3D). **NON EXÉCUTÉ :** un vrai Raspberry Pi, Windows avec une vraie carte graphique.
+- **Interface allégée** (`docs/perf/mesures-pc.md`, comparatif) : jaquettes lointaines immobiles, menu en jeu qui ne redessine que les barres du micro, accueil caché non dessiné sous les Réglages, fond d'écran qui attend la fin du défilement. 214 jeux, flèche tenue : 23 → 8 ms de calcul par image, sur PC. **À mesurer sur Pi.**
+- **GNOME** : le flux pouvait ne jamais s'ouvrir (`libdecor-gtk`), `main.cpp` ne le charge plus. Brawlhalla lancé sous mutter : A → jeu 11,9 s, fin propre. Un vrai bureau GNOME : pas essayé.
 ## 25/12 — remise à zéro sans traces, nom de la console (fusionnée le 25/12)
 
 - **Remise à zéro** (`resetConsole`) : tous les réglages `ConsoleUi` reprennent leur valeur d'origine sans être énumérés (`ConsoleConfig`), `SystemStatus.eraseUserFiles()` efface données et cache (sauf `qmlcache`), et `WifiSetup` oublie les seuls réseaux ajoutés depuis CocoOS (notés par `uuid`), une fois le PC prévenu (`hostForgotten`, 10 s au plus) ou au démarrage suivant. Les captures (`Images/CocoOS`) ne sont effacées que si l'utilisateur le demande (`resetDialog`). Restent : les réseaux ajoutés avant cette version (pas notés) et, sous Windows, `Moonlight-*.log` du dossier temporaire.
@@ -24,12 +29,10 @@ Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 - Un PC est désigné par son `uuid`, plus par son rang (`AppModel.initialize`, `deleteComputer`) ; `createSessionForApp` peut rendre `null` ; la session est libérée par le C++ (`readyForDeletion` a disparu). La suppression d'un PC est immédiate en amont : notre attente (`beginRemoval`, `removalPending`) est retirée.
 - Identité stable (`serverId`) : un PC déjà appairé est migré sans réseau et garde son `uuid`. Apollo réinstallé devient un autre PC, à réappairer (`pickActiveComputer`).
 - Connexion coupée : l'événement SDL 106 d'amont passe par le rideau de CocoOS ; nos codes sont désormais 1000 et 1001 (106 était pris).
-- Preuves : builds embedded et vanilla, `test.sh` 51/51, tests C++, vrai PC resté appairé ; un vrai jeu (Brawlhalla) lancé, affiché puis fermé, rideau levé sur une image du jeu, fin de flux propre. **NON EXÉCUTÉ :** manette et son jugés par quelqu'un, une coupure en jeu, Windows.
 ## 23/12 — désappairage et magasins à reconnecter (dans `console-ui` le 23/12)
 
 - « Oublier ce PC » et la remise à zéro préviennent le PC (`DELETE /v1/pair`) : le désappairage retire aussi l'accès au flux. PC éteint : l'oubli local se fait quand même.
 - Chaque requête authentifiée porte `X-Console-Cert`, l'empreinte du certificat Moonlight (`backend/consoleidentity.h`). La remise à zéro donne une identité Moonlight neuve à la console, sans toucher `identitymanager.*` (upstream). `reconnect` de `/v1/library` : les magasins déconnectés sur le PC. Une bulle à l'accueil, une fois par déconnexion (`consoleConfig.reconnectShown`), et une ligne « Reconnecter Steam » dans Réglages › PC et streaming.
-- Va avec la branche du même nom de HostCompanion ; avec un ancien Companion, rien ne change. **NON EXÉCUTÉ :** un vrai PC, une vraie remise à zéro, Windows.
 ## 22/12 — relais d'alimentation, code oublié, micro en jeu (dans `console-ui` le 22/12)
 
 - **Relais** (`PowerRelay.qml`) : LAN Panel (dépôt frère de Coco, sur un Raspberry Pi 1) allume le PC par Wake-on-LAN local et l'éteint par SSH (`shutdown /s`). La console lui parle en HTTP (`POST /wake/<nom>`, `POST /shutdown/<nom>`, `GET /api/status`) : rien de neuf côté HostCompanion. LAN Panel n'a pas d'authentification : réseau local ou Tailscale seulement.
@@ -42,11 +45,7 @@ Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 
 ## 21-22/12 — bugs graphiques, manettes, dépôt public (dans `console-ui` le 22/12)
 
-- **Fusion (22/12, accord de Coco) :** `revue/graphisme` (revue de fiabilité ci-dessous + correctifs graphiques + correctifs des 21-22/12) fusionnée en avance rapide dans `console-ui`, puis les 6 commits `docs(stream)` écrits le 16/12 sur GitHub (`docs/stream/STREAM-OPTIMISATION.md`). Vérifié sur la branche : build embedded OK, `scripts/dev/test.sh` 48/48, `tst_system` 22/22. Coco : « les bugs ont bien été corrigés ».
-- **Chasse aux bugs graphiques** (captures et vidéos du harnais, 1920x1080) : 46 défauts relevés, 44 corrigés (un commit par défaut) — accueil, fiche et menus ; Options et Réglages ; démarrage, configuration, lancement, menu en jeu. Un défaut venait du harnais ; la double image au lancement devient la suggestion 23. Bug signalé par Coco : en défilant pendant le dépliage du démarrage, la jaquette restait figée au premier plan (`BootUnfold.release()`, `test_9o_moveDuringUnfoldReleasesTheCopy`).
-- **Roulette au stick droit :** `InputStatus::StickWheel`, un cran tous les 30° (12 par tour), sur le carrousel seulement (`CoverFlow.spin`, signal `stickTurned`).
 - **Manettes :** stick bloqué dès la connexion (`InputStatus::StuckSticks`) : sa navigation synthétique est avalée ; plus de « Haut » en boucle ni de bip ; lecture de la navigation toutes les 10 ms au lieu de 50 : InputStatus accélère la minuterie de `SdlGamepadKeyNavigation` (fichier upstream intact ; journal « navigation des manettes lue toutes les 10 ms », avertissement si la minuterie n'est plus trouvée). Coût CPU NON MESURÉ (fenêtre sans focus pendant l'essai) : à faire avec l'audit Orange Pi ; titre de l'accueil qui suit l'appui (`Theme.homeTitleExit` 180 → 50 ms) et départ plus franc des jaquettes (`curveCoverMove` [0.2, 1.12, 0.4, 1]). Coco : « ça marche mieux ».
-- **Harnais :** `film.sh` (MP4 + planche), `size=` donne un moniteur à la bonne taille, actions `do=rb/lb/manage/art:…`. mutter tourne sur un bus de session privé : sur celui du bureau, il écrivait son `WAYLAND_DISPLAY` dans l'environnement de systemd --user, et KDE Connect relancé a planté. Les horodatages de `film.sh` sont optimistes (une capture dure plus que `every`) : comparer avant / après à image égale.
 - **Manette Bluetooth de Coco** (clone de DualShock 4) : parfois créée en `hid-generic 0005:0005:FFFF`, axes morts. BlueZ 5.88 donne au noyau l'identité qu'il garde : stockage, fiche SDP PnP relue à la première connexion après son démarrage, ou EIR entendu pendant une recherche d'appareils. KDE Connect 26.04 cherchait des appareils Bluetooth en boucle (40 s sur 60) : `disabled_providers=AsyncLinkProvider` dans `~/.config/kdeconnect/config` (22/12, accord de Coco). Lien avec la mauvaise identité probable, pas prouvé. `UserspaceHID=false` posé dans `/etc/bluetooth/input.conf` (ce n'était pas la cause). Orange Pi : aucune recherche Bluetooth en tâche de fond ; un futur écran d'appairage l'arrête une fois la manette appairée.
 - **Dépôt public (22/12, accord de Coco) :** historique réécrit (`git filter-branch`) sur toutes les branches locales et publiées : auteur « Marco Cirou » avec l'adresse GitHub masquée (réglée dans la config du dépôt), lignes de co-signature automatiques retirées des messages, IP Tailscale et 2e compte Steam remplacés dans les fichiers. Les commits upstream gardent leurs identifiants. Branches publiées remplacées par leur version nettoyée ; une ancienne branche d'outillage (déjà dans `console-ui`) supprimée de GitHub. Sauvegarde d'avant : `CONSOLE DIY/sauvegardes/CocoOS-avant-nettoyage-2026-12-22.bundle` ; `refs/original/*` gardées en local. **Les identifiants de commit cités dans les sections plus anciennes et dans l'historique de `next_steps.md` sont ceux d'avant la réécriture.**
 
