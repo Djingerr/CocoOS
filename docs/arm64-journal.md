@@ -55,6 +55,10 @@ fenêtre cachée forcé faute de Companion : cela prouve l'enchaînement, pas la
   branchée ; le pilote refuse parfois une image (-22), sans effet visible.
 - Pas prouvé : décodage par la puce sans copie, limites du pilote vc4, fluidité, mémoire sur 1 Go, durée du noir sur une vraie télé.
 
+## Windows (29/12, accord de Marco)
+Nos shaders n'avaient pas de version Direct3D : 19 refus dans le journal du run 52414095544, effets et jaquettes absents. `qsb --qt6` produit le jeu
+de Qt (OpenGL inchangé, Direct3D et Metal en plus). `smoke-windows.ps1` échoue désormais sur ces refus et capture un accueil avec des jeux.
+
 ## Paquet Debian (29/12)
 `scripts/dev/package-deb.sh` fabrique, `scripts/dev/test-deb.sh` essaie dans un `debian:trixie` neuf, `arm64.yml` fait les deux pour aarch64 et x86_64.
 Sans bureau : `sudo systemctl enable --now cocoos@UTILISATEUR` (livré, jamais activé par le paquet).
@@ -88,5 +92,3 @@ Sans bureau : `sudo systemctl enable --now cocoos@UTILISATEUR` (livré, jamais a
   donc jaquette absente pendant l'entrée. Sans effet en 720p. La corriger change le rendu x86_64 : à décider à part.
 - Défilement à 214 jeux : chaque image recalcule tous les éléments, même hors écran (`CoverFlow.qml`, `Repeater`).
 - Commentaires périmés : les sons pèsent 23,6 Mo, pas 57 (`console.qrc`, `app.pro`).
-- Windows : nos shaders n'ont pas de version Direct3D (« No HLSL code found », journal du run 52414095544). Jaquettes et effets y manquent sans
-  doute ; ajouter `--hlsl 50` à `build-shaders.sh`. Antérieur à ce travail.

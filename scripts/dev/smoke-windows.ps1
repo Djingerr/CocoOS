@@ -27,4 +27,22 @@ $errors = $text | Select-String -Pattern '\.qml:\d+.*(Error|is not defined|Canno
 if ($errors) { $errors | Select-Object -First 25; throw 'Erreurs QML' }
 if (-not ($text | Select-String -SimpleMatch '[console-ui]')) { throw "Aucune trace de l'interface console dans le journal" }
 if (-not (Get-ChildItem $out -Filter *.png)) { throw 'Aucune capture : la fenêtre ne s''est pas affichée' }
+
+# L'accueil avec des jeux, dans le harnais (sans PC, l'application s'arrête à la première configuration) : la capture
+# montre les jaquettes. Seulement là où Qt est installé, comme sur GitHub.
+$drawn = $text
+$qml = Get-ChildItem "$env:RUNNER_WORKSPACE\Qt\*\*\bin\qml.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($qml) {
+    $harness = Join-Path $PSScriptRoot '..\..\docs\ui\ambiant\harness' | Resolve-Path
+    $homeLog = Join-Path $out 'journal-jeux.txt'
+    $env:QT_FORCE_STDERR_LOGGING = '1'
+    $view = Start-Process $qml.FullName -PassThru -RedirectStandardError $homeLog -ArgumentList '-I', "`"$harness\stubs`"",
+        "`"$harness\Harness.qml`"", '--', 'view=HomeDemo', 'focus=2', 'drift=0', 'delay=6000', "out=$slash/accueil-jeux.png"
+    if (-not $view.WaitForExit(60000)) { $view.Kill() }
+    if (Test-Path $homeLog) { $drawn += Get-Content $homeLog -Encoding utf8 }
+    if (-not (Test-Path (Join-Path $out 'accueil-jeux.png'))) { $drawn | Select-Object -Last 25; throw 'Accueil avec des jeux : aucune capture' }
+}
+# Un shader sans version Direct3D : jaquettes et fonds invisibles, sans autre erreur (jusqu'au 2026-12-29).
+$shaders = $drawn | Select-String -Pattern 'No HLSL|shader compilation failed|Failed to build graphics pipeline'
+if ($shaders) { $shaders | Select-Object -First 5; throw 'Des effets graphiques ne marchent pas sous Direct3D' }
 "SMOKE OK ($Seconds s, fermé proprement, captures dans $out)"
