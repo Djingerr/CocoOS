@@ -85,16 +85,26 @@ Même série, en alternance, 3 passages, médiane ; portable **sur batterie** (l
 | Panneau d'options, ouvert et refermé | 60, 4,7, 3,4 ms | 60, 4,7, 3,3 ms |
 
 - **Machine bridée** (2 Go, 40 % d'un cœur), flèche tenue : 12 à 13 images/s avant, 14 à 16 après, très variable (11 à 19). Sur batterie, le
-  gain se voit peu : ce qui reste est surtout le fond rechargé à chaque cran. Avec la piste 1 en plus : 20 images/s [18-23], 34,9 → 15,9 M.
+  gain se voit peu : ce qui reste est surtout le fond rechargé à chaque cran. C'est l'objet du changement suivant.
 - **Graphismes allégés** : pas de gain pour le processeur (57,8 images/s, 19,9 M flèche tenue). Ils visent la puce graphique, pas mesurable ici.
+
+## Fond d'écran : il attend la fin du défilement
+
+`Theme.backdropDebounce` passe de 90 à 230 ms, plus que le pas de la flèche tenue (190 ms) : le fond n'est plus relu ni flouté à chaque cran.
+Ce qu'on voit : flèche tenue, il ne change plus ; après un cran, il arrive 140 ms plus tard. Choix de Coco, le 29/12.
+
+214 jeux, flèche tenue, médiane de 3 passages [étendue] :
+
+| | Avant | Après |
+|---|---|---|
+| Machine bridée : images par seconde | 16,4 [11,1-19,2] | **20,3** [18,4-23,1] |
+| Machine bridée : instructions par image | 34,9 M [28,3-43,9] | **15,9 M** [15,8-16,9] |
 
 ## Pistes restantes, classées par gain mesuré (aucune n'est codée)
 
-1. **Fond rechargé à chaque cran, flèche tenue** (`Theme.backdropDebounce`, 90 ms pour un pas de 190 ms). À 230 ms : 19,3 → 12,3 par image.
-   Effet visuel : le fond ne change plus pendant le défilement, et arrive 140 ms plus tard après un cran. Risque faible.
-2. **Accueil animé derrière le panneau d'options** (`HomeScreen.qml`). 4,4 → 2,3 par image, 8 passes de rendu → 1.
+1. **Accueil animé derrière le panneau d'options** (`HomeScreen.qml`). 4,4 → 2,3 par image, 8 passes de rendu → 1.
    Effet visuel : le reflet de la jaquette s'arrête derrière le panneau. Risque faible.
-3. **Carrousel : matrice de perspective** (`tilt` dans `CoverFlow.qml`). Fil principal : environ 1 ms de moins. Écart 7/255 sur 144 pixels.
+2. **Carrousel : matrice de perspective** (`tilt` dans `CoverFlow.qml`). Fil principal : environ 1 ms de moins. Écart 7/255 sur 144 pixels.
    Risque moyen.
 
 Retirer les reflets, les ombres ou les titres des jaquettes ne ferait gagner que 0,4 à 0,6 : inutile.

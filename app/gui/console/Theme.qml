@@ -254,7 +254,7 @@ QtObject {
     readonly property int curtainMaxWait: 8000       // le PC ne répond pas : on lève quand même
 
     // --- Fond (BackdropLayer) : l'art du jeu flouté (AccueilCarrousel, MotionNavigation) ---
-    readonly property int backdropDebounce: 90       // attente après le dernier déplacement
+    readonly property int backdropDebounce: navFastStep + 40    // attente après le dernier déplacement ; flèche tenue, le fond attend la fin
     readonly property int backdropFade: 300          // fondu croisé d'un jeu à l'autre
     readonly property int backdropHold: 150          // en plein fondu, l'ancien calque est encore là (test)
     readonly property int backdropInset: 100         // l'image déborde de l'écran (inset : -100px)
