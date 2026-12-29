@@ -90,13 +90,18 @@ FocusScope {
     // (|o| = 4) ; en dessous, une liste avec butées. `position` n'est alors plus bornée : chaque
     // jaquette prend sa distance la plus courte au centre (`offset`).
     readonly property bool looping: count >= 8
-    function offset(i) {
-        var o = i - position
+    function offset(i, from = position) {
+        var o = i - from
         if (!looping) return o
         o = ((o % count) + count) % count
         return o > count / 2 ? o - count : o
     }
     property real position: currentIndex
+    // Au-delà de `far` places, rien d'affiché ni de chargé : la jaquette ne suit plus le mouvement image par
+    // image, sinon le coût d'une image grandit avec la bibliothèque.
+    readonly property int centre: Math.round(position)      // ne change qu'à chaque cran
+    readonly property int far: 6
+    function isNear(i) { return Math.abs(offset(i, centre)) <= far }
     property bool fast: false            // flèche maintenue : pas rapides, sans rebond
     property real bump: 0                // butée : tout le carrousel recule
     property int lastIndex: 0
@@ -384,13 +389,16 @@ FocusScope {
                 readonly property bool loading: model.loading === true
                 property bool artFailed: false
                 onArtChanged: artFailed = false
-                readonly property real o: root.offset(index)
+                readonly property bool near: root.isNear(index)
+                readonly property real o: near ? root.offset(index) : root.far + 1
+                readonly property real detail: near ? root.detail : 0
+                readonly property real bump: near ? root.bump : 0
                 readonly property real k: Math.min(Math.abs(o), 4)
                 readonly property real side: Math.min(k, 1)          // 0 au centre, 1 sur les côtés
                 readonly property var place: root.slotAt(k)
                 // Fiche ouverte : la centrale va en place, les autres s'écartent.
                 readonly property bool central: Math.abs(o) < 0.5
-                readonly property real fiche: central ? root.detail : 0
+                readonly property real fiche: central ? detail : 0
                 readonly property real brightness: root.mix(place.brightness, Theme.ficheCoverBrightness, fiche)
 
                 // Lancement : `away` 0 → 1 écarte (ou, au retour, `gather`, rapproche), `faded` efface.
@@ -423,24 +431,24 @@ FocusScope {
                         NumberAnimation { id: awayFade; target: slot; property: "faded" }
                     }
                 }
-                readonly property real moved: Theme.reducedMotion ? 0 : away
+                readonly property real moved: near && !Theme.reducedMotion ? away : 0
                 readonly property real launchShift: gather ? -Math.sign(o) * place.dx * root.gatherAmount * moved
                                                            : Math.sign(o) * Theme.launchCoverSpread * moved
                 scale: gather ? 1 - (1 - root.gatherScale) * moved : 1
 
-                visible: Math.abs(o) < 4 && (central || root.detail < 1) && faded < 1
-                x: root.mix(root.width / 2 + Math.sign(o) * (place.dx + Theme.ficheSpread * root.detail) + launchShift
-                            + root.bump - place.w / 2,
+                visible: near && Math.abs(o) < 4 && (central || root.detail < 1) && faded < 1
+                x: root.mix(root.width / 2 + Math.sign(o) * (place.dx + Theme.ficheSpread * detail) + launchShift
+                            + bump - place.w / 2,
                             Theme.ficheCover.x + root.ficheShift, fiche)
                 y: root.mix(Theme.coverFloor - place.h, Theme.ficheCover.y, fiche)
                 width: root.mix(place.w, Theme.ficheCover.width, fiche)
                 height: root.mix(place.h, Theme.ficheCover.height, fiche)
                 z: 10 - k
-                opacity: (k <= 3 ? 1 : 4 - k) * (central ? 1 : 1 - root.detail) * (1 - faded)
+                opacity: near ? (k <= 3 ? 1 : 4 - k) * (central ? 1 : 1 - detail) * (1 - faded) : 0
                 transform: Matrix4x4 {
                     matrix: root.tilt(slot.width, slot.height,
                                       root.mix(-Math.sign(slot.o) * slot.place.angle * (slot.gather ? 1 - slot.moved : 1),
-                                               root.sway, slot.fiche))
+                                               slot.fiche > 0 ? root.sway : 0, slot.fiche))
                 }
 
                 // Ombres portées (pré-rendues), centrale et latérale en fondu.
@@ -467,7 +475,7 @@ FocusScope {
                 // celle qui entre est déjà prête au lieu d'apparaître en se défloutant.
                 Loader {
                     anchors.fill: parent
-                    active: Math.abs(slot.o) < 6 && (slot.central || root.detail < 1) && slot.faded < 1
+                    active: slot.near && Math.abs(slot.o) < 6 && (slot.central || root.detail < 1) && slot.faded < 1
                     sourceComponent: slot.loading || (slot.art.toString() !== "" && !slot.artFailed) ? artCover : glassCover
                 }
                 // Titre des latérales, sur le dégradé bas (au centre, le titre est juste dessous).

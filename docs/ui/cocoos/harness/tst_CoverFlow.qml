@@ -95,6 +95,47 @@ Item {
             verify(!flow.fast)
         }
 
+        // Grande bibliothèque : seules les 13 jaquettes proches du centre suivent le mouvement image
+        // par image ; les autres attendent, sinon le coût d'une image grandit avec le nombre de jeux.
+        function fillWide() {
+            var names = []
+            for (var i = 0; i < 214; i++) names.push("Jeu " + i)
+            fill(names)
+            wait(Theme.coverMove + 100)                 // (le glissement de fill fini)
+            flow.position = 0
+        }
+        function covers(item) {
+            var found = []
+            for (var i = 0; i < item.children.length; i++) {
+                var c = item.children[i]
+                if (c.launchShift !== undefined) found.push(c)
+                else found = found.concat(covers(c))
+            }
+            return found
+        }
+        function test_wideLibraryMovesNearCoversOnly() {
+            fillWide()
+            var near = function() {
+                return covers(flow).filter(function(c) {
+                    if (!c.near) compare(c.o, flow.far + 1)     // immobile
+                    return c.near
+                }).map(function(c) { return c.index }).sort(function(a, b) { return a - b }).join(" ")
+            }
+            compare(near(), "0 1 2 3 4 5 6 208 209 210 211 212 213")
+            flow.position = 100.4
+            compare(near(), "94 95 96 97 98 99 100 101 102 103 104 105 106")
+        }
+        // Lancement annulé aussitôt, puis saut au loin : les jaquettes qui arrivent sont là, pas effacées.
+        function test_wideLibraryJumpAfterCancelledLaunch() {
+            fillWide()
+            flow.launching = true
+            wait(100)
+            flow.launching = false
+            flow.currentIndex = 40
+            wait(300)
+            covers(flow).forEach(function(c) { if (Math.abs(c.o) < 3) verify(c.visible, "jaquette " + c.index) })
+        }
+
         // En bout de liste : la sélection reste, le carrousel recule puis revient.
         function test_edgeBumps() {
             flow.currentIndex = 6
