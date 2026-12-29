@@ -69,6 +69,7 @@
 #include "gui/sdlgamepadkeynavigation.h"
 #ifdef CONSOLE_UI
 #include "gui/console/backend/companionclient.h"
+#include "gui/console/backend/coverprovider.h"
 #include "gui/console/backend/systemstatus.h"
 #include "gui/console/backend/inputstatus.h"
 #include "gui/console/backend/wifisetup.h"
@@ -1048,7 +1049,8 @@ int main(int argc, char *argv[])
     // Pont console -> HostCompanion (Companion API). Singleton partagé par l'UI console.
     qmlRegisterSingletonType<CompanionClient>("CompanionClient", 1, 0,
                                               "CompanionClient",
-                                              [](QQmlEngine*, QJSEngine*) -> QObject* {
+                                              [](QQmlEngine* engine, QJSEngine*) -> QObject* {
+                                                  engine->addImageProvider(QStringLiteral("jaquette"), new CoverProvider);
                                                   return new CompanionClient();
                                               });
     // Batterie et signal Wi-Fi de la console, pour la barre haute.

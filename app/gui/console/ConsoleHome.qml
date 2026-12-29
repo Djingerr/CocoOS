@@ -2769,6 +2769,7 @@ FocusScope {
         anchors.fill: parent
         focus: true
         visible: !sleepScreen.covering && settingsScreen.opacity < 1    // caché sous la veille ou les Réglages : rien à dessiner
+        artProvider: CompanionClient.coverProvider || ""       // (absent des bouchons du harnais)
 
         readonly property var app: { home.shelfRevision; return home.currentApp() }
         // La vignette sélectionnée : une app du PC, ou un jeu pas encore installé.

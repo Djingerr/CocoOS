@@ -54,6 +54,8 @@ class CompanionClient : public QObject
 
     Q_PROPERTY(State state READ state NOTIFY stateChanged)
     Q_PROPERTY(QObject* mic READ mic CONSTANT)
+    // Jaquettes à la taille de l'écran (coverprovider.h, ajouté au moteur avec ce client) ; suivi de l'adresse encodée.
+    Q_PROPERTY(QString coverProvider READ coverProvider CONSTANT)
     Q_PROPERTY(QString hostName READ hostName NOTIFY stateChanged)
     Q_PROPERTY(QString hostAddress READ hostAddress NOTIFY stateChanged)
     Q_PROPERTY(QString certFingerprint READ certFingerprint NOTIFY stateChanged)
@@ -284,6 +286,7 @@ private slots:
     void onWsDisconnected();
     void onWsTextMessage(const QString& message);
 
+    QString coverProvider() const { return QStringLiteral("image://jaquette/"); }
     QObject* mic() const;   // MicController : le même, à l'accueil et dans le menu en jeu
 
 private:

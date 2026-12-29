@@ -100,6 +100,22 @@ Ce qu'on voit : flèche tenue, il ne change plus ; après un cran, il arrive 140
 | Machine bridée : images par seconde | 16,4 [11,1-19,2] | **20,3** [18,4-23,1] |
 | Machine bridée : instructions par image | 34,9 M [28,3-43,9] | **15,9 M** [15,8-16,9] |
 
+## Jaquettes gardées à la bonne taille
+
+`backend/coverprovider.h` (`image://jaquette/`) : la jaquette réduite est gardée dans le cache (`jaquettes/`, 64 Mo au plus, environ 90 Ko
+chacune) ; elle était relue et réduite depuis l'original à chaque passage. JPEG à 95 %, PNG si l'image est transparente. Même taille affichée.
+
+214 places, 128 vraies jaquettes (JPEG et PNG, 600 à 810 px de large), flèche tenue, sur batterie :
+
+| | Avant | Après |
+|---|---|---|
+| Lire une jaquette | 33 à 113 M, 7 à 120 ms | **4,4 M, 1,1 ms** (image d'essai) |
+| Instructions par image | 15,4 M | **9,9 M** (cache vide : 16,3 M, une seule fois) |
+| Machine bridée : instructions par image | 39,7 M [36,7-41,8] | **14,8 M** [13,9-17,4] |
+| Machine bridée : images par seconde | 12,1 [10,8-12,8] | **17,4** [15,7-19,2] |
+
+Les tableaux plus haut utilisaient des images en paysage, moins chères à lire : ils sous-estimaient ce coût.
+
 ## Pistes restantes, classées par gain mesuré (aucune n'est codée)
 
 1. **Accueil animé derrière le panneau d'options** (`HomeScreen.qml`). 4,4 → 2,3 par image, 8 passes de rendu → 1.

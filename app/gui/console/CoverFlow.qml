@@ -27,6 +27,11 @@ FocusScope {
     // n'est plus redessiné à chaque image (~25 % d'un cœur au repos, mesuré le 15/12).
     property bool lively: true
     onLivelyChanged: if (!lively) Qt.callLater(function() { root.sheen = -2; root.sway = Theme.ficheTilt[0] })
+    // Fournisseur des jaquettes déjà réduites (« image://jaquette/ ») ; vide : l'image d'origine, réduite à chaque lecture.
+    property string artProvider: ""
+    function sized(art) {
+        return artProvider !== "" && /^(file|qrc):/.test(art) ? artProvider + encodeURIComponent(art) : art
+    }
     property int enterStep: 0            // (étagère Ambiant : cascade d'entrée)
     property bool pressing: false        // A enfoncé
     readonly property bool focused: activeFocus
@@ -553,7 +558,7 @@ FocusScope {
 
                         Image {
                             id: picture
-                            source: slot.loading ? "" : slot.art
+                            source: slot.loading ? "" : root.sized(slot.art)
                             visible: false
                             asynchronous: true
                             smooth: true

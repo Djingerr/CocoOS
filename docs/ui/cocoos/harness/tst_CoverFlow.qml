@@ -198,6 +198,16 @@ Item {
         }
 
         // Saut de lettre : rien sous 31 jeux, sinon la première jaquette de la lettre voisine.
+        // Le fournisseur de jaquettes réduites (CoverProvider) : les fichiers seulement, adresse encodée.
+        function test_coversGoThroughTheProvider() {
+            compare(flow.sized("file:///a b.png"), "file:///a b.png")       // aucun : l'image d'origine
+            flow.artProvider = "image://jaquette/"
+            compare(flow.sized("file:///é #1.png"), "image://jaquette/" + encodeURIComponent("file:///é #1.png"))
+            compare(flow.sized("http://pc/a.png"), "http://pc/a.png")
+            compare(flow.sized(""), "")
+            flow.artProvider = ""
+        }
+
         function test_letterJump() {
             flow.jump(1)
             compare(flow.currentIndex, 3)               // 7 jeux : pas de saut

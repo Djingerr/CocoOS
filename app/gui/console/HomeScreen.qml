@@ -17,6 +17,7 @@ FocusScope {
     property alias model: shelf.model
     property alias currentIndex: shelf.currentIndex
     readonly property alias count: shelf.count
+    property alias artProvider: shelf.artProvider
 
     // --- Jeu sélectionné ---
     property alias title: hero.title
