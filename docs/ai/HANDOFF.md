@@ -11,6 +11,7 @@ Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
 
 - **ARM 64 bits** : même code source, `.deb` aarch64 et x86_64, installation : `docs/arm64.md`, détail : `docs/arm64-journal.md`. Graphismes allégés (`Theme.lite`), automatiques sur Raspberry Pi 3. Windows : jaquettes et fonds de nouveau visibles (shaders Direct3D). **NON EXÉCUTÉ :** un vrai Raspberry Pi, Windows avec une vraie carte graphique.
 - **Interface allégée** (`docs/perf/mesures-pc.md`, comparatif) : jaquettes lointaines immobiles, menu en jeu qui ne redessine que les barres du micro, accueil caché non dessiné sous les Réglages, fond d'écran qui attend la fin du défilement. 214 jeux, flèche tenue : 23 → 8 ms de calcul par image, sur PC. **À mesurer sur Pi.**
+- **Carrousel, suite** : jaquettes réduites gardées en cache (`image://jaquette/`, `backend/coverprovider.h`), mouvement posé par `lay` dans `CoverFlow.qml`, onze jaquettes lues au démarrage. Machine bridée, 214 jeux : 31,7 → 49,9 images/s. **NON EXÉCUTÉ :** un vrai lancement de jeu avec cette version, un vrai Raspberry Pi.
 - **GNOME** : le flux pouvait ne jamais s'ouvrir (`libdecor-gtk`), `main.cpp` ne le charge plus. Brawlhalla lancé sous mutter : A → jeu 11,9 s, fin propre. Un vrai bureau GNOME : pas essayé.
 ## 25/12 — remise à zéro sans traces, nom de la console (fusionnée le 25/12)
 
