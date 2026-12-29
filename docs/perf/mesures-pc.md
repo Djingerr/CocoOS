@@ -133,6 +133,15 @@ La machine bridée va plus vite sur secteur que sur batterie : ne comparer que l
 Rendu comparé image par image à la version d'avant, sur 236 séquences (113 784 images) : écart d'une nuance sur 255 au plus, dans les
 titres, sauf une image (5 nuances sur 11 points), non retrouvée en rejouant.
 
+## Démarrage : seules les jaquettes utiles se chargent
+
+Un `Repeater` compte ses éléments un à un : pendant le remplissage, chaque jeu ajouté se croyait près du centre et chargeait son image.
+Une jaquette toute neuve attend maintenant que la liste soit posée (`born`, `turn` dans `CoverFlow.qml`).
+
+214 places : 46 à 91 jaquettes lues → **11**. Du lancement à deux secondes après la première image : environ 8,8 → 6,8 milliards
+d'instructions (médiane de 4, copies déjà en cache ; mesuré sur une première écriture du même principe).
+Effet visible : au premier affichage, la jaquette du bord apparaît en fondu comme les autres, au lieu d'être là d'un coup.
+
 ## Pistes restantes, classées par gain mesuré (aucune n'est codée)
 
 1. **Accueil animé derrière le panneau d'options** (`HomeScreen.qml`). 4,4 → 2,3 par image, 8 passes de rendu → 1.

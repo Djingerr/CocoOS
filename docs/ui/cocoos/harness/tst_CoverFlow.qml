@@ -46,7 +46,7 @@ Item {
         // Le reflet qui balaie la jaquette centrale ne tourne pas tant que le carrousel est caché
         // (veille) : il part dès qu'il réapparaît.
         function test_sheenSleepsWhileHidden() {
-            compare(flow.sheen, -1.6)
+            tryCompare(flow, "sheen", -1.6, Theme.sheenPeriod)     // (en plein balayage selon la durée des tests d'avant)
             compare(hiddenFlow.sheen, -2)
             hiddenFlow.visible = true
             tryCompare(hiddenFlow, "sheen", -1.6)
@@ -236,6 +236,23 @@ Item {
             games.append({ name: "H", cover: "", boxart: "" })
             wait(0)
             checkPlaces(8)
+        }
+
+        function fetched() {
+            var n = 0
+            for (var i = 0; i < flow.children.length; i++)
+                for (var j = 0; j < flow.children[i].children.length; j++)
+                    if (flow.children[i].children[j].fetched === true) n++
+            return n
+        }
+        // Une longue liste se remplit : seules les onze jaquettes proches du centre se chargent, une fois la liste posée.
+        function test_fillingLoadsOnlyTheNearCovers() {
+            wait(Theme.coverMove + 100)                 // (le glissement de fill fini : entre deux crans, douze sont proches)
+            games.clear()
+            for (var i = 0; i < 214; i++) games.append({ name: "Jeu " + i, boxart: "", cover: "", publisher: "", loading: false })
+            compare(fetched(), 0)
+            wait(0)
+            compare(fetched(), 11)
         }
 
         function test_letterJump() {

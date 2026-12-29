@@ -186,8 +186,12 @@ FocusScope {
     // 0), elle ne vaut plus rien dans une autre liste (RB / LB) quand la sélection ne change pas.
     // Toutes restaient alors hors de vue jusqu'au cran suivant, ou une autre se mettait au centre
     // (signalé par Marco). (Sous un changement de catégorie, le saut ne se voit pas : slideIn.)
+    // Pendant le remplissage, chaque jeu ajouté se croit près du centre : son image attend le tour suivant (`settle`).
+    property int turn: 0
     onCountChanged: { layAll(); Qt.callLater(settle) }
     function settle() {
+        turn++
+        layAll()
         if (count > 0 && currentIndex >= count) currentIndex = count - 1
         // (là où va le carrousel ; juste, un glissement en cours continue : pas de saut)
         var o = currentIndex - (slide.running ? slide.to : position)
@@ -427,6 +431,7 @@ FocusScope {
                 property real o: root.far + 1        // distance au centre, signée
                 property real k: 4
                 property real side: 1                // 0 au centre, 1 sur les côtés
+                property int born: -1                // tour de sa création (root.turn)
                 property bool fetched: false         // assez près pour charger son image
                 property bool central: false         // fiche ouverte : la centrale va en place, les autres s'écartent
                 property real fiche: 0
@@ -452,6 +457,7 @@ FocusScope {
                 }
                 // (créée pendant que l'accueil est caché, au démarrage : déjà partie, prête à revenir)
                 Component.onCompleted: {
+                    born = root.turn
                     lay(root.look)
                     if (leaving && !central) { away = 1; faded = 1 }
                 }
@@ -486,7 +492,7 @@ FocusScope {
                     var detail = root.detail, middle = far < 0.5, open = middle ? detail : 0
                     o = at; k = far; central = middle; fiche = open
                     // Avant `visible` : une image déjà en mémoire est là d'emblée, même si un grand saut montre la jaquette aussitôt.
-                    fetched = Math.abs(at) < root.far && (middle || detail < 1) && faded < 1
+                    fetched = Math.abs(at) < root.far && (middle || detail < 1) && faded < 1 && born >= 0 && born < root.turn
                     visible = far < 4 && (middle || detail < 1) && faded < 1
                     opacity = (far <= 3 ? 1 : 4 - far) * (middle ? 1 : 1 - detail) * (1 - faded)
                     if (!visible) return
