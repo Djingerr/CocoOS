@@ -433,6 +433,7 @@ FocusScope {
                 property real side: 1                // 0 au centre, 1 sur les côtés
                 property int born: -1                // tour de sa création (root.turn)
                 property bool fetched: false         // assez près pour charger son image
+                property bool seen: false            // déjà passée à l'écran : ses ombres sont chargées
                 property bool central: false         // fiche ouverte : la centrale va en place, les autres s'écartent
                 property real fiche: 0
                 property real brightness: 1
@@ -458,6 +459,7 @@ FocusScope {
                 // (créée pendant que l'accueil est caché, au démarrage : déjà partie, prête à revenir)
                 Component.onCompleted: {
                     born = root.turn
+                    marked = favorite
                     lay(root.look)
                     if (leaving && !central) { away = 1; faded = 1 }
                 }
@@ -488,6 +490,7 @@ FocusScope {
                         fetched = false
                         return
                     }
+                    seen = true
                     var at = root.offset(index), sign = Math.sign(at), far = Math.min(Math.abs(at), 4)
                     var detail = root.detail, middle = far < 0.5, open = middle ? detail : 0
                     o = at; k = far; central = middle; fiche = open
@@ -532,8 +535,8 @@ FocusScope {
                         opacity = alpha
                     }
                 }
-                Cast { id: cast; source: "shadows/cover.png" }
-                Cast { id: sideCast; source: "shadows/coverSide.png" }
+                Cast { id: cast; source: slot.seen ? "shadows/cover.png" : "" }
+                Cast { id: sideCast; source: slot.seen ? "shadows/coverSide.png" : "" }
 
                 // Deux jaquettes d'avance de chaque côté, chargées hors de vue : en défilant vite,
                 // celle qui entre est déjà prête au lieu d'apparaître en se défloutant.
@@ -563,44 +566,63 @@ FocusScope {
                 // à l'ajout, un anneau accent s'en élargit.
                 readonly property bool favorite: model.favorite === true
                 readonly property bool badgeShown: favorite && central && root.detail < 0.01 && root.shown
-                onFavoriteChanged: if (favorite && central && !Theme.reducedMotion) ringAnim.restart()
-                Rectangle {
-                    id: ring
-                    x: parent.width - Theme.favBadgeInset - width; y: Theme.favBadgeInset
-                    width: Theme.favBadgeSize; height: width; radius: width / 2
-                    color: "transparent"
-                    border.width: 2; border.color: Theme.accent
-                    opacity: 0
-                    SequentialAnimation {
-                        id: ringAnim
-                        PropertyAction { target: ring; property: "opacity"; value: 0.8 }
-                        PropertyAction { target: ring; property: "scale"; value: 1 }
-                        ParallelAnimation {
-                            NumberAnimation { target: ring; property: "opacity"; to: 0; duration: Theme.favRingMove; easing.type: Easing.OutQuad }
-                            NumberAnimation {
-                                target: ring; property: "scale"; to: Theme.favRingScale; duration: Theme.favRingMove
-                                easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain
+                onFavoriteChanged: {
+                    if (favorite) marked = true
+                    if (favorite && central && !Theme.reducedMotion) badge.item.pulse()
+                }
+                // (créée au premier favori seulement : presque aucune jaquette n'en a besoin)
+                property bool marked: false
+                Loader {
+                    id: badge
+                    anchors.fill: parent
+                    active: slot.marked
+                    sourceComponent: Component {
+                        Item {
+                            id: mark
+                            property bool ready: false          // (fausse d'abord : le tout premier favori s'anime aussi)
+                            readonly property bool shown: ready && slot.badgeShown
+                            Component.onCompleted: ready = true
+                            function pulse() { ringAnim.restart() }
+                            Rectangle {
+                                id: ring
+                                x: parent.width - Theme.favBadgeInset - width; y: Theme.favBadgeInset
+                                width: Theme.favBadgeSize; height: width; radius: width / 2
+                                color: "transparent"
+                                border.width: 2; border.color: Theme.accent
+                                opacity: 0
+                                SequentialAnimation {
+                                    id: ringAnim
+                                    PropertyAction { target: ring; property: "opacity"; value: 0.8 }
+                                    PropertyAction { target: ring; property: "scale"; value: 1 }
+                                    ParallelAnimation {
+                                        NumberAnimation { target: ring; property: "opacity"; to: 0; duration: Theme.favRingMove; easing.type: Easing.OutQuad }
+                                        NumberAnimation {
+                                            target: ring; property: "scale"; to: Theme.favRingScale; duration: Theme.favRingMove
+                                            easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMain
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                x: parent.width - Theme.favBadgeInset - width; y: Theme.favBadgeInset
+                                width: Theme.favBadgeSize; height: width; radius: width / 2
+                                color: Theme.favBadgeFill
+                                border.color: Theme.favBadgeStroke
+                                visible: opacity > 0
+                                opacity: mark.shown ? 1 : 0
+                                scale: mark.shown ? 1 : 0.2
+                                Behavior on opacity { NumberAnimation { duration: mark.shown ? 150 : Theme.durExit } }
+                                Behavior on scale {
+                                    NumberAnimation {
+                                        duration: mark.shown ? Theme.favBadgeIn : Theme.favBadgeOut
+                                        easing.type: Easing.BezierSpline
+                                        easing.bezierCurve: mark.shown ? Theme.curveFavIn : Theme.curveExit
+                                    }
+                                }
+                                Heart { anchors.centerIn: parent; size: Theme.favHeartSize; filled: true }
                             }
                         }
                     }
-                }
-                Rectangle {
-                    x: parent.width - Theme.favBadgeInset - width; y: Theme.favBadgeInset
-                    width: Theme.favBadgeSize; height: width; radius: width / 2
-                    color: Theme.favBadgeFill
-                    border.color: Theme.favBadgeStroke
-                    visible: opacity > 0
-                    opacity: slot.badgeShown ? 1 : 0
-                    scale: slot.badgeShown ? 1 : 0.2
-                    Behavior on opacity { NumberAnimation { duration: slot.badgeShown ? 150 : Theme.durExit } }
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: slot.badgeShown ? Theme.favBadgeIn : Theme.favBadgeOut
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: slot.badgeShown ? Theme.curveFavIn : Theme.curveExit
-                        }
-                    }
-                    Heart { anchors.centerIn: parent; size: Theme.favHeartSize; filled: true }
                 }
 
                 // Jaquette d'après son image : un passage de shader (et un pour son reflet).

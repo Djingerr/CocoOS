@@ -19,7 +19,7 @@ Item {
 
         function fill(names) {
             games.clear()
-            names.forEach(function(n) { games.append({ name: n, boxart: "", cover: "", publisher: "", loading: false }) })
+            names.forEach(function(n) { games.append({ name: n, boxart: "", cover: "", publisher: "", loading: false, favorite: false }) })
             flow.currentIndex = 0
             flow.position = 0
             wait(0)                                     // (la sélection se borne après le remplissage)
@@ -253,6 +253,30 @@ Item {
             compare(fetched(), 0)
             wait(0)
             compare(fetched(), 11)
+        }
+
+        // La pastille « favori » n'existe que sur les jaquettes passées favorites ; la première s'anime aussi.
+        function test_favoriteBadgeIsMadeOnDemand() {
+            games.clear()
+            for (var i = 0; i < 5; i++)
+                games.append({ name: "Jeu " + i, boxart: "", cover: "", publisher: "", loading: false, favorite: i === 4 })
+            flow.currentIndex = 1
+            wait(Theme.coverMove + 100)                 // (au centre, à l'arrêt)
+            var badge = function(i) {
+                var slot = covers(flow).filter(function(c) { return c.index === i })[0]
+                for (var j = 0; j < slot.children.length; j++)
+                    if (slot.children[j].item && slot.children[j].item.pulse) return slot.children[j].item
+                return null
+            }
+            compare([badge(0) !== null, badge(1) !== null, badge(4) !== null], [false, false, true])
+            games.setProperty(1, "favorite", true)
+            var mark = badge(1), heart = mark.children[1]
+            verify(mark.shown)
+            verify(heart.opacity < 1)                   // (elle arrive, elle n'est pas posée d'un coup)
+            tryCompare(heart, "opacity", 1)
+            games.setProperty(1, "favorite", false)
+            verify(!mark.shown)
+            tryCompare(heart, "opacity", 0)             // et s'efface de même
         }
 
         function test_letterJump() {

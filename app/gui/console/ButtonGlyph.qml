@@ -77,20 +77,25 @@ Rectangle {
         border.pixelAligned: false
         border.color: root.ink
     }
-    Shape {
+    // (créé seulement s'il est dessiné, comme les barres du menu : il y a plus de cent glyphes)
+    Loader {
         anchors.centerIn: parent
-        visible: root.face === "triangle"
-        width: root.symbol; height: root.symbol * 0.88
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeColor: root.ink
-            strokeWidth: Theme.glyphBorder
-            fillColor: "transparent"
-            joinStyle: ShapePath.RoundJoin
-            startX: root.symbol / 2; startY: 0
-            PathLine { x: root.symbol; y: root.symbol * 0.88 }
-            PathLine { x: 0; y: root.symbol * 0.88 }
-            PathLine { x: root.symbol / 2; y: 0 }
+        active: root.face === "triangle"
+        sourceComponent: Component {
+            Shape {
+                width: root.symbol; height: root.symbol * 0.88
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeColor: root.ink
+                    strokeWidth: Theme.glyphBorder
+                    fillColor: "transparent"
+                    joinStyle: ShapePath.RoundJoin
+                    startX: root.symbol / 2; startY: 0
+                    PathLine { x: root.symbol; y: root.symbol * 0.88 }
+                    PathLine { x: 0; y: root.symbol * 0.88 }
+                    PathLine { x: root.symbol / 2; y: 0 }
+                }
+            }
         }
     }
 
@@ -125,7 +130,7 @@ Rectangle {
         visible: root.isMenu
         spacing: root.arrow / 4
         Repeater {
-            model: 3
+            model: root.isMenu ? 3 : 0
             Rectangle { width: root.arrow; height: Theme.glyphBorder; radius: height / 2; color: root.ink; antialiasing: true }
         }
     }
