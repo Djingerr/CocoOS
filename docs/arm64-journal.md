@@ -41,7 +41,19 @@ Branche `feature/arm64`, partie de `console-ui` (`693ec48e`) le 2026-12-29. Un s
 | 29/12 | Fedora x86_64, message décodeur et graphismes allégés compris | Interface 51/51, C++ 8/8. Écrans avec le mode éteint : au plus 3/255 d'écart, comme entre deux passages de la même version (V) |
 | 29/12 | Relecture par un tiers des changements hors paquet | Aucune régression x86_64 trouvée. Corrigé : repasser de « Oui » à « Non » laissait le fond presque noir (25 956 pixels faux, 95 après) ; « Oui » enregistré n'agit plus sur x86 |
 | 29/12 | Version vanilla (sans l'interface CocoOS) | Compile (V) |
+| 29/12 | GitHub, `4905cff0` (run 52414081323) | Debian 13 aarch64 et x86_64 : interface 51/51, C++ 8/8, `.deb` fabriqué, puis installé, démarré et purgé dans un système neuf (V) |
+| 29/12 | GitHub, `4905cff0` (run 52414095544) | Fedora x86_64 et Windows : verts (V) |
 | 29/12 | Vraie application avec un FFmpeg factice sans décodeur | La sonde conclut « aucun décodeur » ; message testé dans le harnais (`test_5c3b`) |
+
+## Sans bureau, en machine virtuelle (29/12)
+Debian 13 x86_64, Qt eglfs, SDL KMSDRM, `DrmRenderer`, vrai flux Sunshine. Écran simulé (vkms adapté), décodage logiciel, chemin de la
+fenêtre cachée forcé faute de Companion : cela prouve l'enchaînement, pas la puce du Raspberry Pi.
+- **V** : l'accueil, le flux, le rideau et le menu en jeu (par-dessus la vidéo, avec transparence) s'affichent ; l'accueil revient après le jeu.
+- **Défaut confirmé (V)** : SDL KMSDRM ne sait pas cacher une fenêtre. Au lancement, l'écran passe par 1024x768 avant la définition du flux,
+  le rideau se décale 100 à 200 ms et le décodeur est créé deux fois. Correction essayée (ajout dans `session.cpp`) : plus aucun détour.
+- Vu, pas corrigé : au retour, l'écran de lancement réapparaît environ 0,3 s avant l'accueil ; une flèche de souris s'affiche si une souris est
+  branchée ; le pilote refuse parfois une image (-22), sans effet visible.
+- Pas prouvé : décodage par la puce sans copie, limites du pilote vc4, fluidité, mémoire sur 1 Go, durée du noir sur une vraie télé.
 
 ## Paquet Debian (29/12)
 `scripts/dev/package-deb.sh` fabrique, `scripts/dev/test-deb.sh` essaie dans un `debian:trixie` neuf, `arm64.yml` fait les deux pour aarch64 et x86_64.
@@ -55,7 +67,7 @@ Sans bureau : `sudo systemctl enable --now cocoos@UTILISATEUR` (livré, jamais a
   force OpenGL ES : NVIDIA sous X11), toutes les jaquettes disparaissaient. Nos shaders avaient une variante « 300 es », celui des
   sommets de Qt s'arrête à « 100 es ». Variante retirée : 2 790 erreurs avant, 0 après ; variantes de bureau inchangées (V, puce
   Intel bridée en ES 3). Le Raspberry Pi 3 (ES 2.0) n'était pas touché.
-- Pas prouvé : le paquet arm64 lui-même, et le service sur un vrai Raspberry Pi.
+- Pas prouvé : le service et l'affichage sur un vrai Raspberry Pi.
 
 ## Pistes écartées
 - AppImage pour ARM : son script compile sans DRM (`disable-libdrm`) et contient un chemin x86_64.
@@ -76,3 +88,5 @@ Sans bureau : `sudo systemctl enable --now cocoos@UTILISATEUR` (livré, jamais a
   donc jaquette absente pendant l'entrée. Sans effet en 720p. La corriger change le rendu x86_64 : à décider à part.
 - Défilement à 214 jeux : chaque image recalcule tous les éléments, même hors écran (`CoverFlow.qml`, `Repeater`).
 - Commentaires périmés : les sons pèsent 23,6 Mo, pas 57 (`console.qrc`, `app.pro`).
+- Windows : nos shaders n'ont pas de version Direct3D (« No HLSL code found », journal du run 52414095544). Jaquettes et effets y manquent sans
+  doute ; ajouter `--hlsl 50` à `build-shaders.sh`. Antérieur à ce travail.
