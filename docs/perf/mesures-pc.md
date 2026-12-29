@@ -50,18 +50,34 @@ sauf une image à 1/255 sur 3 pixels. Écran entier (accueil, tour complet, fich
 - QML précompilé : désactivé sous Linux (`app.pro`). L'activer n'accélère pas le défilement (19,7 → 18,7) ; au premier lancement seulement,
   8 160 → 4 397 millions d'instructions, pour 11 Mo de programme en plus.
 
-## Pistes, classées par gain mesuré (aucune n'est codée)
+## Suite : trois allègements qui ne se voient pas
+
+Mêmes conditions, 214 jeux, avant et après en alternance, 3 passages ; médiane [étendue]. « Avant » contient déjà le correctif du carrousel.
+
+| | Avant | Après |
+|---|---|---|
+| Menu en jeu, micro ouvert, 720p : dessin d'une image | 2,7 ms, 10,2 M | **0,7 ms, 0,5 M** |
+| Le même en 1080p | 5,6 ms, 15,8 M | **2,1 ms, 1,4 M** |
+| Réglages, sans rien toucher : images par seconde | 60 | **0** |
+| Réglages, parcours : instructions par image | 7,5 M [7,5-7,7] | **5,6 M** [5,6-5,6] |
+| Carrousel, flèche tenue : instructions par image | 21,0 M [19,9-21,2] | **18,9 M** [18,5-19,0] |
+| Carrousel, flèche tenue : fil principal | 9,7 ms [9,6-10,1] | **8,4 ms** [8,2-8,4] |
+
+- **Menu en jeu** (`streammenu.cpp`) : seules les barres du micro bougent, le reste de l'image est recopié. Il est refait dès qu'un réglage ou une
+  animation le demande, et chaque seconde (l'heure, la latence ; compté dans la mesure). Aucun pixel différent, vérifié par les tests en 4 tailles.
+  Une image de l'écran reste en mémoire tant que le menu est ouvert (3,7 Mo en 720p, 8,3 Mo en 1080p).
+- **Réglages** (`ConsoleHome.qml`, `HomeScreen.qml`) : l'accueil, entièrement caché dessous, n'est plus dessiné ni animé.
+- **Carrousel** (`CoverFlow.qml`) : l'ordre des jaquettes n'est refait qu'à chaque cran. 10 séquences comparées image par image : 6 images
+  sur 5 214 à 1/255, les autres identiques.
+
+## Pistes restantes, classées par gain mesuré (aucune n'est codée)
 
 1. **Fond rechargé à chaque cran, flèche tenue** (`Theme.backdropDebounce`, 90 ms pour un pas de 190 ms). À 230 ms : 19,3 → 12,3 par image.
    Effet visuel : le fond ne change plus pendant le défilement, et arrive 140 ms plus tard après un cran. Risque faible.
-2. **Menu en jeu redessiné en entier 30 fois par seconde quand le micro est ouvert** (`streammenu.cpp`, `streampainter.cpp`). En gardant le fond du
-   menu : 10,2 → 0,08 par image, 3,0 → 0,6 ms. Aucun pixel différent. Risque moyen : oublier de le refaire quand un réglage change.
-3. **Accueil dessiné sous les Réglages, qui le cachent** (`ConsoleHome.qml`). Réglages immobiles : 60 → 0 image par seconde ; parcours : 7,4 → 5,5.
-   Écart 1/255. Risque moyen : focus et notifications.
-4. **Carrousel : tri et matrice** (`z: 10 - k`, `tilt` dans `CoverFlow.qml`). Fil principal : 8,7 → 6,2. Écart 7/255 sur 144 pixels.
-   Risque faible pour le tri seul (8,7 → 7,1, écart 1/255), moyen pour la matrice.
-5. **Accueil animé derrière le panneau d'options** (`HomeScreen.qml`). 4,4 → 2,3 par image, 8 passes de rendu → 1.
+2. **Accueil animé derrière le panneau d'options** (`HomeScreen.qml`). 4,4 → 2,3 par image, 8 passes de rendu → 1.
    Effet visuel : le reflet de la jaquette s'arrête derrière le panneau. Risque faible.
+3. **Carrousel : matrice de perspective** (`tilt` dans `CoverFlow.qml`). Fil principal : environ 1 ms de moins. Écart 7/255 sur 144 pixels.
+   Risque moyen.
 
 Retirer les reflets, les ombres ou les titres des jaquettes ne ferait gagner que 0,4 à 0,6 : inutile.
 

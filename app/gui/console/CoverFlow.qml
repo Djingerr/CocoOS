@@ -443,7 +443,7 @@ FocusScope {
                 y: root.mix(Theme.coverFloor - place.h, Theme.ficheCover.y, fiche)
                 width: root.mix(place.w, Theme.ficheCover.width, fiche)
                 height: root.mix(place.h, Theme.ficheCover.height, fiche)
-                z: 10 - k
+                z: 10 - Math.round(k)       // (entier : le tri des jaquettes n'est refait qu'à chaque cran)
                 opacity: near ? (k <= 3 ? 1 : 4 - k) * (central ? 1 : 1 - detail) * (1 - faded) : 0
                 transform: Matrix4x4 {
                     matrix: root.tilt(slot.width, slot.height,
