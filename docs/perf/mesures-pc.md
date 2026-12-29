@@ -142,12 +142,46 @@ Une jaquette toute neuve attend maintenant que la liste soit posée (`born`, `tu
 d'instructions (médiane de 4, copies déjà en cache ; mesuré sur une première écriture du même principe).
 Effet visible : au premier affichage, la jaquette du bord apparaît en fondu comme les autres, au lieu d'être là d'un coup.
 
+## Démarrage : rien ne se fabrique pour un écran fermé
+
+L'accueil construisait à l'avance des écrans qu'on n'ouvre presque jamais. Vraie application, 77 jeux, cache rempli, PC joignable,
+instructions du lancement à l'accueil affiché (chaque ligne s'ajoute à la précédente) :
+
+| Changement | Instructions |
+|---|---|
+| Avant | 7 259 M |
+| Sons sans moteur vidéo : `QT_MEDIA_BACKEND=none`, ni FFmpeg ni carte graphique ouverts pour des sons courts (`main.cpp`, Linux) | 6 665 M |
+| Première configuration cachée : ni lignes (`built` dans `SettingsList.qml`), ni 18 jaquettes relues en grand | 5 299 M |
+| Jeux ajoutés à l'étagère en une fois (`Library.sync`), au lieu de tout replacer à chaque ajout | 5 017 M |
+| Pastille « favori », ombres et glyphes rares créés à la demande | 4 903 M |
+| Légendes de boutons fabriquées à leur premier affichage (`built` dans `ControllerLegend.qml`) | **4 770 M** |
+
+| Avant et après, d'affilée | Avant | Après |
+|---|---|---|
+| Instructions jusqu'à l'accueil (3 passages) | 7 231 M | **4 748 M** |
+| Mémoire à 5 s | 276 Mo | **218 Mo** |
+| Machine bridée (40 % d'un cœur, 2 Go), du lancement à l'accueil | 7,9 et 9,1 s | **6,7 et 6,7 s** |
+
+L'animation de démarrage, de durée fixe, occupe environ 2,4 s de ce temps. Défilement : inchangé.
+Sons enregistrés avant et après sur une sortie fictive : identiques. 28 écrans capturés avant et après : une nuance sur 255 au plus, hors
+horloge et animations en cours.
+
+Pour garder ce gain : une liste, une image ou une légende d'un écran caché attend `visible`. Exception : une légende sur laquelle une
+liste se mesure garde `built: true`. Mesurer avec un cache par binaire : deux versions qui partagent le même se recompilent l'une l'autre.
+
+Essayé, puis annulé faute de gain : retirer le sélecteur de fichiers de Qt (0,7 %, dans le bruit) ; dans `lay`, ne pas réécrire les
+valeurs inchangées (2,3 % du fil principal en défilant, pour onze lignes de plus).
+
 ## Pistes restantes, classées par gain mesuré (aucune n'est codée)
 
 1. **Accueil animé derrière le panneau d'options** (`HomeScreen.qml`). 4,4 → 2,3 par image, 8 passes de rendu → 1.
    Effet visuel : le reflet de la jaquette s'arrête derrière le panneau. Risque faible.
 2. **Carrousel : matrice de perspective** (`tilt` dans `CoverFlow.qml`). Fil principal : environ 1 ms de moins. Écart 7/255 sur 144 pixels.
    Risque moyen.
+
+3. **Carrousel : `lay` en C++.** 30 % du fil principal en défilant ; gain possible d'un sixième, estimé, non mesuré. Risque moyen.
+4. **Clavier et panneau d'options fabriqués après l'accueil.** Environ 3 % du démarrage chacun, estimé d'après le profil. Les fabriquer
+   à l'ouverture donnerait un à-coup la première fois.
 
 Retirer les reflets, les ombres ou les titres des jaquettes ne ferait gagner que 0,4 à 0,6 : inutile.
 
