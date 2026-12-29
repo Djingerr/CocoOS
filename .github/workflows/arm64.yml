@@ -1,6 +1,6 @@
 ---
-# CocoOS sur Linux ARM 64 bits (aarch64), dans la Debian de Raspberry Pi OS Lite 64 bits, sur une machine
-# ARM native. Les tâches x86_64 (cocoos.yml, build.yml) ne changent pas. Voir docs/arm64-journal.md.
+# CocoOS dans la Debian de Raspberry Pi OS Lite 64 bits, et son paquet .deb : ARM 64 bits (aarch64) sur une machine
+# ARM native, x86_64 avec les mêmes étapes. cocoos.yml et build.yml ne changent pas. Voir docs/arm64-journal.md.
 name: CocoOS ARM64
 
 on:
@@ -18,8 +18,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  linux-aarch64:
-    runs-on: ubuntu-24.04-arm
+  linux:
+    name: linux-${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: aarch64, machine: ubuntu-24.04-arm, elf: ARM aarch64 }
+          - { arch: x86_64, machine: ubuntu-latest, elf: x86-64 }
+    runs-on: ${{ matrix.machine }}
     container: debian:trixie
     timeout-minutes: 60
     env:
@@ -44,7 +51,7 @@ jobs:
       # app.pro retire un moteur de rendu sans erreur quand sa bibliothèque manque.
       - name: Architecture, DRM et EGL présents
         run: |
-          file app/moonlight | tee /dev/stderr | grep -q 'ARM aarch64'
+          file app/moonlight | tee /dev/stderr | grep -q '${{ matrix.elf }}'
           grep -q -- '-DHAVE_DRM' app/Makefile.Release
           grep -q -- '-DHAVE_EGL' app/Makefile.Release
 
@@ -55,13 +62,48 @@ jobs:
         if: ${{ !cancelled() }}
         run: scripts/dev/test-backend.sh
 
+      - name: Paquet Debian
+        run: scripts/dev/package-deb.sh
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cocoos-deb-${{ matrix.arch }}
+          path: build/deb/*.deb
+          if-no-files-found: error
+
       - name: Journaux
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: journaux-linux-aarch64
+          name: journaux-linux-${{ matrix.arch }}
           path: |
             .dev/*.log
             .dev/tests/*.log
             .dev/test-backend/*/*.log
           include-hidden-files: true
+
+  # Un système neuf, sans les paquets de compilation : une dépendance oubliée s'y voit.
+  paquet:
+    name: paquet-${{ matrix.arch }}
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: aarch64, machine: ubuntu-24.04-arm }
+          - { arch: x86_64, machine: ubuntu-latest }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: cocoos-deb-${{ matrix.arch }}
+          path: build/deb
+
+      # --privileged : smoke.sh coupe le réseau de CocoOS (unshare), ce que Docker interdit sinon.
+      - name: Installation, démarrage, purge
+        run: docker run --rm --privileged -v "$PWD:/src" -w /src debian:trixie scripts/dev/test-deb.sh
