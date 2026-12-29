@@ -39,6 +39,19 @@ Branche `feature/arm64`, partie de `console-ui` (`693ec48e`) le 2026-12-29. Un s
 | 29/12 | Shaders dans le vrai compilateur du Pi 3B+ (Mesa 26.2.8, `vc4`, matériel simulé) | Les 9 de CocoOS et ceux de Qt passent ; 26 écrans sans échec ; un shader trop gros échoue bien. Vitesse non mesurée |
 | 29/12 | Vraie application avec un FFmpeg factice sans décodeur | La sonde conclut « aucun décodeur » ; message testé dans le harnais (`test_5c3b`) |
 
+## Paquet Debian (29/12)
+`scripts/dev/package-deb.sh` fabrique, `scripts/dev/test-deb.sh` essaie dans un `debian:trixie` neuf, `arm64.yml` fait les deux pour aarch64 et x86_64.
+Sans bureau : `sudo systemctl enable --now cocoos@UTILISATEUR` (livré, jamais activé par le paquet).
+- **V**, x86_64 : installé sans les Recommends, démarré hors écran, purgé sans reste ; un module QML oublié fait échouer l'essai.
+- **V**, dépendances arm64 (simulation d'`apt`) : résolues avec Debian seule (FFmpeg 7:7.1.5 et 7:7.1.6) et avec le dépôt de Raspberry Pi (8:7.1.6+rpt1).
+- **V**, machine virtuelle Debian 13 x86_64 sans bureau : eglfs affiche l'accueil, session logind active, polkit accepte éteindre et redémarrer,
+  PipeWire joue, relance après plantage, pas après une fermeture voulue, démarrage avec la machine. Règle udev : manettes simulées ouvertes au joueur seul.
+- Un Wi-Fi ne s'ajoute que si l'utilisateur est dans le groupe `netdev` ou `sudo` (règle de NetworkManager dans Debian) (V).
+- **Défaut trouvé, pas corrigé** : en OpenGL ES 3, « all shaders must use same shading language version », des effets ne s'affichent pas ; rien en
+  ES 2.0 (V). Cause probable : `build-shaders.sh` ajoute « 300 es » alors que le shader de sommets de Qt s'arrête à « 100 es » (S). Touche le
+  Pi 4 / 5 et le RK3576, pas le Pi 3B+.
+- Pas prouvé : le paquet arm64 lui-même, et le service sur un vrai Raspberry Pi.
+
 ## Pistes écartées
 - AppImage pour ARM : son script compile sans DRM (`disable-libdrm`) et contient un chemin x86_64.
 - Correction dans `drm.cpp` : fichier de moonlight-qt fermé par la politique du dépôt.
