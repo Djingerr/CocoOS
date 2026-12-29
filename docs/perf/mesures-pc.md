@@ -70,6 +70,24 @@ Mêmes conditions, 214 jeux, avant et après en alternance, 3 passages ; médian
 - **Carrousel** (`CoverFlow.qml`) : l'ordre des jaquettes n'est refait qu'à chaque cran. 10 séquences comparées image par image : 6 images
   sur 5 214 à 1/255, les autres identiques.
 
+## Comparatif : avant (`693ec48e`) et version finale
+
+Même série, en alternance, 3 passages, médiane ; portable **sur batterie** (les tableaux plus haut : sur secteur). M : millions d'instructions par image.
+
+| État | Avant : images/s, M, fil principal | Final : images/s, M, fil principal |
+|---|---|---|
+| 214 jeux, flèche tenue | 49, 34,4, 22,9 ms | **57, 18,8, 8,3 ms** |
+| 214 jeux, un cran toutes les 1,2 s | 54, 17,2, 14,0 ms | **59, 8,0, 5,0 ms** |
+| 214 jeux, fiche ouverte et refermée | 55, 11,8, 10,7 ms | **56, 4,7, 3,6 ms** |
+| 10 jeux, flèche tenue | 57, 17,0, 8,7 ms | 58, 15,8, 7,7 ms |
+| Réglages, sans rien toucher | 60, 3,4, 2,4 ms | **0** |
+| Réglages, parcours | 53, 7,6, 6,5 ms | 53, **5,6**, 5,1 ms |
+| Panneau d'options, ouvert et refermé | 60, 4,7, 3,4 ms | 60, 4,7, 3,3 ms |
+
+- **Machine bridée** (2 Go, 40 % d'un cœur), flèche tenue : 12 à 13 images/s avant, 14 à 16 après, très variable (11 à 19). Sur batterie, le
+  gain se voit peu : ce qui reste est surtout le fond rechargé à chaque cran. Avec la piste 1 en plus : 20 images/s [18-23], 34,9 → 15,9 M.
+- **Graphismes allégés** : pas de gain pour le processeur (57,8 images/s, 19,9 M flèche tenue). Ils visent la puce graphique, pas mesurable ici.
+
 ## Pistes restantes, classées par gain mesuré (aucune n'est codée)
 
 1. **Fond rechargé à chaque cran, flèche tenue** (`Theme.backdropDebounce`, 90 ms pour un pas de 190 ms). À 230 ms : 19,3 → 12,3 par image.
