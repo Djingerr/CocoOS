@@ -76,6 +76,7 @@
 #include "gui/console/backend/phoneupload.h"
 #include "gui/console/backend/singleinstance.h"
 #include "gui/console/backend/consolelog.h"
+#include "gui/console/backend/settingsbackup.h"
 #endif
 
 #if defined(Q_OS_WIN32)
@@ -559,6 +560,11 @@ int main(int argc, char *argv[])
     SDL_LogSetOutputFunction(sdlLogToDiskHandler, nullptr);
 #endif
     qInstallMessageHandler(qtLogToDiskHandler);
+#ifdef CONSOLE_UI
+    if (SettingsBackup::refresh()) {
+        qWarning("[console-ui] Réglages trouvés vides : repris de la copie de secours");
+    }
+#endif
 #ifdef HAVE_FFMPEG
     av_log_set_callback(ffmpegLogToDiskHandler);
 #endif

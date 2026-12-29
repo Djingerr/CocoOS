@@ -2,6 +2,7 @@
 #include "inputstatus.h"
 #include "wifisetup.h"
 #include "consolelog.h"
+#include "settingsbackup.h"
 #include "streammenu.h"
 #include "streampainter.h"
 #include "backend/computermanager.h"
@@ -165,9 +166,11 @@ private slots:
         touch(ConsoleLog::folder() + QStringLiteral("/rapport.txt"));
         touch(data + QStringLiteral("/profiles/photo.png"));
         touch(cache + QStringLiteral("/companion/library.json"));
+        touch(SettingsBackup::path());
         SystemStatus sys;
         sys.eraseUserFiles();
         sys.eraseUserFiles();
+        QVERIFY(!QFile::exists(SettingsBackup::path()));                // elle rendrait les réglages au prochain démarrage
         log.write(QStringLiteral("suite\n"));
         QCOMPARE(QDir(data).entryList(QDir::AllEntries | QDir::NoDotAndDotDot), QStringList { QStringLiteral("journaux") });
         QVERIFY(QDir(cache).isEmpty());

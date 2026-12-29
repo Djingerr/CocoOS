@@ -437,7 +437,7 @@ embedded {
     # dbus : force du signal Wi-Fi lue aupres de NetworkManager (SystemStatus).
     QT += websockets dbus
     SOURCES += gui/console/backend/companionclient.cpp
-    HEADERS += gui/console/backend/coverprovider.h
+    HEADERS += gui/console/backend/coverprovider.h gui/console/backend/settingsbackup.h
     HEADERS += gui/console/backend/companionclient.h gui/console/backend/downloadprotocol.h gui/console/backend/wskeepalive.h
     SOURCES += gui/console/backend/systemstatus.cpp gui/console/backend/qrcodegen/qrcodegen.cpp
     HEADERS += gui/console/backend/systemstatus.h gui/console/backend/qrcodegen/qrcodegen.hpp

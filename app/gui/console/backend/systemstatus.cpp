@@ -1,5 +1,6 @@
 #include "systemstatus.h"
 #include "consolelog.h"
+#include "settingsbackup.h"
 #include "version.h"
 #include "qrcodegen/qrcodegen.hpp"
 
@@ -487,4 +488,5 @@ void SystemStatus::eraseUserFiles()
 {
     eraseFiles(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation),
                QStandardPaths::writableLocation(QStandardPaths::CacheLocation));
+    SettingsBackup::forget();
 }
