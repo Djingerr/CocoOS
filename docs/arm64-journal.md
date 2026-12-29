@@ -45,12 +45,15 @@ Branche `feature/arm64`, partie de `console-ui` (`693ec48e`) le 2026-12-29. Un s
 | 29/12 | GitHub, `4905cff0` (run 52414095544) | Fedora x86_64 et Windows : verts (V) |
 | 29/12 | Vraie application avec un FFmpeg factice sans décodeur | La sonde conclut « aucun décodeur » ; message testé dans le harnais (`test_5c3b`) |
 
+| 29/12 | GitHub, `0cf0a2d3` | Tout vert : Debian 13 aarch64 et x86_64 (51/51, C++ 8/8, paquets essayés), Fedora x86_64, Windows (V) |
+| 29/12 | Vrai jeu, Fedora x86_64 (Brawlhalla, écran virtuel) | A → jeu 12,0 s, aucun bureau visible, images `vaapi` du décodeur matériel, fin de flux propre (V) |
+
 ## Sans bureau, en machine virtuelle (29/12)
 Debian 13 x86_64, Qt eglfs, SDL KMSDRM, `DrmRenderer`, vrai flux Sunshine. Écran simulé (vkms adapté), décodage logiciel, chemin de la
 fenêtre cachée forcé faute de Companion : cela prouve l'enchaînement, pas la puce du Raspberry Pi.
 - **V** : l'accueil, le flux, le rideau et le menu en jeu (par-dessus la vidéo, avec transparence) s'affichent ; l'accueil revient après le jeu.
 - **Défaut confirmé (V)** : SDL KMSDRM ne sait pas cacher une fenêtre. Au lancement, l'écran passe par 1024x768 avant la définition du flux,
-  le rideau se décale 100 à 200 ms et le décodeur est créé deux fois. Correction essayée (ajout dans `session.cpp`) : plus aucun détour.
+  le rideau se décale 100 à 200 ms et le décodeur est créé deux fois. Corrigé dans `session.cpp` (accord de Marco) : plus aucun détour.
 - Vu, pas corrigé : au retour, l'écran de lancement réapparaît environ 0,3 s avant l'accueil ; une flèche de souris s'affiche si une souris est
   branchée ; le pilote refuse parfois une image (-22), sans effet visible.
 - Pas prouvé : décodage par la puce sans copie, limites du pilote vc4, fluidité, mémoire sur 1 Go, durée du noir sur une vraie télé.
@@ -58,6 +61,7 @@ fenêtre cachée forcé faute de Companion : cela prouve l'enchaînement, pas la
 ## Windows (29/12, accord de Marco)
 Nos shaders n'avaient pas de version Direct3D : 19 refus dans le journal du run 52414095544, effets et jaquettes absents. `qsb --qt6` produit le jeu
 de Qt (OpenGL inchangé, Direct3D et Metal en plus). `smoke-windows.ps1` échoue désormais sur ces refus et capture un accueil avec des jeux.
+**V**, GitHub, `0cf0a2d3` (run 52420939065) : 0 refus, jaquettes, reflets et fond visibles. Rendu logiciel de Windows : pas d'essai avec une vraie carte graphique.
 
 ## Paquet Debian (29/12)
 `scripts/dev/package-deb.sh` fabrique, `scripts/dev/test-deb.sh` essaie dans un `debian:trixie` neuf, `arm64.yml` fait les deux pour aarch64 et x86_64.
@@ -84,11 +88,13 @@ Sans bureau : `sudo systemctl enable --now cocoos@UTILISATEUR` (livré, jamais a
 - Processeur final. RK3576 : carte ArmSoM CM5 dans le noyau standard depuis Linux 7.3, décodeur depuis 7.0, mais FFmpeg standard ne sait
   pas l'utiliser (correctif encore en brouillon le 16/12/2026) (V). Raspberry Pi 4 et 5 : pris en charge officiellement par moonlight-qt (V).
 - Menu en jeu et rideau : image plein écran redessinée toutes les 16 ms par-dessus le flux ; coût réel sur Pi inconnu.
-- Fenêtre cachée au lancement du flux, sans bureau : écran noir possible (S).
 - Mémoire pendant le flux : l'interface garde ses textures (S). Reste estimé sur 1 Go : environ 200 Mo en 720p.
 
 ## Améliorations notées, pas faites
 - Veille en 1080p : `idle/IdleTheme.qml:16` multiplie par `Theme.scale` en trop (couche de 1349 × 2564). Refusée par une puce limitée à 2048,
   donc jaquette absente pendant l'entrée. Sans effet en 720p. La corriger change le rendu x86_64 : à décider à part.
 - Défilement à 214 jeux : chaque image recalcule tous les éléments, même hors écran (`CoverFlow.qml`, `Repeater`).
+- Sous GNOME (Mutter), le flux peut ne jamais s'ouvrir : le module `libdecor-gtk` (cadres de fenêtre) traite les événements de Qt en boucle tant
+  que l'accueil s'anime, et le fil du flux attend. Vu 2 fois sur 2 ici et 1 fois sur 2 sur `console-ui` : présent avant cette branche. KDE et
+  une console sans bureau n'utilisent pas ce module. Contournement (V) : `LIBDECOR_PLUGIN_DIR` vers un dossier vide.
 - Commentaires périmés : les sons pèsent 23,6 Mo, pas 57 (`console.qrc`, `app.pro`).
