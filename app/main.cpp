@@ -1004,6 +1004,9 @@ int main(int argc, char *argv[])
     app.setDesktopFileName("CocoOS");
     qputenv("SDL_VIDEO_WAYLAND_WMCLASS", "CocoOS");
     qputenv("SDL_VIDEO_X11_WMCLASS", "CocoOS");
+    // GNOME : libdecor-gtk (les cadres de fenêtre) vide la boucle d'événements de Qt sans fin tant que
+    // l'accueil s'anime, et la fenêtre du flux ne s'ouvre jamais. En plein écran, aucun cadre à perdre.
+    SDL_SetHint("SDL_VIDEO_WAYLAND_ALLOW_LIBDECOR", "0");
     // Une seule console à la fois : la deuxième ramène la première devant et s'arrête.
     if (!SingleInstance::claim(app)) {
         qInfo("[console-ui] Une console tourne déjà : elle revient devant, celle-ci s'arrête");

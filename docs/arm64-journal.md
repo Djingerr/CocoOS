@@ -94,7 +94,7 @@ Sans bureau : `sudo systemctl enable --now cocoos@UTILISATEUR` (livré, jamais a
 - Veille en 1080p : `idle/IdleTheme.qml:16` multiplie par `Theme.scale` en trop (couche de 1349 × 2564). Refusée par une puce limitée à 2048,
   donc jaquette absente pendant l'entrée. Sans effet en 720p. La corriger change le rendu x86_64 : à décider à part.
 - Défilement à 214 jeux : chaque image recalcule tous les éléments, même hors écran (`CoverFlow.qml`, `Repeater`).
-- Sous GNOME (Mutter), le flux peut ne jamais s'ouvrir : le module `libdecor-gtk` (cadres de fenêtre) traite les événements de Qt en boucle tant
-  que l'accueil s'anime, et le fil du flux attend. Vu 2 fois sur 2 ici et 1 fois sur 2 sur `console-ui` : présent avant cette branche. KDE et
-  une console sans bureau n'utilisent pas ce module. Contournement (V) : `LIBDECOR_PLUGIN_DIR` vers un dossier vide.
+- Sous GNOME (Mutter), le flux pouvait ne jamais s'ouvrir : le module `libdecor-gtk` (cadres de fenêtre) traite les événements de Qt en boucle
+  tant que l'accueil s'anime. **Corrigé** : `main.cpp` demande à SDL de ne pas le charger. Reproduit à part (scène Qt chargée, puis fenêtre SDL,
+  sous mutter) : bloqué 3 fois sur 3 avant, ouvert en 0,33 s 3 fois sur 3 après. Vrai jeu sous un vrai bureau GNOME : pas essayé.
 - Commentaires périmés : les sons pèsent 23,6 Mo, pas 57 (`console.qrc`, `app.pro`).
