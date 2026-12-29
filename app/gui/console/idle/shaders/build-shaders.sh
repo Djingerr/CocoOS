@@ -6,5 +6,5 @@ set -euo pipefail
 cd "$(dirname "$0")"
 QSB="${QSB:-$(command -v qsb-qt6 || command -v qsb || echo /usr/lib64/qt6/bin/qsb)}"
 for f in blur glowsource backdrop card textgradient; do
-    "$QSB" --glsl "100 es,120,150,300 es" -o "$f.frag.qsb" "$f.frag"
+    "$QSB" --glsl "100 es,120,150" -o "$f.frag.qsb" "$f.frag"
 done
