@@ -186,6 +186,7 @@ struct Mic {
     double levelDb = -90;
     double peakDb = -90;
     int levelState = 0;     // MicLevel::State
+    bool tileBars = true;   // faux : la tuile sans ses barres (paintMicTileBars les pose ensuite)
     // Le panneau. morph : linéaire, la tuile devient panneau ; fill : du blanc au verre ;
     // content, rise : son contenu ; behind : le centre de contrôle recule.
     qreal morph = 0, fill = 0, content = 0, rise = 0, behind = 0;
@@ -269,6 +270,9 @@ struct Frame {
 // mémoire d'une surface SDL). Renvoie vrai si l'image est entièrement opaque : elle
 // n'a alors pas besoin d'être « dé-prémultipliée ».
 bool paintFrame(const Frame& frame, QImage& image);
+// Les barres de niveau de la tuile du micro, par-dessus une image de `frame` peinte sans elles
+// (mic.tileBars) : menu immobile, elles seules bougent.
+void paintMicTileBars(const Frame& frame, QImage& image);
 // Aperçu interactif à l'accueil : états fictifs, même peintre que le jeu, aucune session/audio.
 QImage paintMicPreview(const QVariantMap& state);
 

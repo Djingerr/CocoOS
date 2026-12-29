@@ -428,6 +428,12 @@ bool s_wasAnimating = false;            // la dernière image dessinée était e
 SDL_TimerID s_timer = 0;
 int s_frameMs = FRAME_MS;               // l'intervalle de ce flux (prepare)
 bool s_dirty = false;                   // une image est demandée (requestRender)
+bool s_barsDirty = false;               // …ou seulement les barres du micro, menu ouvert (micStep)
+// Le menu immobile sans ces barres : recopié 30 fois par seconde au lieu d'être redessiné. Refait dès que
+// s_dirty ou une animation le demande, et chaque seconde (l'heure, la latence). Fil du minuteur seulement.
+QImage s_still;
+Uint32 s_stillAt = 0;
+const Uint32 STILL_MAX = 1000;
 
 // Dernière image décodée, toujours gardée : pendant un gel, le menu et les avis n'ont
 // qu'elle pour s'afficher (frameToRepeat). Fil du décodeur seulement.
@@ -1041,6 +1047,30 @@ SDL_Surface* menuSurface(const StreamPainter::Frame& frame, QSize screen)
     return surface;
 }
 
+// Seules les barres du micro ont bougé : l'image gardée (opaque), et elles par-dessus.
+SDL_Surface* stillSurface(StreamPainter::Frame& frame, QSize screen, Uint32 now)
+{
+    if (s_still.size() != screen || now - s_stillAt >= STILL_MAX) {
+        s_still = QImage(screen, QImage::Format_ARGB32_Premultiplied);
+        s_stillAt = now;
+        frame.mic.tileBars = false;
+        StreamPainter::paintFrame(frame, s_still);
+        frame.mic.tileBars = true;
+    }
+    SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormat(0, screen.width(), screen.height(), 32,
+                                                          SDL_PIXELFORMAT_ARGB8888);
+    if (surface == nullptr) {
+        return nullptr;
+    }
+    QImage image(static_cast<uchar*>(surface->pixels), surface->w, surface->h, surface->pitch,
+                 QImage::Format_ARGB32_Premultiplied);
+    for (int y = 0; y < surface->h; y++) {
+        memcpy(image.scanLine(y), s_still.constScanLine(y), surface->w * 4);
+    }
+    StreamPainter::paintMicTileBars(frame, image);
+    return surface;
+}
+
 void repeatStep(Uint32 now);
 void holdStep(Uint32 now);
 void resetHold();
@@ -1216,6 +1246,7 @@ Uint32 tick(Uint32, void*)
     bool menuShown;
     StreamPainter::Frame view;
     StreamPainter::Overlay overlay;
+    bool barsOnly = false;
     bool wantBehind = false;
     quint64 panelGeneration = 0;
     bool wantMixerBake = false;
@@ -1227,6 +1258,7 @@ Uint32 tick(Uint32, void*)
             micLeave();     // le flux est fini : M'écouter ne lui survit jamais
             mixerReset();
             s_launchWait = false;
+            s_still = QImage();
             s_timer = 0;
             return 0;
         }
@@ -1246,7 +1278,7 @@ Uint32 tick(Uint32, void*)
         // Rien n'a changé (une direction est tenue, entre deux pas ; une confirmation
         // maintenue attend son départ) : pas d'image, mais le minuteur continue.
         const bool moving = animating(now) || s_launchWait;   // (l'anneau du rideau tourne)
-        if (!s_dirty && !moving && !s_wasAnimating) {
+        if (!s_dirty && !s_barsDirty && !moving && !s_wasAnimating) {
             if (s_repeatKey != 0 || s_holding || (s_holdDoneAt != 0 && s_leaving.isEmpty())) {
                 return s_frameMs;
             }
@@ -1256,6 +1288,8 @@ Uint32 tick(Uint32, void*)
             s_timer = 0;
             return 0;
         }
+        barsOnly = !s_dirty && !moving && !s_wasAnimating;
+        s_barsDirty = false;
         wantBehind = s_micBehindWanted;
         panelGeneration = s_micPanelGeneration;
         renderedSession = s_session;
@@ -1276,6 +1310,9 @@ Uint32 tick(Uint32, void*)
         if (menuShown) {
             view = frame(now);
         }
+        // Le centre de contrôle seul, sur son fond opaque : sinon, tout se redessine.
+        barsOnly = barsOnly && menuShown && view.backdrop.size() == screen && view.veil >= 1 && view.blurMix >= 1
+                && view.curtain <= 0 && view.powerMix <= 0 && view.mic.morph <= 0 && !view.mixer.shown;
         overlay.stats = s_statsView;
         overlay.statsOpacity = s_statsFade.at(now);
         overlay.banner = s_banner;
@@ -1336,7 +1373,11 @@ Uint32 tick(Uint32, void*)
     if (wantMixerBake) {
         StreamPainter::paintMixerBake(view, screen);   // une fois par ouverture ou fermeture
     }
-    SDL_Surface* surface = menuShown ? menuSurface(view, screen)
+    if (!barsOnly) {
+        s_still = QImage();
+    }
+    SDL_Surface* surface = barsOnly ? stillSurface(view, screen, now)
+                         : menuShown ? menuSurface(view, screen)
                                      : toSurface(StreamPainter::paintOverlay(overlay, screen));
 
     QMutexLocker locker(&s_lock);
@@ -1344,6 +1385,7 @@ Uint32 tick(Uint32, void*)
     if (session == nullptr || session != s_session || session != renderedSession) {
         micLeave();
         mixerReset();
+        s_still = QImage();
         SDL_FreeSurface(surface);
         s_timer = 0;
         return 0;
@@ -2002,7 +2044,7 @@ void micStep(Uint32 now)
         s_dirty = true;     // le vu-mètre
     }
     else if (micWatched() && !mic->muted()) {
-        s_dirty = true;     // les barres de la tuile, de l'île
+        (s_open ? s_barsDirty : s_dirty) = true;    // les barres de la tuile, de l'île
     }
 }
 

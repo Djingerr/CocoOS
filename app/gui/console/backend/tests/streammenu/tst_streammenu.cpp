@@ -264,6 +264,69 @@ private slots:
         QVERIFY2(m_hidden && images > 5 && images <= 45, qPrintable(QString::number(images)));
     }
 
+    // Menu immobile, micro ouvert : les barres posées sur l'image gardée donnent, au pixel près, le menu
+    // redessiné en entier.
+    void menu_lesBarresSeulesDonnentLaMemeImage_data()
+    {
+        QTest::addColumn<QSize>("screen");
+        QTest::addColumn<int>("focus");
+        for (const QSize screen : { QSize(1280, 720), QSize(1920, 1080), QSize(2560, 1600), QSize(1366, 768) }) {
+            for (int focus : { 0, 1, 2 }) QTest::addRow("%dx%d, tuile %d", screen.width(), screen.height(), focus) << screen << focus;
+        }
+    }
+    void menu_lesBarresSeulesDonnentLaMemeImage()
+    {
+        QFETCH(QSize, screen);
+        QFETCH(int, focus);
+        StreamPainter::Frame frame;
+        frame.control.game = QStringLiteral("Jeu");
+        frame.control.tiles = { { QStringLiteral("resume"), QStringLiteral("Reprendre"), QStringLiteral("Retour au jeu") },
+                                { QStringLiteral("mic"), QStringLiteral("Micro"), QStringLiteral("Activé") },
+                                { QStringLiteral("volume"), QStringLiteral("Volume"), QStringLiteral("30 %"), 0.3 } };
+        frame.control.focus = focus;
+        QImage game(screen / 8, QImage::Format_RGB32);
+        for (int y = 0; y < game.height(); y++) for (int x = 0; x < game.width(); x++) game.setPixel(x, y, qRgb(x, 2 * y, x ^ y));
+        frame.backdrop = StreamPainter::blurred(game, screen);
+        frame.mic.levelDb = -14;
+        QImage whole(screen, QImage::Format_ARGB32_Premultiplied), still(whole);
+        QVERIFY(StreamPainter::paintFrame(frame, whole));
+        frame.mic.tileBars = false;
+        QVERIFY(StreamPainter::paintFrame(frame, still));
+        frame.mic.tileBars = true;
+        QVERIFY(whole != still);
+        StreamPainter::paintMicTileBars(frame, still);
+        QCOMPARE(still, whole);
+    }
+
+    // …et l'image gardée ne survit pas à un changement : la manette et le niveau se voient toujours.
+    void menu_micOuvertSuitLaManette()
+    {
+        MicController* mic = MicController::instance();
+        mic->setSupported(true);
+        StreamMenu::toggle();
+        play(1500, false);
+        QVERIFY(StreamMenu::isOpen());
+        if (QTime::currentTime().second() >= 57) play(4000, false);     // (l'heure est à l'écran : pas de minute qui passe)
+        const int images = Overlay::OverlayManager::s_images;
+        size_t before = Overlay::OverlayManager::s_hash;
+        play(1000, false);
+        QVERIFY2(Overlay::OverlayManager::s_images - images > 15, qPrintable(QString::number(Overlay::OverlayManager::s_images - images)));
+        QCOMPARE(size_t(Overlay::OverlayManager::s_hash), before);     // silence : la même image
+        mic->publishLevel(-10, -10, MicLevel::State());
+        play(200, false);
+        QVERIFY(Overlay::OverlayManager::s_hash != before);
+        mic->publishLevel(MicLevel::FLOOR_DB, MicLevel::FLOOR_DB, MicLevel::State());
+        play(200, false);
+        before = Overlay::OverlayManager::s_hash;
+        StreamMenu::onButton(SDL_CONTROLLER_BUTTON_DPAD_DOWN, true);
+        StreamMenu::onButton(SDL_CONTROLLER_BUTTON_DPAD_DOWN, false);
+        play(900, false);
+        QVERIFY(Overlay::OverlayManager::s_hash != before);
+        StreamMenu::toggle();
+        play(700, false);
+        mic->setSupported(false);
+    }
+
     void image_noireOuUnieNeMontreRien()
     {
         QImage image(240, 135, QImage::Format_RGB32);

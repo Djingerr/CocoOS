@@ -1055,6 +1055,11 @@ void drawLevelBars(QPainter& p, QPointF topRight, int count, qreal height, const
     }
 }
 
+void drawTileBars(QPainter& p, const QRectF& box, const StreamPainter::Mic& mic)
+{
+    drawLevelBars(p, QPointF(box.right() - 20, box.y() + 20 + 6), 4, 22, mic);
+}
+
 void drawMicTile(QPainter& p, const StreamPainter::Tile& tile, const QRectF& box, const StreamPainter::Mic& mic, qreal focus)
 {
     const qreal pad = 20, disc = 52;
@@ -1067,7 +1072,9 @@ void drawMicTile(QPainter& p, const StreamPainter::Tile& tile, const QRectF& box
     if (mic.mutedMix < 1 && tile.enabled) {
         const qreal base = p.opacity();
         p.setOpacity(base * (1 - mic.mutedMix));
-        drawLevelBars(p, QPointF(box.right() - pad, box.y() + pad + 6), 4, 22, mic);
+        if (mic.tileBars) {
+            drawTileBars(p, box, mic);
+        }
         p.setOpacity(base);
     }
     drawText(p, QRectF(box.x() + pad, box.bottom() - pad - 18 - 2 - 20 + 2, box.width() - 2 * pad, 20),
@@ -2177,6 +2184,13 @@ int StreamPainter::powerAt(const Power& power, QSize screen, QPointF pos)
 
 namespace {
 void drawLaunch(QPainter& p, const StreamPainter::Frame& frame, QSize screen);
+}
+
+void StreamPainter::paintMicTileBars(const Frame& frame, QImage& image)
+{
+    QPainter p(&image);
+    beginCanvas(p, image.size());
+    drawTileBars(p, tileRect(QStringLiteral("mic"), canvasWidth(image.size())), frame.mic);
 }
 
 bool StreamPainter::paintFrame(const Frame& frame, QImage& image)
