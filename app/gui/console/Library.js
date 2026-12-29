@@ -71,6 +71,12 @@ function sync(model, items) {
         while (j < model.count && model.get(j).name !== items[i].name)
             j++
         if (j === model.count) {
+            // Tout le reste est à ajouter au bout (premier remplissage) : en une fois, sinon chaque ajout
+            // refait la place de toutes les vignettes déjà là.
+            if (i === model.count) {
+                model.append(items.slice(i))
+                return
+            }
             model.insert(i, items[i])
             continue
         }
