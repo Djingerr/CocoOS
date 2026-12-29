@@ -27,8 +27,13 @@ Row {
 
     spacing: Theme.legendGap
 
+    // Fabriquée la première fois qu'elle se montre : l'accueil porte une quarantaine de légendes d'écrans fermés.
+    property bool built: false
+    onVisibleChanged: if (visible) built = true
+    Component.onCompleted: if (visible) built = true
+
     Repeater {
-        model: root.sorted
+        model: root.built ? root.sorted : []
         Pressable {
             id: entry
             readonly property bool clickable: ["A", "B", "X", "Y"].indexOf(modelData.glyph) >= 0
