@@ -1088,6 +1088,13 @@ int main(int argc, char *argv[])
     if (!qEnvironmentVariableIsSet("PIPEWIRE_PROPS")) {
         qputenv("PIPEWIRE_PROPS", "{ media.role = Game }");
     }
+#ifdef Q_OS_LINUX
+    // Seuls des sons courts passent par QtMultimedia : sans moteur vidéo, il les joue de la même façon et
+    // n'ouvre ni FFmpeg ni la carte graphique (8 % du démarrage). « none » n'existe pas, Qt continue sans moteur.
+    if (!qEnvironmentVariableIsSet("QT_MEDIA_BACKEND")) {
+        qputenv("QT_MEDIA_BACKEND", "none");
+    }
+#endif
 #endif
 
     // Create the identity manager on the main thread

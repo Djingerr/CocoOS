@@ -7,9 +7,7 @@ import QtMultimedia
 // quel fichier du pack sonne pour chacun. Les sons ponctuels et la boucle de connexion sont
 // préchargés : ils doivent répondre tout de suite. Les ambiances (amb_*, 32 et 48 s) ne sont
 // lues qu'à la demande.
-// ponytail: QtMultimedia charge tout son moteur (FFmpeg, sondage VA-API). Si le démarrage
-// en souffre sur la carte cible, les jouer par SDL (déjà lié à Moonlight) depuis un
-// petit backend C++.
+// Sous Linux, main.cpp demande à QtMultimedia de ne pas charger son moteur vidéo (QT_MEDIA_BACKEND).
 Item {
     id: bank
 
