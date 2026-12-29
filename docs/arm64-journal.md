@@ -25,6 +25,7 @@ Branche `feature/arm64`, partie de `console-ui` (`693ec48e`) le 2026-12-29. Un s
 
 | 29/12 | Décodeur : garder le choix automatique de moonlight-qt | Il essaie déjà chaque décodeur au lancement et prend le premier qui marche (V). La boîte « aucun décodeur matériel » existe déjà en français |
 | 29/12 | Aucun décodeur du tout : message maison ; journal `[flux] images …` | Le texte d'origine renvoyait aux réglages. Le journal dit si les images restent dans la puce (`drm_prime`) |
+| 29/12 | Graphismes allégés (`Theme.lite`) : Automatique, Oui, Non ; réglage visible hors x86 seulement | Automatique : processeur non x86 et OpenGL avant la version 3 (Raspberry Pi 3). `COCOOS_LITE=0` ou `1` l'emporte, partout |
 
 ## Essais
 | Date | Essai | Résultat |
@@ -37,6 +38,7 @@ Branche `feature/arm64`, partie de `console-ui` (`693ec48e`) le 2026-12-29. Un s
 | 29/12 | Debian 13 x86_64, tous les tests | Interface 51 sur 51, C++ 8 sur 8 (`micstreamer` rejoué au calme) |
 | 29/12 | **ARM 64 bits, machine native de GitHub** (`e359d18e`) | Compilation en 111 s, DRM et EGL présents ; interface 51 sur 51, C++ 8 sur 8. Aucun changement du code de CocoOS |
 | 29/12 | Shaders dans le vrai compilateur du Pi 3B+ (Mesa 26.2.8, `vc4`, matériel simulé) | Les 9 de CocoOS et ceux de Qt passent ; 26 écrans sans échec ; un shader trop gros échoue bien. Vitesse non mesurée |
+| 29/12 | Fedora x86_64, message décodeur et graphismes allégés compris | Interface 51/51, C++ 8/8. Écrans avec le mode éteint : au plus 3/255 d'écart, comme entre deux passages de la même version (V) |
 | 29/12 | Vraie application avec un FFmpeg factice sans décodeur | La sonde conclut « aucun décodeur » ; message testé dans le harnais (`test_5c3b`) |
 
 ## Paquet Debian (29/12)
@@ -47,9 +49,10 @@ Sans bureau : `sudo systemctl enable --now cocoos@UTILISATEUR` (livré, jamais a
 - **V**, machine virtuelle Debian 13 x86_64 sans bureau : eglfs affiche l'accueil, session logind active, polkit accepte éteindre et redémarrer,
   PipeWire joue, relance après plantage, pas après une fermeture voulue, démarrage avec la machine. Règle udev : manettes simulées ouvertes au joueur seul.
 - Un Wi-Fi ne s'ajoute que si l'utilisateur est dans le groupe `netdev` ou `sudo` (règle de NetworkManager dans Debian) (V).
-- **Défaut trouvé, pas corrigé** : en OpenGL ES 3, « all shaders must use same shading language version », des effets ne s'affichent pas ; rien en
-  ES 2.0 (V). Cause probable : `build-shaders.sh` ajoute « 300 es » alors que le shader de sommets de Qt s'arrête à « 100 es » (S). Touche le
-  Pi 4 / 5 et le RK3576, pas le Pi 3B+.
+- **Défaut trouvé et corrigé le 29/12** : en OpenGL ES 3 (Raspberry Pi 4 et 5, Rockchip, et sans doute (S) un PC x86_64 où Moonlight
+  force OpenGL ES : NVIDIA sous X11), toutes les jaquettes disparaissaient. Nos shaders avaient une variante « 300 es », celui des
+  sommets de Qt s'arrête à « 100 es ». Variante retirée : 2 790 erreurs avant, 0 après ; variantes de bureau inchangées (V, puce
+  Intel bridée en ES 3). Le Raspberry Pi 3 (ES 2.0) n'était pas touché.
 - Pas prouvé : le paquet arm64 lui-même, et le service sur un vrai Raspberry Pi.
 
 ## Pistes écartées
