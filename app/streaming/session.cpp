@@ -1971,6 +1971,13 @@ void Session::exec()
 #if defined(CONSOLE_UI) && !defined(HAVE_SLVIDEO)
     bool waitingForFrame = m_QtWindow && StreamMenu::waitingForFirstFrame();
     if (waitingForFrame) defaultWindowFlags |= SDL_WINDOW_HIDDEN;
+    // Sans bureau, SDL ne sait pas cacher une fenêtre : elle prendrait l'écran dans un autre mode, puis en changerait
+    // en se montrant. Elle s'ouvre donc tout de suite, sous le rideau.
+    if (waitingForFrame && strcmp(SDL_GetCurrentVideoDriver(), "KMSDRM") == 0) {
+        waitingForFrame = false;
+        defaultWindowFlags &= ~SDL_WINDOW_HIDDEN;
+        emit connectionStarted();
+    }
 #endif
 
     // If we're starting in windowed mode and the Moonlight GUI is maximized or
