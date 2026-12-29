@@ -452,6 +452,7 @@ FocusScope {
                 Notice { id: wifiNotice }
             }
             Legend { id: wifiLegend
+                     built: true
                      hints: [ { glyph: "A", label: qsTr("Choisir") }, { glyph: "Y", label: qsTr("Actualiser") },
                               { glyph: "B", label: qsTr("Retour") } ]
                      pressing: wifiList.pressing
@@ -507,6 +508,7 @@ FocusScope {
                 Notice { id: pcNotice }
             }
             Legend { id: pcLegend
+                     built: true
                      hints: [ { glyph: "A", label: qsTr("Associer") }, { glyph: "Y", label: qsTr("Actualiser") },
                               { glyph: "B", label: qsTr("Retour") } ]
                      pressing: pcList.pressing

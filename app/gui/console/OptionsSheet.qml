@@ -307,6 +307,7 @@ FocusScope {
 
         ControllerLegend {
             id: legend
+            built: true
             x: Theme.optPad
             y: panel.height - Theme.optPad - height
             spacing: Theme.optLegendGap

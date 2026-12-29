@@ -28,6 +28,7 @@ Row {
     spacing: Theme.legendGap
 
     // Fabriquée la première fois qu'elle se montre : l'accueil porte une quarantaine de légendes d'écrans fermés.
+    // `built: true` quand une liste se mesure sur elle : sinon la liste changerait de hauteur en s'ouvrant.
     property bool built: false
     onVisibleChanged: if (visible) built = true
     Component.onCompleted: if (visible) built = true
