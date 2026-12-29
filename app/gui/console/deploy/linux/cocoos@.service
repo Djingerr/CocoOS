@@ -1,0 +1,39 @@
+# CocoOS en plein écran, sans bureau. Livrée par le paquet, jamais activée par lui :
+#   sudo systemctl enable --now cocoos@UTILISATEUR.service
+# Pour ajouter un Wi-Fi, NetworkManager demande aussi que l'utilisateur soit dans le groupe netdev (ou sudo).
+# Messages : journalctl -t cocoos (la session logind les détache de l'unité).
+# PAMName ouvre une vraie session locale (logind) : sans elle, polkit refuse d'éteindre et de redémarrer, et
+# PipeWire ne démarre pas.
+[Unit]
+Description=CocoOS en plein écran (%i)
+ConditionPathExists=/dev/tty0
+After=systemd-user-sessions.service plymouth-quit-wait.service getty@tty1.service
+Conflicts=getty@tty1.service
+# 5 plantages en une minute : l'invite de connexion revient. Pas de OnSuccess pour une fermeture voulue (écran noir,
+# « systemctl start getty@tty1 » la rend) : à « systemctl restart », l'invite prendrait l'écran avant CocoOS.
+OnFailure=getty@tty1.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+User=%i
+PAMName=login
+# Clavier et souris : Qt et SDL les lisent dans /dev/input (les manettes sont ouvertes à la session par udev).
+SupplementaryGroups=input
+WorkingDirectory=~
+TTYPath=/dev/tty1
+StandardInput=tty-fail
+StandardOutput=journal
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+UtmpIdentifier=tty1
+UtmpMode=user
+ExecStart=/usr/bin/cocoos
+Restart=on-failure
+RestartSec=2
+# Relance sans passer par l'état d'échec : sinon OnFailure ouvre l'invite à chaque plantage.
+RestartMode=direct
+
+[Install]
+WantedBy=multi-user.target

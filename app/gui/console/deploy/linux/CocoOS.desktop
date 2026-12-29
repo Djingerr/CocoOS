@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=CocoOS
+Comment=Play your PC games on this screen
+Comment[fr]=Jouer aux jeux de votre PC sur cet écran
+Exec=cocoos
+Icon=cocoos
+StartupWMClass=CocoOS
+Terminal=false
+Type=Application
+Categories=Qt;Game;Network;RemoteAccess;
+Keywords=moonlight;apollo;sunshine;stream;remote play;

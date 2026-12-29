@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.djingerr.CocoOS</id>
+  <launchable type="desktop-id">CocoOS.desktop</launchable>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>CocoOS</name>
+  <summary>Play your PC games on this screen</summary>
+  <summary xml:lang="fr">Jouer aux jeux de votre PC sur cet écran</summary>
+  <description>
+    <p>A full-screen interface, driven by a controller, that streams games from your PC. Based on Moonlight.</p>
+    <p xml:lang="fr">Une interface plein écran, à la manette, qui affiche les jeux de votre PC. Fondée sur Moonlight.</p>
+  </description>
+  <developer id="io.github.djingerr">
+    <name>CocoOS</name>
+  </developer>
+  <url type="homepage">https://github.com/Djingerr/CocoOS</url>
+  <content_rating type="oars-1.1"/>
+</component>

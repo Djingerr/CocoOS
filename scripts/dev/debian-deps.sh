@@ -5,7 +5,7 @@
 set -euo pipefail
 apt-get update
 apt-get install -y --no-install-recommends \
-  g++ make pkgconf git ca-certificates openssl procps file \
+  g++ make pkgconf dpkg-dev git ca-certificates openssl procps file \
   qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-dev-tools qt6-websockets-dev qt6-svg-dev \
   libsdl2-dev libsdl2-ttf-dev libavcodec-dev libavutil-dev libswscale-dev libdrm-dev \
   libegl-dev libgles-dev libgl-dev libopus-dev libssl-dev libexpat1-dev libwayland-dev libx11-dev \
