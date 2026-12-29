@@ -2,13 +2,15 @@
 # Test de fumée : lance ./app/moonlight N secondes, HORS RÉSEAU (unshare -rn : aucun risque
 # d'appairage ou de lancement sur le vrai PC) et hors écran, puis ne remonte que les problèmes.
 #   scripts/dev/smoke.sh [secondes=8]
+#   COCOOS_BIN=/usr/bin/cocoos scripts/dev/smoke.sh    # un autre programme (paquet installé : test-deb.sh)
 set -u
 case "${1:-}" in -h|--help) echo "usage: $0 [secondes=8] (isolation réseau obligatoire)"; exit 0 ;; esac
 [ "$#" -le 1 ] && [[ "${1:-8}" =~ ^[1-9][0-9]*$ ]] || { echo 'Durée entière positive requise' >&2; exit 64; }
 secs="${1:-8}"
-root=$(git rev-parse --show-toplevel) || exit 1
+bin=${COCOOS_BIN:-./app/moonlight}
+root=$(git rev-parse --show-toplevel 2>/dev/null) || root=$(realpath "$(dirname "$0")/../..") || exit 1
 cd "$root"
-[ -x app/moonlight ] || { echo "SMOKE BLOCKED : app/moonlight absent (scripts/dev/build.sh d'abord)"; exit 2; }
+[ -x "$bin" ] || { echo "SMOKE BLOCKED : $bin absent (scripts/dev/build.sh d'abord)"; exit 2; }
 mkdir -p .dev
 log=.dev/last-smoke.log
 for tool in timeout unshare; do
@@ -28,7 +30,7 @@ cfg=$(mktemp -d "$tmpbase/cocoos-smoke.XXXXXX") || exit 2
 trap 'rm -rf -- "$cfg"' EXIT
 # Sortie redirigée vers un fichier : à travers un pipe, moonlight n'écrit rien (skill cocoos-build).
 XDG_CONFIG_HOME="$cfg" XDG_DATA_HOME="$cfg/data" QT_QPA_PLATFORM=offscreen COCOOS_BOOT_SPEED=4 \
-  timeout -k 3 "$secs" unshare -rn ./app/moonlight >"$log" 2>&1
+  timeout -k 3 "$secs" unshare -rn "$bin" >"$log" 2>&1
 rc=$?
 rm -rf "$cfg"
 if grep -q '^unshare:' "$log"; then
