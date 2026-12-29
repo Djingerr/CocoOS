@@ -10,6 +10,8 @@ src=app/gui/console/deploy/linux
 grep -qsF '[console-ui]' app/moonlight || { echo "app/moonlight absent ou sans CocoOS : scripts/dev/build.sh embedded d'abord" >&2; exit 2; }
 version=$(sed -nE 's/^#define COCOOS_VERSION "([0-9][0-9.]*)"$/\1/p' app/gui/console/backend/version.h)
 [ -n "$version" ] || { echo 'COCOOS_VERSION introuvable dans version.h' >&2; exit 2; }
+# La date du commit suit la version : sans elle, apt garde l'ancien programme quand 0.2.0 est refabriqué.
+build=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M)
 
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -34,8 +36,8 @@ done > "$pkg/usr/share/doc/cocoos/copyright"
 #   pw-cat (pipewire-bin) l'enregistrent. SDL et Qt passent par PulseAudio : pipewire-alsa ne sert pas, et il
 #   ferait retirer pulseaudio d'un PC ;
 # - polkitd et libpam-systemd : éteindre et redémarrer depuis la console.
-# En Recommends, ce qui manque sans casser la console : Wi-Fi (NetworkManager prendrait la main sur le réseau d'une
-# machine câblée) et fenêtre Wayland native sur un PC avec bureau.
+# En Recommends, la fenêtre Wayland native d'un PC avec bureau. En Suggests, donc jamais installé d'office, le Wi-Fi :
+# NetworkManager prendrait la main sur le réseau d'une machine câblée (Raspberry Pi OS l'a déjà).
 depends="qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtquick-controls, qml6-module-qtquick-templates,
  qml6-module-qtquick-layouts, qml6-module-qtquick-shapes, qml6-module-qtquick-effects, qml6-module-qtcore,
  qml6-module-qtmultimedia, qml6-module-qtqml-workerscript, qt6-svg-plugins, libgles2, libgl1-mesa-dri,
@@ -48,7 +50,7 @@ libs=$(cd "$tmp" && dpkg-shlibdeps -O pkg/usr/bin/cocoos |
 
 cat > "$pkg/DEBIAN/control" <<CONTROL
 Package: cocoos
-Version: $version
+Version: $version+$build
 Architecture: $(dpkg --print-architecture)
 Maintainer: CocoOS <98893689+Djingerr@users.noreply.github.com>
 Installed-Size: $(du -sk "$pkg/usr" | cut -f1)
@@ -56,7 +58,8 @@ Section: games
 Priority: optional
 Homepage: https://github.com/Djingerr/CocoOS
 Depends: $libs, $depends
-Recommends: network-manager, qt6-wayland
+Recommends: qt6-wayland
+Suggests: network-manager
 Description: jouer aux jeux de son PC, à la manette
  Interface plein écran qui affiche les jeux d'un PC (Apollo ou Sunshine), fondée sur Moonlight. S'ouvre comme une
  application, ou sans bureau par le service cocoos@UTILISATEUR, livré mais jamais activé par le paquet.
@@ -71,7 +74,12 @@ if [ "$1" = remove ]; then
   rm -f /etc/systemd/system/*.wants/cocoos@*.service
 fi
 PRERM
-chmod 755 "$pkg/DEBIAN/prerm"
+cat > "$pkg/DEBIAN/postinst" <<'POSTINST'
+#!/bin/sh
+set -e
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+POSTINST
+chmod 755 "$pkg/DEBIAN/prerm" "$pkg/DEBIAN/postinst"
 
 mkdir -p build/deb
 deb=build/deb/cocoos-$version-linux-$(uname -m).deb

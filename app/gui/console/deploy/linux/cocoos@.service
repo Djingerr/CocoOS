@@ -9,10 +9,10 @@ Description=CocoOS en plein écran (%i)
 ConditionPathExists=/dev/tty0
 After=systemd-user-sessions.service plymouth-quit-wait.service getty@tty1.service
 Conflicts=getty@tty1.service
-# 5 plantages en une minute : l'invite de connexion revient. Pas de OnSuccess pour une fermeture voulue (écran noir,
+# 5 plantages en cinq minutes : l'invite de connexion revient. Pas de OnSuccess pour une fermeture voulue (écran noir,
 # « systemctl start getty@tty1 » la rend) : à « systemctl restart », l'invite prendrait l'écran avant CocoOS.
 OnFailure=getty@tty1.service
-StartLimitIntervalSec=60
+StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Service]

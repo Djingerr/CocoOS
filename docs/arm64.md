@@ -18,7 +18,7 @@ Remplacez partout `UTILISATEUR` par le nom choisi à l'étape 1.
 ```sh
 sudo apt update && sudo apt full-upgrade -y && sudo reboot
 uname -m                        # aarch64
-apt policy libavcodec61         # la version installée finit par +rpt1 : c'est le FFmpeg de Raspberry Pi
+apt policy libavcodec61         # la version « Candidat » finit par +rpt1 : c'est le FFmpeg de Raspberry Pi
 ls -l /dev/dri /dev/video10     # affichage et décodeur vidéo présents
 ```
 
@@ -37,15 +37,20 @@ scp cocoos-*-linux-aarch64.deb UTILISATEUR@ADRESSE_DU_PI:
 Sur le Pi :
 
 ```sh
-sudo apt install ./cocoos-*-linux-aarch64.deb
+sudo apt install ./cocoos-*-linux-aarch64.deb && sudo reboot
 ```
+
+Le redémarrage compte : sans lui, pas de son, et une manette déjà branchée n'est pas reconnue en entier. Pour une mise à jour :
+même commande, avec le nouveau fichier.
 
 Pour le fabriquer soi-même, dans un `debian:trixie` ARM : `scripts/dev/debian-deps.sh`, `scripts/dev/build.sh embedded`, puis
 `scripts/dev/package-deb.sh`.
 
 ## 3. Passer en 720p (Raspberry Pi 3)
 
-La puce du Pi 3 n'a pas la force de dessiner l'interface en 1080p. Créez `/etc/cocoos-ecran.json` :
+La puce du Pi 3 n'a pas la force de dessiner l'interface en 1080p. **Sur une autre carte, sautez cette partie** et ne posez pas la
+variable `QT_QPA_EGLFS_KMS_CONFIG` plus bas : elle désactive le choix automatique de la sortie d'écran, et un Pi 4 ou 5 en a plusieurs
+(il faudrait ajouter `"device": "/dev/dri/cardN"`). Créez `/etc/cocoos-ecran.json` :
 
 ```json
 { "outputs": [ { "name": "HDMI1", "mode": "1280x720" } ] }
@@ -70,7 +75,7 @@ sudo systemctl edit cocoos@UTILISATEUR      # ajouter les deux lignes ci-dessous
 sudo systemctl enable --now cocoos@UTILISATEUR
 ```
 
-Après cinq plantages en une minute, l'invite de connexion revient à l'écran. Après une fermeture voulue, l'écran reste noir :
+Après cinq plantages en cinq minutes, l'invite de connexion revient à l'écran. Après une fermeture voulue, l'écran reste noir :
 `sudo systemctl start getty@tty1` rend l'invite.
 
 ## 5. Graphismes allégés
@@ -83,7 +88,7 @@ pour comparer, `COCOOS_LITE=0` ou `COCOOS_LITE=1` devant la commande.
 ```sh
 cd ~/.local/share/Moonlight\ Game\ Streaming\ Project/Moonlight/journaux
 tail -f "$(ls -t | head -1)"                                             # le journal en cours
-grep -hE "\[flux\] images|Renderer '|No decoder|ANY working" "$(ls -t | head -1)"   # le décodeur du dernier flux
+grep -hE "\[flux\] images|Renderer '|ANY working" "$(ls -t | head -1)"   # le décodeur du dernier flux
 journalctl -t cocoos -b                                                  # ce que dit le service
 ```
 
