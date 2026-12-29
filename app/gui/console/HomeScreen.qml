@@ -240,7 +240,7 @@ FocusScope {
     }
     Timer { interval: Theme.enterSettle; running: root.entered; onTriggered: root.settled = true }
     Timer { id: idle; interval: Theme.driftIdleTimeout }
-    readonly property bool lively: idle.running
+    readonly property bool lively: idle.running && visible
 
     Rectangle { anchors.fill: parent; color: Theme.background }
 
@@ -333,7 +333,7 @@ FocusScope {
             BackdropLayer {
                 id: backdropLayer
                 anchors.fill: parent
-                driftEnabled: root.driftAllowed && idle.running && !root.launching && !sheet.opened && !Theme.reducedMotion
+                driftEnabled: root.driftAllowed && root.lively && !root.launching && !sheet.opened && !Theme.reducedMotion
                 opacity: root.entered ? 1 : 0
                 vignetteAt: Qt.point(Theme.vignetteAt.x + (Theme.vignetteAtFiche.x - Theme.vignetteAt.x) * root.detail,
                                      Theme.vignetteAt.y + (Theme.vignetteAtFiche.y - Theme.vignetteAt.y) * root.detail)
@@ -375,7 +375,7 @@ FocusScope {
 
                 StatusBar {
                     id: status
-                    lively: idle.running
+                    lively: root.lively
                     // Au-dessus des catégories : l'île qui s'ouvre s'élargit par-dessus les onglets,
                     // jamais dessous. (Ses zones de clic ne couvrent que la pastille et les icônes.)
                     z: 1
@@ -426,7 +426,7 @@ FocusScope {
                 CoverFlow {
                     id: shelf
                     anchors.fill: parent
-                    lively: idle.running
+                    lively: root.lively
                     // La manette va au carrousel, à l'écran de message ou au panneau ouvert :
                     // le focus suit ces liaisons, il revient seul à la fermeture.
                     focus: !root.staged && !root.detailOpen && !sheet.opened && !root.heroFocused && !root.statusFocused
@@ -482,7 +482,7 @@ FocusScope {
                     HeroBlock {
                         id: hero
                         width: parent.width
-                        lively: idle.running
+                        lively: root.lively
                         // Fiche ouverte : le bloc titre part vers le haut en fondu (220 ms), et revient
                         // après 300 ms quand elle se referme (MotionFiche).
                         opacity: root.detailOpen || root.hostOffline || root.menuShown ? 0 : 1
@@ -543,7 +543,7 @@ FocusScope {
                 returnFade: root.ret.BarFade
                 returnMove: root.ret.BarMove
                 HomeHelp {
-                    lively: idle.running
+                    lively: root.lively
                     onSearchRequested: root.searchRequested()
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Theme.canvasHeight - Theme.helpBottom - height
@@ -670,7 +670,7 @@ FocusScope {
             anchors.fill: parent
             backdrop: homeLayer
             connected: status.connected
-            lively: idle.running
+            lively: root.lively
             onChanged: function(key, index) { root.optionChanged(key, index) }
             onActionRequested: function(key) { root.optionAction(key) }
             onHoldCompleted: function(key) { if (key === "forget") root.forgetRequested() }

@@ -1520,6 +1520,24 @@ Item {
             keyClick(Qt.Key_Escape); verify(!power.opened)   // B l'annule
         }
 
+        // Réglages posés : l'accueil dessous ne se dessine plus et ne s'anime plus ; il est là dès le début
+        // du fondu de sortie, avec la manette.
+        function test_9i_homeIsNotDrawnUnderSettings() {
+            var settings = find(home, "contentFocused")
+            verify(screen.visible)
+            home.openSettings("general")
+            verify(screen.visible)                              // le fondu d'entrée se voit par-dessus l'accueil
+            tryCompare(screen, "visible", false, 2000)
+            verify(!screen.lively)
+            settings.close()
+            tryVerify(function() { return settings.opacity < 1 }, 2000)
+            verify(screen.visible)
+            tryCompare(settings, "opacity", 0, 2000)
+            keyClick(Qt.Key_Right)
+            compare(screen.currentIndex, 1)
+            verify(screen.lively)
+        }
+
         // Windows : CocoOS se quitte par le menu Home, même sans partie ni second profil.
         function test_9i_homeMenuQuitsTheDesktopApp() {
             SystemStatus.desktopApp = true

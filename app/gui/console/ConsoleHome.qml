@@ -2768,7 +2768,7 @@ FocusScope {
         id: homeScreen
         anchors.fill: parent
         focus: true
-        visible: !sleepScreen.covering                  // caché sous la veille : rien à dessiner
+        visible: !sleepScreen.covering && settingsScreen.opacity < 1    // caché sous la veille ou les Réglages : rien à dessiner
 
         readonly property var app: { home.shelfRevision; return home.currentApp() }
         // La vignette sélectionnée : une app du PC, ou un jeu pas encore installé.

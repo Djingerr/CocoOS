@@ -125,7 +125,7 @@ FocusScope {
         if (Theme.reducedMotion) {
             slide.stop()
             var frozen = frozenLoader.item
-            if (!frozen || !root.shown) {
+            if (!frozen || !root.shown || !root.visible) {      // (caché : rien à figer, aucun rendu ne viendrait)
                 position = currentIndex
                 return
             }
