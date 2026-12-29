@@ -156,6 +156,7 @@ FocusScope {
         width: root.prefsWidth
         height: Math.min(contentHeight, root.height - Theme.libGridTop - Theme.libStartGap - start.height - Theme.libPrefsBottom)
         metrics: Theme.listSettings
+        built: visible
         focus: true
         onChanged: function(key, index) { root.changed(key, index) }
         onActionRequested: function(key) { root.action(key) }

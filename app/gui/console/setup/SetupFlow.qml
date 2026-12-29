@@ -383,6 +383,7 @@ FocusScope {
                     id: languageList
                     width: parent.width; height: contentHeight
                     metrics: Theme.listSettings
+                    built: visible
                     focus: true
                     rows: root.languages.map(function(l, i) {
                         return { key: "" + i, label: l.label, action: true, chevron: false, check: i === root.languageIndex, group: "languages" }
@@ -421,6 +422,7 @@ FocusScope {
                     height: Math.min(contentHeight, wifiLegend.y - Theme.setupListTop - Theme.setupNoteGap
                                      - (wifiNotice.visible ? wifiNotice.height + Theme.setupNoteGap : 0))
                     metrics: Theme.listSettings
+                    built: visible
                     focus: true
                     rows: {
                         var nets = root.networks
@@ -476,6 +478,7 @@ FocusScope {
                     height: Math.min(contentHeight, pcLegend.y - Theme.setupListTop - Theme.setupNoteGap
                                      - (pcNotice.visible ? pcNotice.height + Theme.setupNoteGap : 0))
                     metrics: Theme.listSettings
+                    built: visible
                     focus: true
                     rows: {
                         var section = root.lanName !== "" ? qsTr("PC trouvés sur %1").arg(root.lanName) : qsTr("PC trouvés sur le réseau")
@@ -570,6 +573,7 @@ FocusScope {
                 y: Theme.setupListTop + 82
                 width: Theme.setupLanguageWidth; height: contentHeight
                 metrics: Theme.listSettings
+                built: visible
                 focus: true
                 rows: root.profileRows
                 onActionRequested: function(key) { root.profileAction(key) }   // (« continue » : le code d'abord, puis go("speed"))
@@ -594,6 +598,7 @@ FocusScope {
                 width: Theme.setupLanguageWidth
                 height: Math.min(contentHeight, root.height - Theme.setupListTop - Theme.libPrefsBottom)
                 metrics: Theme.listSettings
+                built: visible
                 focus: true
                 rows: root.steamRows
                 onActionRequested: function(key) { root.steamAction(key) }
@@ -619,6 +624,7 @@ FocusScope {
                 y: Theme.setupListTop
                 width: Theme.setupLanguageWidth; height: contentHeight
                 metrics: Theme.listSettings
+                built: visible
                 focus: true
                 rows: root.speedRows
                 onChanged: function(key, index) { root.speedChanged(key, index) }
@@ -646,6 +652,7 @@ FocusScope {
                 width: Theme.setupLanguageWidth
                 height: Math.min(contentHeight, root.height - Theme.setupListTop - Theme.libPrefsBottom)
                 metrics: Theme.listSettings
+                built: visible
                 focus: true
                 rows: root.accountRows
                 onActionRequested: function(key) { if (key === "continue") root.go("library"); else root.accountAction(key) }

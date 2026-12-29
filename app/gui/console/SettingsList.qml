@@ -49,6 +49,7 @@ FocusScope {
     id: root
 
     property var rows: []
+    property bool built: true                        // faux : les lignes ne sont pas créées (page jamais montrée)
     property var metrics: Theme.listSheet            // gabarit : Theme.listSheet, listSettings, listMenu
     // Faux le temps d'un changement d'onglet ou de page : les lignes, réutilisées, prennent
     // leurs nouvelles valeurs sans les animer.
@@ -799,7 +800,7 @@ FocusScope {
         // valeur de glisser (ou de rouler) de l'ancienne à la nouvelle.
         Repeater {
             id: lineRepeater
-            model: root.rows.length
+            model: root.built ? root.rows.length : 0
             Pressable {
                 id: line
                 required property int index

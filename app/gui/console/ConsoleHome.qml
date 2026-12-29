@@ -4547,7 +4547,7 @@ FocusScope {
                 return (home.setupLibrary.playnite ? qsTr("%1 dans Playnite sur %2.") : qsTr("%1 sur %2.")).arg(games).arg(pc)
                        + " " + qsTr("Réglez quelques préférences pendant le chargement.")
             }
-            library.covers: home.setupLibraryTiles.map(function(t) { return t.cover || t.boxart || "" })
+            library.covers: !visible ? [] : home.setupLibraryTiles.map(function(t) { return t.cover || t.boxart || "" })
             library.dimmed: home.setupLibraryTiles.map(function(t) { return t.pending === true })
             library.done: home.setupLibrary.done
             library.total: home.setupLibrary.total
