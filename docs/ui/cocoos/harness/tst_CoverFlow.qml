@@ -208,6 +208,36 @@ Item {
             flow.artProvider = ""
         }
 
+        // Chaque jaquette est à la place de son rang (`lay` les pose : rien ne les y ramène tout seul).
+        function checkPlaces(expected) {
+            var seen = 0
+            for (var i = 0; i < flow.children.length; i++)
+                for (var j = 0; j < flow.children[i].children.length; j++) {
+                    var c = flow.children[i].children[j]
+                    if (c.launchShift === undefined || !c.near) continue
+                    compare(c.o, flow.offset(c.index), c.name)
+                    seen++
+                }
+            compare(seen, expected)
+        }
+        // Un jeu change de rang (mis en favori) sans que leur nombre change.
+        function test_reorderedCoversMove() {
+            fill(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"])
+            wait(Theme.coverMove + 100)
+            games.move(3, 0, 1)
+            wait(0)
+            checkPlaces(10)
+        }
+        // Un huitième jeu arrive : la liste passe en boucle, les derniers passent à gauche du premier.
+        function test_eighthGameStartsTheLoop() {
+            fill(["A", "B", "C", "D", "E", "F", "G"])
+            wait(Theme.coverMove + 100)
+            checkPlaces(7)
+            games.append({ name: "H", cover: "", boxart: "" })
+            wait(0)
+            checkPlaces(8)
+        }
+
         function test_letterJump() {
             flow.jump(1)
             compare(flow.currentIndex, 3)               // 7 jeux : pas de saut

@@ -106,7 +106,31 @@ FocusScope {
     // image, sinon le coût d'une image grandit avec la bibliothèque.
     readonly property int centre: Math.round(position)      // ne change qu'à chaque cran
     readonly property int far: 6
-    function isNear(i) { return Math.abs(offset(i, centre)) <= far }
+    // Tout ce qui suit le mouvement est posé par `lay`, une fois par image et par jaquette. En liaisons (une quarantaine
+    // par jaquette), chaque valeur réveillait les suivantes : c'était la moitié du calcul d'une image.
+    readonly property var look: ({
+        slots: Theme.coverSlots, angles: Theme.coverAngles, floor: Theme.coverFloor, shadow: Theme.coverShadow,
+        pad: Theme.coverShadowPad, sidePad: Theme.coverSideShadowPad, spread: Theme.ficheSpread, launch: Theme.launchCoverSpread,
+        fiche: Theme.ficheCover, ficheBrightness: Theme.ficheCoverBrightness,
+        gloss: Theme.coverGloss, ficheGloss: Theme.ficheGloss, shade: Theme.coverShade, ring: Theme.coverRing, ficheRing: Theme.ficheRing,
+        reflectGap: Theme.coverReflectGap, reflectSpan: Theme.coverReflectSpan, ficheSpan: Theme.ficheReflectSpan,
+        reflect: Theme.coverReflectAlpha, ficheReflect: Theme.ficheReflectAlpha, ink: Theme.ink, back: Theme.background })
+    onLookChanged: layAll()
+    onPositionChanged: layAll()
+    onDetailChanged: layAll()
+    onBumpChanged: layAll()
+    onSwayChanged: if (detail > 0) layAll()
+    onWidthChanged: layAll()
+    onLoopingChanged: layAll()           // (changé après `count` : les distances ne sont plus les mêmes)
+    onGatherAmountChanged: layAll()
+    function layAll() {
+        for (var d = -far; d <= far; d++) {
+            var i = centre + d
+            if (looping) i = ((i % count) + count) % count
+            var slot = repeater.itemAt(i)
+            if (slot) slot.lay(look)
+        }
+    }
     property bool fast: false            // flèche maintenue : pas rapides, sans rebond
     property real bump: 0                // butée : tout le carrousel recule
     property int lastIndex: 0
@@ -162,7 +186,8 @@ FocusScope {
     // 0), elle ne vaut plus rien dans une autre liste (RB / LB) quand la sélection ne change pas.
     // Toutes restaient alors hors de vue jusqu'au cran suivant, ou une autre se mettait au centre
     // (signalé par Marco). (Sous un changement de catégorie, le saut ne se voit pas : slideIn.)
-    onCountChanged: Qt.callLater(function() {
+    onCountChanged: { layAll(); Qt.callLater(settle) }
+    function settle() {
         if (count > 0 && currentIndex >= count) currentIndex = count - 1
         // (là où va le carrousel ; juste, un glissement en cours continue : pas de saut)
         var o = currentIndex - (slide.running ? slide.to : position)
@@ -170,7 +195,7 @@ FocusScope {
         if (Math.abs(o) < 0.001) return
         slide.stop()
         position = currentIndex
-    })
+    }
 
     // Déplace la sélection d'un cran ; en bout de liste, le carrousel bute (sauf en boucle).
     function move(dir) {
@@ -394,17 +419,19 @@ FocusScope {
                 readonly property bool loading: model.loading === true
                 property bool artFailed: false
                 onArtChanged: artFailed = false
-                readonly property bool near: root.isNear(index)
-                readonly property real o: near ? root.offset(index) : root.far + 1
-                readonly property real detail: near ? root.detail : 0
-                readonly property real bump: near ? root.bump : 0
-                readonly property real k: Math.min(Math.abs(o), 4)
-                readonly property real side: Math.min(k, 1)          // 0 au centre, 1 sur les côtés
-                readonly property var place: root.slotAt(k)
-                // Fiche ouverte : la centrale va en place, les autres s'écartent.
-                readonly property bool central: Math.abs(o) < 0.5
-                readonly property real fiche: central ? detail : 0
-                readonly property real brightness: root.mix(place.brightness, Theme.ficheCoverBrightness, fiche)
+                readonly property bool pictured: loading || (art.toString() !== "" && !artFailed)     // sinon, le verre
+                readonly property bool near: Math.abs(root.offset(index, root.centre)) <= root.far     // (en crans entiers)
+                onNearChanged: lay(root.look)
+                onIndexChanged: lay(root.look)       // (rang changé sans que le nombre de jeux change)
+                // Posés par `lay` :
+                property real o: root.far + 1        // distance au centre, signée
+                property real k: 4
+                property real side: 1                // 0 au centre, 1 sur les côtés
+                property bool fetched: false         // assez près pour charger son image
+                property bool central: false         // fiche ouverte : la centrale va en place, les autres s'écartent
+                property real fiche: 0
+                property real brightness: 1
+                property real launchShift: 0
 
                 // Lancement : `away` 0 → 1 écarte (ou, au retour, `gather`, rapproche), `faded` efface.
                 readonly property bool leaving: root.launching
@@ -424,7 +451,10 @@ FocusScope {
                     awayAnim.start()
                 }
                 // (créée pendant que l'accueil est caché, au démarrage : déjà partie, prête à revenir)
-                Component.onCompleted: if (leaving && !central) { away = 1; faded = 1 }
+                Component.onCompleted: {
+                    lay(root.look)
+                    if (leaving && !central) { away = 1; faded = 1 }
+                }
                 SequentialAnimation {
                     id: awayAnim
                     PauseAnimation { id: awayWait }
@@ -437,62 +467,83 @@ FocusScope {
                     }
                 }
                 readonly property real moved: near && !Theme.reducedMotion ? away : 0
-                readonly property real launchShift: gather ? -Math.sign(o) * place.dx * root.gatherAmount * moved
-                                                           : Math.sign(o) * Theme.launchCoverSpread * moved
+                onMovedChanged: lay(root.look)
+                onGatherChanged: lay(root.look)
+                onFadedChanged: lay(root.look)
                 scale: gather ? 1 - (1 - root.gatherScale) * moved : 1
 
-                visible: near && Math.abs(o) < 4 && (central || root.detail < 1) && faded < 1
-                x: root.mix(root.width / 2 + Math.sign(o) * (place.dx + Theme.ficheSpread * detail) + launchShift
-                            + bump - place.w / 2,
-                            Theme.ficheCover.x + root.ficheShift, fiche)
-                y: root.mix(Theme.coverFloor - place.h, Theme.ficheCover.y, fiche)
-                width: root.mix(place.w, Theme.ficheCover.width, fiche)
-                height: root.mix(place.h, Theme.ficheCover.height, fiche)
-                z: 10 - Math.round(k)       // (entier : le tri des jaquettes n'est refait qu'à chaque cran)
-                opacity: near ? (k <= 3 ? 1 : 4 - k) * (central ? 1 : 1 - detail) * (1 - faded) : 0
-                transform: Matrix4x4 {
-                    matrix: root.tilt(slot.width, slot.height,
-                                      root.mix(-Math.sign(slot.o) * slot.place.angle * (slot.gather ? 1 - slot.moved : 1),
-                                               slot.fiche > 0 ? root.sway : 0, slot.fiche))
+                transform: Matrix4x4 { id: turn }
+
+                // Sa place, sa taille, son inclinaison et sa lumière, d'après `position` ; t : root.look.
+                function lay(t) {
+                    if (!near) {
+                        o = root.far + 1
+                        visible = false
+                        fetched = false
+                        return
+                    }
+                    var at = root.offset(index), sign = Math.sign(at), far = Math.min(Math.abs(at), 4)
+                    var detail = root.detail, middle = far < 0.5, open = middle ? detail : 0
+                    o = at; k = far; central = middle; fiche = open
+                    // Avant `visible` : une image déjà en mémoire est là d'emblée, même si un grand saut montre la jaquette aussitôt.
+                    fetched = Math.abs(at) < root.far && (middle || detail < 1) && faded < 1
+                    visible = far < 4 && (middle || detail < 1) && faded < 1
+                    opacity = (far <= 3 ? 1 : 4 - far) * (middle ? 1 : 1 - detail) * (1 - faded)
+                    if (!visible) return
+                    // Emplacement à cette distance : entre deux de Theme.coverSlots (comme slotAt, sans objet à créer).
+                    var i = Math.min(Math.floor(far), 3), f = far - i, a = t.slots[i], b = t.slots[i + 1], c = t.fiche
+                    var w = a[0] + (b[0] - a[0]) * f, h = a[1] + (b[1] - a[1]) * f, dx = a[2] + (b[2] - a[2]) * f
+                    var light = a[3] + (b[3] - a[3]) * f, angle = t.angles[i] + (t.angles[i + 1] - t.angles[i]) * f
+                    var bw = w + (c.width - w) * open, bh = h + (c.height - h) * open
+                    var shift = moved === 0 ? 0 : gather ? -sign * dx * root.gatherAmount * moved : sign * t.launch * moved
+                    var x0 = root.width / 2 + sign * (dx + t.spread * detail) + shift + root.bump - w / 2, y0 = t.floor - h
+                    var lit = light + (t.ficheBrightness - light) * open, edge = Math.min(far, 1), tilt = -sign * angle * (gather ? 1 - moved : 1)
+                    side = edge; brightness = lit; launchShift = shift
+                    x = x0 + (c.x + root.ficheShift - x0) * open
+                    y = y0 + (c.y - y0) * open
+                    width = bw; height = bh
+                    z = 10 - Math.round(far)         // (entier : le tri des jaquettes n'est refait qu'à chaque cran)
+                    turn.matrix = root.tilt(bw, bh, tilt + ((open > 0 ? root.sway : 0) - tilt) * open)
+
+                    cast.fit(bw, bh, t.pad * bw / t.slots[0][0], (1 - edge) * t.shadow)
+                    sideCast.fit(bw, bh, t.sidePad * bw / t.slots[1][0], edge * t.shadow)
+                    label.visible = edge > 0
+                    if (edge > 0) {
+                        label.opacity = edge
+                        label.color = Qt.rgba(t.ink.r * lit + t.back.r * (1 - lit), t.ink.g * lit + t.back.g * (1 - lit),
+                                              t.ink.b * lit + t.back.b * (1 - lit), 1)
+                    }
+                    if (picture.item && slot.pictured) picture.item.lay(t, bw, bh, open, edge, lit)
                 }
 
                 // Ombres portées (pré-rendues), centrale et latérale en fondu.
-                Image {
-                    readonly property real f: slot.width / Theme.coverSlots[0][0]
-                    x: -Theme.coverShadowPad * f; y: -Theme.coverShadowPad * f
-                    width: slot.width + 2 * Theme.coverShadowPad * f
-                    height: slot.height + 2 * Theme.coverShadowPad * f
-                    source: "shadows/cover.png"
-                    opacity: (1 - slot.side) * Theme.coverShadow
-                    visible: opacity > 0
+                component Cast: Image {
+                    function fit(w, h, pad, alpha) {
+                        visible = alpha > 0
+                        if (alpha <= 0) return
+                        x = -pad; y = -pad
+                        width = w + 2 * pad; height = h + 2 * pad
+                        opacity = alpha
+                    }
                 }
-                Image {
-                    readonly property real f: slot.width / Theme.coverSlots[1][0]
-                    x: -Theme.coverSideShadowPad * f; y: -Theme.coverSideShadowPad * f
-                    width: slot.width + 2 * Theme.coverSideShadowPad * f
-                    height: slot.height + 2 * Theme.coverSideShadowPad * f
-                    source: "shadows/coverSide.png"
-                    opacity: slot.side * Theme.coverShadow
-                    visible: opacity > 0
-                }
+                Cast { id: cast; source: "shadows/cover.png" }
+                Cast { id: sideCast; source: "shadows/coverSide.png" }
 
                 // Deux jaquettes d'avance de chaque côté, chargées hors de vue : en défilant vite,
                 // celle qui entre est déjà prête au lieu d'apparaître en se défloutant.
                 Loader {
+                    id: picture
                     anchors.fill: parent
-                    active: slot.near && Math.abs(slot.o) < 6 && (slot.central || root.detail < 1) && slot.faded < 1
-                    sourceComponent: slot.loading || (slot.art.toString() !== "" && !slot.artFailed) ? artCover : glassCover
+                    onLoaded: if (slot.visible) slot.lay(root.look)
+                    active: slot.fetched
+                    sourceComponent: slot.pictured ? artCover : glassCover
                 }
                 // Titre des latérales, sur le dégradé bas (au centre, le titre est juste dessous).
                 Text {
+                    id: label
                     textFormat: Text.PlainText
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.coverTitleInset }
                     text: slot.name
-                    visible: slot.side > 0
-                    opacity: slot.side
-                    color: Qt.rgba(Theme.ink.r * slot.brightness + Theme.background.r * (1 - slot.brightness),
-                                   Theme.ink.g * slot.brightness + Theme.background.g * (1 - slot.brightness),
-                                   Theme.ink.b * slot.brightness + Theme.background.b * (1 - slot.brightness), 1)
                     font.family: Theme.fontUi
                     font.pixelSize: Theme.coverTitleSize
                     font.weight: Font.DemiBold
@@ -555,9 +606,28 @@ FocusScope {
                         property real zoom: 1
                         property real blurPx: 0
                         property real shimmer: -1.2
+                        function lay(t, w, h, open, side, light) {
+                            var ratio = art.implicitHeight > 0 ? art.implicitWidth / art.implicitHeight : 0
+                            // Une image d'un autre format (fond en paysage) est recadrée au centre.
+                            var crop = ratio === 0 || h <= 0 ? Qt.point(1, 1) : ratio > w / h ? Qt.point(w / h / ratio, 1)
+                                                                              : Qt.point(1, ratio * h / w)
+                            var box = Qt.size(w, h), span = t.reflectSpan + (t.ficheSpan - t.reflectSpan) * open
+                            face.crop = crop; face.coverSize = box; face.itemHeight = h; face.dim = 1 - light
+                            face.gloss = t.gloss + (t.ficheGloss - t.gloss) * open
+                            face.shade = t.shade * side
+                            face.ring = t.ring * (1 - side) + (t.ficheRing - t.ring * (1 - side)) * open
+                            mirror.crop = crop; mirror.coverSize = box; mirror.dim = 1 - light
+                            mirror.mirrorSpan = span
+                            mirror.mirrorAlpha = t.reflect + (t.ficheReflect - t.reflect) * open
+                            mirror.y = h + t.reflectGap; mirror.width = w; mirror.height = h * span
+                            mirror.itemHeight = h * span
+                        }
 
                         Image {
-                            id: picture
+                            id: art
+                            // (hors de vue : posée en arrivant, pas au milieu d'une mise en place)
+                            onImplicitWidthChanged: if (slot.visible) slot.lay(root.look)
+                            onImplicitHeightChanged: if (slot.visible) slot.lay(root.look)
                             source: slot.loading ? "" : root.sized(slot.art)
                             visible: false
                             asynchronous: true
@@ -567,7 +637,7 @@ FocusScope {
                             // Déjà là (cache) : aucune apparition ; sinon le fondu de MotionJaquettes.
                             function checkError() {
                                 if (status === Image.Error) {
-                                    var self = picture
+                                    var self = art
                                     Qt.callLater(function() { if (self && self.status === Image.Error) slot.artFailed = true })
                                 }
                             }
@@ -601,20 +671,15 @@ FocusScope {
                         ShaderEffect {
                             id: face
                             anchors.fill: parent
-                            // Une image d'un autre format (fond en paysage) est recadrée au centre.
-                            readonly property real imageRatio: picture.implicitHeight > 0
-                                                               ? picture.implicitWidth / picture.implicitHeight : 0
-                            readonly property point crop: imageRatio === 0 || height <= 0 ? Qt.point(1, 1)
-                                : imageRatio > width / height ? Qt.point(width / height / imageRatio, 1)
-                                : Qt.point(1, imageRatio * height / width)
-                            readonly property size coverSize: Qt.size(width, height)
-                            readonly property real itemHeight: height
+                            property point crop: Qt.point(1, 1)
+                            property size coverSize
+                            property real itemHeight
                             readonly property real radius: Theme.radiusCover
-                            readonly property real dim: 1 - slot.brightness
-                            readonly property real gloss: root.mix(Theme.coverGloss, Theme.ficheGloss, slot.fiche)
-                            readonly property real shade: Theme.coverShade * slot.side
-                            readonly property real ring: root.mix(Theme.coverRing * (1 - slot.side), Theme.ficheRing, slot.fiche)
-                            readonly property real sheen: slot.k < 0.5 ? root.sheen : -2
+                            property real dim
+                            property real gloss
+                            property real shade
+                            property real ring
+                            readonly property real sheen: slot.central ? root.sheen : -2
                             readonly property real shimmer: cover.shimmer
                             readonly property real reveal: cover.reveal
                             readonly property real zoom: cover.zoom
@@ -622,18 +687,16 @@ FocusScope {
                             readonly property real mirror: 0
                             readonly property real mirrorAlpha: Theme.coverReflectAlpha
                             readonly property real mirrorSpan: Theme.coverReflectSpan
-                            readonly property var source: picture
+                            readonly property var source: art
                             fragmentShader: Theme.lite ? "shaders/CoverLite.frag.qsb" : "shaders/Cover.frag.qsb"
                         }
                         ShaderEffect {
+                            id: mirror
                             visible: !Theme.lite
-                            y: parent.height + Theme.coverReflectGap
-                            width: parent.width
-                            height: parent.height * mirrorSpan
-                            readonly property size coverSize: face.coverSize
-                            readonly property real itemHeight: height
+                            property size coverSize
+                            property real itemHeight
                             readonly property real radius: Theme.radiusCover
-                            readonly property real dim: face.dim
+                            property real dim
                             readonly property real gloss: 0
                             readonly property real shade: 0
                             readonly property real ring: 0
@@ -643,10 +706,10 @@ FocusScope {
                             readonly property real zoom: 1
                             readonly property real blurPx: 0
                             readonly property real mirror: 1
-                            readonly property real mirrorAlpha: root.mix(Theme.coverReflectAlpha, Theme.ficheReflectAlpha, slot.fiche)
-                            readonly property real mirrorSpan: root.mix(Theme.coverReflectSpan, Theme.ficheReflectSpan, slot.fiche)
-                            readonly property point crop: face.crop
-                            readonly property var source: picture
+                            property real mirrorAlpha
+                            property real mirrorSpan
+                            property point crop: Qt.point(1, 1)
+                            readonly property var source: art
                             fragmentShader: "shaders/Cover.frag.qsb"
                         }
                     }

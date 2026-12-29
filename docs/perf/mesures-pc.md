@@ -116,6 +116,23 @@ chacune) ; elle était relue et réduite depuis l'original à chaque passage. JP
 
 Les tableaux plus haut utilisaient des images en paysage, moins chères à lire : ils sous-estimaient ce coût.
 
+## Mouvement du carrousel posé en une fois
+
+Dans `CoverFlow.qml`, une fonction (`lay`) pose chaque jaquette à chaque image, à la place d'une quarantaine de liaisons qui se
+réveillaient l'une l'autre. Une nouvelle valeur liée au mouvement se met dans `lay`, pas dans une liaison.
+
+Mêmes 214 places, flèche tenue, sur secteur (les deux changements s'ajoutent) :
+
+| | Avant | Jaquettes gardées | Et mouvement en une fois |
+|---|---|---|---|
+| Fil principal, instructions par image | 8,0 M | 7,9 M | **6,0 M** |
+| Machine bridée : instructions par image | 20,4 M | 10,6 M | **8,4 M** |
+| Machine bridée : images par seconde | 31,7 [29,5-39,7] | 41,0 [37,1-45,2] | **49,9** [44,9-52,0] |
+
+La machine bridée va plus vite sur secteur que sur batterie : ne comparer que les colonnes d'un même tableau.
+Rendu comparé image par image à la version d'avant, sur 236 séquences (113 784 images) : écart d'une nuance sur 255 au plus, dans les
+titres, sauf une image (5 nuances sur 11 points), non retrouvée en rejouant.
+
 ## Pistes restantes, classées par gain mesuré (aucune n'est codée)
 
 1. **Accueil animé derrière le panneau d'options** (`HomeScreen.qml`). 4,4 → 2,3 par image, 8 passes de rendu → 1.
