@@ -219,17 +219,45 @@ graphique vers 200 MHz), flèche droite pendant 4 s.
 Dix écrans capturés avant et après (dont défilement et retour) : une nuance sur 255 au plus, hors flèche animée. Pas mesuré : le profil
 « équilibré » et une vraie séance sur un écran de bureau. Le reste des images sautées vient du calcul au moment du cran (`lay`, ci-dessous).
 
+## Sur batterie : un pas d'animation par image de l'écran
+
+Images sautées déjà rares, et pourtant un léger à-coup se voyait. Compter les images ne suffisait pas : il fallait compter **de combien
+avance le carrousel à chaque image**. La boucle de rendu « basic », exigée par Moonlight, fait avancer les animations par un minuteur de
+16 ms ; l'écran affiche toutes les 16,67 ms. Deux ou trois fois par seconde, deux pas tombaient dans la même image, sur toute machine.
+
+| 12 s de défilement, 2560 × 1600, économie d'énergie, sur batterie | Avant | Après |
+|---|---|---|
+| Images à double pas ou sans pas, sous KWin (accueil de démonstration, sur 720) | 43 | **0** |
+| Images à double pas, vraie application (4 s) | 11 | **0** |
+| Éléments parcourus par Qt à chaque cran (accueil de démonstration) | 6 017 | **2 113** |
+| Calcul d'une image (moyenne, vraie application) | 4,2 ms | **3,8 ms** |
+| Arrêt du fil qui dessine pour le Wi-Fi, toutes les 10 s | 16 à 32 ms | **aucun** |
+| … et toutes les 5 s | 7 à 12 ms | **aucun** |
+
+- **`FrameDriver`** (`backend/framedriver.h`) : un pas par image, d'une durée d'écran entière. Sans image (fenêtre cachée, flux), un
+  minuteur de secours continue : les `Timer` QML en dépendent.
+- **`Seat`** (`Seat.qml`) : options, recherche, clavier, première configuration et aperçu du micro sortent de la fenêtre une fois fermés.
+  Ils restent fabriqués. Tout nouvel écran lourd doit avoir sa place (`present`, puis `Seat { guest: … }`). Dans les tests, suivre `guest`.
+- **Une matrice par jaquette** (`tilt` dans `CoverFlow.qml`) : la jaquette garde la taille de la place centrale ; ombres, reflet et image
+  ne sont plus recalculés en défilant. `lay` : 1,58 → 1,25 million de cycles par image.
+- **Relevés du système** hors du fil qui dessine (`SystemStatus::refresh`, `WifiSetup::pollState`) ; `wpctl` lancé par `vfork`.
+
+Images sautées, vraie application sous mutter, 24 s par passage, versions alternées : 39, 28, 22 et 32 avant ; 15, 12 et 1 après (avant les
+deux derniers changements). Ce compte varie beaucoup d'un passage à l'autre. Un dernier passage de la version complète, batterie à 20 %, en
+a compté 26 en 16 s : **à refaire, batterie chargée.**
+
+Quand une image est en retard, Qt en prépare une d'avance et garde ce rythme tant que l'image bouge (le fil attend alors environ 10 ms à
+l'envoi) : plus de saut, une image de délai. Après une pause, il revient au rythme direct. Appui isolé → première image qui bouge : 27 ms
+avant, 22 après (12 appuis chacun).
+
+Quinze écrans comparés à la version précédente, dont recherche, clavier et options rouvertes : invisible à l'œil (contour des titres).
+
 ## Pistes restantes, classées par gain mesuré (aucune n'est codée)
 
 1. **Accueil animé derrière le panneau d'options** (`HomeScreen.qml`). Processeur : 4,4 → 2,3 par image ; dessin : 398 → 246. Effet visuel :
    le reflet de la jaquette, le point du PC et la flèche « Plus d'infos » s'arrêtent derrière le panneau. Sans les arrêter, garder
    l'accueil dans une image est perdant (450) : la flèche oblige à la refaire à chaque fois. Risque faible.
-2. **Carrousel : matrice de perspective** (`tilt` dans `CoverFlow.qml`). Fil principal : environ 1 ms de moins. Écart 7/255 sur 144 pixels.
-   Risque moyen.
-
-3. **Carrousel : `lay`** reste le premier poste du fil principal en défilant. Regrouper les réglages de `Cover.frag` (16 écritures par
-   jaquette → 7), ou le passer en C++. Gain non mesuré. Risque moyen.
-4. **Clavier et panneau d'options fabriqués après l'accueil.** Environ 3 % du démarrage chacun, estimé d'après le profil. Les fabriquer
+2. **Clavier et panneau d'options fabriqués après l'accueil.** Environ 3 % du démarrage chacun, estimé d'après le profil. Les fabriquer
    à l'ouverture donnerait un à-coup la première fois.
 
 Retirer les reflets, les ombres ou les titres des jaquettes ne ferait gagner que 0,4 à 0,6 : inutile.
