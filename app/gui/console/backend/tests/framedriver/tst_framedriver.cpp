@@ -26,7 +26,7 @@ private slots:
     // Les images arrivent toutes les 16,67 ms, préparées tantôt tôt, tantôt tard : les pas restent d'une image chacun.
     void evenSteps()
     {
-        QWindow window;
+        QQuickWindow window;
         FrameDriver driver(&window);
         QVariantAnimation animation;
         prepare(animation, 2000);
@@ -52,7 +52,7 @@ private slots:
     // Images deux fois plus rapides que l'écran ne l'annonce (sans synchronisation verticale) : l'animation reste à l'heure.
     void fasterThanAnnounced()
     {
-        QWindow window;
+        QQuickWindow window;
         FrameDriver driver(&window);
         QVariantAnimation animation;
         prepare(animation, 2000);
@@ -73,7 +73,7 @@ private slots:
     // Trois images sautées d'un coup : l'animation rattrape son retard, elle ne ralentit pas.
     void catchesUp()
     {
-        QWindow window;
+        QQuickWindow window;
         FrameDriver driver(&window);
         QVariantAnimation animation;
         prepare(animation, 2000);
@@ -89,7 +89,7 @@ private slots:
     // Fenêtre cachée, ou flux en cours : aucune image, et l'animation finit à l'heure.
     void runsWithoutFrames()
     {
-        QWindow window;
+        QQuickWindow window;
         FrameDriver driver(&window);
         QVariantAnimation animation;
         prepare(animation, 200);
@@ -101,10 +101,62 @@ private slots:
         QTRY_VERIFY(!driver.isRunning());                                   // et le minuteur s'arrête avec elle
     }
 
+    // Dès la première image d'un appui, la suivante se prépare sans attendre l'écran, d'un pas elle aussi.
+    void oneFrameAhead()
+    {
+        QQuickWindow window;
+        FrameDriver driver(&window, true);
+        QVariantAnimation animation;
+        prepare(animation, 5000);
+        animation.start();
+        QKeyEvent press(QEvent::KeyPress, Qt::Key_Right, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &press);
+        QTRY_VERIFY(m_values.size() >= 3);
+        QThread::msleep(12);
+        QEvent frame(QEvent::UpdateRequest);
+        QCoreApplication::sendEvent(&window, &frame);
+        int seen = m_values.size();
+        emit window.frameSwapped();
+        QCoreApplication::sendPostedEvents(&driver);
+        QCOMPARE(m_values.size(), seen + 1);
+        QVERIFY(qAbs(m_values[seen] - m_values[seen - 1] - FRAME) < 2);
+        // La réserve est là : une image préparée avec une demi-image de retard n'a rien fait sauter, son pas reste simple.
+        QThread::msleep(26);
+        QCoreApplication::sendEvent(&window, &frame);
+        QCOMPARE(m_values.size(), seen + 2);
+        QVERIFY2(m_values.last() - m_values[seen] < 1.3 * FRAME, qPrintable(QString::number(m_values.last() - m_values[seen])));
+        // Déjà en avance (une image est partie entre-temps) : rien de plus.
+        emit window.frameSwapped();
+        emit window.frameSwapped();
+        seen = m_values.size();
+        QCoreApplication::sendPostedEvents(&driver);
+        QCOMPARE(m_values.size(), seen);
+    }
+
+    // Au repos, pas de réserve : une image demandée aussitôt après la précédente attend l'écran, une seule fois. Après un appui, si.
+    void noReserveAtRest()
+    {
+        QQuickWindow window;
+        FrameDriver driver(&window, true);
+        QVariantAnimation animation;
+        prepare(animation, 5000);
+        animation.start();
+        QEvent frame(QEvent::UpdateRequest);
+        QTRY_VERIFY(m_values.size() >= 3);
+        QThread::msleep(12);
+        int seen = m_values.size();
+        emit window.frameSwapped();
+        QCoreApplication::sendPostedEvents(&driver);
+        QCoreApplication::sendEvent(&window, &frame);
+        QCOMPARE(m_values.size(), seen);
+        QCoreApplication::sendEvent(&window, &frame);
+        QCOMPARE(m_values.size(), seen + 1);
+    }
+
     // Le pilote parti, Qt reprend son minuteur.
     void uninstalls()
     {
-        { QWindow window; new FrameDriver(&window); }
+        { QQuickWindow window; new FrameDriver(&window); }
         QVariantAnimation animation;
         prepare(animation, 100);
         animation.start();

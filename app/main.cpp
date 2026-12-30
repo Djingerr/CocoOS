@@ -1186,7 +1186,7 @@ int main(int argc, char *argv[])
             return -1;
 #ifdef CONSOLE_UI
         // Un pas d'animation par image de l'écran (la boucle « basic » les cadence sinon à 16 ms : saccades).
-        if (auto* window = qobject_cast<QWindow*>(engine.rootObjects().first()))
+        if (auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first()))
             new FrameDriver(window);
 #endif
     }
