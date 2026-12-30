@@ -5148,7 +5148,7 @@ FocusScope {
     GamePage {
         id: gamePage
         parent: homeScreen.detailStage
-        readonly property var info: homeScreen.info
+        readonly property var info: visible ? homeScreen.info : null    // fermée : ses listes ne sont pas refaites à chaque cran
         title: homeScreen.title
         logo: homeScreen.logo
         label: info ? Format.publisher(info) : ""
