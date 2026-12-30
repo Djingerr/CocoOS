@@ -666,6 +666,7 @@ FocusScope {
             }
         }
 
+        Seat { guest: sheet }
         OptionsSheet {
             id: sheet
             anchors.fill: parent

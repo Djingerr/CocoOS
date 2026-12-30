@@ -45,11 +45,14 @@ Item {
         name: "ConsoleHome"
         when: windowShown
 
+        // Les enfants d'un élément, et l'écran fermé dont il garde la place (Seat).
+        function kids(from) {
+            return from.guest && from.guest.parent !== from ? [from.guest] : Array.from(from.children)
+        }
         // Premier élément, sous `from`, qui porte la propriété `property` (hors de la première
         // configuration, qui a ses propres listes, codes… : setup()).
         function find(from, property) {
-            for (var i = 0; i < from.children.length; i++) {
-                var c = from.children[i]
+            for (var c of kids(from)) {
                 if (c.firstStep !== undefined && property !== "firstStep") continue
                 if (c[property] !== undefined) return c
                 var deeper = find(c, property)
@@ -70,8 +73,8 @@ Item {
         function findItem(match) {
             var found = null
             var walk = function(from) {
-                for (var i = 0; i < from.children.length && !found; i++) {
-                    var c = from.children[i]
+                for (var c of kids(from)) {
+                    if (found) break
                     if (match(c)) found = c
                     else walk(c)
                 }
@@ -100,8 +103,8 @@ Item {
         function dialog(title) {
             var found = null
             var walk = function(from) {
-                for (var i = 0; i < from.children.length && !found; i++) {
-                    var c = from.children[i]
+                for (var c of kids(from)) {
+                    if (found) break
                     if (c.actions !== undefined && c.opened && c.title === title) found = c
                     else walk(c)
                 }
@@ -2966,8 +2969,8 @@ Item {
             tryCompare(sheet.list, "rubberX", 0, 1500)
             var area = null                                 // et un vrai clic, au milieu de la piste
             var walk = function(from) {
-                for (var i = 0; i < from.children.length && !area; i++) {
-                    var c = from.children[i]
+                for (var c of kids(from)) {
+                    if (area) break
                     if (c.preventStealing === true && c.enabled && c.visible) area = c
                     else walk(c)
                 }
@@ -3063,8 +3066,8 @@ Item {
             var line = function(key) {
                 var found = null
                 var walk = function(from) {
-                    for (var i = 0; i < from.children.length && !found; i++) {
-                        var c = from.children[i]
+                    for (var c of kids(from)) {
+                        if (found) break
                         if (c.row !== undefined && c.focused !== undefined && c.row.key === key) found = c
                         else walk(c)
                     }

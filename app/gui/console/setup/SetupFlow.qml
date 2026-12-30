@@ -117,7 +117,8 @@ FocusScope {
     readonly property var order: ["hello", "language", "wifi", "pc", "install", "pair", "speed", "profile", "steam", "accounts", "library"]
     readonly property var lists: ({ wifi: wifiList, pc: pcList })
 
-    visible: shown || fade.running
+    readonly property bool present: shown || fade.running
+    visible: present
     opacity: shown ? 1 : 0
     Behavior on opacity { NumberAnimation { id: fade; duration: Theme.setupSwapIn } }
     onShownChanged: {

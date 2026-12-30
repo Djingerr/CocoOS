@@ -64,6 +64,7 @@
         <file>gui/console/icons/wifi-weak.svg</file>
         <file>gui/console/shadows/island.png</file>
         <file>gui/console/Appear.qml</file>
+        <file>gui/console/Seat.qml</file>
         <file>gui/console/SwapBox.qml</file>
         <file>gui/console/ButtonGlyph.qml</file>
         <file>gui/console/BackdropLayer.qml</file>

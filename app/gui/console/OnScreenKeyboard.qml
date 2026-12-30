@@ -51,7 +51,8 @@ FocusScope {
             easing.bezierCurve: root.opened ? Theme.kbIn.curve : Theme.kbOut.curve
         }
     }
-    visible: reveal > 0 || panel.opacity > 0
+    readonly property bool present: opened || reveal > 0 || panel.opacity > 0
+    visible: present
     // Fermé (une fois le fondu fini) : plus rien du mot de passe dans le composant.
     onVisibleChanged: if (!visible && !opened) { panel.reset(""); revealed = false }
 

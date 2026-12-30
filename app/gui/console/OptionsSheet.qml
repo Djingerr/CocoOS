@@ -49,7 +49,8 @@ FocusScope {
             easing.bezierCurve: root.opened ? Theme.optOpen.curve : Theme.optClose.curve
         }
     }
-    visible: reveal > 0 || panel.opacity > Theme.optClosedOpacity
+    readonly property bool present: opened || reveal > 0 || panel.opacity > Theme.optClosedOpacity
+    visible: present
 
     // Ouvre la feuille sur l'onglet `startTab` (le premier par défaut).
     function open(startTab) {

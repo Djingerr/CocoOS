@@ -4518,6 +4518,7 @@ FocusScope {
         transformOrigin: Item.TopLeft
 
         // Première configuration : par-dessus l'accueil (qui attend dessous, `launching`).
+        Seat { guest: setupFlow }
         SetupFlow {
             id: setupFlow
             anchors.fill: parent
@@ -4658,6 +4659,7 @@ FocusScope {
             onHoldCompleted: function(key) { home.applySetting(key, 0) }
             onClosed: home.refocus()
         }
+        Seat { guest: findScreen }
         SearchScreen {
             id: findScreen
             anchors.fill: parent
@@ -4738,6 +4740,7 @@ FocusScope {
         }
     }
 
+    Seat { guest: keyboard }
     OnScreenKeyboard {
         id: keyboard
         anchors.fill: parent
@@ -4832,10 +4835,10 @@ FocusScope {
         onClosed: home.refocus()
     }
 
+    Seat { guest: micPreview; z: 100 }
     MicUiPreview {
         id: micPreview
         anchors.fill: parent
-        z: 100
         layout: InputStatus.layout
         renderer: function(state) { return InputStatus.renderMicPreview(state) }
         onClosed: settingsScreen.forceActiveFocus()

@@ -26,7 +26,8 @@ FocusScope {
     // (un `forceActiveFocus()` sur ce parent ne le lui retire pas).
     function takeFocus() { intro.focus = false; forceActiveFocus() }
 
-    visible: opened
+    readonly property bool present: opened
+    visible: present
     function refresh() {
         if (opened && renderer) picture = renderer({ scene: scene, muted: muted, gain: gain, level: level,
             row: row, listening: listening, badge: badge, headset: headset, layout: layout,

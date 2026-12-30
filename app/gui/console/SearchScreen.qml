@@ -102,7 +102,8 @@ FocusScope {
         closed()
     }
 
-    visible: opacity > 0
+    readonly property bool present: opened || opacity > 0
+    visible: present
     opacity: opened ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Theme.setFade; easing.type: Easing.OutCubic } }
 
