@@ -49,6 +49,27 @@ private slots:
         QVERIFY(qAbs(m_values.last() - from - clock.elapsed()) < 2 * FRAME);    // et l'heure reste juste
     }
 
+    // Images deux fois plus rapides que l'écran ne l'annonce (sans synchronisation verticale) : l'animation reste à l'heure.
+    void fasterThanAnnounced()
+    {
+        QWindow window;
+        FrameDriver driver(&window);
+        QVariantAnimation animation;
+        prepare(animation, 2000);
+        QElapsedTimer clock;
+        clock.start();
+        animation.start();
+        QTRY_VERIFY(!m_values.isEmpty());
+        const double from = clock.nsecsElapsed() / 1e6;
+        for (int i = 1; i <= 80; i++) {
+            while (clock.nsecsElapsed() / 1e6 < from + i * FRAME * 0.52) { }
+            QEvent frame(QEvent::UpdateRequest);
+            QCoreApplication::sendEvent(&window, &frame);
+        }
+        const double ahead = m_values.last() - clock.elapsed();
+        QVERIFY2(qAbs(ahead) < 2 * FRAME, qPrintable(QStringLiteral("%1 ms d'avance").arg(ahead)));
+    }
+
     // Trois images sautées d'un coup : l'animation rattrape son retard, elle ne ralentit pas.
     void catchesUp()
     {

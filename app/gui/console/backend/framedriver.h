@@ -32,9 +32,13 @@ public:
         const double real = m_clock.nsecsElapsed() / 1e6, frame = frameMs();
         m_last = real;
         // Une durée d'écran entière, jamais le temps mesuré : l'heure où l'image se prépare varie, pas celle où elle s'affiche.
-        // Image sautée : autant de pas que de retard. L'écart restant avec l'horloge se résorbe sans se voir.
-        m_time += frame * qMax(1, qRound((real - m_time) / frame));
-        m_time += (real - m_time) * 0.05;
+        // Image sautée : autant de pas que de retard ; en avance (images plus rapides qu'annoncé) : aucun. L'écart restant avec
+        // l'horloge se résorbe sans se voir. L'heure ne recule jamais : Qt ajouterait l'écart au pas suivant.
+        const double behind = (real - m_time) / frame;
+        if (behind > -0.5) {
+            m_time += frame * qMax(1, qRound(behind));
+            m_time += (real - m_time) * 0.05;
+        }
         m_rescue.start(qRound(frame * 1.5), Qt::PreciseTimer, this);
         advanceAnimation();
     }
