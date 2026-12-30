@@ -7,19 +7,17 @@ layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
-    vec2 coverSize;
+    vec4 box;
+    vec4 tone;
     float radius;
-    float dim;
-    float shade;
     float reveal;
-    vec2 crop;
 };
 layout(binding = 1) uniform sampler2D source;
 
 void main() {
-    vec2 q = abs(qt_TexCoord0 - 0.5) * coverSize - (coverSize * 0.5 - radius);
+    vec2 q = abs(qt_TexCoord0 - 0.5) * box.xy - (box.xy * 0.5 - radius);
     float alpha = clamp(0.5 + radius - length(max(q, 0.0)), 0.0, 1.0);
-    vec4 col = mix(vec4(0.07), texture(source, (qt_TexCoord0 - 0.5) * crop + 0.5), reveal);
-    col.rgb *= (1.0 - dim) * (1.0 - shade * clamp((qt_TexCoord0.y - 0.52) / 0.48, 0.0, 1.0));
+    vec4 col = mix(vec4(0.07), texture(source, (qt_TexCoord0 - 0.5) * box.zw + 0.5), reveal);
+    col.rgb *= (1.0 - tone.x) * (1.0 - tone.z * clamp((qt_TexCoord0.y - 0.52) / 0.48, 0.0, 1.0));
     fragColor = col * alpha * qt_Opacity;
 }

@@ -9,24 +9,20 @@ layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
-    vec2 coverSize;   // taille de la jaquette, px
-    float itemHeight; // hauteur de l'élément (la jaquette, ou la bande du reflet)
+    vec4 box;         // xy : taille de la jaquette à l'écran, px ; zw : part de l'image montrée (recadrée au centre, jamais étirée)
+    vec4 tone;        // x : 1 − brightness ; puis, pour la jaquette : reflet en biais (0,12), dégradé bas (0,55 sur une latérale),
+                      // filet clair du bord (0,12 au centre) ; pour le reflet au sol : son opacité contre la jaquette (0,24),
+                      // la part de la hauteur sur laquelle il s'efface (0,18)
     float radius;
-    float dim;        // 1 − brightness
-    float gloss;      // reflet en biais (0,12)
-    float shade;      // dégradé bas (0,55 sur une latérale)
-    float ring;       // filet clair du bord (0,12 au centre)
     float sheen;      // balayage : position de la bande, en largeurs de bande
     float shimmer;    // squelette : position de la bande, idem
     float reveal;     // 0 : squelette ; 1 : image
     float zoom;       // échelle de l'image à son apparition (1,04 → 1)
     float blurPx;     // flou de l'image à son apparition (8 → 0)
     float mirror;     // 1 : reflet au sol
-    float mirrorAlpha;  // opacité du reflet contre la jaquette (0,24)
-    float mirrorSpan;   // part de la hauteur sur laquelle il s'efface (0,18)
-    vec2 crop;          // part de l'image montrée : recadrée au centre, jamais étirée
 };
 layout(binding = 1) uniform sampler2D source;
+#define coverSize box.xy
 
 float roundedAlpha(vec2 p) {
     vec2 c = coverSize * 0.5;
@@ -36,7 +32,7 @@ float roundedAlpha(vec2 p) {
 }
 
 vec4 picture(vec2 uv) {
-    uv = (uv - 0.5) * crop / zoom + 0.5;
+    uv = (uv - 0.5) * box.zw / zoom + 0.5;
     if (blurPx < 0.01)
         return texture(source, uv);
     vec2 step = blurPx / coverSize;
@@ -54,14 +50,15 @@ float band(vec2 p, float width, float pos, float skew, float peak) {
 }
 
 void main() {
-    vec2 p = qt_TexCoord0 * vec2(coverSize.x, itemHeight);
+    // (l'élément : la jaquette, ou la bande du reflet)
+    vec2 p = qt_TexCoord0 * vec2(coverSize.x, mirror > 0.5 ? coverSize.y * tone.z : coverSize.y);
     vec4 col;
     float alpha;
     if (mirror > 0.5) {
         // La bande sous la jaquette montre son bas, retourné ; la forme est celle de la
         // jaquette retournée (coins arrondis en haut de la bande).
         vec2 q = vec2(p.x, coverSize.y - p.y);
-        alpha = roundedAlpha(q) * mirrorAlpha * clamp(1.0 - p.y / (mirrorSpan * coverSize.y), 0.0, 1.0);
+        alpha = roundedAlpha(q) * tone.y * clamp(1.0 - p.y / (tone.z * coverSize.y), 0.0, 1.0);
         col = picture(q / coverSize) * reveal;
     } else {
         alpha = roundedAlpha(p);
@@ -69,14 +66,14 @@ void main() {
         vec4 skeleton = vec4(0.07 + band(p, 0.45 * coverSize.x, shimmer, 0.213, 0.09));
         col = mix(skeleton, picture(p / coverSize), reveal);
         float t = (p.x + p.y) / (coverSize.x + coverSize.y);
-        col.rgb = mix(col.rgb, vec3(col.a), gloss * reveal * clamp(1.0 - t / 0.45, 0.0, 1.0));
-        col.rgb *= 1.0 - shade * clamp(1.0 - (coverSize.y - p.y) / (0.48 * coverSize.y), 0.0, 1.0);
+        col.rgb = mix(col.rgb, vec3(col.a), tone.y * reveal * clamp(1.0 - t / 0.45, 0.0, 1.0));
+        col.rgb *= 1.0 - tone.z * clamp(1.0 - (coverSize.y - p.y) / (0.48 * coverSize.y), 0.0, 1.0);
         col.rgb = mix(col.rgb, vec3(col.a), band(p, 0.3 * coverSize.x, sheen, 0.325, 0.16));
         vec2 c = coverSize * 0.5;
         vec2 e = abs(p - c) - (c - radius);
         float d = length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - radius;
-        col.rgb = mix(col.rgb, vec3(col.a), ring * clamp(1.0 - abs(d + 0.5), 0.0, 1.0));
+        col.rgb = mix(col.rgb, vec3(col.a), tone.w * clamp(1.0 - abs(d + 0.5), 0.0, 1.0));
     }
-    col.rgb *= 1.0 - dim;
+    col.rgb *= 1.0 - tone.x;
     fragColor = col * alpha * qt_Opacity;
 }

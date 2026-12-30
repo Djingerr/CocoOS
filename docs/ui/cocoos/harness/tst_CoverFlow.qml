@@ -108,7 +108,7 @@ Item {
             var found = []
             for (var i = 0; i < item.children.length; i++) {
                 var c = item.children[i]
-                if (c.launchShift !== undefined) found.push(c)
+                if (c.near !== undefined) found.push(c)
                 else found = found.concat(covers(c))
             }
             return found
@@ -214,7 +214,7 @@ Item {
             for (var i = 0; i < flow.children.length; i++)
                 for (var j = 0; j < flow.children[i].children.length; j++) {
                     var c = flow.children[i].children[j]
-                    if (c.launchShift === undefined || !c.near) continue
+                    if (!c.near) continue
                     compare(c.o, flow.offset(c.index), c.name)
                     seen++
                 }
@@ -339,7 +339,13 @@ Item {
                 }
             }
             verify(central)
-            compare(Qt.rect(central.x, central.y, central.width, central.height), Theme.ficheCover)
+            // Ses quatre coins à l'écran : la place de la fiche, inclinée de `sway` (qui oscille).
+            var place = Theme.ficheCover, m = flow.tilt(place.width, place.height, flow.sway, place.x, place.y)
+            for (var n = 0; n < 4; n++) {
+                var u = n & 1, v = n >> 1, p = m.times(Qt.vector4d(u * place.width, v * place.height, 0, 1))
+                var got = central.mapToItem(flow, u * central.width, v * central.height)
+                fuzzyCompare(got.x, p.x / p.w, 0.01); fuzzyCompare(got.y, p.y / p.w, 0.01)
+            }
             compare(other.opacity, 0)
             flow.detailOpen = false
             tryVerify(function() { return Math.abs(flow.detail) < 0.001 }, Theme.ficheClose + 200)
