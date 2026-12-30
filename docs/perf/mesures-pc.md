@@ -186,13 +186,38 @@ Pour peser le travail de la puce graphique sans Raspberry Pi, l'interface est de
 | Fiche d'un jeu | 367 | **228** |
 
 - Le fond (deux effets plein écran et deux dégradés) était refait à chaque image pour une dérive d'environ un pixel par seconde. Il est
-  gardé dans une image à la taille de l'écran (`BackdropLayer.qml`), refaite quand il change : la dérive avance par pas (`driftSteps`), et
-  s'arrête flèche tenue. Coût : 8 Mo de mémoire graphique en 1080p.
+  gardé dans une image à la taille de l'écran (`BackdropLayer.qml` ; une par calque depuis « Défilement » ci-dessous),
+  refaite quand il change : la dérive avance par pas (`driftSteps`), et s'arrête flèche tenue. Coût : 8 Mo de mémoire graphique en 1080p.
 - Cette image est opaque : les fonds unis cachés dessous ne sont plus peints (3 à 5 %).
 - Les bords vides des ombres de jaquettes ne sont plus chargés ni peints (3 à 4 %).
 
 Processeur, avec la vraie puce graphique : inchangé. Sept écrans capturés avant et après : une nuance sur 255 au plus, hors horloge et
 animations ; panneau d'options ouvert, jusqu'à 16 nuances sur une centaine de pixels de la photo assombrie.
+
+## Défilement à 60 images/s en économie d'énergie
+
+Les mesures précédentes cachaient deux choses : une petite fenêtre (1280 × 720), et des instructions comptées au lieu du temps. Ici : vraie
+application, vraie bibliothèque (77 jeux), écran virtuel de 2560 × 1600, profil « économie d'énergie » (processeur à 1 GHz environ, puce
+graphique vers 200 MHz), flèche droite pendant 4 s.
+
+| | Avant | Après |
+|---|---|---|
+| Un cran toutes les 400 ms : images/s | 54,1 à 56,6 | **58,3 à 59,1** |
+| … images sautées en 4 s (trois passages) | 6, 10, 10 | **3, 1, 1** |
+| Un cran toutes les 190 ms : images sautées en 4 s (un passage) | 7 | **1** |
+| Puce graphique par image (interface seule) | 7,8 ms | **5,8 ms** |
+
+- **Fiche du jeu fermée** (`ConsoleHome.qml`) : elle refabriquait ses listes à chaque cran, sans être visible.
+- **Parcours de la fenêtre** : dès qu'un élément change de visibilité ou d'ordre (`z`), Qt reparcourt tous les éléments de la fenêtre
+  (6 400 ; 2 ms à 1 GHz). Le carrousel le provoquait deux ou trois fois par cran : maintenant une, tout à la même image. Le fond, deux fois
+  par cran : maintenant une. Règle : dans ce qui bouge, cacher par `opacity: 0` (rien n'est dessiné), pas par `visible`.
+- **Jaquettes** : une jaquette fabriquée ressert, vidée de son image quand elle s'éloigne. Les cachées ne sont plus placées à chaque image.
+- **Titres des jaquettes** : leur largeur suivait la jaquette, donc le texte était remis en page à chaque image. Ils prennent la largeur
+  de leur place d'arrivée.
+- **Fond d'écran** : chaque calque a son image (8 Mo de plus en 1080p) ; un fondu mélange deux images prêtes au lieu de tout refaire.
+
+Dix écrans capturés avant et après (dont défilement et retour) : une nuance sur 255 au plus, hors flèche animée. Pas mesuré : le profil
+« équilibré » et une vraie séance sur un écran de bureau. Le reste des images sautées vient du calcul au moment du cran (`lay`, ci-dessous).
 
 ## Pistes restantes, classées par gain mesuré (aucune n'est codée)
 
@@ -202,7 +227,8 @@ animations ; panneau d'options ouvert, jusqu'à 16 nuances sur une centaine de p
 2. **Carrousel : matrice de perspective** (`tilt` dans `CoverFlow.qml`). Fil principal : environ 1 ms de moins. Écart 7/255 sur 144 pixels.
    Risque moyen.
 
-3. **Carrousel : `lay` en C++.** 30 % du fil principal en défilant ; gain possible d'un sixième, estimé, non mesuré. Risque moyen.
+3. **Carrousel : `lay`** reste le premier poste du fil principal en défilant. Regrouper les réglages de `Cover.frag` (16 écritures par
+   jaquette → 7), ou le passer en C++. Gain non mesuré. Risque moyen.
 4. **Clavier et panneau d'options fabriqués après l'accueil.** Environ 3 % du démarrage chacun, estimé d'après le profil. Les fabriquer
    à l'ouverture donnerait un à-coup la première fois.
 
