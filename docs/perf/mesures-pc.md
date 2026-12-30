@@ -242,13 +242,29 @@ avance le carrousel à chaque image**. La boucle de rendu « basic », exigée p
   ne sont plus recalculés en défilant. `lay` : 1,58 → 1,25 million de cycles par image.
 - **Relevés du système** hors du fil qui dessine (`SystemStatus::refresh`, `WifiSetup::pollState`) ; `wpctl` lancé par `vfork`.
 
-Images sautées, vraie application sous mutter, 24 s par passage, versions alternées : 39, 28, 22 et 32 avant ; 15, 12 et 1 après (avant les
-deux derniers changements). Ce compte varie beaucoup d'un passage à l'autre. Un dernier passage de la version complète, batterie à 20 %, en
-a compté 26 en 16 s : **à refaire, batterie chargée.**
+### Une image en réserve tant qu'on appuie
 
-Quand une image est en retard, Qt en prépare une d'avance et garde ce rythme tant que l'image bouge (le fil attend alors environ 10 ms à
-l'envoi) : plus de saut, une image de délai. Après une pause, il revient au rythme direct. Appui isolé → première image qui bouge : 27 ms
-avant, 22 après (12 appuis chacun).
+Les images sautées variaient du simple au trentuple d'un passage à l'autre, avec le même programme. Sous Wayland, il arrive que Qt prépare
+une image d'avance (le fil attend alors environ 10 ms à l'envoi) : une image lente ne se voit plus. Il y entrait et en sortait au hasard.
+`FrameDriver` le décide : réserve prise dès la première image d'un appui, rendue 0,6 s après le dernier.
+
+Vraie application sous KWin virtuel (celui de Plasma), économie d'énergie, sur secteur, un cran toutes les 400 ms, versions alternées,
+nombre d'images répétées à l'écran en 12 s (heure d'affichage donnée par KWin, `affiche.py`) :
+
+| | Passage 1 | 2 | 3 |
+|---|---|---|---|
+| Publiée (`6159be62`) | 8 | 7 | 8 |
+| Pas par image, sans réserve voulue | 52 | 49 | 17 |
+| Pas par image, réserve voulue (même série) | 5 | 3 | 6 |
+| Pas par image, réserve voulue (série avec la version publiée) | **0** | **1** | **0** |
+
+- Flèche tenue et appuis rapides (190 ms) : 0 à 9 images répétées en 6 à 8 s, avec ou sans réserve voulue. Mode performance : aucune.
+- Appui isolé → première image qui bouge : 17 ms, avec ou sans. Le mouvement est lancé sans attendre ; les appuis suivants, à moins de
+  0,6 s, s'affichent une image plus tard (environ 27 ms).
+- Seulement sous Wayland. Pas sous X11, Windows ni sans bureau (eglfs) : rien n'y a été mesuré.
+- Essayé puis annulé : fabriquer d'avance les effets du flou de la flèche tenue. Sur les vraies jaquettes, 36 → 26 ms, mais elles
+  s'adoucissaient un dixième de seconde ; sur un carré vide, rien ne se voit et rien n'est gagné (32 → 30 ms). Reste une image répétée au
+  début d'une flèche tenue : l'allocation de la couche floutée.
 
 Quinze écrans comparés à la version précédente, dont recherche, clavier et options rouvertes : invisible à l'œil (contour des titres).
 

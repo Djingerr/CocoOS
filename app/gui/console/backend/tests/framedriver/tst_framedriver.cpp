@@ -120,8 +120,8 @@ private slots:
         QCoreApplication::sendPostedEvents(&driver);
         QCOMPARE(m_values.size(), seen + 1);
         QVERIFY(qAbs(m_values[seen] - m_values[seen - 1] - FRAME) < 2);
-        // La réserve est là : une image préparée avec une demi-image de retard n'a rien fait sauter, son pas reste simple.
-        QThread::msleep(26);
+        // La réserve est là : une image préparée avec presque une image de retard n'a rien fait sauter, son pas reste simple.
+        QThread::msleep(31);
         QCoreApplication::sendEvent(&window, &frame);
         QCOMPARE(m_values.size(), seen + 2);
         QVERIFY2(m_values.last() - m_values[seen] < 1.3 * FRAME, qPrintable(QString::number(m_values.last() - m_values[seen])));
