@@ -172,10 +172,33 @@ liste se mesure garde `built: true`. Mesurer avec un cache par binaire : deux ve
 Essayé, puis annulé faute de gain : retirer le sélecteur de fichiers de Qt (0,7 %, dans le bruit) ; dans `lay`, ne pas réécrire les
 valeurs inchangées (2,3 % du fil principal en défilant, pour onze lignes de plus).
 
+## Dessin : le fond d'écran gardé dans une image
+
+Pour peser le travail de la puce graphique sans Raspberry Pi, l'interface est dessinée par le processeur (`LIBGL_ALWAYS_SOFTWARE=1`,
+`GALLIUM_DRIVER=llvmpipe`) et ses instructions sont comptées. C'est un ordre de grandeur, pas une mesure de console : une image
+**vide** y coûte déjà 106 M. Fenêtre de 1280 × 720, 77 jeux, millions d'instructions par image :
+
+| Écran | Avant | Après |
+|---|---|---|
+| Accueil au repos | 370 | **231** |
+| Flèche tenue | 517 | **≈ 360** (PC chargé pendant la mesure, un seul passage régulier) |
+| Panneau d'options ouvert | 541 | **391** |
+| Fiche d'un jeu | 367 | **228** |
+
+- Le fond (deux effets plein écran et deux dégradés) était refait à chaque image pour une dérive d'environ un pixel par seconde. Il est
+  gardé dans une image à la taille de l'écran (`BackdropLayer.qml`), refaite quand il change : la dérive avance par pas (`driftSteps`), et
+  s'arrête flèche tenue. Coût : 8 Mo de mémoire graphique en 1080p.
+- Cette image est opaque : les fonds unis cachés dessous ne sont plus peints (3 à 5 %).
+- Les bords vides des ombres de jaquettes ne sont plus chargés ni peints (3 à 4 %).
+
+Processeur, avec la vraie puce graphique : inchangé. Sept écrans capturés avant et après : une nuance sur 255 au plus, hors horloge et
+animations ; panneau d'options ouvert, jusqu'à 16 nuances sur une centaine de pixels de la photo assombrie.
+
 ## Pistes restantes, classées par gain mesuré (aucune n'est codée)
 
-1. **Accueil animé derrière le panneau d'options** (`HomeScreen.qml`). 4,4 → 2,3 par image, 8 passes de rendu → 1.
-   Effet visuel : le reflet de la jaquette s'arrête derrière le panneau. Risque faible.
+1. **Accueil animé derrière le panneau d'options** (`HomeScreen.qml`). Processeur : 4,4 → 2,3 par image ; dessin : 398 → 246. Effet visuel :
+   le reflet de la jaquette, le point du PC et la flèche « Plus d'infos » s'arrêtent derrière le panneau. Sans les arrêter, garder
+   l'accueil dans une image est perdant (450) : la flèche oblige à la refaire à chaque fois. Risque faible.
 2. **Carrousel : matrice de perspective** (`tilt` dans `CoverFlow.qml`). Fil principal : environ 1 ms de moins. Écart 7/255 sur 144 pixels.
    Risque moyen.
 
