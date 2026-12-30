@@ -98,6 +98,17 @@ public:
     QString m_program = QStringLiteral("wpctl");
     int m_timeoutMs = 2000;
 
+    // Sans recopier la mémoire de la console (400 Mo) pour lancer un programme : l'écran s'arrêtait jusqu'à 48 ms, toutes les
+    // 10 s (Qt 6.6 au moins).
+    static void light(QProcess* process)
+    {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+        process->setUnixProcessParameters(QProcess::UnixProcessFlag::UseVFork);
+#else
+        Q_UNUSED(process)
+#endif
+    }
+
     void readVolume(quint64 gen)
     {
         if (m_readProc != nullptr || m_writeProc != nullptr || pending()) {
@@ -140,6 +151,7 @@ public:
             drain();
         });
         m_readTimer->start(m_timeoutMs);
+        light(wpctl);
         wpctl->start(m_program, { QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@") });
     }
 
@@ -228,6 +240,7 @@ private:
             onDone(false);
         });
         m_writeTimer->start(m_timeoutMs);
+        light(wpctl);
         wpctl->start(m_program, arguments);
     }
 
