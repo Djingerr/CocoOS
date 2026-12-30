@@ -334,7 +334,7 @@ FocusScope {
             BackdropLayer {
                 id: backdropLayer
                 anchors.fill: parent
-                driftEnabled: root.driftAllowed && root.lively && !root.launching && !sheet.opened && !Theme.reducedMotion
+                driftEnabled: root.driftAllowed && root.lively && !root.launching && !sheet.opened && !shelf.fast && !Theme.reducedMotion
                 opacity: root.entered ? 1 : 0
                 vignetteAt: Qt.point(Theme.vignetteAt.x + (Theme.vignetteAtFiche.x - Theme.vignetteAt.x) * root.detail,
                                      Theme.vignetteAt.y + (Theme.vignetteAtFiche.y - Theme.vignetteAt.y) * root.detail)

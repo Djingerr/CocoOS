@@ -268,6 +268,7 @@ QtObject {
     readonly property real backdropPanScaleTo: 1.34
     readonly property point backdropPanShift: Qt.point(-30, 16)
     readonly property int driftDuration: 60000       // un aller, InOutSine
+    readonly property int driftSteps: 300            // pas d'un aller : un demi-pixel au plus, sur une nappe floue
     // Vignettage radial vers le noir (ellipse à 50 % 40 %) et grain en « overlay ».
     readonly property real vignetteIn: light ? 0.62 : 0.25
     // La photo du jeu, nette, en haut de l'accueil (BackdropLayer) : sa part de l'écran, où elle

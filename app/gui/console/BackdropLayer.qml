@@ -7,7 +7,8 @@ import QtQuick.Effects
 // calques en fondu croisé : le nouveau passe devant, l'ancien est vidé ensuite.
 // Le flou est fait une fois, sur une petite copie de l'image (Theme.backdropBlurSize) ;
 // ensuite un seul passage de shader par calque (shaders/Backdrop.frag) la cadre, la fait
-// dériver, la vignette et la graine. Aucune dépendance Moonlight.
+// dériver, la vignette et la graine. Le tout est gardé dans une image à la taille de l'écran, refaite
+// seulement quand il change : la dérive avance donc par petits pas (Theme.driftSteps). Aucune dépendance Moonlight.
 // Graphismes allégés (Theme.lite) : ni calque, ni masque, ni flou, ni shader, ni dérive. La photo telle
 // quelle, ou l'image réduite à quelques pixels et étirée (une nappe floue gratuite), sous un seul dégradé.
 Item {
@@ -35,6 +36,11 @@ Item {
     // est encore visible à travers, on ne peut pas le réutiliser tout de suite.
     property bool deferred: false
     readonly property var layers: [layerA, layerB]
+
+    layer.enabled: !Theme.lite
+    layer.textureSize: Qt.size(Math.round(width * Theme.scale * Screen.devicePixelRatio), Math.round(height * Theme.scale * Screen.devicePixelRatio))
+    layer.effect: ShaderEffect { blending: false }   // opaque : rien n'est peint dessous
+    Rectangle { anchors.fill: parent; color: Theme.background; visible: !Theme.lite }
 
     Component.onCompleted: {
         completed = true
@@ -146,10 +152,11 @@ Item {
             visible: picture.status === Image.Ready && !Theme.lite
             readonly property size size: Qt.size(width, height)
             readonly property real inset: Theme.backdropInset
+            readonly property real drift: Math.round(layer.drift * Theme.driftSteps) / Theme.driftSteps
             readonly property real zoom: Theme.backdropPanScaleFrom
-                                         + (Theme.backdropPanScaleTo - Theme.backdropPanScaleFrom) * layer.drift
-            readonly property point offset: Qt.point(Theme.backdropPanShift.x * layer.drift * zoom,
-                                                     Theme.backdropPanShift.y * layer.drift * zoom)
+                                         + (Theme.backdropPanScaleTo - Theme.backdropPanScaleFrom) * drift
+            readonly property point offset: Qt.point(Theme.backdropPanShift.x * drift * zoom,
+                                                     Theme.backdropPanShift.y * drift * zoom)
             readonly property real vignetteIn: root.vignetteIn
             readonly property point vignetteAt: root.vignetteAt
             readonly property real vignetteOut: root.vignetteOut
