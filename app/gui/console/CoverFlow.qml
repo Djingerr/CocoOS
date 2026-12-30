@@ -104,7 +104,7 @@ FocusScope {
     property real position: currentIndex
     // Au-delà de `far` places, rien d'affiché ni de chargé : la jaquette ne suit plus le mouvement image par
     // image, sinon le coût d'une image grandit avec la bibliothèque.
-    readonly property int centre: Math.round(position)      // ne change qu'à chaque cran
+    property int centre: 0               // la jaquette la plus proche de `position` (`layAll`) : ne change qu'à chaque cran
     readonly property int far: 6
     // Tout ce qui suit le mouvement est posé par `lay`, une fois par image et par jaquette. En liaisons (une quarantaine
     // par jaquette), chaque valeur réveillait les suivantes : c'était la moitié du calcul d'une image.
@@ -116,21 +116,31 @@ FocusScope {
         reflectGap: Theme.coverReflectGap, reflectSpan: Theme.coverReflectSpan, ficheSpan: Theme.ficheReflectSpan,
         reflect: Theme.coverReflectAlpha, ficheReflect: Theme.ficheReflectAlpha, ink: Theme.ink, back: Theme.background })
     onLookChanged: layAll()
-    onPositionChanged: layAll()
+    onPositionChanged: layAll(slide.running ? 4 : far)      // (en glissant, les cachées ne changent qu'au cran…)
     onDetailChanged: layAll()
     onBumpChanged: layAll()
     onSwayChanged: if (detail > 0) layAll()
     onWidthChanged: layAll()
-    onLoopingChanged: layAll()           // (changé après `count` : les distances ne sont plus les mêmes)
+    onLoopingChanged: layAll(count)      // (changé après `count` : les distances ne sont plus les mêmes)
     onGatherAmountChanged: layAll()
-    function layAll() {
-        for (var d = -far; d <= far; d++) {
-            var i = centre + d
-            if (looping) i = ((i % count) + count) % count
-            var slot = repeater.itemAt(i)
-            if (slot) slot.lay(look)
+    // Place les jaquettes jusqu'à `reach` crans du centre ; toutes au-delà de `far`.
+    function layAll(reach = far) {
+        var was = centre, slot, d
+        centre = Math.round(position)
+        if (reach > far) {
+            for (d = 0; d < count; d++)
+                if ((slot = repeater.itemAt(d))) slot.lay(look)
+            return
         }
+        if (centre !== was) {
+            reach = far
+            for (d = -far; d <= far; d++)        // celles qui viennent de s'éloigner
+                if ((slot = coverAt(was + d)) && Math.abs(offset(slot.index, centre)) > far) slot.lay(look)
+        }
+        for (d = -reach; d <= reach; d++)
+            if ((slot = coverAt(centre + d))) slot.lay(look)
     }
+    function coverAt(i) { return repeater.itemAt(looping ? ((i % count) + count) % count : i) }
     property bool fast: false            // flèche maintenue : pas rapides, sans rebond
     property real bump: 0                // butée : tout le carrousel recule
     property int lastIndex: 0
@@ -173,6 +183,7 @@ FocusScope {
         id: slide
         target: root; property: "position"
         easing.type: Easing.BezierSpline
+        onStopped: root.layAll()        // (…et prennent leur place à l'arrivée)
     }
     Component.onCompleted: {
         lastIndex = currentIndex
@@ -191,7 +202,7 @@ FocusScope {
     onCountChanged: { layAll(); Qt.callLater(settle) }
     function settle() {
         turn++
-        layAll()
+        layAll(count)
         if (count > 0 && currentIndex >= count) currentIndex = count - 1
         // (là où va le carrousel ; juste, un glissement en cours continue : pas de saut)
         var o = currentIndex - (slide.running ? slide.to : position)
@@ -424,15 +435,16 @@ FocusScope {
                 property bool artFailed: false
                 onArtChanged: artFailed = false
                 readonly property bool pictured: loading || (art.toString() !== "" && !artFailed)     // sinon, le verre
-                readonly property bool near: Math.abs(root.offset(index, root.centre)) <= root.far     // (en crans entiers)
-                onNearChanged: lay(root.look)
                 onIndexChanged: lay(root.look)       // (rang changé sans que le nombre de jeux change)
                 // Posés par `lay` :
+                property bool near: false            // à `far` crans du centre au plus
                 property real o: root.far + 1        // distance au centre, signée
                 property real k: 4
                 property real side: 1                // 0 au centre, 1 sur les côtés
                 property int born: -1                // tour de sa création (root.turn)
                 property bool fetched: false         // assez près pour charger son image
+                onFetchedChanged: if (fetched) made = true
+                property bool made: false            // sa jaquette est fabriquée ; ensuite elle ressert, vide quand elle s'éloigne
                 property bool seen: false            // déjà passée à l'écran : ses ombres sont chargées
                 property bool central: false         // fiche ouverte : la centrale va en place, les autres s'écartent
                 property real fiche: 0
@@ -484,6 +496,8 @@ FocusScope {
 
                 // Sa place, sa taille, son inclinaison et sa lumière, d'après `position` ; t : root.look.
                 function lay(t) {
+                    var rank = Math.abs(root.offset(index, root.centre))
+                    near = rank <= root.far
                     if (!near) {
                         o = root.far + 1
                         visible = false
@@ -494,11 +508,14 @@ FocusScope {
                     var at = root.offset(index), sign = Math.sign(at), far = Math.min(Math.abs(at), 4)
                     var detail = root.detail, middle = far < 0.5, open = middle ? detail : 0
                     o = at; k = far; central = middle; fiche = open
-                    // Avant `visible` : une image déjà en mémoire est là d'emblée, même si un grand saut montre la jaquette aussitôt.
-                    fetched = Math.abs(at) < root.far && (middle || detail < 1) && faded < 1 && born >= 0 && born < root.turn
-                    visible = far < 4 && (middle || detail < 1) && faded < 1
+                    // `fetched` avant `visible` : une image déjà en mémoire est là d'emblée, même si un grand saut montre la jaquette
+                    // aussitôt. Visibilité et ordre ne changent qu'une fois par cran, tous à la même image (`centre`) : à chaque
+                    // fois, Qt reparcourt tous les éléments de la fenêtre. Entre-temps, une jaquette effacée est à l'opacité 0.
+                    fetched = rank < root.far && (middle || detail < 1) && faded < 1 && born >= 0 && born < root.turn
+                    visible = rank <= 4 && (middle || detail < 1) && faded < 1
+                    if (visible) z = 10 - rank
                     opacity = (far <= 3 ? 1 : 4 - far) * (middle ? 1 : 1 - detail) * (1 - faded)
-                    if (!visible) return
+                    if (!visible || far === 4) return
                     // Emplacement à cette distance : entre deux de Theme.coverSlots (comme slotAt, sans objet à créer).
                     var i = Math.min(Math.floor(far), 3), f = far - i, a = t.slots[i], b = t.slots[i + 1], c = t.fiche
                     var w = a[0] + (b[0] - a[0]) * f, h = a[1] + (b[1] - a[1]) * f, dx = a[2] + (b[2] - a[2]) * f
@@ -511,14 +528,14 @@ FocusScope {
                     x = x0 + (c.x + root.ficheShift - x0) * open
                     y = y0 + (c.y - y0) * open
                     width = bw; height = bh
-                    z = 10 - Math.round(far)         // (entier : le tri des jaquettes n'est refait qu'à chaque cran)
                     turn.matrix = root.tilt(bw, bh, tilt + ((open > 0 ? root.sway : 0) - tilt) * open)
 
                     cast.fit(bw, bh, t.pad * bw / t.slots[0][0], (1 - edge) * t.shadow)
                     sideCast.fit(bw, bh, t.sidePad * bw / t.slots[1][0], edge * t.shadow)
-                    label.visible = edge > 0
+                    label.opacity = edge
                     if (edge > 0) {
-                        label.opacity = edge
+                        // La largeur de la place la plus proche : suivre la jaquette remettrait le texte en page à chaque image.
+                        label.width = t.slots[Math.max(rank, 1)][0] - 2 * Theme.coverTitleInset
                         label.color = Qt.rgba(t.ink.r * lit + t.back.r * (1 - lit), t.ink.g * lit + t.back.g * (1 - lit),
                                               t.ink.b * lit + t.back.b * (1 - lit), 1)
                     }
@@ -529,12 +546,11 @@ FocusScope {
                 component Cast: Image {
                     property size full          // l'image entière ; hors de sourceClipRect elle est vide : ni chargée ni peinte
                     function fit(w, h, pad, alpha) {
-                        visible = alpha > 0
+                        opacity = alpha
                         if (alpha <= 0) return
                         var box = sourceClipRect, kx = (w + 2 * pad) / full.width, ky = (h + 2 * pad) / full.height
                         x = box.x * kx - pad; y = box.y * ky - pad
                         width = box.width * kx; height = box.height * ky
-                        opacity = alpha
                     }
                 }
                 Cast {
@@ -554,14 +570,14 @@ FocusScope {
                     id: picture
                     anchors.fill: parent
                     onLoaded: if (slot.visible) slot.lay(root.look)
-                    active: slot.fetched
+                    active: slot.made
                     sourceComponent: slot.pictured ? artCover : glassCover
                 }
                 // Titre des latérales, sur le dégradé bas (au centre, le titre est juste dessous).
                 Text {
                     id: label
                     textFormat: Text.PlainText
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.coverTitleInset }
+                    anchors { left: parent.left; bottom: parent.bottom; margins: Theme.coverTitleInset }
                     text: slot.name
                     font.family: Theme.fontUi
                     font.pixelSize: Theme.coverTitleSize
@@ -666,7 +682,7 @@ FocusScope {
                             // (hors de vue : posée en arrivant, pas au milieu d'une mise en place)
                             onImplicitWidthChanged: if (slot.visible) slot.lay(root.look)
                             onImplicitHeightChanged: if (slot.visible) slot.lay(root.look)
-                            source: slot.loading ? "" : root.sized(slot.art)
+                            source: slot.loading || !slot.fetched ? "" : root.sized(slot.art)
                             visible: false
                             asynchronous: true
                             smooth: true
@@ -685,7 +701,8 @@ FocusScope {
                             }
                             onStatusChanged: {
                                 // (défilement rapide : nette tout de suite, le flou léger du carrousel suffit)
-                                if (status === Image.Ready && cover.reveal === 0 && (root.fast || !slot.visible)) cover.reveal = 1
+                                if (status === Image.Null) { appear.stop(); cover.reveal = 0; cover.zoom = 1; cover.blurPx = 0 }
+                                else if (status === Image.Ready && cover.reveal === 0 && (root.fast || !slot.visible || slot.opacity === 0)) cover.reveal = 1
                                 else if (status === Image.Ready && cover.reveal === 0) appear.start()
                                 else checkError()
                             }

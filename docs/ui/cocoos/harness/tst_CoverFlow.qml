@@ -255,6 +255,35 @@ Item {
             compare(fetched(), 11)
         }
 
+        // Visibilité et ordre : tous à la même image, une fois par cran (à chaque fois, Qt reparcourt toute la fenêtre).
+        function test_stackingChangesOncePerNotch() {
+            fillWide()
+            var state = function() { return covers(flow).map(function(c) { return c.visible + " " + (c.near ? c.z : "") }).join() }
+            var last = "", changes = 0
+            for (var p = 100; p <= 103; p += 0.1) {
+                flow.position = p
+                if (last !== "" && state() !== last) changes++
+                last = state()
+            }
+            compare(changes, 3)
+        }
+
+        // Une jaquette partie au loin rend son image ; revenue, elle la montre de nouveau, sans être refabriquée.
+        function test_coverComesBackWithItsImage() {
+            fillWide()
+            games.setProperty(0, "cover", Qt.resolvedUrl("art/mc-cover.png").toString())
+            var slot = covers(flow).filter(function(c) { return c.index === 0 })[0]
+            var face = function() { return find(slot, function(i) { return i.shimmer !== undefined && i.reveal !== undefined }) }
+            tryVerify(function() { return face() !== null && face().reveal === 1 }, 3000)
+            var first = face()
+            flow.position = 100
+            compare(slot.fetched, false)
+            tryCompare(first, "reveal", 0)
+            flow.position = 0
+            tryCompare(first, "reveal", 1, Theme.coverRevealFade + 1500)
+            verify(face() === first)
+        }
+
         // La pastille « favori » n'existe que sur les jaquettes passées favorites ; la première s'anime aussi.
         function test_favoriteBadgeIsMadeOnDemand() {
             games.clear()
