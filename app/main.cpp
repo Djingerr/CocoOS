@@ -77,6 +77,7 @@
 #include "gui/console/backend/singleinstance.h"
 #include "gui/console/backend/consolelog.h"
 #include "gui/console/backend/settingsbackup.h"
+#include "gui/console/backend/framedriver.h"
 #endif
 
 #if defined(Q_OS_WIN32)
@@ -1183,6 +1184,11 @@ int main(int argc, char *argv[])
         engine.load(QUrl(QStringLiteral("qrc:/gui/main.qml")));
         if (engine.rootObjects().isEmpty())
             return -1;
+#ifdef CONSOLE_UI
+        // Un pas d'animation par image de l'écran (la boucle « basic » les cadence sinon à 16 ms : saccades).
+        if (auto* window = qobject_cast<QWindow*>(engine.rootObjects().first()))
+            new FrameDriver(window);
+#endif
     }
 
     int err = app.exec();
