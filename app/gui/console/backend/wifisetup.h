@@ -106,7 +106,10 @@ private slots:
 private:
     friend class TstSystem;
 
-    QString resolveWifiDevice(bool* authoritative) const;
+    static QString resolveWifiDevice(const QString& current, bool* authoritative);
+    struct Snapshot { QString device; bool known = false; bool online = false; QByteArray ssid; };
+    static Snapshot readState(const QString& device, bool online);      // synchrone : 7 à 12 ms en économie d'énergie
+    void pollState();
     QList<KnownProfile> listKnownConnections() const;
     void finishConnect(bool ok, const QString& error, bool badPassword = false);
     void applyStateSnapshot(const QString& newDevice, bool online,
@@ -124,6 +127,8 @@ private:
     bool m_connecting = false;
     quint64 m_connectGen = 0;
     QTimer m_stateTimer;
+    quint64 m_stateGen = 0;         // un signal arrivé pendant le relevé périodique passe avant lui
+    bool m_polling = false;
     QTimer m_connectTimeout;
     bool m_started = false;
 };

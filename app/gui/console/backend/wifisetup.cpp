@@ -12,6 +12,7 @@
 #include <QDBusPendingCall>
 #include <QDBusPendingCallWatcher>
 #include <QDBusReply>
+#include <QThreadPool>
 #include <QDBusVariant>
 #include <QSet>
 #include <QSettings>
@@ -94,7 +95,7 @@ WifiSetup::WifiSetup(QObject* parent)
     connect(&m_connectTimeout, &QTimer::timeout, this, [this] {
         finishConnect(false, tr("Le réseau ne répond pas."));
     });
-    connect(&m_stateTimer, &QTimer::timeout, this, &WifiSetup::refreshState);
+    connect(&m_stateTimer, &QTimer::timeout, this, &WifiSetup::pollState);
 }
 
 void WifiSetup::start()
@@ -241,7 +242,7 @@ bool WifiSetup::resolveTarget(const QList<NetworkEntry>& entries, const QString&
     return false;
 }
 
-QString WifiSetup::resolveWifiDevice(bool* authoritative) const
+QString WifiSetup::resolveWifiDevice(const QString& current, bool* authoritative)
 {
     *authoritative = false;
     QDBusMessage msg = QDBusMessage::createMethodCall(NM, NM_PATH, NM, QStringLiteral("GetDevices"));
@@ -257,7 +258,7 @@ QString WifiSetup::resolveWifiDevice(bool* authoritative) const
     for (const QDBusObjectPath& device : devices.value()) {
         const QString path = device.path();
         if (dbusProperty(path, NM_DEVICE, QStringLiteral("DeviceType")).toUInt() == DEVICE_TYPE_WIFI) {
-            if (path == m_device) {
+            if (path == current) {
                 return path;   // garder l'adaptateur retenu s'il est toujours présent
             }
             if (firstWifi.isEmpty()) {
@@ -310,17 +311,41 @@ void WifiSetup::applyStateSnapshot(const QString& newDevice, bool online,
 
 void WifiSetup::refreshState()
 {
-    if (!bus().isConnected()) {
-        applyStateSnapshot(QString(), false, QByteArray(), true);
+    m_stateGen++;
+    const Snapshot state = readState(m_device, m_online);
+    applyStateSnapshot(state.device, state.online, state.ssid, state.known);
+}
+
+// Le relevé périodique, hors du fil qui dessine : l'écran s'arrêtait à chaque fois.
+void WifiSetup::pollState()
+{
+    if (m_polling) {
         return;
+    }
+    m_polling = true;
+    QThreadPool::globalInstance()->start([this, device = m_device, online = m_online, gen = m_stateGen] {
+        const Snapshot state = readState(device, online);
+        QMetaObject::invokeMethod(this, [this, state, gen] {
+            m_polling = false;
+            if (gen == m_stateGen) {
+                applyStateSnapshot(state.device, state.online, state.ssid, state.known);
+            }
+        }, Qt::QueuedConnection);
+    });
+}
+
+WifiSetup::Snapshot WifiSetup::readState(const QString& device, bool wasOnline)
+{
+    if (!bus().isConnected()) {
+        return { QString(), true, false, QByteArray() };
     }
 
     bool deviceKnown = false;
-    const QString resolvedDevice = resolveWifiDevice(&deviceKnown);
-    const QString activeDevice = deviceKnown ? resolvedDevice : m_device;
+    const QString resolvedDevice = resolveWifiDevice(device, &deviceKnown);
+    const QString activeDevice = deviceKnown ? resolvedDevice : device;
 
     const QVariant stateVar = dbusProperty(NM_PATH, NM, QStringLiteral("State"));
-    const bool online = stateVar.isValid() ? (stateVar.toUInt() >= NM_STATE_CONNECTED_LOCAL) : m_online;
+    const bool online = stateVar.isValid() ? (stateVar.toUInt() >= NM_STATE_CONNECTED_LOCAL) : wasOnline;
 
     QByteArray currentRawSsid;
     if (!activeDevice.isEmpty()) {
@@ -331,7 +356,7 @@ void WifiSetup::refreshState()
         }
     }
 
-    applyStateSnapshot(resolvedDevice, online, currentRawSsid, deviceKnown);
+    return { resolvedDevice, deviceKnown, online, currentRawSsid };
 }
 
 void WifiSetup::scan()
