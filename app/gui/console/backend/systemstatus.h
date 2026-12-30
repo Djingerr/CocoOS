@@ -175,6 +175,9 @@ private:
     static QStringList readPowerActions();
     static int readSystemBattery(bool* charging, QVariantMap* details);
     static int readBrightness();
+    struct Reading { int battery = -1; bool charging = false; QVariantMap details, wifi; };
+    static Reading read();
+    void apply(const Reading& reading);
     static QString backlightDir();
     void bindPrimaryScreen(QScreen* screen);
     void updateRefreshRate(qreal rate);
@@ -200,6 +203,7 @@ private:
     QVariantMap m_wifi;
     QStringList m_powerActions;
     bool m_started = false;
+    bool m_reading = false;                     // relevé en cours, dans m_commandsThread
     std::atomic<int> m_brightness { -1 };
     std::atomic<quint64> m_brightnessGen { 0 };
     std::atomic<bool> m_brightnessInFlight { false };
@@ -208,6 +212,7 @@ private:
     std::atomic<quint64> m_volumeGen { 0 };     // une lecture plus ancienne qu'un réglage est ignorée
     QThread m_commandsThread;
     SystemCommands* m_commands = nullptr;       // volume et luminosité, dans m_commandsThread
+    QObject* m_commandsObject = nullptr;        // le même, sans connaître sa classe (systemstatus.cpp)
 
     void finishProbe(int rttMs);
     void recordProbeFailure();

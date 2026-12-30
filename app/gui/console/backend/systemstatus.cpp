@@ -41,7 +41,7 @@ SystemStatus::SystemStatus(QObject* parent)
         bindPrimaryScreen(qGuiApp->primaryScreen());
     }
 
-    QObject* commands = createCommands();
+    QObject* commands = m_commandsObject = createCommands();
     commands->moveToThread(&m_commandsThread);
     connect(&m_commandsThread, &QThread::finished, commands, &QObject::deleteLater);
     m_commandsThread.setObjectName(QStringLiteral("SystemCommands"));
@@ -74,7 +74,7 @@ void SystemStatus::start()
     m_timer.start(REFRESH_INTERVAL_MS);
     watchSystem();
     m_powerActions = readPowerActions();
-    refresh();
+    apply(read());
     emit changed();
 
     qInfo("SystemStatus: battery %d %%%s (%d min, %.1f W), Wi-Fi %d/4 (-1 = none), power: %s",
@@ -84,11 +84,33 @@ void SystemStatus::start()
           qPrintable(m_powerActions.join(QLatin1Char(' '))));
 }
 
+// Hors du fil principal : les dix questions à NetworkManager l'arrêtaient 16 à 32 ms, une ou deux images perdues à chaque relevé.
 void SystemStatus::refresh()
 {
-    bool charging = false;
-    QVariantMap details;
-    int battery = readSystemBattery(&charging, &details);
+    if (m_reading) {
+        return;                     // (le relevé précédent n'a pas répondu)
+    }
+    m_reading = true;
+    QObject* commands = m_commandsObject;
+    QMetaObject::invokeMethod(commands, [this] {        // (le fil s'arrête avant cet objet : ~SystemStatus)
+        const Reading reading = read();
+        QMetaObject::invokeMethod(this, [this, reading] { m_reading = false; apply(reading); }, Qt::QueuedConnection);
+    }, Qt::QueuedConnection);
+}
+
+SystemStatus::Reading SystemStatus::read()
+{
+    Reading reading;
+    reading.battery = readSystemBattery(&reading.charging, &reading.details);
+    reading.wifi = readWifi();
+    return reading;
+}
+
+void SystemStatus::apply(const Reading& reading)
+{
+    const int battery = reading.battery;
+    const bool charging = reading.charging;
+    QVariantMap details = reading.details;
     // Le temps restant suit la puissance instantanée, qui saute d'un relevé à l'autre :
     // lissé tant qu'on reste en charge (ou sur batterie).
     int minutes = details.value(QStringLiteral("minutes")).toInt();
@@ -96,7 +118,7 @@ void SystemStatus::refresh()
     if (minutes >= 0 && previous >= 0 && charging == m_charging) {
         details[QStringLiteral("minutes")] = qRound(0.7 * previous + 0.3 * minutes);
     }
-    const QVariantMap wifiInfo = readWifi();
+    const QVariantMap wifiInfo = reading.wifi;
     int wifi = wifiInfo.isEmpty() ? -1 : barsForStrength(wifiInfo.value(QStringLiteral("strength")).toInt());
     const int brightness = m_brightnessInFlight ? m_brightness.load() : readBrightness();
     if (battery != m_batteryPercent || charging != m_charging || wifi != m_signalStrength ||
