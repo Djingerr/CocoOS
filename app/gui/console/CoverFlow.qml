@@ -527,16 +527,26 @@ FocusScope {
 
                 // Ombres portées (pré-rendues), centrale et latérale en fondu.
                 component Cast: Image {
+                    property size full          // l'image entière ; hors de sourceClipRect elle est vide : ni chargée ni peinte
                     function fit(w, h, pad, alpha) {
                         visible = alpha > 0
                         if (alpha <= 0) return
-                        x = -pad; y = -pad
-                        width = w + 2 * pad; height = h + 2 * pad
+                        var box = sourceClipRect, kx = (w + 2 * pad) / full.width, ky = (h + 2 * pad) / full.height
+                        x = box.x * kx - pad; y = box.y * ky - pad
+                        width = box.width * kx; height = box.height * ky
                         opacity = alpha
                     }
                 }
-                Cast { id: cast; source: slot.seen ? "shadows/cover.png" : "" }
-                Cast { id: sideCast; source: slot.seen ? "shadows/coverSide.png" : "" }
+                Cast {
+                    id: cast
+                    full: Qt.size(1080, 1280); sourceClipRect: Qt.rect(78, 158, 925, 1122)
+                    source: slot.seen ? "shadows/cover.png" : ""
+                }
+                Cast {
+                    id: sideCast
+                    full: Qt.size(660, 818); sourceClipRect: Qt.rect(42, 82, 577, 736)
+                    source: slot.seen ? "shadows/coverSide.png" : ""
+                }
 
                 // Deux jaquettes d'avance de chaque côté, chargées hors de vue : en défilant vite,
                 // celle qui entre est déjà prête au lieu d'apparaître en se défloutant.
