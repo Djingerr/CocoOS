@@ -1,16 +1,16 @@
 # Passation — console-ui : fiabilité, bugs graphiques, manettes, dépôt public
 
-Updated: 2026-12-29
+Updated: 2027-01-01
 Project: CocoOS
 Branch: console-ui
 Base: 693ec48e8283e76b33857e64c71ccfa4eeaa90bd
 
-Portage Windows et Linux : branche `portage/windows`, `docs/ai/PORTAGE.md`.
+Portage (Linux, Raspberry Pi, Windows) : tout est dans `console-ui` ; où on en est et ce qui bloque : `docs/ai/PORTAGE.md`. Rien n'attend d'être fusionné au 01/01/2027.
 
 ## 29/12 — ARM 64 bits, paquets Debian, interface allégée, GNOME (dans `console-ui` le 29/12)
 
 - **ARM 64 bits** : même code source, `.deb` aarch64 et x86_64, installation : `docs/arm64.md`, détail : `docs/arm64-journal.md`. Graphismes allégés (`Theme.lite`), automatiques sur Raspberry Pi 3. Windows : jaquettes et fonds de nouveau visibles (shaders Direct3D). **NON EXÉCUTÉ :** un vrai Raspberry Pi, Windows avec une vraie carte graphique.
-- **Interface allégée** (`docs/perf/mesures-pc.md`, comparatif) : jaquettes lointaines immobiles, menu en jeu qui ne redessine que les barres du micro, accueil caché non dessiné sous les Réglages, fond d'écran qui attend la fin du défilement. 214 jeux, flèche tenue : 23 → 8 ms de calcul par image, sur PC. Démarrage : un tiers de calcul et 58 Mo en moins, rien ne se fabrique pour un écran fermé. Dessin : fond d'écran gardé dans une image, environ un tiers de travail en moins (rendu logiciel). Défilement en économie d'énergie (2560 × 1600) : 6 à 10 images sautées en 4 s → 1 à 3. Un pas d'animation par image de l'écran (`backend/framedriver.h`), une image en réserve tant qu'on appuie (Wayland), écrans fermés hors de la fenêtre (`Seat.qml`) : 7 à 8 images répétées en 12 s → 0 à 1. **À mesurer sur Pi.**
+- **Interface allégée** (`docs/perf/mesures-pc.md`, comparatif) : jaquettes lointaines immobiles, menu en jeu qui ne redessine que les barres du micro, accueil caché non dessiné sous les Réglages, fond d'écran qui attend la fin du défilement. 214 jeux, flèche tenue : 23 → 8 ms de calcul par image, sur PC. Démarrage : un tiers de calcul et 58 Mo en moins, rien ne se fabrique pour un écran fermé. Dessin : fond d'écran gardé dans une image, environ un tiers de travail en moins (rendu logiciel). Défilement en économie d'énergie (2560 × 1600) : 6 à 10 images sautées en 4 s → 1 à 3. Un pas d'animation par image de l'écran (`backend/framedriver.h`), une image en réserve tant qu'on appuie (Wayland), écrans fermés hors de la fenêtre (`Seat.qml`) : 7 à 8 images répétées en 12 s → 0 à 1 (01/01, `8bf2f364`). **NON EXÉCUTÉ :** un vrai jeu avec cette version, une mesure sur batterie. **À mesurer sur Pi.**
 - **Carrousel, suite** : jaquettes réduites gardées en cache (`image://jaquette/`, `backend/coverprovider.h`), mouvement posé par `lay` dans `CoverFlow.qml`, onze jaquettes lues au démarrage. Machine bridée, 214 jeux : 31,7 → 49,9 images/s. **NON EXÉCUTÉ :** un vrai lancement de jeu avec cette version, un vrai Raspberry Pi.
 - **GNOME** : le flux pouvait ne jamais s'ouvrir (`libdecor-gtk`), `main.cpp` ne le charge plus. Brawlhalla lancé sous mutter : A → jeu 11,9 s, fin propre. Un vrai bureau GNOME : pas essayé. **Réglages** : copie de secours à chaque démarrage (`backend/settingsbackup.h`, `Moonlight.conf.secours`), reprise si `setupDone` a disparu, effacée par la remise à zéro ; cause de la perte du 29/12 inconnue. Pour essayer la première configuration, ne pas copier ce fichier.
 ## 25/12 — remise à zéro sans traces, nom de la console (fusionnée le 25/12)
@@ -74,7 +74,7 @@ Console « j'allume, je joue » fiable et lisible à la manette ; flux stable et
 ## Tests
 
 22/12, `integration/2026-12-22` : builds embedded et vanilla PASS, `test.sh` 51/51, `test-mic.sh` (54 + 6), `tst_system` 23/23, `tst_companionclient` 24/24, `i18n.sh --check` PASS. NON EXÉCUTÉ : application réelle, vrai flux, réveil et extinction réels.
-23/12, `correctif/desappairage` : build embedded PASS, `tst_companionclient` 28/28 PASS, `test.sh` 51/51 PASS, `smoke.sh` et `i18n.sh --check` PASS. 23/12, synchro moonlight-qt : builds embedded et vanilla PASS, `test.sh` 51/51, `test-backend.sh` PASS, `smoke.sh` PASS. `maj/pc-client` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 7/7, `smoke.sh` et `i18n.sh --check` PASS. 24/12, `depannage/versions-journaux` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 8/8, `smoke.sh` et `i18n.sh --check` PASS ; build vanilla entier NON EXÉCUTÉ (`main.cpp` seul compilé sans `CONSOLE_UI`). 25/12, `vie-privee/reset-et-noms` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 8/8, `smoke.sh` et `i18n.sh --check` PASS.
+23/12, `correctif/desappairage` : build embedded PASS, `tst_companionclient` 28/28 PASS, `test.sh` 51/51 PASS, `smoke.sh` et `i18n.sh --check` PASS. 23/12, synchro moonlight-qt : builds embedded et vanilla PASS, `test.sh` 51/51, `test-backend.sh` PASS, `smoke.sh` PASS. `maj/pc-client` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 7/7, `smoke.sh` et `i18n.sh --check` PASS. 24/12, `depannage/versions-journaux` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 8/8, `smoke.sh` et `i18n.sh --check` PASS ; build vanilla entier NON EXÉCUTÉ (`main.cpp` seul compilé sans `CONSOLE_UI`). 25/12, `vie-privee/reset-et-noms` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 8/8, `smoke.sh` et `i18n.sh --check` PASS. 01/01/2027, `perf/batterie` : build embedded PASS, `test.sh` 51/51, `test-backend.sh` 11/11, GitHub Linux, ARM et Windows PASS.
 Essayer la première configuration sans toucher à la console : copier `Moonlight.conf` dans un dossier, y mettre `setupDone=false`, lancer `XDG_CONFIG_HOME=<dossier> app/moonlight` ; pas « Réinitialiser la console » (elle oublie DJINGER).
 
 ## Problemes
@@ -89,7 +89,7 @@ Essayer la première configuration sans toucher à la console : copier `Moonligh
 
 ## Prochaine action
 
-Essais réels par Coco (relais d'abord, chez lui) ; audit Orange Pi quand la carte arrive ; purge des anciens commits par GitHub (Coco).
+Essais réels par Coco : un jeu avec la version du 01/01, puis le Raspberry Pi 3B+ (`docs/arm64.md`) et un PC Windows ; audit Orange Pi quand la carte arrive ; purge des anciens commits par GitHub (Coco).
 
 ## Commits
 

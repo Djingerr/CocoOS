@@ -53,7 +53,7 @@ Debian 13 x86_64, Qt eglfs, SDL KMSDRM, `DrmRenderer`, vrai flux Sunshine. Écra
 fenêtre cachée forcé faute de Companion : cela prouve l'enchaînement, pas la puce du Raspberry Pi.
 - **V** : l'accueil, le flux, le rideau et le menu en jeu (par-dessus la vidéo, avec transparence) s'affichent ; l'accueil revient après le jeu.
 - **Défaut confirmé (V)** : SDL KMSDRM ne sait pas cacher une fenêtre. Au lancement, l'écran passe par 1024x768 avant la définition du flux,
-  le rideau se décale 100 à 200 ms et le décodeur est créé deux fois. Corrigé dans `session.cpp` (accord de Marco) : plus aucun détour.
+  le rideau se décale 100 à 200 ms et le décodeur est créé deux fois. Corrigé dans `session.cpp` (accord de Coco) : plus aucun détour.
 - Vu, pas corrigé : au retour, l'écran de lancement réapparaît environ 0,3 s avant l'accueil ; une flèche de souris s'affiche si une souris est
   branchée ; le pilote refuse parfois une image (-22), sans effet visible.
 - Pas prouvé : décodage par la puce sans copie, limites du pilote vc4, fluidité, mémoire sur 1 Go, durée du noir sur une vraie télé.
